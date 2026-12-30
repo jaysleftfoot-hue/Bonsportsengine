@@ -1,0 +1,97 @@
+{
+	"hand": {
+		"after": 16.6,
+		"reaches": true,
+		"what": "ball x"
+	},
+	"personality.ambition": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.drive": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.loyalty": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.spotlight": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.agility": {
+		"after": 2.26666666666667,
+		"reaches": true,
+		"what": "right hand x of player 25"
+	},
+	"ratings.block": {
+		"after": 16.9666666666667,
+		"reaches": true,
+		"what": "height of player 535"
+	},
+	"ratings.defensive_iq": {
+		"after": 2.56666666666667,
+		"reaches": true,
+		"what": "x of player 15"
+	},
+	"ratings.driving_dunk": {
+		"after": 306.833333333333,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.durability": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.interior_defense": {
+		"after": 99.1333333333333,
+		"reaches": true,
+		"what": "x of player 545"
+	},
+	"ratings.offensive_iq": {
+		"after": 5.4,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.pass_accuracy": {
+		"after": 3.73333333333333,
+		"reaches": true,
+		"what": "ball x"
+	},
+	"ratings.post_control": {
+		"after": 35.1,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.speed_with_ball": {
+		"after": 4.96666666666667,
+		"reaches": true,
+		"what": "x of player 15"
+	},
+	"ratings.standing_dunk": {
+		"after": 35.1,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.strength": {
+		"after": 0.0333333333333333,
+		"reaches": true,
+		"what": "x of player 21"
+	},
+	"ratings.vertical": {
+		"after": 2.23333333333333,
+		"reaches": true,
+		"what": "speed up of player 25"
+	},
+	"wingspan": {
+		"after": 2.46666666666667,
+		"reaches": true,
+		"what": "right hand x of player 25"
+	}
+}

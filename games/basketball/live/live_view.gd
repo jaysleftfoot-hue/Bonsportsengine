@@ -62,7 +62,8 @@ var _last_replay := -99.0
 
 
 func _ready() -> void:
-	sim = LiveGame.new()
+	if sim == null: # BSE: an exhibition brings its own.
+		sim = LiveGame.new()
 	sim.happened.connect(_on_happened)
 	sim.begin(fixture.home, fixture.away, fixture.neutral, game_seed)
 	var host := fixture.home

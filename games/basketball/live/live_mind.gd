@@ -129,7 +129,7 @@ func _dead_ball() -> void:
 func set_up_tip() -> void:
 	for side in 2:
 		var back := -game.way(side)
-		for i in 5:
+		for i in game.fives[side].size():
 			var man: LiveMan = game.fives[side][i]
 			man.goal = [Vector2(back * 4.6, 0.6), Vector2(back * 1.0, 2.6), Vector2(-back * 1.3, -2.5), Vector2(back * 1.6, -2.1), Vector2(back * 0.52, 0)][i]
 
@@ -140,10 +140,10 @@ func set_up_inbound() -> void:
 	var at: Vector2 = game.restart["at"]
 	var made: bool = game.restart["why"] == "made"
 	var five: Array = game.fives[side]
-	var thrower: LiveMan = five[3 if made else 2]
+	var thrower: LiveMan = five[mini(3 if made else 2, five.size() - 1)]
 	if made:
 		# The big man who is closest, so that nobody waits.
-		for i: int in [3, 4]:
+		for i in range(3, five.size()):
 			if five[i].at.distance_to(at) < thrower.at.distance_to(at):
 				thrower = five[i]
 	game.restart["man"] = thrower
@@ -160,7 +160,7 @@ func set_up_inbound() -> void:
 		var from := at.lerp(game.hoop(side), 0.42)
 		spots = [from + (at - from).rotated(1.2).normalized() * 2.4, from + (at - from).rotated(-1.1).normalized() * 3.6]
 	var n := 0
-	for i in 5:
+	for i in five.size():
 		var man: LiveMan = five[i]
 		if man == thrower:
 			continue
@@ -206,12 +206,12 @@ func set_up_free() -> void:
 
 ## Places for the new attack. Shooters open the floor and bigs who can't shoot stay near the rim.
 func new_possession(side: int) -> void:
-	if side < 0 or game.fives[side].size() < 5:
+	if side < 0 or game.fives[side].size() < 2:
 		return
 	var five: Array = game.fives[side]
 	var shots: int = game.squad(side).plan["shots"]
-	var center: LiveMan = five[4]
-	var forward: LiveMan = five[3]
+	var center: LiveMan = five[-1]
+	var forward: LiveMan = five[-2]
 	var spots := FOUR_OUT
 	if center.player.rating("three_point") >= 63 - shots * 2 and forward.player.rating("three_point") >= 58:
 		spots = OPEN_FIVE
@@ -756,9 +756,9 @@ func _start_action(man: LiveMan) -> void:
 	var shots: int = game.squad(man.side).plan["shots"]
 	play["next"] = game.time + 3.2 + rng.randf() * 1.6
 	var luck := rng.randf()
-	var big: LiveMan = five[4] if man != five[4] and rng.randf() < 0.75 else five[3]
+	var big: LiveMan = five[-1] if man != five[-1] and rng.randf() < 0.75 else five[-2]
 	if big == man:
-		big = five[4] if man != five[4] else five[3]
+		big = five[-1] if man != five[-1] else five[-2]
 	if luck < 0.50:
 		big.job = "screen"
 		big.job_until = game.time + 3.0

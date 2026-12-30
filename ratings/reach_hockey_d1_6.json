@@ -1,0 +1,37 @@
+{
+	"ratings.butterfly": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.edge_work": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.reflexes": {
+		"after": 1244.8,
+		"reaches": true,
+		"what": "phase"
+	},
+	"sense.nerve": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.reads": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"stamina_given": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"tendencies.fight": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	}
+}

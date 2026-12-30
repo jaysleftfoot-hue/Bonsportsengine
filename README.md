@@ -1,0 +1,16 @@
+# Bon Sports Engine
+
+The shared engine of **Bon Sports: Pro Hockey Manager** and **Bon Sports: College Basketball**, with exact copies of both games that use it.
+
+**Start:** double-click `Start.cmd`. After a fresh checkout run `sh tools/link.sh` once, and `sh tools/import.sh` so that Godot knows the files.
+
+| Folder | What it is |
+|---|---|
+| `engine/bse` | The shared engine. The only copy |
+| `games/hockey`, `games/basketball` | Both games, with small hooks marked `BSE` |
+| `launcher` | Starts everything |
+| `docs` | Audit, ratings, physics, tests, status |
+| `ratings` | What every rating was before this work. Never regenerate it |
+| `recordings` | Fingerprints of the original games, step by step |
+
+The games you play are not touched by anything here. Where things stand: `docs/DEVELOPMENT_STATUS.md`.

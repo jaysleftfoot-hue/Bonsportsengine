@@ -1139,7 +1139,7 @@ func _basket(end: int) -> void:
 		_sides[side].points += 2
 		_count_run(side, 2)
 		var by: LiveMan = shot.get("by")
-		var man: LiveMan = by if by and by.side == side else fives[side][4]
+		var man: LiveMan = by if by and by.side == side else fives[side][-1]
 		man.line.fgm += 1
 		man.line.fga += 1
 		man.line.pts += 2
@@ -1596,20 +1596,20 @@ func _tip() -> void:
 		ball.speed = Vector3(0, 6.95, 0)
 	var falling := ball.speed.y < 0.9
 	for side in 2:
-		var man: LiveMan = fives[side][4]
+		var man: LiveMan = fives[side][-1]
 		if falling and not restart.has("up%d" % side):
 			restart["up%d" % side] = true
 			man.jump(0.93 + rng.randfn(0.0, 0.05))
 		man.goes[1] = ball.at if falling else null
 	for side: int in ([0, 1] if rng.randf() < 0.5 else [1, 0]):
-		var man: LiveMan = fives[side][4]
+		var man: LiveMan = fives[side][-1]
 		if falling and man.hands[1].distance_to(ball.at) < TOUCH + 0.03:
 			var to: LiveMan = fives[side][rng.randi() % 3]
 			ball.speed = BallFlight.throw_in(ball.at, Vector3(to.at.x, 1.4, to.at.y), 0.75)
 			_win_tip(side, to, man)
 			return
 	if wait > 4.0:
-		_win_tip(rng.randi() % 2, fives[0][0], fives[0][4])
+		_win_tip(rng.randi() % 2, fives[0][0], fives[0][-1])
 
 
 func _win_tip(side: int, to: LiveMan, by: LiveMan) -> void:
@@ -1711,7 +1711,7 @@ func _choose_fives(all_new: bool) -> void:
 			five.append(man)
 			men.append(man)
 		fives[side] = five
-	for i in 5:
+	for i in mini(fives[0].size(), fives[1].size()):
 		fives[0][i].mark = fives[1][i]
 		fives[1][i].mark = fives[0][i]
 	for old: LiveMan in before:
