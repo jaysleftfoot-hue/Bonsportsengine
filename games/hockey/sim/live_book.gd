@@ -123,6 +123,12 @@ func _write(event: Dictionary) -> void:
 						if each.role != "G":
 							var kept := _for if i == side else _against
 							kept[each] = int(kept.get(each, 0)) + 1
+		"tip":
+			# The attempt is his who turned it, as the NHL has it.
+			var first: LiveGame.Man = game.law._men[side].get(int(event["by"]))
+			if first:
+				result.add(first.player, "att", -1)
+				result.add(man.player, "att", 1)
 		"save":
 			var shooter: LiveGame.Man = game.law._men[1 - side].get(int(event["by"]))
 			if shooter:

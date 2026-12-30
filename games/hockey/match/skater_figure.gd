@@ -97,7 +97,7 @@ const WORKS_IN := 0.24
 const SHUFFLES_IN := 0.16
 const STOP_FULL := 7.5
 ## Every move that can be started with play(), and how many seconds in the puck is hit, let go or stopped. Cheers have no such moment.
-const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
+const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "backhand": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
 ## How long a cheer started with play() lasts, in seconds.
 const CHEER_TIME := 2.4
 ## Shots from further out than this are slap shots.
@@ -914,7 +914,7 @@ const RAISED := 0.62
 const GAP := Vector2(2.6, 13.0)
 ## How far apart his hands are for a wrist shot and for a slap shot, in metres, and how long they stay there.
 const WRIST_APART := 0.40
-const SLAP_APART := 0.58
+const SLAP_APART := 0.50
 const SHOT_HANDS := 0.75
 
 
@@ -943,7 +943,7 @@ func _hold_stick(skater: MatchDirector.Skater, sim: MatchDirector, speed: float,
 func play(move: String) -> void:
 	var slot := move
 	match move:
-		"shoot", "wrist":
+		"shoot", "wrist", "backhand":
 			_shot_clip.animation = move
 			_shot_left = SHOT_HANDS
 			_shot_wide = SLAP_APART if move == "shoot" else WRIST_APART
@@ -971,6 +971,10 @@ func _start_move(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 	if skater.move == "shoot":
 		var net := Vector2(sim.attack_direction(skater.side) * MatchDirector.GOAL_LINE, 0)
 		play("shoot" if skater.pos.distance_to(net) > SLAP_RANGE else "wrist")
+	elif skater.move in ["slap", "wrist", "backhand"]:
+		# A quick one is already part of the way through its motion.
+		_shot_clip.start_offset = clampf(float(MOMENTS["wrist"]) - skater.strikes_in, 0.0, 0.2)
+		play("shoot" if skater.move == "slap" else skater.move)
 	else:
 		play(skater.move)
 
@@ -1345,6 +1349,9 @@ func _build_animation(model: Node3D) -> void:
 		_mood_layer = graph.get_node("mood")
 		last = _add_off_ice(graph, last)
 		_shot_clip = _clip("wrist")
+		_shot_clip.use_custom_timeline = true
+		_shot_clip.stretch_time_scale = false
+		_shot_clip.timeline_length = maxf(animations.get_animation("wrist").length, animations.get_animation("shoot").length)
 		last = _add_move(graph, animations, "pass", _clip("pass"), last, true)
 		last = _add_move(graph, animations, "shoot", _shot_clip, last, false)
 		last = _add_move(graph, animations, "check", _clip("check"), last, false)
@@ -1833,6 +1840,8 @@ class Footing extends SkeletonModifier3D:
 	const STAYS_OFF := 0.6
 	## The same for an arm that has to go through his body to get there: how far inside.
 	const THROUGH := 0.12
+	## The same through a shot of his own: his sleeve may brush his jersey, a couple of centimetres, and he still holds on.
+	const SHOT_THROUGH := 0.6
 	const LET_GO_PACE := 7.0
 
 	## How firmly the lower hand holds the stick. Goalies and players who are cheering have that hand free.
@@ -2262,12 +2271,14 @@ class Footing extends SkeletonModifier3D:
 		var shaft := (stick * _blade[0] - stick.origin).normalized()
 		var apart := _hand_at(skeleton, stick, shaft, hand * Vector3(0, FIST, 0) - stick.origin)
 		if firm * share > 0.0:
+			# Through a shot of his own both hands stay on: a moment's strain isn't enough to let go of the stick.
+			var shoots := spread.y > 0.0 and ShotSweep.is_on()
 			var short := _reach_to(stick.origin + shaft * apart.y, shaft, shoulder) - most
 			# Nor does he hold on with an arm stretched right through himself.
 			var holds := _arms[0] != null and not _lets_go and let_go == 0.0 and _apart >= 1.0
-			_sore = _sore + _time if holds and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
+			_sore = _sore + _time if holds and not shoots and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
 			_off_for = STAYS_OFF if _sore > SORE_FOR else maxf(_off_for - _time, 0.0)
-			var through := _reach_through(shoulder, stick.origin + shaft * apart.x, most) > (THROUGH * 0.4 if _lets_go else THROUGH)
+			var through := _reach_through(shoulder, stick.origin + shaft * apart.x, most) > (SHOT_THROUGH if shoots else (THROUGH * 0.4 if _lets_go else THROUGH))
 			_lets_go = not is_down and (frees or one_hand or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or through)
 			# His chest comes round to bring that shoulder nearer before he lets go of anything.
 			_turned_to = clampf(_turned_to + (0.0 if frees or one_hand else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)

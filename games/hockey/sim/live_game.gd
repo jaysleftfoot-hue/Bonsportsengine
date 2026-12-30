@@ -171,6 +171,15 @@ class Man:
 	var touched := 0.0
 	## How long the motion takes that he is about to make.
 	var lead := 0.0
+	## The kind of shot he is taking ("wrist", "snap", "slap" or "backhand"), whether it is straight off a pass, and whether
+	## he got the puck from one of his own. See ShotChoice.
+	var kind := "wrist"
+	var once := false
+	var fed := false
+	var wants_once := false
+	var keeps_low := false
+	## Whether his motion for this shot has begun.
+	var wound := false
 	## How he shoots (see ShotStyle), and how ready he is to block one.
 	var shot := {}
 	var blocks := 0.5
@@ -328,7 +337,7 @@ var _dropped_at := -9.0
 var _delayed := -1
 var _free_for := 0.0
 ## AUDIT
-static var FIX := {"oomph": 1.0, "commit": 0.4, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0, "edges": 1.0}
+static var FIX := {"oomph": 1.0, "commit": 0.4, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0, "edges": 1.0, "sweep": 1.0}
 static var AUD := false
 var aud := {}
 var _why := ""
@@ -1158,11 +1167,15 @@ func _think() -> void:
 				pass
 			elif owner and owner.side != i and owner.doing == "shoot" and owner.swings and man != presser and _gets_in_front(man):
 				pass
+			elif owner == null and ShotChoice.waits_for_it(self, man):
+				pass
 			elif owner == null and (man == chasers[i] or man == _target):
 				_chase(man)
 			elif pens.directs(self, man, attacking, man == presser, man == helper): # PENALTIES
 				pass
 			elif coach.directs(man, attacking, presser, helper):
+				pass
+			elif attacking and ShotChoice.goes_in_front(self, man):
 				pass
 			elif attacking:
 				_get_open(man)
@@ -1369,14 +1382,22 @@ func _carry(man: Man) -> void:
 			# He needs his stick on it first.
 			man.do_at = maxf(man.do_at, clock + man.lead)
 			return
-		if not man.swings and clock >= man.swing_at:
+		if not man.swings and clock >= man.swing_at and not ShotChoice.is_set(self, man):
+			# For a slap shot he lays it where he will hit it before he draws his stick back.
+			man.do_at = clock + man.lead
+		elif not man.swings and clock >= man.swing_at:
 			man.swings = true
 			man.swung_at = clock
 			man.do_at = clock + man.lead
 			# One last touch, to where he will strike it.
 			man.touch_at = clock
+		if man.swings and not man.wound and (man.doing != "shoot" or man.do_at - clock < ShotChoice.STRIKES_AT + 0.01):
+			# A long wind-up starts from standing still, a quick one is already on its way.
+			man.wound = true
 			if not man.back_move:
-				_note("winds", man.side, man, {"move": "shoot" if man.doing == "shoot" else "pass"})
+				_note("winds", man.side, man, {"move": ("slap" if man.kind == "slap" else "wrist") if man.doing == "shoot" else "pass", "in": man.do_at - clock})
+			elif man.doing == "shoot" and ShotSweep.is_on():
+				_note("winds", man.side, man, {"move": "backhand", "in": man.do_at - clock})
 		if clock >= man.do_at:
 			var what := man.doing
 			man.doing = ""
@@ -1393,6 +1414,8 @@ func _carry(man: Man) -> void:
 				# It isn't where he swung.
 				man.think_at = clock + 0.2
 				stats["whiffs"] = int(stats.get("whiffs", 0)) + 1
+				var missed := "whiffs_" + ((man.kind + ("_once" if man.once else "")) if what == "shoot" else what)
+				stats[missed] = int(stats.get(missed, 0)) + 1
 				return
 			if what == "shoot" and not law.net_empty(1 - man.side) and chance_from(puck_at(), man.side) < 0.025 and _rng.randf() > clampf(0.25 - 0.25 * man.decides, 0.0, 0.6):
 				# He has carried it past where there was anything to shoot at.
@@ -1428,7 +1451,7 @@ func _carry(man: Man) -> void:
 	var in_zone := ahead > BLUE
 	var lane := _shot_lane(puck_at(), man.side)
 	var blocked := 1.0 - float(man.shot["lane"]) * (1.0 - lane)
-	var shoots := clampf((odds - 0.012) * SHOOTS * (1.0 + 0.5 * man.player.tendency("shoot")) * float(man.shot["volume"]), 0.0, 0.7) if in_zone else 0.0
+	var shoots := clampf(ShotChoice.appetite(self, man, (odds - 0.012) * SHOOTS, odds, lane) * (1.0 + 0.5 * man.player.tendency("shoot")) * float(man.shot["volume"]), 0.0, 0.7) if in_zone else 0.0
 	if in_zone and odds > 0.03:
 		shoots = maxf(shoots, float(man.shot["floor"]))
 	if in_zone and man.role in ["LD", "RD"] and ahead < BLUE + 9.0:
@@ -1617,10 +1640,13 @@ func _set_to(man: Man, what: String, to: Man, lead: float) -> void:
 			# His blade has to come round to the other side of it first.
 			man.on_blade = false
 			lead += 0.12
+	if what == "shoot":
+		lead = ShotChoice.choose(self, man, lead)
 	if man.one_hand and _room(man) > 1.2:
 		# He takes the moment to get his other hand back on the stick.
 		lead += 0.12
 	man.lead = lead
+	man.wound = false
 	man.do_at = man.swing_at + lead
 	man.swings = false
 
@@ -1633,17 +1659,19 @@ func _shoot(man: Man) -> void:
 	# For the side the goalie has left open, low or high as he likes.
 	var open_side := -signf(goalie.pos.y - net.y) if absf(goalie.pos.y - net.y) > 0.05 else (1.0 if _rng.randf() < 0.5 else -1.0)
 	var aim := Vector3(net.x, _rng.randf_range(0.12, 0.95), open_side * _rng.randf_range(0.45, 0.78))
+	aim = ShotChoice.aims(self, man, aim, distance, open_side)
 	if law.net_empty(1 - man.side): # RULES
 		aim = Vector3(net.x, 0.1, 0.0)
 	# Nobody puts every shot where he wants it. Someone on top of him makes it worse.
-	var wild: float = 0.042 * exp((70.0 - man.shooting) * 0.022) * (1.0 + clampf((2.2 - _room(man)) / 2.2, 0.0, 1.0) * 0.8) * float(man.shot["wild"]) * OneHand.wild(man)
+	var skill := ShotChoice.accuracy(man)
+	var wild: float = ShotChoice.strays(man) * 0.042 * exp((70.0 - skill) * 0.022) * (1.0 + clampf((2.2 - _room(man)) / 2.2, 0.0, 1.0) * 0.8) * float(man.shot["wild"]) * OneHand.wild(man)
 	var off := _rng.randfn(0.0, wild * (1.05 if distance > SkaterFigure.SLAP_RANGE else 1.0) * (1.35 if man.back_move else 1.0))
 	var flat := (Vector2(aim.x, aim.z) - from).rotated(off)
-	aim = Vector3(from.x + flat.x, maxf(aim.y + _rng.randfn(0.0, (0.22 + distance * 0.012) * (1.45 - man.shooting * 0.0064)), 0.05), from.y + flat.y)
+	aim = Vector3(from.x + flat.x, maxf(aim.y + _rng.randfn(0.0, ShotChoice.strays_up(man) * (0.22 + distance * 0.012) * (1.45 - skill * 0.0064)), 0.05), from.y + flat.y)
 	# A slap shot from out there and a wrist shot from closer in, the same as the motion he makes.
-	var slaps := distance > SkaterFigure.SLAP_RANGE and not man.back_move
+	var slaps := man.kind == "slap" and not man.back_move
 	# How hard it goes is his shot power, not his aim: about 30 to 41 m/s for a slap shot, 22 to 30 for a wrist shot.
-	var speed := (35.0 + (man.slap - 70.0) * 0.3 if slaps else 25.5 + (man.wrist - 70.0) * 0.22) + _rng.randfn(0.0, 1.5)
+	var speed := (35.0 + (man.slap - 70.0) * 0.3 if slaps else (25.5 + (man.wrist - 70.0) * 0.22) * ShotChoice.pace(man)) + _rng.randfn(0.0, 1.5)
 	stats["slap_speed" if slaps else "wrist_speed"] = float(stats.get("slap_speed" if slaps else "wrist_speed", 0.0)) + speed
 	stats["slaps" if slaps else "wrists"] = int(stats.get("slaps" if slaps else "wrists", 0)) + 1
 	if man.back_move:
@@ -1655,7 +1683,7 @@ func _shoot(man: Man) -> void:
 	if man.one_hand:
 		stats["one_hand_shots"] = int(stats.get("one_hand_shots", 0)) + 1
 	# What it really gets is what his blade gives it.
-	var struck := _strike(man, flat, speed, man.shooting, slaps)
+	var struck := _strike(man, flat, speed, skill, slaps)
 	speed = struck.length()
 	if slaps:
 		var kept := sticks.after_slap(self, man, struck / speed, speed, _caught)
@@ -1664,12 +1692,12 @@ func _shoot(man: Man) -> void:
 	flat = struck / speed * flat.length()
 	aim = Vector3(from.x + flat.x, aim.y, from.y + flat.y)
 	var start := Vector3(from.x, 0.03, from.y)
-	puck.launch(start, PuckMotion.lift(start, aim, PuckMotion.flight_time(distance, speed)))
-	_shot = {"by": man, "settled": false, "from": from, "time": clock}
+	puck.launch(start, ShotChoice.leaves(man, PuckMotion.lift(start, aim, PuckMotion.flight_time(distance, speed))))
+	_shot = {"by": man, "settled": false, "from": from, "time": clock, "kind": man.kind}
 	_release(man, 0.45)
 	_let_go(man, flat)
 	stats["attempts"][man.side] += 1
-	_note("shot", man.side, man, {"distance": distance, "odds": chance_from(from, man.side), "room": _room(man)})
+	_note("shot", man.side, man, {"distance": distance, "odds": chance_from(from, man.side), "room": _room(man), "kind": man.kind, "once": man.once})
 
 
 func _pass(man: Man, to: Man) -> void:
@@ -1723,7 +1751,7 @@ func _slaps(man: Man) -> bool:
 
 
 func _slaps_now(man: Man, what: String) -> bool:
-	return what == "shoot" and not man.back_move and puck_at().distance_to(net_of(1 - man.side)) > SkaterFigure.SLAP_RANGE
+	return what == "shoot" and not man.back_move and man.kind == "slap"
 
 
 ## How well he caught the last puck he struck, from 0 to 1.
@@ -2415,6 +2443,11 @@ func _move_sticks() -> void:
 		if FIX.has("draw") and phase == Phase.WAIT and man.role == "C" and _wait < 0.6:
 			# Sticks down at the dot for the drop.
 			want = (_spot - man.facing * (BLADE_ROUND + 0.02) - rest).limit_length(STICK_REACH)
+		if not _shot.is_empty():
+			var tip := ShotChoice.tip_at(self, man, rest)
+			if tip.is_finite():
+				want = (tip - rest).limit_length(STICK_REACH)
+				waits = true
 		if clock < man.sweep_until:
 			want = man.sweep
 		var fast := STICK_SPEED * (1.1 + man.hands * 0.005) if man == owner else STICK_SPEED
@@ -2509,6 +2542,8 @@ func _move_puck() -> void:
 		if not _shot.is_empty() and not _shot["settled"]:
 			# A shot goes by sticks. A body in its way stops it.
 			# Anywhere along the way it came this step, not only where it ended up.
+			if man.side == (_shot["by"] as Man).side and ShotChoice.tips(self, man, before):
+				return
 			# The shaft of a stick held across its way turns it aside, if it is at the height the puck comes through.
 			var hands := man.pos + man.facing * 0.3
 			var crosses: Variant = Geometry2D.segment_intersects_segment(before, at, man.stick, hands)
@@ -2690,8 +2725,9 @@ func _handle(man: Man) -> void:
 	var before := puck_at()
 	var rest := _blade(man)
 	var pace := man.vel.length()
-	var strikes := man.doing != "" and man.swings
-	var slaps := strikes and _slaps(man)
+	var lays := not man.swings and clock >= man.swing_at and _slaps(man)
+	var strikes := man.doing != "" and man.swings or lays
+	var slaps := strikes and not lays and _slaps(man)
 	var forward := man.vel / pace if pace > 1.0 else man.facing
 	var open_ice := man.doing == "" and pace > 5.0 and _room(man) > 2.2 and man.facing.dot(man.vel) > pace * 0.8 and not law.keeps_it_close(man) # RULES
 	if clock >= man.touch_at or (man.pushes > 0.0 and not open_ice):
@@ -2741,8 +2777,9 @@ func _handle(man: Man) -> void:
 			spot = rest - hold * 0.22
 			want = man.vel + ((spot - at) * 8.0).limit_length(4.0) if man.do_at - clock > 0.1 else man.vel + (_sends(man, man.doing) if FIX.has("aim") else hold) * 5.0
 		elif strikes:
-			spot = man.pos + hold * 1.05 + hold.orthogonal() * MatchDirector.BLADE.x
-			want = man.vel + ((spot - at) * 8.0).limit_length(6.0) if man.do_at - clock > 0.1 else man.vel + (_sends(man, man.doing) if FIX.has("aim") else hold) * 6.0
+			var draws := ShotSweep.draws(man)
+			spot = ShotSweep.spot(man, hold) if draws else man.pos + hold * 1.05 + hold.orthogonal() * MatchDirector.BLADE.x
+			want = man.vel + ((spot - at) * (ShotSweep.DRAWS if draws else 8.0)).limit_length(ShotSweep.DRAWS_MOST) if man.do_at - clock > (ShotSweep.SWEEPS if draws else 0.1) else man.vel + (_sends(man, man.doing) if FIX.has("aim") else hold) * 6.0
 		elif man.pushes > 0.0:
 			# Open ice: one push ahead, and he skates onto it.
 			var across := man.facing.orthogonal()
@@ -3048,6 +3085,7 @@ func _take(man: Man) -> void:
 		for other in sides[1 - man.side].on:
 			if other.role in ["LD", "RD"]:
 				other.looks_at = minf(other.looks_at, clock + clampf(0.12 - 0.07 * other.defends, 0.02, 0.3))
+	man.fed = _passer != null and _passer.side == man.side and _passer != man
 	owner = man
 	if AUD:
 		_h("take_gap", puck_at().distance_to(man.stick))
@@ -3076,6 +3114,8 @@ func _take(man: Man) -> void:
 	_shot = {}
 	# He needs a moment to settle it and look up.
 	man.think_at = clock + 0.75 - man.hands * 0.003
+	man.wants_once = false
+	ShotChoice.at_once(self, man)
 	stats["holds"] += 1
 	_note("has", man.side, man)
 

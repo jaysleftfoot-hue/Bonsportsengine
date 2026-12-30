@@ -276,7 +276,7 @@ func _goal(goal: Dictionary, number: int) -> Dictionary:
 			is_rebound = is_rebound or (noted["what"] == "save" and shot_ago < INF and ago - shot_ago < 2.0)
 			continue
 		match noted["what"]:
-			"shot":
+			"shot", "tip":
 				if shot_ago == INF and int(noted["player"]) == scorer:
 					shot_ago = ago
 			"has":
