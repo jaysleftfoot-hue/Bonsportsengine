@@ -720,6 +720,10 @@ func _poking(man: LiveMan) -> void:
 
 # --- Bodies ---
 
+## This much of the closing speed comes back when two bodies meet.
+const BOUNCE := 0.08
+
+
 func _bodies_meet() -> void:
 	for i in men.size():
 		var one := men[i]
@@ -743,11 +747,12 @@ func _bodies_meet() -> void:
 			var closing := (one.speed - two.speed).dot(out)
 			if closing <= 0.0:
 				continue
-			var hit := out * closing * 1.08
-			one.speed -= hit * share
-			two.speed += hit * (1.0 - share)
-			one.knock -= hit * share
-			two.knock += hit * (1.0 - share)
+			# BSE: the engine works out the bump, for hockey as for basketball.
+			var changes := BseContact.changes(one.speed, two.speed, heavy, other, out, BOUNCE)
+			one.speed += changes[0]
+			two.speed += changes[1]
+			one.knock += changes[0]
+			two.knock += changes[1]
 			if closing > 1.6:
 				if closing * share > 1.5:
 					one.stagger = maxf(one.stagger, 0.10 + closing * share * 0.07)
@@ -1219,7 +1224,7 @@ func _basket(end: int) -> void:
 		_sides[side].points += 2
 		_count_run(side, 2)
 		var by: LiveMan = shot.get("by")
-		var man: LiveMan = by if by and by.side == side else fives[side][4]
+		var man: LiveMan = by if by and by.side == side else fives[side][-1]
 		man.line.fgm += 1
 		man.line.fga += 1
 		man.line.pts += 2
@@ -1676,20 +1681,20 @@ func _tip() -> void:
 		ball.speed = Vector3(0, 6.95, 0)
 	var falling := ball.speed.y < 0.9
 	for side in 2:
-		var man: LiveMan = fives[side][4]
+		var man: LiveMan = fives[side][-1]
 		if falling and not restart.has("up%d" % side):
 			restart["up%d" % side] = true
 			man.jump(0.93 + rng.randfn(0.0, 0.05))
 		man.goes[1] = ball.at if falling else null
 	for side: int in ([0, 1] if rng.randf() < 0.5 else [1, 0]):
-		var man: LiveMan = fives[side][4]
+		var man: LiveMan = fives[side][-1]
 		if falling and man.hands[1].distance_to(ball.at) < TOUCH + 0.03:
 			var to: LiveMan = fives[side][rng.randi() % 3]
 			ball.speed = BallFlight.throw_in(ball.at, Vector3(to.at.x, 1.4, to.at.y), 0.75)
 			_win_tip(side, to, man)
 			return
 	if wait > 4.0:
-		_win_tip(rng.randi() % 2, fives[0][0], fives[0][4])
+		_win_tip(rng.randi() % 2, fives[0][0], fives[0][-1])
 
 
 func _win_tip(side: int, to: LiveMan, by: LiveMan) -> void:
@@ -1791,7 +1796,7 @@ func _choose_fives(all_new: bool) -> void:
 			five.append(man)
 			men.append(man)
 		fives[side] = five
-	for i in 5:
+	for i in mini(fives[0].size(), fives[1].size()):
 		fives[0][i].mark = fives[1][i]
 		fives[1][i].mark = fives[0][i]
 	for old: LiveMan in before:

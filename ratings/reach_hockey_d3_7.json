@@ -1,0 +1,37 @@
+{
+	"ratings.rebounds": {
+		"after": 192.3,
+		"reaches": true,
+		"what": "phase"
+	},
+	"ratings.shot_vision": {
+		"after": 2.35,
+		"reaches": true,
+		"what": "puck x"
+	},
+	"sense.anticipation": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.composure": {
+		"after": 69.75,
+		"reaches": true,
+		"what": "puck x"
+	},
+	"sense.decisions": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.judgment": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.posts": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	}
+}

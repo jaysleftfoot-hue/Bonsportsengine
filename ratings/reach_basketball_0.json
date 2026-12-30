@@ -1,0 +1,97 @@
+{
+	"age": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"height": {
+		"after": 0.0,
+		"reaches": true,
+		"what": "left hand height of player 18"
+	},
+	"personality.cool": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.leadership": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.money": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"potential": {
+		"after": -0.0333333333333333,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.ball_handle": {
+		"after": 3.36666666666667,
+		"reaches": true,
+		"what": "ball x"
+	},
+	"ratings.close_shot": {
+		"after": 35.1,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.defensive_rebound": {
+		"after": 17.1333333333333,
+		"reaches": true,
+		"what": "x of player 542"
+	},
+	"ratings.driving_layup": {
+		"after": 35.1,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.free_throw": {
+		"after": 200.4,
+		"reaches": true,
+		"what": "ball x"
+	},
+	"ratings.mid_range": {
+		"after": 17.1,
+		"reaches": true,
+		"what": "ball x"
+	},
+	"ratings.offensive_rebound": {
+		"after": 17.1333333333333,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.perimeter_defense": {
+		"after": 5.83333333333333,
+		"reaches": true,
+		"what": "ball x"
+	},
+	"ratings.speed": {
+		"after": 2.6,
+		"reaches": true,
+		"what": "facing z of player 18"
+	},
+	"ratings.stamina": {
+		"after": 3.53333333333333,
+		"reaches": true,
+		"what": "energy of player 18"
+	},
+	"ratings.steal": {
+		"after": 2.26666666666667,
+		"reaches": true,
+		"what": "right hand x of player 25"
+	},
+	"ratings.three_point": {
+		"after": 2.56666666666667,
+		"reaches": true,
+		"what": "x of player 15"
+	},
+	"weight": {
+		"after": 0.0333333333333333,
+		"reaches": true,
+		"what": "x of player 21"
+	}
+}

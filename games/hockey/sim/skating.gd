@@ -5,6 +5,11 @@ extends RefCounted
 ## Nobody measured all of this. Top speeds and leans come from the NHL footage study, speeding up fits sprint tests (about
 ## 7 m/s after 2 seconds), and stopping is an estimate from how far hockey stops take.
 
+## BSE: what skating is worth is a curve that can be edited.
+const TOP: BseCurve = preload("res://bse_sport/curves/top_speed.tres")
+## What edge work is worth in a turn and in a stop.
+const EDGE_TURN: BseCurve = preload("res://bse_sport/curves/edge_turn.tres")
+const EDGE_STOP: BseCurve = preload("res://bse_sport/curves/edge_stop.tres")
 const STEP := 0.05
 const GRAVITY := 9.81
 ## Speeding up from a standstill, stopping and turning, in m/s², for someone whose skating is average.
@@ -28,7 +33,7 @@ const SPIN_GAIN := 60.0
 
 ## Top speed in m/s.
 static func top_speed(rating: float) -> float:
-	return 8.6 + (rating - 50.0) * 0.036
+	return TOP.at(rating)
 
 
 static func _skill(rating: float) -> float:
@@ -37,8 +42,9 @@ static func _skill(rating: float) -> float:
 
 ## The velocity after one step for someone who wants to go `wanted`. `control` is below 1 for a player who is off balance.
 ## `quick` is his acceleration rating where that is told apart from his speed; left out, `rating` stands for both.
-static func change(vel: Vector2, wanted: Vector2, facing: Vector2, rating: float, control := 1.0, quick := -1.0) -> Vector2:
-	var limits := limits_at(vel, facing, rating, quick) * control
+## `edges` is his edge work, for turns and stops. Left out, the other two stand for it.
+static func change(vel: Vector2, wanted: Vector2, facing: Vector2, rating: float, control := 1.0, quick := -1.0, edges := -1.0) -> Vector2:
+	var limits := limits_at(vel, facing, rating, quick, edges) * control
 	var speed := vel.length()
 	var gap := wanted - vel
 	if speed < 0.6:
@@ -63,7 +69,7 @@ static func build_up(accel: Vector2, change_now: Vector2, gap: Vector2) -> Vecto
 
 
 ## The most he can do right now, in m/s²: (speeding up, stopping, turning).
-static func limits_at(vel: Vector2, facing: Vector2, rating: float, quick := -1.0) -> Vector3:
+static func limits_at(vel: Vector2, facing: Vector2, rating: float, quick := -1.0, edges := -1.0) -> Vector3:
 	var skill := _skill(rating)
 	var speed := vel.length()
 	var legs := BACKWARD if speed > 0.6 and vel.dot(facing) < -0.3 * speed else 1.0
@@ -72,6 +78,8 @@ static func limits_at(vel: Vector2, facing: Vector2, rating: float, quick := -1.
 		# Top speed is one thing and getting there another: the first is `rating`, the push and the stop are `quick`,
 		# and his edges are a bit of both.
 		var burst := 1.0 + clampf((quick - 70.0) / 29.0, -1.0, 1.0) * QUICK
+		if edges >= 0.0:
+			return Vector3(PUSH * burst * legs * clampf(1.0 - speed / top, 0.0, 1.0), EDGE_STOP.at(edges), EDGE_TURN.at(edges))
 		return Vector3(PUSH * burst * legs * clampf(1.0 - speed / top, 0.0, 1.0), BRAKE * burst, EDGE * (skill + burst) * 0.5)
 	return Vector3(PUSH * skill * legs * clampf(1.0 - speed / top, 0.0, 1.0), BRAKE * skill, EDGE * skill)
 
@@ -120,8 +128,8 @@ static func turn(facing: Vector2, spin: float, look: Vector2, control := 1.0) ->
 
 
 ## The velocity to go for to skate a smooth curve to a place that is `offset` away, slowing down if it's too tight to make.
-## `ease` is the share of his grip he cares to use: less when nothing is urgent.
-static func curve(vel: Vector2, offset: Vector2, pace: float, ease := 1.0) -> Vector2:
+## `ease` is the share of his grip he cares to use: less when nothing is urgent. `grip` is how hard he can turn, in m/s².
+static func curve(vel: Vector2, offset: Vector2, pace: float, ease := 1.0, grip := EDGE) -> Vector2:
 	var speed := vel.length()
 	var distance := offset.length()
 	if speed < 1.0 or distance < 0.3:
@@ -131,11 +139,11 @@ static func curve(vel: Vector2, offset: Vector2, pace: float, ease := 1.0) -> Ve
 	if absf(off) > 1.9:
 		# It's behind him: round in a tight turn if there's room, or else stop and go back.
 		var is_urgent := ease >= 1.0 and (distance <= 8.0 or pace > 5.5)
-		return offset.normalized() * pace if is_urgent else way.rotated(signf(off) * minf(EDGE * ease / speed / SETTLE, 1.2)) * minf(pace, 4.0)
+		return offset.normalized() * pace if is_urgent else way.rotated(signf(off) * minf(grip * ease / speed / SETTLE, 1.2)) * minf(pace, 4.0)
 	var bend := 2.0 * sin(absf(off)) / distance
 	# As far round as he gets before he has settled into it.
-	var turn := minf(absf(off), minf(maxf(bend * speed * 1.3, (2.6 * ease - 0.8) * absf(off)), EDGE * ease / speed) / SETTLE)
-	return way.rotated(signf(off) * turn) * minf(pace, sqrt(EDGE * 0.85 * ease / maxf(bend, 0.01)))
+	var turn := minf(absf(off), minf(maxf(bend * speed * 1.3, (2.6 * ease - 0.8) * absf(off)), grip * ease / speed) / SETTLE)
+	return way.rotated(signf(off) * turn) * minf(pace, sqrt(grip * 0.85 * ease / maxf(bend, 0.01)))
 
 
 ## How far to lean into a turn, in radians.

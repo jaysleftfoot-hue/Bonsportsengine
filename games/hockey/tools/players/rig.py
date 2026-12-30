@@ -7,7 +7,8 @@ from mathutils import Matrix, Vector
 
 import falls
 import posts
-from body import ANKLE, ELBOW, HIP, KNEE, LIE, SHOULDER, STICK_LENGTH, WRIST, proportioned
+import gloves
+from body import ANKLE, ELBOW, HAND_AXES, HIP, KNEE, LIE, SHOULDER, STICK_LENGTH, WRIST, proportioned
 from stick import marks
 
 FPS = 30
@@ -68,6 +69,19 @@ LOOP_TURN, LOOP_MOVE = 0.03, 0.003
 # Below this (the sine of the angle between a limb and where its joint should bend to) that direction says too little,
 # and from HELPED on it is used alone.
 UNSURE, HELPED = 0.08, 0.20
+
+
+# In every clip these stay as modelled, holding the stick, so clips say nothing about them: SkaterFigure.Footing opens them.
+FINGERS = [name for name, *_ in gloves.BONES]
+
+
+def add_fingers():
+    """Puts the finger bones of a skater's gloves on the skeleton. They are modelled holding the stick, and stay so in every clip."""
+    for side, flip in (("_L", np.ones(3)), ("_R", FLIP)):
+        for name, parent, start, end in gloves.BONES:
+            start, end = ((WRIST + at @ HAND_AXES) * flip for at in (start, end))
+            MODEL_BONES[name + side] = (parent + side, start, end)
+            BONES[name + side] = (parent + side, proportioned(start), proportioned(end))
 
 
 def make_armature():
@@ -221,12 +235,17 @@ def pose(p):
             out[name + side] = moved(name + side, start, turned @ frame(rest, rest_pole).transposed())
         rest_hand = v(BONES["hand" + side][2]) - v(BONES["hand" + side][1])
         out["hand" + side] = moved("hand" + side, wrist, frame(across, thumb) @ frame(rest_hand, Vector((0, -1, 0))).transposed())
+        for name, *_ in gloves.BONES:
+            if name + side in BONES:
+                out[name + side] = out["hand" + side]
     return out
 
 
 def key(rig, moves, at):
     rest = {bone.name: bone.matrix_local for bone in rig.data.bones}
     for bone in rig.pose.bones:
+        if bone.name[:-2] in FINGERS:
+            continue
         target = moves[bone.name] @ rest[bone.name]
         if bone.parent:
             parent = moves[bone.parent.name] @ rest[bone.parent.name]
@@ -498,9 +517,19 @@ WINDUP = adjust(READY, **LOADED, twist=30, bend=14, heel=(0.86, -0.30, 0.56), sh
 STRIKE = adjust(READY, **PLANTED, twist=-14, bend=24, heel=(0.34, -0.94, 0.003), shaft=(0.46, -0.52, -0.745), fingers_R=(0.25, -0.75, 0.55))
 FOLLOW = adjust(STRIKE, **FINISHED, twist=-46, bend=12, heel=(-0.42, -1.30, 1.10), shaft=(-0.20, -0.94, 0.06), blade=(-0.3, -0.2, 0.9), fingers_R=ROLLED)
 # A wrist shot never leaves the ice behind the player: the blade draws back, sweeps through and finishes low, pointing at the net.
-DRAW = adjust(READY, **LOADED, twist=16, bend=20, heel=(0.58, -0.60, 0.003), shaft=(0.66, -0.26, -0.76), low_hand=0.36)
-SNAP = adjust(READY, **PLANTED, twist=-20, bend=20, heel=(0.20, -1.06, 0.02), shaft=(0.32, -0.66, -0.786), low_hand=0.40, fingers_R=(0.35, -0.70, 0.45))
-POINT = adjust(READY, **FINISHED, twist=-36, bend=14, heel=(-0.16, -1.48, 0.74), shaft=(-0.02, -0.96, -0.18), blade=(-0.35, -0.7, 0.35), low_hand=0.40, fingers_R=ROLLED)
+# The hips turn away from the net with the puck and come round before the shoulders do. With his chest square to the net the
+# lower arm would have to go through it to hold on with the puck back there.
+DRAW = adjust(READY, **LOADED, hip_turn=20, twist=26, bend=20, heel=(0.58, -0.60, 0.003), shaft=(0.66, -0.26, -0.76), low_hand=0.36)
+SNAP = adjust(READY, **PLANTED, hip_turn=8, twist=-14, bend=20, heel=(0.20, -1.06, 0.02), shaft=(0.32, -0.66, -0.786), low_hand=0.40, fingers_R=(0.35, -0.70, 0.45))
+POINT = adjust(READY, **FINISHED, hip_turn=-6, twist=-32, bend=14, heel=(-0.16, -1.48, 0.74), shaft=(-0.02, -0.96, -0.18), blade=(-0.35, -0.7, 0.35), low_hand=0.40, fingers_R=ROLLED)
+# Off the backhand he sweeps it out to his stick side with the back of the blade: drawn in front of him over the far skate,
+# through onto the near one with his chest opening up behind it, and the blade finishes out there, off the ice.
+BACK_DRAW = adjust(READY, pelvis=(-0.08, 0.17, 0.745), hip_turn=-10, twist=-32, bend=24, heel=(0.10, -0.98, 0.003), shaft=(0.20, -0.62, -0.76), low_hand=0.40,
+                   feet={"_L": {"at": (0.20, -0.14, 0), "toe_out": 12, "edge": -4}, "_R": {"at": (-0.26, 0.12, 0), "toe_out": 16, "edge": -6}})
+BACK_SWEEP = adjust(READY, pelvis=(0.03, 0.06, 0.735), hip_turn=4, twist=-4, bend=22, heel=(0.46, -0.94, 0.01), shaft=(0.52, -0.48, -0.71), low_hand=0.40,
+                    feet={"_L": {"at": (0.19, -0.18, 0), "toe_out": 12, "edge": -4}, "_R": {"at": (-0.27, 0.28, 0), "toe_out": 20, "edge": -12, "pitch": 6}})
+BACK_POINT = adjust(READY, pelvis=(0.09, 0.03, 0.75), hip_turn=12, twist=16, bend=14, heel=(1.02, -0.86, 0.36), shaft=(0.76, -0.44, -0.48), low_hand=0.40,
+                    feet={"_L": {"at": (0.17, -0.16, 0), "toe_out": 10, "edge": 0}, "_R": {"at": (-0.24, 0.40, 0.12), "toe_out": 20, "edge": -8, "pitch": 30}})
 PASS_BACK = adjust(READY, twist=8, heel=(0.58, -0.64, 0.01), shaft=(0.66, -0.26, -0.76))
 PASS_THROUGH = adjust(READY, twist=-26, heel=(0.04, -1.08, 0.08), shaft=(0.20, -0.72, -0.80))
 
@@ -830,9 +859,10 @@ def animate(rig, goalie):
         for name, seconds, function in (("thighs", 3.0, thighs), ("trail", 3.0, trail), ("tap", 0.8, tap(1)), ("tap_right", 0.8, tap(-1)), ("pat", 0.8, pat), ("hug", 1.6, hug), ("slump", 4.0, slump),
                                         ("shake", 2.0, shake), ("shove", 1.2, shove), ("tired", 4.0, tired), ("lined_up", 2.0, lined_up), ("draw", 1.6, draw), ("hurt", 3.0, hurt), ("bench_tap", 0.8, bench_tap)):
             record(rig, name, seconds, function)
-        # Both shots leave the blade at 0.35 seconds, passes at 0.15 and saves are made at 0.17. skater_figure.gd lists these too.
+        # All three shots leave the blade at 0.35 seconds, passes at 0.15 and saves are made at 0.17. skater_figure.gd lists these too.
         record(rig, "shoot", 0.8, sequence((0, READY), (0.25, WINDUP), (0.4375, STRIKE, True), (0.68, FOLLOW), (1, READY)))
         record(rig, "wrist", 0.8, sequence((0, READY), (0.24, DRAW), (0.4375, SNAP, True), (0.62, POINT), (0.70, POINT), (1, READY)))
+        record(rig, "backhand", 0.8, sequence((0, READY), (0.24, BACK_DRAW), (0.4375, BACK_SWEEP, True), (0.62, BACK_POINT), (0.70, BACK_POINT), (1, READY)))
         # The shoulder lands at 0.28 seconds.
         record(rig, "check", 0.9, sequence((0, READY), (0.22, SUNK), (0.38, DRIVEN), (0.52, DRIVEN), (1, READY)))
         record(rig, "battle", 1.8, battle)

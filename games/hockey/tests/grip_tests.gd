@@ -33,12 +33,17 @@ func _test_gloves() -> void:
 		var nearest := INF
 		var round := {}
 		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			# The hand and the bones of its fingers, all where they are on a closed fist.
 			var bind := -1
+			var fist := {}
 			for i in part.skin.get_bind_count():
-				if part.skin.get_bind_name(i) == side or part.skin.get_bind_bone(i) == skeleton.find_bone(side):
+				var bone := part.skin.get_bind_name(i) if part.skin.get_bind_name(i) != &"" else StringName(skeleton.get_bone_name(part.skin.get_bind_bone(i)))
+				if bone == side:
 					bind = i
+				if bone == side or (String(bone).ends_with(side.right(2)) and (String(bone).begins_with("fingers") or String(bone).begins_with("thumb"))):
+					fist[i] = true
 			for surface in part.mesh.get_surface_count():
-				if part.mesh.surface_get_material(surface).resource_name != "glove":
+				if part.mesh.surface_get_material(surface).resource_name not in ["glove", "base"]:
 					continue
 				var arrays := part.mesh.surface_get_arrays(surface)
 				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -47,7 +52,7 @@ func _test_gloves() -> void:
 				var per := bones.size() / points.size()
 				for i in points.size():
 					for k in per:
-						if bones[i * per + k] != bind or weights[i * per + k] < 0.9:
+						if not fist.has(bones[i * per + k]) or weights[i * per + k] < 0.9:
 							continue
 						var at := part.skin.get_bind_pose(bind) * points[i] - Vector3(0, SkaterFigure.Footing.FIST, 0)
 						if absf(at.z) > 0.045:

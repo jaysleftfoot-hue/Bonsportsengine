@@ -1,0 +1,37 @@
+{
+	"tendencies.block": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"tendencies.discipline": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"tendencies.forecheck": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"tendencies.net": {
+		"after": 2948.15,
+		"reaches": true,
+		"what": "speed x of player 428"
+	},
+	"tendencies.play_puck": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"tendencies.smother": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"tendencies.streaky": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	}
+}

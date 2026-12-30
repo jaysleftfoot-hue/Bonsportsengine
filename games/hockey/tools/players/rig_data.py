@@ -9,7 +9,7 @@ import json
 import os
 
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 import rig as rigging
 import stick
@@ -95,6 +95,9 @@ def parts(kind, rest, verts, owner):
         low, high = np.percentile(local[:, 1], [2, 98])
         around = np.hypot(local[:, 0], local[:, 2])
         middle = [float(np.percentile(local[:, 0], 50)), float(np.percentile(local[:, 2], 50))]
+        if kind == "skater" and bone in ("chest", "spine", "pelvis"):
+            # Halfway between front and back. The trunk is hollow, so its median point is on one of the two, whichever has more.
+            middle = [float(np.mean(np.percentile(local[:, axis], [2, 98]))) for axis in (0, 2)]
         found[bone] = {
             "bone": bone, "from": round(float(low), 4), "to": round(float(high), 4), "radius": round(float(np.percentile(around, 50)), 4),
             "centre": [round(middle[0], 4), round(float((low + high) / 2), 4), round(middle[1], 4)],
@@ -136,12 +139,41 @@ def stance(rig, clip):
     rest = {bone.name: bone.matrix_local.copy() for bone in rig.data.bones}
     found = {}
     for bone in rig.data.bones:
-        turn, place = rigging.turns[clip][bone.name][0]
+        # Clips leave a skater's fingers as they were modelled.
+        turn, place = rigging.turns[clip].get(bone.name, [(Quaternion(), Vector())])[0]
         moved = Matrix.Translation(place) @ turn.to_matrix().to_4x4()
         if bone.parent:
             found[bone.name] = found[bone.parent.name] @ rest[bone.parent.name].inverted() @ rest[bone.name] @ moved
         else:
             found[bone.name] = rest[bone.name] @ moved
+    return found
+
+
+def worn(rest, verts, owner):
+    """How thick a skater is in his gear, measured on the finished model: what a stick, a hand and another player have to stay
+    clear of. "hips" and "ribs" are half his width and depth at the middle of his hips and at the bottom of the chest bone. A limb is [how thick at its upper joint, at its lower joint], from the bone out to where nine tenths of the
+    surface is."""
+    found = {}
+    for name, at, bones in (("hips", rest["pelvis"].translation.z, ("pelvis", "spine", "thigh")), ("ribs", rest["chest"].translation.z, ("spine", "chest"))):
+        mine = np.array([o.rsplit("_", 1)[0] if o[-2:] in ("_L", "_R") else o for o in owner])
+        # The sides of his chest go with the arms, but the arms themselves are further out.
+        body = np.isin(mine, bones) | ((mine == "upper_arm") & (np.abs(verts[:, 0]) < 0.25))
+        level = verts[body & (np.abs(verts[:, 2] - at) < 0.03)]
+        back, front = np.percentile(level[:, 1], [2, 98])
+        found[name] = [round(float(np.percentile(np.abs(level[:, 0]), 95)), 4), round(float(front - back) / 2, 4)]
+    for name in ("thigh", "shin", "upper_arm", "forearm"):
+        bone = name + "_L"
+        inside = rest[bone].inverted()
+        local = np.array([inside @ Vector(p) for p in verts[owner == bone]])
+        far, along = np.hypot(local[:, 0], local[:, 2]), local[:, 1] / rest_length(bone)
+        places, sizes = [], []
+        for t in np.arange(0.15, 0.95, 0.1):
+            ring = far[np.abs(along - t) < 0.05]
+            if len(ring) > 20:
+                places.append(t)
+                sizes.append(np.percentile(ring, 90))
+        slope, start = np.polyfit(places, sizes, 1)
+        found[name] = [round(float(start), 4), round(float(start + slope), 4)]
     return found
 
 
@@ -207,7 +239,7 @@ def describe(kind, rig, model):
     names = {group.index: group.name for group in model.vertex_groups}
     owner = np.array([names[max(v.groups, key=lambda g: g.weight).group] if v.groups else "" for v in model.data.vertices])
     # Fingers count as part of the hand.
-    owner = np.array(["hand" + name[-2:] if name.split("_")[0] in ("thumb", "index", "middle", "ring", "little") else name for name in owner])
+    owner = np.array(["hand" + name[-2:] if name.split("_")[0] in ("thumb", "fingers", "index", "middle", "ring", "little") else name for name in owner])
     bones = {}
     for bone in rig.data.bones:
         bones[bone.name] = {"parent": bone.parent.name if bone.parent else "", "start": game(bone.head_local), "end": game(bone.tail_local), "length": round(bone.length, 4)}
@@ -217,7 +249,9 @@ def describe(kind, rig, model):
         points[name] = {"bone": bone, "local": plain(rest[bone].inverted() @ at), "model": game(at)}
     sizes = parts(kind, rest, verts, owner)
     clips = {name: {"seconds": round((len(next(iter(keys.values()))) - 1) / rigging.FPS, 4), "loops": name in rigging.looping} for name, keys in rigging.turns.items()}
-    return {"bones": bones, "points": points, "parts": sizes, "body": body(kind, rig, rest, places, sizes), "joints": joints(rig, kind), "stick_kg": STICK_MASS[kind], "clips": clips}
+    gear = {"worn": worn(rest, verts, owner)} if kind == "skater" else {}
+    print("  worn:", gear)
+    return {**gear, "bones": bones, "points": points, "parts": sizes, "body": body(kind, rig, rest, places, sizes), "joints": joints(rig, kind), "stick_kg": STICK_MASS[kind], "clips": clips}
 
 
 def write(kind, rig, model, folder):

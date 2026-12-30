@@ -93,7 +93,7 @@ static func create(home: Team, away: Team, rules: Dictionary, rng: RandomNumberG
 
 
 func _begin(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerator) -> void:
-	live = LiveGame.new(home, away, rules, rng)
+	live = _new_game(home, away, rules, rng)
 	skaters.clear()
 	stoppage = null
 	sent_off = null
@@ -112,6 +112,11 @@ func _begin(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerato
 				dressed[side].append(other)
 				break
 	_sync(Vector3.ZERO, true)
+
+
+## BSE: an exhibition or a trial plays a game of its own.
+func _new_game(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerator) -> LiveGame:
+	return LiveGame.new(home, away, rules, rng)
 
 
 func attack_direction(side: int) -> float:

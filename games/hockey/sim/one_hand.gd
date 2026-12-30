@@ -19,7 +19,7 @@ const STAYS_OFF := 0.15
 
 static func update(man: LiveGame.Man, clock: float) -> void:
 	var swings := man.swings and man.doing != ""
-	if man.role == "G" or swings and not man.one_hand:
+	if man.role == "G" or (swings or ShotSweep.finishes(man, clock)) and not man.one_hand:
 		# Somebody who starts a shot or a pass with both hands on finishes it that way.
 		return
 	if man.down > 0.0:

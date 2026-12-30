@@ -97,7 +97,7 @@ const WORKS_IN := 0.24
 const SHUFFLES_IN := 0.16
 const STOP_FULL := 7.5
 ## Every move that can be started with play(), and how many seconds in the puck is hit, let go or stopped. Cheers have no such moment.
-const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
+const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "backhand": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
 ## How long a cheer started with play() lasts, in seconds.
 const CHEER_TIME := 2.4
 ## Shots from further out than this are slap shots.
@@ -963,7 +963,7 @@ const RAISED := 0.62
 const GAP := Vector2(2.6, 13.0)
 ## How far apart his hands are for a wrist shot and for a slap shot, in metres, and how long they stay there.
 const WRIST_APART := 0.40
-const SLAP_APART := 0.58
+const SLAP_APART := 0.50
 const SHOT_HANDS := 0.75
 
 
@@ -992,7 +992,7 @@ func _hold_stick(skater: MatchDirector.Skater, sim: MatchDirector, speed: float,
 func play(move: String) -> void:
 	var slot := move
 	match move:
-		"shoot", "wrist":
+		"shoot", "wrist", "backhand":
 			_shot_clip.animation = move
 			_shot_left = SHOT_HANDS
 			_shot_wide = SLAP_APART if move == "shoot" else WRIST_APART
@@ -1020,10 +1020,10 @@ func _start_move(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 	if skater.move == "shoot":
 		var net := Vector2(sim.attack_direction(skater.side) * MatchDirector.GOAL_LINE, 0)
 		play("shoot" if skater.pos.distance_to(net) > SLAP_RANGE else "wrist")
-	elif skater.move in ["slap", "wrist"]:
+	elif skater.move in ["slap", "wrist", "backhand"]:
 		# A quick one is already part of the way through its motion.
 		_shot_clip.start_offset = clampf(float(MOMENTS["wrist"]) - skater.strikes_in, 0.0, 0.2)
-		play("shoot" if skater.move == "slap" else "wrist")
+		play("shoot" if skater.move == "slap" else skater.move)
 	else:
 		play(skater.move)
 
@@ -1631,6 +1631,11 @@ class Arm:
 	var room := Vector2.ONE
 	## How much of the stick there is above his fist, and how far the middle of a sleeve stays from the shaft, in metres.
 	var above := 0.1
+	## The top hand goes over the stick, the back of its glove to the front and outside, and the lower one under it. So the top
+	## hand's fingers never point in across him from the outside, which is how far this is from being so and what it costs.
+	var is_top := false
+	const OVER := 0.10
+	static var over_costs := 6.0
 	const SLEEVE := 0.085
 	const ELBOW_PAD := 0.115
 
@@ -1738,6 +1743,8 @@ class Arm:
 		wrong += over_shaft(elbow, wrist) * 25.0
 		# It takes effort to hold an elbow up, and a hand that comes from under the shaft is upside down.
 		var effort := pow(maxf(elbow.y - shoulder.y + 0.2, 0.0), 2.0) * 15.0 + pow(maxf(out.y + 0.1, 0.0), 2.0) * 12.0
+		if is_top:
+			effort += pow(maxf(-out.dot(aside) - OVER, 0.0), 2.0) * over_costs
 		return Vector4(flex, tilt, twist, wrong + effort)
 
 	## How far inside his body a place is: 0 on the outside, 1 right in the middle. Behind his back is no place for an elbow either.
@@ -1841,11 +1848,12 @@ class Footing extends SkeletonModifier3D:
 	const TOP_HAND_DOWN := 0.25
 	## Half the width and depth of his clothes at the hips, the chest and the neck, and how thick his thighs and shins are at
 	## the top and at the bottom, in metres. How much room the shaft and a glove need next to them.
-	const HIPS := Vector2(0.250, 0.190)
-	const CHEST := Vector2(0.235, 0.190)
-	const COLLAR := Vector2(0.165, 0.150)
-	const THIGH := Vector2(0.180, 0.140)
-	const SHIN := Vector2(0.130, 0.090)
+	## A skater's are measured when his model is built (RigData.worn), so gear that changes there changes here. These are a goalie's.
+	var hips_size := Vector2(0.250, 0.190)
+	var chest_size := Vector2(0.235, 0.190)
+	var collar_size := Vector2(0.165, 0.150)
+	var thigh_size := Vector2(0.180, 0.140)
+	var shin_size := Vector2(0.130, 0.090)
 	const SHAFT_ROOM := 0.025
 	## The same next to somebody else, who may move a little otherwise than it looked.
 	const OTHERS_ROOM := 0.05
@@ -1935,6 +1943,8 @@ class Footing extends SkeletonModifier3D:
 	## How long a hand stays off at least, in seconds.
 	const OFF_AT_LEAST := 0.2
 	var _off_since := 0.0
+	## The same through a shot of his own: his sleeve may brush his jersey, a couple of centimetres, and he still holds on.
+	const SHOT_THROUGH := 0.6
 
 	## How firmly the lower hand holds the stick. Goalies and players who are cheering have that hand free.
 	var grip := 0.0
@@ -1956,6 +1966,10 @@ class Footing extends SkeletonModifier3D:
 	## How far the lower hand is off the stick because it can't get there, 0 to 1.
 	var let_go := 0.0
 	var _lets_go := false
+	## The bones of his gloves' fingers, lower hand first, as [bone, its turn on the closed fist, the axis it opens about, how
+	## far it opens], and how open each hand is, 0 to 1. A goalie's gloves have none.
+	var _fingers: Array[Array] = [[], []]
+	var _open := PackedFloat32Array([0.0, 0.0])
 	var one_hand := false
 	var _sore := 0.0
 	var _off_for := 0.0
@@ -2248,7 +2262,7 @@ class Footing extends SkeletonModifier3D:
 			for look: float in [0.25, 0.4, 0.55, 0.7, 0.85]:
 				most = maxf(most, _off_body(fist.lerp(tip, look), -0.02, along).length())
 		for first: int in [0, 1, 3, 4]:
-			var thick := (THIGH if first % 3 == 0 else SHIN) * girth.z - Vector2(ROOM_KEPT, ROOM_KEPT)
+			var thick := (thigh_size if first % 3 == 0 else shin_size) * girth.z - Vector2(ROOM_KEPT, ROOM_KEPT)
 			most = maxf(most, _off_leg(tip, fist, far, bones[first], bones[first + 1], thick).length())
 		# Nor in anybody else.
 		for other in others:
@@ -2423,6 +2437,10 @@ class Footing extends SkeletonModifier3D:
 	func _init(skeleton: Skeleton3D, is_goalie: bool) -> void:
 		_is_goalie = is_goalie
 		_rig = RigData.of("goalie" if is_goalie else "skater")
+		hips_size = _rig.worn("hips", hips_size)
+		chest_size = _rig.worn("ribs", chest_size)
+		thigh_size = _rig.worn("thigh", thigh_size)
+		shin_size = _rig.worn("shin", shin_size)
 		for side: String in ["_L", "_R"]:
 			legs.append(PackedInt32Array([skeleton.find_bone("thigh" + side), skeleton.find_bone("shin" + side), skeleton.find_bone("foot" + side)]))
 			_steel.append(PackedVector3Array(STEEL.map(func(point: String) -> Vector3: return _rig.local(point + side))))
@@ -2436,7 +2454,48 @@ class Footing extends SkeletonModifier3D:
 		_chest = skeleton.find_bone("chest")
 		_pelvis = skeleton.find_bone("pelvis")
 		_bind = skeleton.get_bone_global_rest(_stick).affine_inverse()
+		for i in 2:
+			_find_fingers(skeleton, (_arm if i == 0 else _top_arm)[2], "_L" if i == 0 else "_R", _fingers[i])
 		lengthen(0.0)
+
+	## How far a relaxed hand opens at each joint, in radians. The thumb only swings aside.
+	const OPENS := {"fingers_1": 0.50, "fingers_2": 0.85, "fingers_3": 0.55, "thumb_1": 0.45, "thumb_2": 0.35}
+	## How far a fist is from the shaft when it begins to open and when it has, in metres, and how fast it opens and shuts.
+	const HOLDS := Vector2(0.015, 0.075)
+	const OPEN_PACE := 7.0
+
+	func _find_fingers(skeleton: Skeleton3D, hand: int, side: String, into: Array) -> void:
+		var palm := skeleton.get_bone_global_rest(hand)
+		var fist := palm * Vector3(0, FIST, 0)
+		for part: String in OPENS:
+			var bone := skeleton.find_bone(part + side)
+			if bone < 0:
+				continue
+			var parent := skeleton.get_bone_global_rest(skeleton.get_bone_parent(bone))
+			var is_thumb := part.begins_with("thumb")
+			var axis := palm.basis.y if is_thumb else palm.basis.z
+			# Whichever way takes the end of the finger off the shaft.
+			var joint := skeleton.get_bone_global_rest(bone)
+			var end := skeleton.find_bone(("thumb_2" if is_thumb else "fingers_3") + side)
+			var reach := skeleton.get_bone_global_rest(end) * Vector3(0, 0.03, 0) - joint.origin
+			var off := func(by: float) -> float:
+				return (joint.origin + reach.rotated(axis.normalized(), by) - fist).length()
+			var way := 1.0 if off.call(0.3) > off.call(-0.3) else -1.0
+			into.append([bone, skeleton.get_bone_rest(bone).basis.get_rotation_quaternion(), (parent.basis.inverse() * axis).normalized() * way, OPENS[part]])
+
+	## A hand that is on the shaft is closed round it, and one that has come off it hangs open.
+	func _work_fingers(skeleton: Skeleton3D, delta: float) -> void:
+		if _fingers[0].is_empty():
+			return
+		var stick := skeleton.get_bone_global_pose(_stick)
+		var tip := stick * _blade[0]
+		for i in 2:
+			var fist := skeleton.get_bone_global_pose((_arm if i == 0 else _top_arm)[2]) * Vector3(0, FIST, 0)
+			var off := fist.distance_to(Geometry3D.get_closest_point_to_segment(fist, stick.origin, tip))
+			_open[i] = move_toward(_open[i], maxf(smoothstep(HOLDS.x, HOLDS.y, off), empty), delta * OPEN_PACE)
+			if _open[i] > 0.0:
+				for one: Array in _fingers[i]:
+					skeleton.set_bone_pose_rotation(one[0], Quaternion(one[2], one[3] * _open[i]) * (one[1] as Quaternion))
 
 	## Sets how much longer than the model's the stick is.
 	func lengthen(by: float) -> void:
@@ -2651,6 +2710,7 @@ class Footing extends SkeletonModifier3D:
 				var shoulder := skeleton.get_bone_global_pose(limb[0]).origin
 				_hand_was[i] = skeleton.get_bone_global_pose(limb[2]).origin - shoulder
 				_elbow_was[i] = skeleton.get_bone_global_pose(limb[1]).origin - shoulder
+		_work_fingers(skeleton, delta)
 		_look_round(skeleton)
 
 	## Keeps the skates out of the ice.
@@ -2775,7 +2835,7 @@ class Footing extends SkeletonModifier3D:
 			at.y = minf(at.y, top_shoulder.y - TOP_HAND_DOWN)
 			for part in 4:
 				var first := part / 2 * 3 + part % 2
-				at += _off_leg(bottom, at, far, bones[first], bones[first + 1], (THIGH if part % 2 == 0 else SHIN) * girth.z)
+				at += _off_leg(bottom, at, far, bones[first], bones[first + 1], (thigh_size if part % 2 == 0 else shin_size) * girth.z)
 			for look: float in LOOKS:
 				var s := 1.0 - look / far
 				at += _off_body(bottom.lerp(at, s), SHAFT_ROOM if look != 0.0 and look != 0.36 else GLOVE_ROOM, bottom.direction_to(at)) / s
@@ -2804,12 +2864,14 @@ class Footing extends SkeletonModifier3D:
 		var shaft := (stick * _blade[0] - stick.origin).normalized()
 		var apart := _hand_at(skeleton, stick, shaft, hand * Vector3(0, FIST, 0) - stick.origin)
 		if firm * share > 0.0:
+			# Through a shot of his own both hands stay on: a moment's strain isn't enough to let go of the stick.
+			var shoots := spread.y > 0.0 and ShotSweep.is_on()
 			var short := _reach_to(stick.origin + shaft * apart.y, shaft, shoulder) - most
 			# Nor does he hold on with an arm stretched right through himself.
 			var holds := _arms[0] != null and not _lets_go and let_go == 0.0 and _apart >= 1.0
-			_sore = _sore + _time if holds and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
+			_sore = _sore + _time if holds and not shoots and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
 			_off_for = STAYS_OFF if _sore > SORE_FOR else maxf(_off_for - _time, 0.0)
-			var through := _reach_through(shoulder, stick.origin + shaft * apart.x, most) > (THROUGH * 0.4 if _lets_go else THROUGH)
+			var through := _reach_through(shoulder, stick.origin + shaft * apart.x, most) > (SHOT_THROUGH if shoots else (THROUGH * 0.4 if _lets_go else THROUGH))
 			_off_since = _off_since + _time if _lets_go else 0.0
 			_crosses = through or _reaches_through
 			_lets_go = not is_down and (frees or one_hand or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and _off_since < OFF_AT_LEAST))
@@ -2834,7 +2896,7 @@ class Footing extends SkeletonModifier3D:
 		_axis_low = _hips - (_ribs - _hips) * 0.56
 		_axis_high = _collar + (_collar - _ribs) * 0.11
 		var bends := _ribs.distance_to(Geometry3D.get_closest_point_to_segment(_ribs, _axis_low, _axis_high)) + _hips.distance_to(Geometry3D.get_closest_point_to_segment(_hips, _axis_low, _axis_high))
-		_widest = HIPS.x * maxf(girth.x, girth.y) + bends + 0.001
+		_widest = maxf(hips_size.x, chest_size.x) * maxf(girth.x, girth.y) + bends + 0.001
 
 	## Whether anything between two places can be in his body, with that much room round it. One quick look saves many slow ones.
 	func _near_body(a: Vector3, b: Vector3, room: float) -> bool:
@@ -2892,7 +2954,7 @@ class Footing extends SkeletonModifier3D:
 			at += _off_body(at, GLOVE_ROOM * 0.7, _body.y)
 			for first: int in [0, 1, 3, 4]:
 				var close := Geometry3D.get_closest_point_to_segment(at, bones[first], bones[first + 1])
-				var thick := THIGH if first % 3 == 0 else SHIN
+				var thick := thigh_size if first % 3 == 0 else shin_size
 				var way := at - close
 				var in_leg := lerpf(thick.x, thick.y, close.distance_to(bones[first]) / maxf(bones[first].distance_to(bones[first + 1]), 0.01)) * girth.z + GLOVE_ROOM * 0.5 - way.length()
 				if in_leg > 0.0:
@@ -2940,7 +3002,7 @@ class Footing extends SkeletonModifier3D:
 			var along := Quaternion(was, fist.direction_to(to)) * heel / long
 			for part in 4:
 				var first := part / 2 * 3 + part % 2
-				by += _off_limb(fist, along, long, bones[first], bones[first + 1], (THIGH if part % 2 == 0 else SHIN) * girth.z, true)
+				by += _off_limb(fist, along, long, bones[first], bones[first + 1], (thigh_size if part % 2 == 0 else shin_size) * girth.z, true)
 			if _near_body(fist, fist + along * ALONG_SHAFT[-1], SHAFT_ROOM):
 				for look in ALONG_SHAFT:
 					by += _off_body(fist + along * look, SHAFT_ROOM, along) * minf(far / look, 3.0) * 0.5
@@ -2995,12 +3057,12 @@ class Footing extends SkeletonModifier3D:
 	## His body and legs for the others to keep their sticks out of, in the skeleton's space.
 	func outline(skeleton: Skeleton3D) -> Array[Array]:
 		var at := func(bone: int) -> Vector3: return skeleton.get_bone_global_pose(bone).origin
-		var body := (HIPS.x + HIPS.y) * 0.46 * girth.x
-		var all: Array[Array] = [[at.call(_pelvis), at.call(_chest), Vector2(body, body)], [at.call(_chest), at.call(_neck), Vector2(body, COLLAR.x)]]
+		var body := (hips_size.x + hips_size.y) * 0.46 * girth.x
+		var all: Array[Array] = [[at.call(_pelvis), at.call(_chest), Vector2(body, body)], [at.call(_chest), at.call(_neck), Vector2(body, collar_size.x)]]
 		for leg in legs:
 			var wide := 1.35 if _is_goalie else 1.0
-			all.append([at.call(leg[0]), at.call(leg[1]), THIGH * girth.z * wide])
-			all.append([at.call(leg[1]), at.call(leg[2]), SHIN * girth.z * wide])
+			all.append([at.call(leg[0]), at.call(leg[1]), thigh_size * girth.z * wide])
+			all.append([at.call(leg[1]), at.call(leg[2]), shin_size * girth.z * wide])
 		for limb: PackedInt32Array in [_arm, _top_arm]:
 			all.append([at.call(limb[0]), at.call(limb[1]), Vector2(0.10, 0.10) * girth.z])
 			all.append([at.call(limb[1]), at.call(limb[2]), Vector2(0.095, 0.075) * girth.z])
@@ -3024,8 +3086,8 @@ class Footing extends SkeletonModifier3D:
 		var deepest := 0.0
 		for share: float in [0.45, 0.6, 0.75]:
 			var off := shoulder.lerp(fist, share) - _hips
-			var x := off.dot(_body.x) / (CHEST.x * girth.x + 0.01)
-			var z := off.dot(_body.z) / (CHEST.y * girth.y + 0.03)
+			var x := off.dot(_body.x) / (chest_size.x * girth.x + 0.01)
+			var z := off.dot(_body.z) / (chest_size.y * girth.y + 0.03)
 			deepest = maxf(deepest, 1.0 - x * x - z * z * (1.0 if z > 0.0 else 0.16))
 		return deepest * smoothstep(0.85, 1.0, shoulder.distance_to(fist) / (most + FIST))
 
@@ -3035,7 +3097,7 @@ class Footing extends SkeletonModifier3D:
 		var line := _ribs - _hips
 		var from := _hips
 		var up := (place - _hips).dot(line) / line.length_squared()
-		var size := HIPS.lerp(CHEST, clampf(up, 0.0, 1.0))
+		var size := hips_size.lerp(chest_size, clampf(up, 0.0, 1.0))
 		if up < -0.55:
 			return Vector3.ZERO
 		if up > 1.0:
@@ -3044,7 +3106,7 @@ class Footing extends SkeletonModifier3D:
 			up = (place - _ribs).dot(line) / line.length_squared()
 			if up > 1.1:
 				return Vector3.ZERO
-			size = CHEST.lerp(COLLAR, clampf(up, 0.0, 1.0))
+			size = chest_size.lerp(collar_size, clampf(up, 0.0, 1.0))
 		var off := place - from - line * up
 		var x := off.dot(_body.x)
 		var z := off.dot(_body.z)
@@ -3125,10 +3187,11 @@ class Footing extends SkeletonModifier3D:
 		aside *= signf(aside.dot(shoulder - skeleton.get_bone_global_pose(_chest).origin))
 		var arm := Arm.new(shoulder, elbow, hand.origin, fist, along, front, aside)
 		_arms[which] = arm
+		arm.is_top = which == 1
 		arm.hips = _hips
 		arm.trunk = _body.y
 		arm.above = (fist - skeleton.get_bone_global_pose(_stick).origin).dot(along)
-		arm.room = Vector2(CHEST.x * girth.x + 0.01, CHEST.y * girth.y + 0.03)
+		arm.room = Vector2(chest_size.x * girth.x + 0.01, chest_size.y * girth.y + 0.03)
 		if not _holds[which]:
 			# He takes over from the way the clip has his arm.
 			_holds[which] = true

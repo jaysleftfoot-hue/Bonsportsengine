@@ -153,6 +153,8 @@ def shading_tree(parts, extra):
 def build(kind, preview):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = rigging.FPS
+    if kind == "skater":
+        rigging.add_fingers()
     parts = body.build(kind == "goalie")
     # The stick is held away from the body, so it shouldn't shade it.
     base = heads.read_obj(heads.BASE)
@@ -354,6 +356,8 @@ if __name__ == "__main__":
     arguments = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     known = ["skater", "goalie", "goalie_gear", "heads"]
     kinds = [a for a in arguments if a in known] or known
+    # The skeleton gets the bones of a skater's gloves for good, so he comes last.
+    kinds.sort(key=lambda item: item == "skater")
     folders = [a for a in arguments if a not in known]
     if folders:
         # Blender's launcher hides printed text, so keep a log next to the previews.

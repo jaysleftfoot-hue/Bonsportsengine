@@ -1,0 +1,182 @@
+{
+	"form": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"looks.weight": {
+		"after": 3.25,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"personality.cool": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.leadership": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.money": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"potential": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.balance": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.checking_accuracy": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.defensive_pass_vision": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.defensive_stick": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.durability": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.faceoffs": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.goalie_iq": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.offensive_stick": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.pass_power": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.positioning": {
+		"after": 22.25,
+		"reaches": true,
+		"what": "z of player 637"
+	},
+	"ratings.puck_protection": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.rebounds": {
+		"after": 150.45,
+		"reaches": true,
+		"what": "phase"
+	},
+	"ratings.shot_blocking": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.shot_vision": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.slap_accuracy": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"ratings.stand_up": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.strength": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.toughness": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.wrist_power": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"sense.composure": {
+		"after": 57.1,
+		"reaches": true,
+		"what": "puck x"
+	},
+	"sense.judgment": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.posts": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"skills.net_front_hands": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"tendencies.block": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"tendencies.discipline": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"tendencies.forecheck": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"tendencies.net": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"tendencies.play_puck": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"tendencies.risk": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"tendencies.smother": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	}
+}

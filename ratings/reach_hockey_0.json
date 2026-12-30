@@ -1,0 +1,187 @@
+{
+	"age": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"looks.height": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.ambition": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.drive": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.loyalty": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"personality.spotlight": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.acceleration": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"ratings.butterfly": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.checking_power": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.defensive_positioning": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.deking": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.edge_work": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.gap_control": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.offensive_positioning": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.pass_accuracy": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.pass_vision": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.puck_control": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.quick_release": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"ratings.reflexes": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.shot_decisions": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.skating": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.slap_power": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"ratings.stick_checking": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"ratings.takeaways": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 402"
+	},
+	"ratings.wrist_accuracy": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "speed x of player 315"
+	},
+	"sense.anticipation": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.decisions": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.nerve": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"sense.reads": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"stamina": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"tendencies.challenge": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 109"
+	},
+	"tendencies.fight": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"tendencies.join": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"tendencies.physical": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"tendencies.power": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"tendencies.shoot": {
+		"after": 2.05,
+		"reaches": true,
+		"what": "x of player 315"
+	},
+	"tendencies.streaky": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	}
+}

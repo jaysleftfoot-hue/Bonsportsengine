@@ -230,6 +230,8 @@ class Man:
 	## Tonight's ratings.
 	var skate := 60.0
 	var quick := 60.0
+	## Edge work, for turns and stops, or below 0 while his skating stands for it.
+	var edges := -1.0
 	var hands := 60.0
 	var passing := 60.0
 	var shooting := 60.0
@@ -260,11 +262,17 @@ class Man:
 	func top() -> float:
 		return Skating.top_speed(skate)
 
+	## How hard he can turn, in m/s².
+	func grip() -> float:
+		return Skating.EDGE_TURN.at(edges) if edges >= 0.0 else Skating.EDGE
+
 	## What he is worth right now: `all` more or less at everything, and `team` for getting up the ice, making chances,
 	## defending and winning pucks, in rating points. See LiveCoach.settle().
 	func play_at(all: float, team: Vector4) -> void:
 		skate = usual[0] + (all + team.x) * 0.5
 		quick = usual[1] + (all + team.x) * 0.5
+		if edges >= 0.0:
+			edges = usual[13] + (all + team.x) * 0.5
 		hands = usual[2] + all + (team.x + team.y) * 0.5
 		passing = usual[3] + all + (team.x + team.y) * 0.5
 		shooting = usual[4] + all + team.y
@@ -346,7 +354,7 @@ var _dropped_at := -9.0
 var _delayed := -1
 var _free_for := 0.0
 ## AUDIT
-static var FIX := {"oomph": 1.0, "commit": 0.4, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0}
+static var FIX := {"oomph": 1.0, "commit": 0.4, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0, "edges": 1.0, "sweep": 1.0}
 static var AUD := false
 var aud := {}
 var _why := ""
@@ -420,6 +428,8 @@ func _man(player: Player, role: String, side: int) -> Man:
 	man.night = night
 	man.skate = player.rating("skating") + night * 0.5
 	man.quick = player.rating("acceleration") + night * 0.5
+	if FIX.has("edges") and role != "G":
+		man.edges = player.rating("edge_work") + night * 0.5
 	man.hands = player.rating("puck_handling") + night
 	man.passing = player.rating("passing") + night
 	man.shooting = player.rating("shooting") + night
@@ -443,7 +453,7 @@ func _man(player: Player, role: String, side: int) -> Man:
 	man.hand = -1.0 if player.shoots == "L" else 1.0
 	man.shot = ShotStyle.numbers(player)
 	man.blocks = ShotStyle.blocks(player)
-	man.usual = PackedFloat32Array([man.skate, man.quick, man.hands, man.passing, man.shooting, man.wrist, man.slap, man.checking, man.guard, man.reads, man.decides, man.places, man.defends])
+	man.usual = PackedFloat32Array([man.skate, man.quick, man.hands, man.passing, man.shooting, man.wrist, man.slap, man.checking, man.guard, man.reads, man.decides, man.places, man.defends, man.edges])
 	return man
 
 
@@ -1228,7 +1238,7 @@ func _go(man: Man, there: Vector2, pace: float, stops := true) -> void:
 	var speed := minf(pace, man.top())
 	if stops:
 		speed = minf(speed, minf(distance * 1.8, sqrt(9.0 * distance)))
-	man.want = Skating.curve(man.vel, offset, speed) if distance > 0.05 else Vector2.ZERO
+	man.want = Skating.curve(man.vel, offset, speed, 1.0, man.grip()) if distance > 0.05 else Vector2.ZERO
 
 
 ## After a puck that is loose or coming to him: to where it will be when he gets there.
@@ -1254,7 +1264,7 @@ func _chase(man: Man) -> void:
 		# Mates are still in there: he takes it well short of the line, or lets it go.
 		there.x = minf(there.x * forward, BLUE - 2.8 - maxf(man.vel.x * forward, 0.0) * 0.4) * forward
 	var offset := there - man.facing * 0.8 - man.pos
-	man.want = (speed * 0.5 + offset * 3.0).limit_length(man.top()) if offset.length() < 3.0 else Skating.curve(man.vel, offset, man.top())
+	man.want = (speed * 0.5 + offset * 3.0).limit_length(man.top()) if offset.length() < 3.0 else Skating.curve(man.vel, offset, man.top(), 1.0, man.grip())
 	man.look = at - man.pos
 
 
@@ -1411,6 +1421,8 @@ func _carry(man: Man) -> void:
 			man.wound = true
 			if not man.back_move:
 				_note("winds", man.side, man, {"move": ("slap" if man.kind == "slap" else "wrist") if man.doing == "shoot" else "pass", "in": man.do_at - clock})
+			elif man.doing == "shoot" and ShotSweep.is_on():
+				_note("winds", man.side, man, {"move": "backhand", "in": man.do_at - clock})
 		if clock >= man.do_at:
 			var what := man.doing
 			man.doing = ""
@@ -2211,7 +2223,7 @@ func _move_men() -> void:
 			# Tired legs late in a shift: less of a push, and a little less speed.
 			var tired := clampf((man.shift - 25.0) / 50.0, 0.0, 1.0)
 			var goes := man.want.limit_length(man.top() * (1.0 - 0.06 * tired))
-			man.accel = Skating.build_up(man.accel, Skating.change(man.vel, goes, man.facing, man.skate, control, man.quick - 12.0 * tired) - man.vel, goes - man.vel)
+			man.accel = Skating.build_up(man.accel, Skating.change(man.vel, goes, man.facing, man.skate, control, man.quick - 12.0 * tired, maxf(man.edges - 8.0 * tired, 0.0) if man.edges >= 0.0 else -1.0) - man.vel, goes - man.vel)
 			man.vel += man.accel * STEP
 		man.pos += man.vel * STEP
 		var inside := MatchDirector.outside_nets(MatchDirector.inside_rink(man.pos, 0.4), 1.3) if man.role != "G" else man.pos
@@ -2240,7 +2252,7 @@ func _move_men() -> void:
 		elif clock < man.follow_until and man.role != "G":
 			look = man.follow
 		if look.length() > 0.2:
-			var turned := Skating.turn(man.facing, man.spin, look, control)
+			var turned := Skating.turn(man.facing, man.spin, look, control * (man.grip() / Skating.EDGE))
 			man.facing = turned[0]
 			man.spin = turned[1]
 	for i in range(men.size() - 1, -1, -1):
@@ -2822,8 +2834,9 @@ func _handle(man: Man) -> void:
 			spot = rest - hold * 0.22
 			want = man.vel + ((spot - at) * 8.0).limit_length(4.0) if man.do_at - clock > 0.1 else man.vel + (_sends(man, man.doing) if FIX.has("aim") else hold) * 5.0
 		elif strikes:
-			spot = man.pos + hold * 1.05 + hold.orthogonal() * MatchDirector.BLADE.x
-			want = man.vel + ((spot - at) * 8.0).limit_length(6.0) if man.do_at - clock > 0.1 else man.vel + (_sends(man, man.doing) if FIX.has("aim") else hold) * 6.0
+			var draws := ShotSweep.draws(man)
+			spot = ShotSweep.spot(man, hold) if draws else man.pos + hold * 1.05 + hold.orthogonal() * MatchDirector.BLADE.x
+			want = man.vel + ((spot - at) * (ShotSweep.DRAWS if draws else 8.0)).limit_length(ShotSweep.DRAWS_MOST) if man.do_at - clock > (ShotSweep.SWEEPS if draws else 0.1) else man.vel + (_sends(man, man.doing) if FIX.has("aim") else hold) * 6.0
 		elif man.pushes > 0.0:
 			# Open ice: one push ahead, and he skates onto it.
 			var across := man.facing.orthogonal()
