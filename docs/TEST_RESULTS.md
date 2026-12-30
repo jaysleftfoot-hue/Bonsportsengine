@@ -143,6 +143,15 @@ The new trials give the same numbers when everything is loaded and played again.
 Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6.07 give or take 0.14 (320). Shots 58.0 and 59.0. Before goalies read the drawn-back shot it was 8.00 goals.
 <!-- all -->
 
+## Goalie craft, decisions, nerve and toughness in watched games (feature/live-ratings)
+
+- 16 whole games with them and 16 without: expected goals 8.01 give or take 0.51 and 7.90 give or take 0.47; goals 6.88 give or take 0.74 and 8.63 give or take 0.64; shots 63.0 and 59.6. The expected goals say it is neutral; 16 games are too few to read much into the goals.
+- Over 1,030 shots of those with them 12.4% are expected to go in, and shots from inside 6 m bring 63% of the goals. Watched games still score more than simmed ones (6.07).
+- live_ratings_tests: all passed. Run again on this build, all passed: hit_force, size_age, live_rules, goalie_room, one_hand, live_iq, goalie, live_tv, level, difficulty, rig, motion.
+- sense_tests: the same 1 failure as before (a goalie's pads 1.8 cm in the ice at the post).
+- **fall_tests is not steady.** Seeds 1 and 2 pass, seeds 3 and 53 fail 3 and 2 checks: falls that jump on the way down or up, and one fall that never lay down. The build before (33c3960) fails the very same ones, so it is older than this change.
+- **live_penalty_tests: 1 failed.** A man let out of the box is sometimes changed for a mate from the bench in the same moment. The build before does the same in the same games; the side has the right number of skaters.
+
 ## Not tested
 
 - Another computer or operating system. Nothing is claimed about the same game coming out there.
