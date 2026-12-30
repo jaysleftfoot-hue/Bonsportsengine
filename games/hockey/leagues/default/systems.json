@@ -1,0 +1,160 @@
+{
+	"about": "How well each style of play (see Tendencies.STYLES) fits each system a team can play (see Tactics.OPTIONS). 2 is made for it, 1 suits him, 0 is fine, -1 is not his game and -2 is lost in it. Styles that are left out are 0. \"asks\" says what the system needs from a player: move (getting the puck up the ice), create (making chances), guard (defending) and press (winning pucks), adding up to 1. \"usual\" is how a usual roster fits the system, from -1 to 1: tools/system_fit_report.gd works it out, so run it again after changing the fits. A team gains \"gain\" rating points in what a system asks for each whole step its players fit it better than that. A little worse costs nothing, and from where the game calls the fit poor it loses \"loss\" for each whole step (times \"special\" on special teams), but for no more than \"deepest\" of a step. \"line\" is what the men on the ice add for fitting better or worse than their teammates, \"share\" how much more often a player who fits does his part, and \"coach_likes\" and \"coach_avoids\" how much computer coaches care about a good and a bad fit, with \"coach_refuses\" on top for a system that is plainly wrong for their players. \"level\" is what computer coaches get out of all this on average, at even strength, on the power play and on the penalty kill: it is taken off every team so that the league's numbers stay where they were, and tools/system_fit_report.gd works it out too. \"does\" lists what a player who fits is found doing more often: carry, outside, slot, crease, point, check, block or steal. A pack only has to list the systems it changes. README.md explains it.",
+	"gain": 3.0,
+	"loss": 108.0,
+	"deepest": 0.25,
+	"special": 0.5,
+	"line": 4.0,
+	"share": 0.05,
+	"coach_likes": 1.5,
+	"coach_avoids": 20.0,
+	"coach_refuses": 2.0,
+	"level": {"even": [0.37, 0.48, 0.30, 0.22], "power": [0.00, 0.12, 0.00, 0.00], "kill": [0.00, 0.00, 0.14, 0.02]},
+	"systems": {
+		"forecheck/balanced": {
+			"why": "Asks a bit of everything, so players who do a bit of everything are at home.",
+			"usual": 0.171, "asks": {"press": 0.5, "guard": 0.5}, "does": [],
+			"fits": {"All-round forward": 1, "Two-way forward": 1, "Two-way defenseman": 1}
+		},
+		"forecheck/aggressive": {
+			"why": "Two men go in after the puck. It takes legs and weight up front, and defensemen who can step up behind them.",
+			"usual": 0.041, "asks": {"press": 1.0}, "does": ["check", "steal"],
+			"fits": {"Grinder": 2, "Speedster": 1, "Power forward": 1, "Enforcer": 1, "Sniper": -1, "Playmaker": -1, "Net-front scorer": -1,
+				"Offensive defenseman": 1, "Bruiser": 1, "Stay-at-home defenseman": -1}
+		},
+		"forecheck/trap": {
+			"why": "Nobody chases. It takes patience and a good stick in the middle of the ice, and wastes those who live for the hunt.",
+			"usual": 0.160, "asks": {"guard": 0.6, "press": 0.4}, "does": ["steal"],
+			"fits": {"Two-way forward": 2, "All-round forward": 1, "Speedster": -1, "Grinder": -1, "Power forward": -1, "Enforcer": -1,
+				"Stay-at-home defenseman": 2, "Two-way defenseman": 1, "Offensive defenseman": -1}
+		},
+		"backcheck/balanced": {
+			"why": "One man comes back, so nobody is asked for more than he has.",
+			"usual": 0.171, "asks": {"guard": 0.5, "move": 0.5}, "does": [],
+			"fits": {"All-round forward": 1, "Two-way forward": 1, "Two-way defenseman": 1}
+		},
+		"backcheck/hard": {
+			"why": "All three forwards race home. Good for those who can skate and care about their own end, hard on those who wait for the puck.",
+			"usual": 0.090, "asks": {"guard": 1.0}, "does": ["steal"],
+			"fits": {"Two-way forward": 2, "Speedster": 1, "Grinder": 1, "Sniper": -1, "Enforcer": -1, "Net-front scorer": -2,
+				"Offensive defenseman": 1, "Bruiser": -1}
+		},
+		"backcheck/high": {
+			"why": "One forward waits up the ice for a quick strike. It suits scorers with legs, and needs defensemen who stay home behind them.",
+			"usual": 0.098, "asks": {"move": 0.5, "create": 0.5}, "does": ["carry"],
+			"fits": {"Sniper": 2, "Speedster": 2, "Playmaker": 1, "Two-way forward": -1, "Grinder": -1, "Enforcer": -1,
+				"Stay-at-home defenseman": 1, "Two-way defenseman": 1, "Point shooter": -1, "Offensive defenseman": -2}
+		},
+		"defense/balanced": {
+			"why": "Everyone looks after his own area. Sound players do it without thinking.",
+			"usual": 0.207, "asks": {"guard": 1.0}, "does": [],
+			"fits": {"All-round forward": 1, "Two-way forward": 1, "Two-way defenseman": 1, "Stay-at-home defenseman": 1}
+		},
+		"defense/pressure": {
+			"why": "Everyone stays on his man. It takes legs and a mean streak, and loses those who defend by standing in the right place.",
+			"usual": 0.079, "asks": {"press": 0.6, "guard": 0.4}, "does": ["check", "steal"],
+			"fits": {"Speedster": 1, "Two-way forward": 1, "Grinder": 1, "Sniper": -1, "Playmaker": -1, "Net-front scorer": -1,
+				"Bruiser": 2, "Two-way defenseman": 1, "Offensive defenseman": 1, "Stay-at-home defenseman": -1, "Point shooter": -1}
+		},
+		"defense/collapse": {
+			"why": "Five men in front of their own net, blocking shots. Made for those who defend first, and a waste of fast, clever ones.",
+			"usual": 0.129, "asks": {"guard": 1.0}, "does": ["block"],
+			"fits": {"Two-way forward": 2, "Grinder": 1, "Sniper": -1, "Speedster": -1,
+				"Stay-at-home defenseman": 2, "Bruiser": 1, "Two-way defenseman": 1, "Offensive defenseman": -1, "Point shooter": -1}
+		},
+		"breakout/balanced": {
+			"why": "Short passes up the boards. It needs some touch from everyone and nothing special from anyone.",
+			"usual": 0.185, "asks": {"move": 1.0}, "does": ["carry"],
+			"fits": {"All-round forward": 1, "Playmaker": 1, "Enforcer": -1,
+				"Two-way defenseman": 1, "Offensive defenseman": 1, "Bruiser": -1}
+		},
+		"breakout/stretch": {
+			"why": "A long pass to a forward at full speed. It needs a defenseman who can make that pass and a forward who can catch it flying.",
+			"usual": 0.132, "asks": {"move": 1.0}, "does": ["carry"],
+			"fits": {"Speedster": 2, "Sniper": 1, "Playmaker": 1, "Grinder": -1, "Power forward": -1, "Net-front scorer": -1, "Enforcer": -2,
+				"Offensive defenseman": 2, "Two-way defenseman": 1, "Stay-at-home defenseman": -1, "Bruiser": -2}
+		},
+		"breakout/safe": {
+			"why": "High off the glass and out. Simple work for simple, strong players, and nothing for those who want the puck on their stick.",
+			"usual": -0.019, "asks": {"move": 0.6, "press": 0.4}, "does": [],
+			"fits": {"Grinder": 2, "Power forward": 1, "Enforcer": 1, "Two-way forward": 1, "Sniper": -1, "Speedster": -1, "Playmaker": -2,
+				"Stay-at-home defenseman": 2, "Bruiser": 1, "Offensive defenseman": -2}
+		},
+		"attack/balanced": {
+			"why": "Take what is there. Players who can do it either way are happy with that.",
+			"usual": 0.127, "asks": {"create": 0.5, "move": 0.5}, "does": [],
+			"fits": {"All-round forward": 1, "Two-way defenseman": 1}
+		},
+		"attack/rush": {
+			"why": "Carry it in at speed. Made for fast forwards with hands and defensemen who join in, and no use to those who score from the crease.",
+			"usual": 0.163, "asks": {"move": 0.5, "create": 0.5}, "does": ["carry", "outside"],
+			"fits": {"Speedster": 2, "Sniper": 1, "Playmaker": 1, "Grinder": -1, "Net-front scorer": -2, "Enforcer": -2,
+				"Offensive defenseman": 2, "Two-way defenseman": 1, "Stay-at-home defenseman": -1, "Bruiser": -1}
+		},
+		"attack/cycle": {
+			"why": "Shoot it in and win it back along the boards. Made for strong forwards who like the corners, and hard on the light and quick.",
+			"usual": 0.197, "asks": {"press": 0.5, "create": 0.5}, "does": ["slot", "check"],
+			"fits": {"Grinder": 2, "Power forward": 2, "Net-front scorer": 1, "Two-way forward": 1, "Enforcer": 1, "Speedster": -1, "Sniper": -1,
+				"Two-way defenseman": 1, "Point shooter": 1}
+		},
+		"attack/points": {
+			"why": "The defensemen shoot and the forwards stand in front. It needs a shot from the blue line and bodies at the net.",
+			"usual": 0.088, "asks": {"create": 1.0}, "does": ["point", "crease"],
+			"fits": {"Net-front scorer": 2, "Power forward": 2, "Grinder": 1, "Sniper": -1, "Speedster": -1,
+				"Point shooter": 2, "Offensive defenseman": 1, "Stay-at-home defenseman": -1, "Bruiser": -1}
+		},
+		"offense/balanced": {
+			"why": "Shoot when it's there. Nobody has to change his game.",
+			"usual": 0.127, "asks": {"create": 1.0}, "does": [],
+			"fits": {"All-round forward": 1, "Two-way defenseman": 1}
+		},
+		"offense/shoot": {
+			"why": "Everything goes on net. Shooters and those who clean up in front love it, and passers have nobody to pass to.",
+			"usual": 0.126, "asks": {"create": 1.0}, "does": ["outside", "slot", "point"],
+			"fits": {"Sniper": 2, "Power forward": 1, "Net-front scorer": 1, "Grinder": 1, "Playmaker": -2,
+				"Point shooter": 2}
+		},
+		"offense/patient": {
+			"why": "Hold the puck until something opens. It takes hands and eyes, and players who only know one way to the net lose it.",
+			"usual": 0.033, "asks": {"create": 1.0}, "does": ["carry", "slot"],
+			"fits": {"Playmaker": 2, "Speedster": 1, "Net-front scorer": 1, "Power forward": -1, "Grinder": -2, "Enforcer": -2,
+				"Offensive defenseman": 2, "Point shooter": -1, "Stay-at-home defenseman": -1, "Bruiser": -1}
+		},
+		"power_play/umbrella": {
+			"why": "Three up high for one-timers. It needs shooters, and a defenseman who can run it from the blue line.",
+			"usual": 0.212, "asks": {"create": 1.0}, "does": ["point", "outside"],
+			"fits": {"Sniper": 2, "Playmaker": 1, "Net-front scorer": 1, "Grinder": -1, "Two-way forward": -1, "Enforcer": -2,
+				"Point shooter": 2, "Offensive defenseman": 2, "Stay-at-home defenseman": -2, "Bruiser": -2}
+		},
+		"power_play/overload": {
+			"why": "Four on one side, passing it low. It needs passers and hands in tight more than a big shot.",
+			"usual": 0.180, "asks": {"create": 1.0}, "does": ["carry", "slot"],
+			"fits": {"Playmaker": 2, "Power forward": 1, "Net-front scorer": 1, "Speedster": 1, "Two-way forward": -1, "Enforcer": -2,
+				"Offensive defenseman": 2, "Stay-at-home defenseman": -2, "Bruiser": -2}
+		},
+		"power_play/spread": {
+			"why": "One in front, one in the slot, shooters on both sides. The man at the net makes it work.",
+			"usual": 0.175, "asks": {"create": 1.0}, "does": ["crease", "slot"],
+			"fits": {"Net-front scorer": 2, "Sniper": 1, "Playmaker": 1, "Power forward": 1, "Grinder": -1, "Two-way forward": -1, "Enforcer": -2,
+				"Offensive defenseman": 2, "Point shooter": 1, "Stay-at-home defenseman": -2, "Bruiser": -2}
+		},
+		"penalty_kill/box": {
+			"why": "Hold your corner and block the shot. Work for defenders who don't mind the bruises.",
+			"usual": 0.192, "asks": {"guard": 1.0}, "does": ["block"],
+			"fits": {"Two-way forward": 2, "Grinder": 1, "Sniper": -1, "Playmaker": -1, "Net-front scorer": -1,
+				"Stay-at-home defenseman": 2, "Bruiser": 1, "Two-way defenseman": 1, "Offensive defenseman": -1, "Point shooter": -1}
+		},
+		"penalty_kill/diamond": {
+			"why": "One man on each shooter. It takes players who read the play and can get out to the sides in time.",
+			"usual": 0.215, "asks": {"guard": 1.0}, "does": ["block", "steal"],
+			"fits": {"Two-way forward": 2, "Speedster": 1, "Sniper": -1, "Playmaker": -1, "Power forward": -1, "Enforcer": -1, "Net-front scorer": -2,
+				"Two-way defenseman": 2, "Stay-at-home defenseman": 1, "Point shooter": -1}
+		},
+		"penalty_kill/pressure": {
+			"why": "Chase the puck all over the ice. It takes legs and lungs, and leaves slow players behind the play.",
+			"usual": 0.140, "asks": {"press": 0.6, "guard": 0.4}, "does": ["steal", "check"],
+			"fits": {"Speedster": 2, "Grinder": 2, "Two-way forward": 1, "Playmaker": -1, "Enforcer": -1, "Net-front scorer": -2,
+				"Two-way defenseman": 1, "Offensive defenseman": 1, "Stay-at-home defenseman": -1, "Point shooter": -1}
+		}
+	}
+}

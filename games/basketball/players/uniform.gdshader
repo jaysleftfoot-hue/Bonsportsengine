@@ -1,0 +1,191 @@
+shader_type spatial;
+// Jersey and shorts of every school. What the model stores is described in tools/players/build_players.py, and the
+// designs are the ones in Uniforms.DESIGNS.
+render_mode cull_disabled;
+
+#include "surface.gdshaderinc"
+#include "material.gdshaderinc"
+
+uniform bool is_shorts = false;
+uniform int design = 0;
+uniform int lines = 2;
+uniform vec3 base : source_color = vec3(0.9);
+uniform vec3 trim : source_color = vec3(0.1, 0.2, 0.5);
+uniform vec3 accent : source_color = vec3(1.0, 0.7, 0.1);
+uniform sampler2D word : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
+uniform sampler2D number : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
+uniform sampler2D last_name : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
+// The company that made it, in white.
+uniform sampler2D maker : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
+uniform vec3 maker_ink : source_color = vec3(0.1);
+uniform sampler2D mark : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
+
+// A print of this size round a middle, in metres. way is -1 where the cloth is seen from behind.
+vec4 print_at(sampler2D image, vec2 spot, vec2 middle, vec2 size, float way) {
+	vec2 uv = vec2((spot.x - middle.x) * way, middle.y - spot.y) / size + 0.5;
+	vec4 found = texture(image, clamp(uv, 0.0, 1.0));
+	return all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0))) ? found : vec4(0.0);
+}
+
+// How much of a picture is within a few millimetres, for the ring of plain cloth that letters get on a loud design.
+float near(sampler2D image, vec2 spot, vec2 middle, vec2 size, float way) {
+	float most = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float turn = float(i) * 0.7854;
+		most = max(most, print_at(image, spot + vec2(cos(turn), sin(turn)) * 0.0065, middle, size, way).a);
+	}
+	return most;
+}
+
+// Trim along an edge: one wide band, or bands with gaps. off is the distance to the edge. Returns (trim, accent).
+vec2 bands(float off, float wide) {
+	float t = off / wide;
+	if (lines == 0) {
+		return vec2(band(t, -1.0, 0.45), 0.0);
+	} else if (lines == 1) {
+		return vec2(band(t, -1.0, 1.0), 0.0);
+	} else if (lines == 2) {
+		return vec2(band(t, -1.0, 0.62), band(t, 0.62, 1.0));
+	}
+	return vec2(max(band(t, -1.0, 0.40), band(t, 0.95, 1.30)), band(t, 0.40, 0.95));
+}
+
+float zigzag(float x, float size) {
+	return abs(fract(x / size) - 0.5) * 2.0 * size;
+}
+
+// The design. at is (round the body, height) on the jersey and (round the leg from the seam, height) on the shorts, and
+// side is how far it is to the outer seam. Returns (trim, accent, shade of the base).
+vec3 pattern(vec2 at, float side, bool front) {
+	float up = at.y;
+	if (design == 1) {
+		return vec3(band(side, -1.0, 0.040), band(side, 0.040, 0.052), 0.0);
+	} else if (design == 2) {
+		return vec3(band(abs(fract(at.x / 0.032) - 0.5), -1.0, 0.045) * 0.9, 0.0, 0.0);
+	} else if (design == 3) {
+		float point = is_shorts ? 9.0 : up - (1.245 + abs(at.x) * 0.55);
+		return vec3(band(point, -0.050, 0.0), band(point, -0.075, -0.060), 0.0);
+	} else if (design == 4) {
+		float across = is_shorts ? 9.0 : up - 1.19 - at.x * (front ? 0.95 : -0.95);
+		return vec3(band(across, -0.055, 0.055), max(band(across, 0.055, 0.072), band(across, -0.072, -0.055)), 0.0);
+	} else if (design == 5) {
+		float level = is_shorts ? 9.0 : up;
+		return vec3(band(level, 1.145, 1.205), max(band(level, 1.215, 1.227), band(level, 1.123, 1.135)), 0.0);
+	} else if (design == 6) {
+		float low = is_shorts ? smoothstep(0.86, 0.62, up) : smoothstep(1.24, 1.06, up);
+		return vec3(is_shorts ? smoothstep(0.98, 0.66, up) : low * 0.0 + smoothstep(1.28, 1.08, up) * 0.0, 0.0, 0.0);
+	} else if (design == 7) {
+		float yoke = is_shorts ? 9.0 : up - 1.415 - 0.10 * abs(at.x);
+		return is_shorts ? vec3(band(side, -1.0, 0.030), 0.0, 0.0) : vec3(band(yoke, 0.0, 3.0), band(yoke, -0.012, 0.0), 0.0);
+	} else if (design == 8) {
+		float wide = is_shorts ? 0.030 + 0.075 * smoothstep(1.05, 0.60, up) : 0.012 + 0.075 * smoothstep(1.12, 1.38, up);
+		return vec3(band(side, -1.0, wide), band(side, wide, wide + 0.010), 0.0);
+	} else if (design == 9) {
+		return vec3(0.0, 0.0, band(fract(up / 0.076), 0.0, 0.5) * 0.10);
+	} else if (design == 10) {
+		vec2 cell = abs(fract(at / vec2(0.044, 0.072)) - 0.5);
+		return vec3(band(side, -1.0, 0.022), 0.0, band(cell.x + cell.y, -1.0, 0.34) * 0.11);
+	} else if (design == 11) {
+		return vec3(band(side, -1.0, 0.018), max(band(side, 0.026, 0.036), 0.0), 0.0);
+	} else if (design == 12) {
+		float bolt = side - 0.022 - zigzag(up, 0.13) * 0.30;
+		return vec3(band(bolt, -1.0, 0.0), band(bolt, 0.0, 0.010), 0.0);
+	} else if (design == 13) {
+		float wave = side - 0.034 - 0.016 * sin(up * 48.0);
+		return vec3(band(wave, -1.0, 0.0), band(wave, 0.010, 0.020), 0.0);
+	}
+	return vec3(0.0);
+}
+
+void vertex() {
+	if (!is_shorts) {
+		// Pulled down into the shorts, so that it doesn't puff out over the belt.
+		float up = 1.0 - UV.y;
+		VERTEX -= NORMAL * 0.016 * smoothstep(1.125, 1.175, up) * smoothstep(1.32, 1.21, up);
+	}
+}
+
+void fragment() {
+	vec2 at = vec2(UV.x, 1.0 - UV.y);
+	float depth = is_shorts ? UV2.x : UV2.x;
+	float across = 1.0 - UV2.y;
+	bool front = is_shorts ? UV.x > 0.0 : depth < 0.012;
+	// The seam down the side of the jersey is where front and back meet.
+	float side = is_shorts ? abs(UV.x) : abs(depth - 0.012) * 1.25;
+	vec3 look = pattern(at, side, front);
+	vec3 color = base * (1.0 - look.z * (dot(base, vec3(0.33)) > 0.25 ? 1.0 : -4.0));
+	if (design == 6) {
+		// The fade is printed as dots that grow.
+		float share = is_shorts ? smoothstep(0.66, 0.98, at.y) : smoothstep(1.34, 1.08, at.y);
+		vec2 dots = fract(at / 0.0085 + vec2(floor(at.y / 0.0085) * 0.5, 0.0)) - 0.5;
+		float near = smoothstep(0.0, 0.0025, fwidth(at.y));
+		look.x = mix(smoothstep(-0.08, 0.08, share * 0.86 - length(dots)), clamp(share * 1.05 - 0.05, 0.0, 1.0), near);
+	}
+	color = mix(color, trim, look.x);
+	color = mix(color, accent, look.y);
+
+	// The edges, which are sewn on.
+	float wide = design == 11 ? 0.030 : 0.019;
+	float edge = 9.0;
+	vec2 sewn_on = vec2(0.0);
+	if (is_shorts) {
+		edge = COLOR.g * 0.1;
+		sewn_on = design == 1 || design == 8 ? vec2(0.0) : bands(edge, wide * 1.25);
+		float belt = COLOR.b * 0.1;
+		sewn_on = max(sewn_on, vec2(band(belt, -1.0, 0.034), 0.0));
+		edge = min(edge, belt);
+	} else {
+		edge = min(COLOR.g, COLOR.b) * 0.1;
+		sewn_on = bands(edge, wide);
+	}
+	color = mix(color, trim, sewn_on.x);
+	color = mix(color, accent, sewn_on.y);
+
+	vec4 ink = vec4(0.0);
+	if (!is_shorts && max(look.x, look.y) > 0.02) {
+		float ring = front ? max(near(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0), near(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0)) : near(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
+		color = mix(color, base, smoothstep(0.3, 0.7, ring));
+	}
+	if (is_shorts) {
+		if (front && across > 0.0) {
+			ink = print_at(mark, at, vec2(0.112, 0.750), vec2(0.072), -1.0);
+		} else if (front) {
+			ink = vec4(maker_ink, print_at(maker, at, vec2(0.112, 0.742), vec2(0.044), 1.0).a);
+		}
+	} else if (front) {
+		ink = print_at(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0);
+		vec4 own = print_at(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0);
+		ink = own.a > ink.a ? own : ink;
+		float made = print_at(maker, at, vec2(-0.082, 1.442), vec2(0.034), 1.0).a;
+		ink = made > ink.a ? vec4(maker_ink, made) : ink;
+	} else {
+		ink = print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
+		vec4 own = print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
+		ink = own.a > ink.a ? own : ink;
+	}
+	if (!is_shorts && at.y < 1.112) {
+		// Tucked in, and never seen even when he bends down.
+		discard;
+	}
+	bool inside = !FRONT_FACING;
+	// Where the numbering jumps from one side to the other, everything would be squeezed into one triangle.
+	bool jumps = fwidth(UV.x) > 4.0 * (length(dFdx(VERTEX)) + length(dFdy(VERTEX)));
+	ink *= inside || jumps ? 0.0 : 1.0;
+	color = mix(color, ink.rgb, ink.a);
+
+	float seam = is_shorts ? band(side, -1.0, 0.0010) : band(abs(depth - 0.012), -1.0, 0.0009) * smoothstep(1.46, 1.44, at.y);
+	color *= 1.0 - 0.30 * seam;
+	float sewn = stitch(edge - wide * (is_shorts ? 1.32 : 1.05), at.x + at.y) * (1.0 - ink.a);
+	color = mix(color, color * 0.78, sewn * 0.6);
+
+	float crease = texture(grain, vec2(at.x * 1.5 + depth, at.y * 0.8)).r;
+	NORMAL = raise(NORMAL, VERTEX, crease * 0.0022 + ink.a * 0.0005 - seam * 0.0010 + sewn * 0.0003 + max(sewn_on.x, sewn_on.y) * 0.0008);
+	vec3 meshed = NORMAL;
+	vec2 real = cover(meshed, VERTEX, vec3(at.x, at.y, depth));
+	NORMAL = normalize(mix(meshed, NORMAL, 0.8 * ink.a));
+	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * mix(0.96, 1.03, crease) * (inside ? 0.45 : 1.0);
+	ROUGHNESS = mix(0.72, 0.50, ink.a);
+	SPECULAR = 0.35;
+	RIM = 0.25;
+	RIM_TINT = 0.7;
+}

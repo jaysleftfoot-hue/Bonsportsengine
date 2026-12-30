@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://ksnrgesjafpe"
+path="res://.godot/imported/eyebrow006.obj-ce6e3b06b5f0ae4833a61acfddabe9fd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/eyebrow006.obj-ce6e3b06b5f0ae4833a61acfddabe9fd.mesh"]
+
+source_file="res://tools/players/makehuman/system/eyebrows/eyebrow006/eyebrow006.obj"
+dest_files=["res://.godot/imported/eyebrow006.obj-ce6e3b06b5f0ae4833a61acfddabe9fd.mesh", "res://.godot/imported/eyebrow006.obj-ce6e3b06b5f0ae4833a61acfddabe9fd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

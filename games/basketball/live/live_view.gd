@@ -1,0 +1,473 @@
+class_name LiveView
+extends Node3D
+## Watch a game while it is really played. LiveGame moves ten bodies and a ball, and this only shows them: the players are bent to
+## what the engine worked out, and the ball is where their hands or the physics have it.
+
+## The game is over, or the user has skipped to its end.
+signal finished(result: GameResult)
+
+const SPEEDS: Array[int] = [1, 2, 4, 8, 16]
+## Pictures until everybody has taken up his stance. Nobody sees the players before that.
+const SETTLES := 14
+const COMES_UP := 0.5
+## How long skipping works in every picture, in milliseconds.
+const SKIP_SHARE := 60
+## How much is kept for replays, in seconds of the game, and how long one waits for the next.
+const KEEPS := 22.0
+const AGAIN := 40.0
+
+var league: League
+var fixture: Fixture
+var sim: LiveGame
+var speed := 1
+var is_paused := false
+## For tests and films: the game that is played, and no replays.
+var game_seed := 0
+var replays := true
+
+var bug: Scorebug
+var camera: LiveCamera
+var figures := {}
+var sound: LiveSound
+
+var _gym: Gym
+var _ball: MeshInstance3D
+var _net_ball: Ball
+var _ball_turn := Basis()
+var _ball_off := Vector3.ZERO
+var _ball_wanted := Vector3.ZERO
+var _before: LiveFrame
+var _after: LiveFrame
+var _kept: Array[LiveFrame] = []
+var _time := 0.0
+var _settles := SETTLES
+var _cover: ColorRect
+var _hud: Control
+var _row: HBoxContainer
+var _speed_buttons: Array[Button] = []
+var _pause: Button
+var _done: Button
+var _word: Label
+var _skipping := false
+var _told := false
+var _seats := {}
+var _lines := 0
+var _marks := 0
+var _shown := -1.0
+## The replay that runs: { frames, at, angle, end }, and the big play that waits for one.
+var _replay := {}
+var _big := {}
+var _last_replay := -99.0
+
+
+func _ready() -> void:
+	sim = LiveGame.new()
+	sim.happened.connect(_on_happened)
+	sim.begin(fixture.home, fixture.away, fixture.neutral, game_seed)
+	var host := fixture.home
+	_gym = Gym.make(host.school, host.name, host.primary, host.secondary, league.sponsors, [], GymScreen.size_of(league, host))
+	add_child(_gym)
+	camera = LiveCamera.new()
+	add_child(camera)
+	camera.stand_in(_gym.rows)
+	camera.current = true
+	_calm_lights()
+	_ball = Ball.picture()
+	add_child(_ball)
+	# The nets are pushed by a ball of their own that goes where the real one is.
+	_net_ball = Ball.new()
+	_net_ball.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	_net_ball.freeze = true
+	_net_ball.visible = false
+	add_child(_net_ball)
+	for side in 2:
+		var team := fixture.home if side == 0 else fixture.away
+		var seat := 0
+		for line: GameSim.Man in sim.squad(side).men:
+			var figure := LiveFigure.new()
+			figure.id = line.player.id
+			figure.side = side
+			add_child(figure)
+			figure.wear(line.player, team, "home" if side == 0 else "away")
+			figures[line.player.id] = figure
+			_seats[line.player.id] = Vector2((-1.0 if side == 0 else 1.0) * (5.4 + seat * 0.56), -(Court.WIDE / 2.0 + 1.60))
+			seat += 1
+	_build_hud()
+	sound = LiveSound.new()
+	add_child(sound)
+	_after = LiveFrame.take(sim)
+	_before = _after
+	camera.jump(sim.ball.at)
+	RenderingServer.frame_pre_draw.connect(_settle_ball)
+
+
+func _exit_tree() -> void:
+	RenderingServer.frame_pre_draw.disconnect(_settle_ball)
+
+
+## Ten moving players would be drawn again for the shadow of every lamp. Two lamps are enough to see them stand on the floor.
+func _calm_lights() -> void:
+	var lamps: Array = _gym.find_children("*", "SpotLight3D", true, false)
+	for lamp: SpotLight3D in lamps:
+		lamp.shadow_enabled = absf(lamp.position.x) < 1.0
+	for part: GeometryInstance3D in _gym.find_children("*", "GeometryInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _process(delta: float) -> void:
+	if _settles > 0:
+		_settles -= 1
+		_draw(0.06)
+		camera.follow(sim.ball.at, sim.attack, 0.0, 0.05)
+		if _settles == 0:
+			camera.jump(sim.ball.at)
+		return
+	if _cover:
+		_cover.color.a -= minf(delta, 0.05) / COMES_UP
+		if _cover.color.a <= 0.0:
+			_cover.queue_free()
+			_cover = null
+	if _skipping:
+		_skip_on()
+		return
+	if not _replay.is_empty():
+		_run_replay(delta)
+		return
+	var passed := 0.0
+	if not is_paused and sim.phase != LiveGame.Phase.OVER:
+		passed = minf(delta, 0.1) * speed
+		_time += passed
+		while _time >= LiveGame.STEP and sim.phase != LiveGame.Phase.OVER:
+			_time -= LiveGame.STEP
+			sim.step()
+			_before = _after
+			_note_big()
+			_after = LiveFrame.take(sim)
+			_kept.append(_after)
+		while _kept.size() > KEEPS / LiveGame.STEP:
+			_kept.pop_front()
+		if _replay_now():
+			return
+	_draw(passed)
+	var way := sim.way(sim.attack) if sim.attack >= 0 else 0.0
+	camera.follow(_ball_wanted, sim.attack, way, delta * clampf(speed, 1, 4))
+	_show_score(delta)
+	if sim.phase == LiveGame.Phase.OVER and not _told:
+		_end()
+
+
+## Everybody and the ball as they are between the last two steps.
+func _draw(passed: float) -> void:
+	for figure: LiveFigure in figures.values():
+		figure.body.pace = float(maxi(speed, 1))
+	_meet()
+	_draw_between(_before, _after, clampf(_time / LiveGame.STEP, 0.0, 1.0), passed)
+
+
+## Nobody goes through anybody: whoever stand close push each other's arms, legs and bodies aside.
+func _meet() -> void:
+	var on: Array[LiveFigure] = []
+	for figure: LiveFigure in figures.values():
+		if figure.pose and figure.sits <= 0.0 and not figure.body.solid.parts.is_empty():
+			on.append(figure)
+	for figure in on:
+		if figure.pose.has_ball and figure.pose.dribbles:
+			figure.body.solid.meet_ball(_ball_wanted, BallFlight.R)
+	for i in on.size():
+		for k in range(i + 1, on.size()):
+			if on[i].place.distance_squared_to(on[k].place) < 1.7:
+				LiveSolid.meet(on[i].body.solid, on[k].body.solid)
+
+
+func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) -> void:
+	_ball_wanted = one.ball.lerp(two.ball, share)
+	var turn := two.spin * passed
+	if turn.length() > 0.0001:
+		_ball_turn = (Basis(turn.normalized(), minf(turn.length(), 1.2)) * _ball_turn).orthonormalized()
+	for id: int in figures:
+		var figure: LiveFigure = figures[id]
+		if two.men.has(id):
+			var after: LiveFrame.Pose = two.men[id]
+			figure.show_between(one.men.get(id, after), after, share, passed, _ball_wanted)
+		else:
+			figure.sit(_seats[id], passed)
+			figure.watch = _ball_wanted
+	if passed > 0.0:
+		_ball_off = _ball_off.move_toward(Vector3.ZERO, passed * 1.6)
+
+
+## Just before it is drawn, with everybody's hands where they are: a ball in somebody's hands is where his palms are.
+func _settle_ball() -> void:
+	if _ball == null:
+		return
+	for figure: LiveFigure in figures.values():
+		if figure.pose == null or not figure.pose.has_ball or figure.sits > 0.5:
+			continue
+		if figure.hand_ball[0] * figure.hand_share[0] + figure.hand_ball[1] * figure.hand_share[1] > 0.0:
+			_ball_off = figure.body.ball_off()
+	var at := _ball_wanted + _ball_off
+	at.y = maxf(at.y, Ball.RADIUS)
+	_ball.global_transform = Transform3D(_ball_turn, at)
+	_ball.force_update_transform()
+
+
+func _physics_process(delta: float) -> void:
+	if _net_ball and _ball:
+		_net_ball.linear_velocity = (_ball.global_position - _net_ball.global_position) / maxf(delta, 0.001)
+		_net_ball.global_position = _ball.global_position
+
+
+# --- Replays ---
+
+## A dunk, a block or a three is worth another look.
+func _note_big() -> void:
+	if sim.highlights.size() > _marks:
+		_marks = sim.highlights.size()
+		var last: Array = sim.highlights[-1]
+		var worth: int = {"dunk": 3, "block": 2, "three": 1}.get(last[1], 0)
+		if worth > 0 and sim.time - float(last[0]) < 0.2 and worth >= int(_big.get("worth", 0)):
+			_big = {"at": sim.time, "worth": worth, "end": signf(sim.ball.at.x), "what": last[1]}
+
+
+func _on_happened(what: String, where: Vector3) -> void:
+	if sim.quick:
+		return
+	if speed <= 4 and sound:
+		match what:
+			"dribble":
+				if speed <= 2:
+					sound.at("dribble", Vector3(where.x, 0, where.z), -4.0)
+			"rim", "glass":
+				sound.at(what, where, 0.0)
+			"made", "dunk":
+				sound.at("made" if what == "made" else "rim", where, 2.0)
+			"bump":
+				if speed <= 2:
+					sound.at("squeak", where, -16.0)
+			"whistle":
+				sound.at("whistle_1", where, -2.0)
+	if what == "buzzer" and sound:
+		sound.at("buzzer", where, -4.0)
+	if what == "made" and sound and speed <= 4 and sim.attack >= 0:
+		var by: LiveMan = sim.flight.get("by")
+		if by:
+			sound.people("cheer" if by.side == 0 and not fixture.neutral else "applause", -7.0 if by.side == 0 else -18.0)
+
+
+## A big play is shown again once the ball is dead.
+func _replay_now() -> bool:
+	if _big.is_empty():
+		return false
+	var old: float = sim.time - float(_big["at"])
+	if old > KEEPS - 4.0:
+		_big = {}
+		return false
+	if not replays or speed > 2 or old < 1.4 or sim.time - _last_replay < AGAIN or sim.phase == LiveGame.Phase.LIVE or sim.phase == LiveGame.Phase.OVER or (sim.phase != LiveGame.Phase.BREAK and sim.restart.get("why", "") == "made" and int(_big["worth"]) < 3):
+		return false
+	var frames := _kept.filter(func(frame: LiveFrame) -> bool: return frame.time > float(_big["at"]) - 2.2 and frame.time < float(_big["at"]) + 1.1)
+	if frames.size() < 30:
+		_big = {}
+		return false
+	_last_replay = sim.time
+	_replay = {"frames": frames, "at": 0.0, "angle": randi() % 3, "end": _big["end"]}
+	_big = {}
+	_word.text = "REPLAY"
+	_word.show()
+	for figure: LiveFigure in figures.values():
+		figure.pose = null
+		figure.seat = Vector2.INF
+	return true
+
+
+func _run_replay(delta: float) -> void:
+	var frames: Array = _replay["frames"]
+	var step := 0.0 if is_paused else minf(delta, 0.05) * 0.5
+	_replay["at"] = float(_replay["at"]) + step
+	var place: float = float(_replay["at"]) / LiveGame.STEP
+	if int(place) >= frames.size() - 1:
+		end_replay()
+		return
+	_draw_between(frames[int(place)], frames[int(place) + 1], fmod(place, 1.0), step)
+	camera.look_again(_ball_wanted, _replay["end"], _replay["angle"])
+
+
+func end_replay() -> void:
+	_replay = {}
+	_word.hide()
+	for figure: LiveFigure in figures.values():
+		figure.pose = null
+		figure.seat = Vector2.INF
+	_ball_off = Vector3.ZERO
+	camera.jump(sim.ball.at)
+	_draw(0.0)
+
+
+# --- The score and the buttons ---
+
+func _state() -> BugState:
+	var state := BugState.new()
+	for side in 2:
+		var team := sim.squad(side)
+		state.points[side] = team.points
+		state.fouls[side] = team.fouls
+		state.timeouts[side] = team.timeouts
+	state.period = BugState.period_text(sim.period())
+	var left := sim.seconds_left()
+	state.clock = BugState.clock_text(left if left < 60.0 else ceilf(left))
+	state.share = snappedf(left / (1200.0 if sim.period() <= 2 else 300.0), 0.002)
+	state.ball = sim.attack if sim.phase != LiveGame.Phase.BREAK else -1
+	state.shot_clock = ceili(sim.shot_clock) if sim.shot_clock < left and sim.phase == LiveGame.Phase.LIVE else -1
+	if left <= 0.0 and sim.phase == LiveGame.Phase.BREAK:
+		state.clock = "HALF" if sim.period() == 1 else "END"
+		state.period = "" if sim.period() == 1 else state.period
+		state.ball = -1
+	if sim.phase == LiveGame.Phase.OVER:
+		return BugState.final(sim.result, state)
+	if not sim.highlights.is_empty() and sim.time - float(sim.highlights[-1][0]) < 1.0 and sim.highlights[-1][1] in ["dunk", "three"]:
+		state.big = str(sim.highlights[-1][1]).to_upper()
+	return state
+
+
+func _show_score(delta: float) -> void:
+	var state := _state()
+	bug.show_state(state)
+	bug.advance(delta, 0.0 if is_paused else float(speed))
+	var log := sim.lines()
+	if log.size() > _lines:
+		_lines = log.size()
+		var text := str(log[-1][3])
+		if speed <= 4 and ("foul" in text.to_lower() or "timeout" in text.to_lower() or "steal" in text.to_lower() or "block" in text.to_lower()):
+			bug.tell(text)
+	var mark := floorf(sim.seconds_left()) + sim.period() * 10000.0 + state.points[0] * 0.01 + state.points[1] * 0.0001
+	if mark != _shown and _gym.scoreboard or mark != _shown and not _gym.walls.is_empty():
+		_shown = mark
+		_gym.show_data(_board(state))
+
+
+func _board(state: BugState) -> Dictionary:
+	var teams: Array[Team] = [fixture.home, fixture.away]
+	var data := Jumbotron.empty_data(teams[0].school, teams[0].primary, CourtPrints.ink_on(teams[0].primary, teams[0].secondary), teams[1].school, teams[1].primary, CourtPrints.ink_on(teams[1].primary, teams[1].secondary))
+	data["clock"] = state.clock
+	data["period"] = "1st half" if sim.period() == 1 else ("2nd half" if sim.period() == 2 else "Overtime")
+	data["ball"] = state.ball
+	for side in 2:
+		var players: Array = []
+		for man: LiveMan in sim.fives[side]:
+			players.append([man.player.number, man.player.last_name, man.line.pts, man.line.pf])
+		data["home" if side == 0 else "away"].merge({"points": state.points[side], "fouls": state.fouls[side], "timeouts": state.timeouts[side], "players": players}, true)
+	return data
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_hud = Control.new()
+	_hud.theme = UiKit.make_theme(league.user_team)
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_hud)
+	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cover = ColorRect.new()
+	_cover.color = Color.BLACK
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_cover)
+	_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bug = Scorebug.create(Networks.plan(league, fixture), fixture.home, fixture.away)
+	bug.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(bug)
+	bug.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bug.jump(_state())
+	_word = UiKit.headline(_hud, "REPLAY", UiKit.TITLE + 8)
+	_word.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_word.offset_left = -190
+	_word.offset_top = 20 if bug.place != Scorebug.Place.TOP_RIGHT else 120
+	_word.add_theme_constant_override("outline_size", 8)
+	_word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	_word.hide()
+	_row = UiKit.row(_hud, 4)
+	# The buttons go where the score graphic isn't.
+	_row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT if bug.is_low() else Control.PRESET_BOTTOM_RIGHT)
+	_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_row.grow_vertical = Control.GROW_DIRECTION_END if bug.is_low() else Control.GROW_DIRECTION_BEGIN
+	_row.offset_left = -14
+	_row.offset_right = -14
+	_row.offset_top = 14 if bug.is_low() else -14
+	_row.offset_bottom = _row.offset_top
+	if bug.is_low():
+		_word.offset_top = 64
+	_pause = UiKit.button(_row, "Pause", toggle_pause)
+	_pause.tooltip_text = "Space"
+	for one in SPEEDS:
+		var button := UiKit.button(_row, "%dx" % one, set_speed.bind(one))
+		button.toggle_mode = true
+		button.tooltip_text = "Key %d" % (SPEEDS.find(one) + 1)
+		_speed_buttons.append(button)
+	var loud := UiKit.button(_row, "Sound off", func() -> void: pass)
+	loud.pressed.connect(func() -> void:
+		sound.turn(not sound.is_on)
+		loud.text = "Sound off" if sound.is_on else "Sound on")
+	UiKit.button(_row, "Skip to end", skip_to_end).tooltip_text = "Plays the rest of the game at once"
+	_done = UiKit.main_button(_row, "Continue", func() -> void: finished.emit(sim.result))
+	_done.hide()
+	set_speed(speed)
+
+
+func set_speed(to: int) -> void:
+	speed = to
+	for i in SPEEDS.size():
+		_speed_buttons[i].set_pressed_no_signal(SPEEDS[i] == to)
+
+
+func toggle_pause() -> void:
+	is_paused = not is_paused
+	_pause.text = "Play" if is_paused else "Pause"
+
+
+func skip_to_end() -> void:
+	if sim.phase == LiveGame.Phase.OVER:
+		return
+	if not _replay.is_empty():
+		end_replay()
+	_skipping = true
+	sim.quick = true
+	sim.leaving.clear()
+	_word.text = "SIMMING"
+	_word.show()
+
+
+func _skip_on() -> void:
+	var stop := Time.get_ticks_msec() + SKIP_SHARE
+	while Time.get_ticks_msec() < stop and sim.phase != LiveGame.Phase.OVER:
+		sim.step()
+	bug.jump(_state())
+	bug.advance(0.05, 1.0)
+	if sim.phase == LiveGame.Phase.OVER:
+		_skipping = false
+		_after = LiveFrame.take(sim)
+		_before = _after
+		_word.hide()
+		_end()
+
+
+func _end() -> void:
+	_told = true
+	bug.jump(_state())
+	_gym.show_data(_board(_state()))
+	for button: Node in _row.get_children():
+		(button as Control).visible = button == _done
+	_done.grab_focus()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_SPACE and not _told:
+		if _replay.is_empty():
+			toggle_pause()
+		else:
+			end_replay()
+	elif key.keycode >= KEY_1 and key.keycode <= KEY_5:
+		set_speed(SPEEDS[key.keycode - KEY_1])
+	else:
+		return
+	get_viewport().set_input_as_handled()

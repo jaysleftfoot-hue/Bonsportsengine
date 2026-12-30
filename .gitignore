@@ -1,0 +1,6 @@
+.godot/
+*.tmp
+out/
+/android/
+__pycache__/
+*.avi

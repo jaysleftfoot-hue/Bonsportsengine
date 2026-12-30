@@ -1,0 +1,106 @@
+extends Control
+## The app's root: holds the current league and switches between screens.
+
+const SAVE_PATH := "user://saves/league.json"
+
+var _league: League
+var _screen: Node
+
+
+func _ready() -> void:
+	get_window().min_size = Vector2i(960, 540)
+	UiKit.load_options()
+	add_child(Portraits.new())
+	get_window().size_changed.connect(_fit)
+	show_start()
+
+
+func show_start() -> void:
+	_league = null
+	theme = UiKit.make_theme()
+	var start := StartScreen.new()
+	start.can_continue = FileAccess.file_exists(SAVE_PATH)
+	start.league_ready.connect(_on_league_ready)
+	start.continue_pressed.connect(func() -> void:
+		var loaded := League.load_save(SAVE_PATH)
+		if loaded:
+			_on_league_ready(loaded)
+		else:
+			start.show_error("That save could not be read."))
+	start.settings_pressed.connect(show_settings)
+	_show(start)
+
+
+func show_hub(message := "", tab := "Home") -> void:
+	theme = UiKit.make_theme(_league.user_team)
+	var hub := HubScreen.new()
+	hub.league = _league
+	hub.first_tab = tab
+	hub.save_pressed.connect(func() -> void:
+		var error := _league.save(SAVE_PATH)
+		hub.show_message("Saved." if error == OK else "Could not save: " + error_string(error)))
+	hub.menu_pressed.connect(show_start)
+	hub.settings_pressed.connect(show_settings)
+	hub.gym_pressed.connect(show_gym)
+	hub.watch_pressed.connect(show_live)
+	hub.team_changed.connect(func() -> void: show_hub("Welcome to %s." % _league.user_team.school))
+	_show(hub)
+	if message != "":
+		hub.show_message(message)
+
+
+func show_settings() -> void:
+	var settings := SettingsScreen.new()
+	settings.league = _league
+	settings.closed.connect(func() -> void:
+		if _league:
+			show_hub()
+		else:
+			show_start())
+	settings.look_changed.connect(func() -> void:
+		theme = UiKit.make_theme(_league.user_team if _league else null)
+		_fit()
+		show_settings())
+	_show(settings)
+
+
+## The home court in 3D, to walk around and shoot in.
+func show_gym() -> void:
+	var gym := GymScreen.new()
+	gym.league = _league
+	gym.left.connect(func() -> void: show_hub())
+	_show(gym)
+
+
+## A game played in 3D. Afterwards the day goes on with its result.
+func show_live(fixture: Fixture) -> void:
+	_league.get_ready(fixture)
+	var view := LiveView.new()
+	view.league = _league
+	view.fixture = fixture
+	view.game_seed = randi()
+	view.finished.connect(func(result: GameResult) -> void:
+		_league.watched[fixture] = result
+		_league.advance()
+		show_hub()
+		(_screen as HubScreen).game_watched(fixture))
+	_show(view)
+
+
+func _on_league_ready(league: League) -> void:
+	_league = league
+	show_hub()
+
+
+func _fit() -> void:
+	UiKit.fit_window(get_window())
+
+
+func _show(screen: Node) -> void:
+	if _screen:
+		_screen.queue_free()
+	_screen = screen
+	_fit()
+	add_child(screen)
+	if screen is Control:
+		(screen as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

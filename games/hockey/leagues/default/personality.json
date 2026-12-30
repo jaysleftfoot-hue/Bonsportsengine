@@ -1,0 +1,94 @@
+{
+	"about": "Texts about the players' characters. The odds are in players.json, under personality. A type needs traits, each with a number from -1 to 1 for how much it takes, and lines, one of which is picked for each player. The traits are drive, ambition, loyalty, money, leadership, cool and spotlight.",
+	"types": {
+		"Model Pro": { "traits": { "drive": 1.0, "cool": 0.6, "ambition": 0.4 }, "lines": [
+			"First on the ice, last off it. The Zamboni driver has asked him to go home.",
+			"Eats like a nutritionist is watching. Usually one is. He hired her.",
+			"Has never missed a workout. Has once missed a wedding. It was his." ] },
+		"Quiet Pro": { "traits": { "drive": 0.8, "spotlight": -0.9, "cool": 0.3 }, "lines": [
+			"Works hard, says little. His longest interview was \"yep\".",
+			"Two seasons in, the press box still isn't sure what his voice sounds like.",
+			"Does his job, folds his towel, goes home." ] },
+		"Natural Captain": { "traits": { "leadership": 1.2, "cool": 0.4, "drive": 0.3 }, "lines": [
+			"When he stands up, the room goes quiet. So does the cafeteria.",
+			"Organized the team dinner, the seating plan and, somehow, the traffic.",
+			"Referees have started calling him sir." ] },
+		"Mercenary": { "traits": { "money": 1.0, "loyalty": -0.9 }, "lines": [
+			"Asked where the bank was before he asked where the rink was.",
+			"Rents by the month. Keeps the boxes.",
+			"His agent has an agent." ] },
+		"Hometown Hero": { "traits": { "loyalty": 1.2, "money": -0.5 }, "lines": [
+			"Wants to retire here. Has already picked the bench in the park.",
+			"Still sends his first coach a card every year.",
+			"Owns one jersey. Owns forty copies of it." ] },
+		"Ring Chaser": { "traits": { "ambition": 1.2, "money": -0.3 }, "lines": [
+			"Checks the standings before he checks the weather.",
+			"Has a shelf at home with one empty spot and a small spotlight on it.",
+			"Second place, to him, is a kind of injury." ] },
+		"Hothead": { "traits": { "cool": -1.2 }, "lines": [
+			"Once argued a penalty he had drawn.",
+			"Has a short fuse and a long list.",
+			"Lost to the vending machine in overtime. Demands a rematch." ] },
+		"Showman": { "traits": { "spotlight": 1.2 }, "lines": [
+			"Hosts his own podcast. The guest is usually him.",
+			"Has never met a camera he didn't like, or a mirror.",
+			"Practises his goal celebration more than his goals." ] },
+		"Glue Guy": { "traits": { "leadership": 0.6, "ambition": -0.6, "loyalty": 0.6, "spotlight": -0.3 }, "lines": [
+			"Knows every birthday in the room, and the equipment manager's cat's.",
+			"Nobody can say exactly what he does. Everybody notices when he's away.",
+			"Drives the others to the airport. Even when he isn't flying." ] },
+		"Free Spirit": { "traits": { "drive": -0.7, "cool": 0.8, "ambition": -0.3 }, "lines": [
+			"Turned up to training camp in sandals. Played fine.",
+			"Believes practice is a state of mind. Mostly somebody else's.",
+			"Nothing worries him, including the things that should." ] },
+		"Late Bloomer in the Gym": { "traits": { "drive": -1.2 }, "lines": [
+			"Knows where the gym is. Has heard good things.",
+			"His stationary bike is the most stationary one we have.",
+			"Says he's saving himself for the playoffs. It's October." ] }
+	},
+	"plain_type": "Just a Guy",
+	"plain_below": 0.46,
+	"plain_lines": [
+		"Shows up, plays hockey, likes sandwiches.",
+		"Nothing to report. The report took four minutes.",
+		"Perfectly normal. We checked twice.",
+		"Gets on with everyone. Nobody has a story about him." ],
+	"traits": {
+		"drive": ["takes it easy", "works harder than anyone"],
+		"ambition": ["is happy with a small role", "has to win"],
+		"loyalty": ["never stays long", "is loyal to his club"],
+		"money": ["doesn't care much about money", "counts every dollar"],
+		"leadership": ["follows the others", "gets people to listen"],
+		"cool": ["loses his temper", "never loses his cool"],
+		"spotlight": ["avoids the cameras", "loves the cameras"]
+	},
+	"how": {
+		"well": "You know him well.",
+		"new": "First impression. You'll know more after 20 games.",
+		"reputation": "What people say about him. Usually right.",
+		"prospect_unsure": "Our scout thinks so. He also thought it was Tuesday.",
+		"prospect": "Our scout is fairly sure.",
+		"prospect_sure": "Our scout is certain. He has met the parents.",
+		"far": "Only a rumor. Nobody we know has seen him up close."
+	},
+	"looks_for": { "money": "Money", "ambition": "Winning", "loyalty": "A home", "nothing": "Hockey" },
+	"examples": {
+		"veteran": ["a bad influence", "not much of an example", "an average example", "a good example", "a great example"]
+	},
+	"reasons": {
+		"money_more": "He counts every dollar",
+		"money_less": "Money isn't that important to him",
+		"club_more": "He doesn't get attached to a club",
+		"club_less": "He likes it here and wants to stay",
+		"winning_more": "He doesn't like where the {team} are heading, {place} of {teams}",
+		"winning_less": "He likes where the {team} are, {place} of {teams}",
+		"home_more": "It's far from home",
+		"home_less": "He's from around here",
+		"market_more": "He wants to hear other offers this summer, unless you make it worth his while",
+		"market_less": "",
+		"chose_money": "They offered more money.",
+		"chose_club": "He wanted to go back to his old club.",
+		"chose_winning": "He liked where that team is heading better.",
+		"chose_home": "It's closer to home."
+	}
+}

@@ -1,0 +1,158 @@
+SOUND CREDITS
+
+Recordings from freesound.org, used in Bon Hockey. All were changed: cut, mixed, and made louder, softer, higher or lower.
+The people who made them have nothing to do with this game and do not endorse it.
+
+Must be credited: CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+"Ice Hockey Sound Library_Chip off Glass" by AudioAlchemyDesigns
+    https://freesound.org/s/826195/  (glass)
+"Ice Hockey Sound Library_LR Strides with stop" by AudioAlchemyDesigns
+    https://freesound.org/s/826196/  (stop, stride)
+"Ice Hockey Sound Library_Post2" by AudioAlchemyDesigns
+    https://freesound.org/s/826197/  (post)
+"Ice Hockey Sound Library_Slapshot2" by AudioAlchemyDesigns
+    https://freesound.org/s/826198/  (slap)
+"Ice Hockey Sound Library_Stick Handles" by AudioAlchemyDesigns
+    https://freesound.org/s/826199/  (tap, pass, ice)
+"Ice Hockey Sound Library_Wrist Shot" by AudioAlchemyDesigns
+    https://freesound.org/s/826200/  (wrist)
+"Ice Hockey Sound Library_Sharp Turn" by AudioAlchemyDesigns
+    https://freesound.org/s/826202/  (stop, glide)
+"Jääkiekko, ottelu / Ice hockey, match in the ice stadium, Finland - US" by YleArkisto
+    https://freesound.org/s/361436/  (buzzer)
+"nash point foghorn" by odilonmarcenaro
+    https://freesound.org/s/234681/  (goal/lighthouse)
+"LK_LocoSound_GE_CM20EMP_K5LA_LongHorn_Sample_v1.0" by LK_LocoSound
+    https://freesound.org/s/866941/  (goal/freight)
+"Bus Truck Horn Blast (wav)" by DominikBraun
+    https://freesound.org/s/504565/  (goal/motor)
+"Distant Freight Train Horn No Background Noise" by WeenyBeany
+    https://freesound.org/s/788420/  (goal/prairie)
+"ships horn.WAV" by inchadney
+    https://freesound.org/s/157284/  (goal/rig)
+"Cruise Ship Horn, 3 Short Blasts, MS Ambience, Tilbury Docks - Stereo" by Hear_it_use_it
+    https://freesound.org/s/849648/  (goal/docks)
+"siren.WAV" by inchadney
+    https://freesound.org/s/135825/  (goal/cannon)
+
+No credit needed, with thanks: CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+"Hockey - Huge Body Check Hit Into Boards" by producerdan
+    https://freesound.org/s/161996/  (crunch, hit)
+"Ice Hockey Practice round" by simonlabelle
+    https://freesound.org/s/416981/  (clash, boards, pass, crunch)
+"Hockey game_behind goal_wide_1.wav" by fi2lcallpeace
+    https://freesound.org/s/542621/  (clash, boards)
+"Hockey game_behind goal_wide_2.wav" by fi2lcallpeace
+    https://freesound.org/s/542620/  (clash, boards, pass)
+"Skates on Ice.wav" by Rehanjo
+    https://freesound.org/s/593623/  (stride, stop, glide, fall)
+"Ice Skating.wav" by Santi171
+    https://freesound.org/s/655958/  (stride, glide)
+"Referee whistle blow, gymnasium.wav" by SpliceSound
+    https://freesound.org/s/218318/  (whistle)
+"Referee whistle sound.wav" by Rosa-Orenes256
+    https://freesound.org/s/538422/  (whistle)
+"Rogers Arena - NHL game atmosphere" by SEF7
+    https://freesound.org/s/706497/  (crowd)
+"Crowd reaction at ice hockey match" by icmusic
+    https://freesound.org/s/268932/  (ooh)
+"Crowd Cheering" by SoundBiterSFX
+    https://freesound.org/s/730908/  (cheer)
+"Crowd Ooohs and Ahhhs in Excitement" by noah0189
+    https://freesound.org/s/264499/  (ooh)
+"CRWDReac_Crowd Sigh In Disappointment_ShaneVincent_GSC24_XY-AKG214-96k.wav" by ShangusBurger
+    https://freesound.org/s/763880/  (groan)
+"AF Crowd Boo Hiss Nat end .wav" by mglennsound
+    https://freesound.org/s/678539/  (boo)
+"~100 People Crowd Applause" by SykerOfficial
+    https://freesound.org/s/707871/  (applause)
+"catching a baseball glove" by Luisa_Sanchez
+    https://freesound.org/s/816984/  (glove)
+"Catching a baseball glove" by Luisa_Sanchez
+    https://freesound.org/s/813394/  (glove)
+"Glove Catch 1 FF014.aif" by martinimeniscus
+    https://freesound.org/s/164499/  (glove)
+"Loud Pillow Hit 2.wav" by saturdaysoundguy
+    https://freesound.org/s/388035/  (pads, hit)
+"Pillow Punch" by JoyDreamerJourney
+    https://freesound.org/s/190396/  (pads, hit)
+"Pillow Smash.mp3" by daymonjlong
+    https://freesound.org/s/344669/  (pads, hit)
+"soccer net" by Luisa_Sanchez
+    https://freesound.org/s/816989/  (net)
+"Soccer net" by Luisa_Sanchez
+    https://freesound.org/s/813410/  (net)
+"bodyfall gym mat light impact pad.flac" by kyles
+    https://freesound.org/s/637241/  (fall)
+"Bodyfall" by magnuswaker
+    https://freesound.org/s/614064/  (fall)
+"Hockey arena goal horn with crowd applause" by SEF7
+    https://freesound.org/s/702099/  (goal/vancouver)
+"New York Islanders Score Goal, December 2011" by the_toilet_guy
+    https://freesound.org/s/580524/  (goal/islanders)
+"Cruise ship horn harbour Saint John 191003.flac" by TRP
+    https://freesound.org/s/573826/  (goal/harbour)
+"Cruise Ship Horn, 3x" by Kinoton
+    https://freesound.org/s/352374/  (goal/cruise)
+"steam-train-whistle.wav" by gadzooks
+    https://freesound.org/s/188240/  (goal/foundry)
+"Cruise ship fog horn" by Lord_Tarkus
+    https://freesound.org/s/777497/  (goal/gulf)
+"Train Horn 70 (Clean).mp3" by FunWithSound
+    https://freesound.org/s/591874/  (goal/express)
+"queen-mary-2_NY-3.wav" by skitchscharff
+    https://freesound.org/s/252866/  (goal/queen)
+"Boat Horn" by felix.blume
+    https://freesound.org/s/162350/  (goal/privateer)
+"Ship Horn" by germboss
+    https://freesound.org/s/726544/  (goal/ironclad)
+"Truck_horns.aif" by ikbenraar
+    https://freesound.org/s/570603/  (goal/trucks)
+"airhorn.wav" by guitarguy1985
+    https://freesound.org/s/64476/  (goal/air)
+"GO Transit K5CA-LS emergency horn sound" by chungus43A
+    https://freesound.org/s/783763/  (goal/commuter)
+"foghorn.wav" by tec_studio
+    https://freesound.org/s/99630/  (goal/lake)
+"Deep Horn" by Vendarro
+    https://freesound.org/s/328541/  (goal/juggernaut)
+"foghorn.WAV" by phonoflora
+    https://freesound.org/s/500146/  (goal/summit)
+"fog horn sample(dry).wav" by kathol
+    https://freesound.org/s/37914/  (goal/falcon)
+"foghorn.mp3" by mlppeace
+    https://freesound.org/s/371290/  (goal/aurora)
+"Boat Horn" by PearceWilsonKing
+    https://freesound.org/s/346108/  (goal/foothills)
+"Cruise ship foghorn" by TomOstepop
+    https://freesound.org/s/673668/  (goal/voyageur)
+"Industrial Air Horn" by mcpable
+    https://freesound.org/s/131930/  (goal/mile_high)
+"Fog Horn" by qubodup
+    https://freesound.org/s/181949/  (goal/norse)
+"P&O Arcadia Ships Horn - Evening Departure from Cozumel. Mexico.wav" by T David Pattison
+    https://freesound.org/s/208891/  (goal/surge)
+"Loud truck horn in front of a tent jail prison with traffic circulation recorded in Texas" by felix.blume
+    https://freesound.org/s/667749/  (goal/desert)
+"Steam Whistle.mp3" by Bidone
+    https://freesound.org/s/71778/  (goal/gold_rush)
+"Ship Horn.mp3" by Grotelue
+    https://freesound.org/s/64601/  (goal/sound)
+"Ship Horn - Fog Horn - Cruise Ship Grand Princess" by coalcon
+    https://freesound.org/s/636075/  (goal/pacific)
+"Boat Horn.aif" by devy32
+    https://freesound.org/s/441223/  (goal/neon)
+"ship horn very close" by tierrafilm
+    https://freesound.org/s/420716/  (goal/niagara)
+"Ocean Cruise Liner Ship" by TiredHippo
+    https://freesound.org/s/317386/  (goal/glades)
+"Foghorn" by Qvantor
+    https://freesound.org/s/882934/  (goal/cape)
+"Staten Island Ferry Horn (Close).mp3" by nathanvladimirovich
+    https://freesound.org/s/261847/  (goal/ferry)
+
+Every other sound was made for this game.

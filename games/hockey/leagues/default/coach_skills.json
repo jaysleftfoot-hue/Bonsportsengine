@@ -1,0 +1,35 @@
+{
+	"about": "The skill tree of every coach. Each branch lists its skills from the top down. \"costs\" are the skill points for each step of a skill, and \"needs\" how many points have to be spent in the branch first. \"gives\" is what one step does. Rating points for the players: attack, transition, defense, pressure (at even strength), power, kill (special teams), lift (always), road, playoffs, late (last period and overtime) and lead (when ahead in the last period). Shares, so 0.05 is 5%: learn_F, learn_D, learn_G (how fast young players grow), veterans (how much slower the old ones decline), fresh (less tired the day after a game), misfits (how much less players lose who don't suit the system), film (pro scouting), free_agents and own_players (how much less they ask for). shifts is how well he times line changes. In a text, {n} is what the skill gives so far. An own file replaces the branches it names and keeps the others.",
+	"branches": {
+		"tactician": { "title": "Tactician", "text": "Out-thinks the man behind the other bench.", "skills": [
+			{ "id": "film_room", "title": "Film room", "costs": [1, 1, 1], "needs": 0, "gives": { "film": 0.12 }, "text": "Pro scouting reports on opponents come in {n} faster." },
+			{ "id": "bench_boss", "title": "Bench boss", "costs": [1, 1, 2], "needs": 2, "gives": { "shifts": 0.2 }, "text": "Times line changes better, so tired legs get caught out less." },
+			{ "id": "third_period", "title": "Adjustments", "costs": [1, 2, 2], "needs": 5, "gives": { "late": 0.2 }, "text": "Everyone plays {n} better in the last period and overtime." },
+			{ "id": "mastermind", "title": "Mastermind", "costs": [4], "needs": 9, "gives": { "misfits": 0.5, "film": 0.14 }, "text": "Players who don't suit the system lose only half as much, and scouting reports come in faster still." }
+		] },
+		"motivator": { "title": "Motivator", "text": "Players skate through a wall for him.", "skills": [
+			{ "id": "pep_talk", "title": "Pep talk", "costs": [1, 1, 1], "needs": 0, "gives": { "lift": 0.06 }, "text": "Everyone plays {n} better, every night." },
+			{ "id": "road_warriors", "title": "Road warriors", "costs": [1, 1, 2], "needs": 2, "gives": { "road": 0.16 }, "text": "Everyone plays {n} better away from home." },
+			{ "id": "fresh_legs", "title": "Fresh legs", "costs": [1, 2, 2], "needs": 5, "gives": { "fresh": 0.17 }, "text": "The day after a game costs {n} less energy." },
+			{ "id": "big_games", "title": "Built for spring", "costs": [4], "needs": 9, "gives": { "playoffs": 0.5, "lift": 0.08 }, "text": "Everyone plays 0.5 better in the playoffs, and a little better all year." }
+		] },
+		"teacher": { "title": "Teacher", "text": "Young players leave his practices better.", "skills": [
+			{ "id": "forward_school", "title": "Forward school", "costs": [1, 1, 1], "needs": 0, "gives": { "learn_F": 0.06 }, "text": "Young forwards grow {n} faster." },
+			{ "id": "defense_school", "title": "Defense school", "costs": [1, 1, 2], "needs": 2, "gives": { "learn_D": 0.07 }, "text": "Young defensemen grow {n} faster." },
+			{ "id": "goalie_guru", "title": "Goalie guru", "costs": [1, 2, 2], "needs": 5, "gives": { "learn_G": 0.08 }, "text": "Young goalies grow {n} faster." },
+			{ "id": "old_dogs", "title": "Old dogs, new tricks", "costs": [4], "needs": 9, "gives": { "veterans": 0.3, "learn_F": 0.05, "learn_D": 0.05 }, "text": "Players past 30 decline 30% slower, and the young ones grow a little faster." }
+		] },
+		"offense": { "title": "Offense", "text": "Wins 6-5 and sleeps like a baby.", "skills": [
+			{ "id": "breakaway", "title": "Up the ice", "costs": [1, 1, 1], "needs": 0, "gives": { "transition": 0.2 }, "text": "{n} better at getting the puck up the ice." },
+			{ "id": "power_play", "title": "Power play", "costs": [1, 1, 2], "needs": 2, "gives": { "power": 0.45 }, "text": "{n} better on the power play." },
+			{ "id": "chances", "title": "Inside the dots", "costs": [1, 2, 2], "needs": 5, "gives": { "attack": 0.24 }, "text": "{n} better at making chances." },
+			{ "id": "firewagon", "title": "Firewagon", "costs": [4], "needs": 9, "gives": { "attack": 0.35, "transition": 0.35 }, "text": "0.35 better at both moving the puck and making chances." }
+		] },
+		"defense": { "title": "Defense", "text": "Bored crowds, happy goalies.", "skills": [
+			{ "id": "own_end", "title": "Own end", "costs": [1, 1, 1], "needs": 0, "gives": { "defense": 0.2 }, "text": "{n} better in our own end." },
+			{ "id": "penalty_kill", "title": "Penalty kill", "costs": [1, 1, 2], "needs": 2, "gives": { "kill": 0.45 }, "text": "{n} better on the penalty kill." },
+			{ "id": "puck_hunters", "title": "Puck hunters", "costs": [1, 2, 2], "needs": 5, "gives": { "pressure": 0.24 }, "text": "{n} better at winning pucks." },
+			{ "id": "lockdown", "title": "Lockdown", "costs": [4], "needs": 9, "gives": { "lead": 0.7, "defense": 0.2 }, "text": "0.7 better when protecting a lead in the last period, and 0.2 better in our own end all night." }
+		] }
+	}
+}

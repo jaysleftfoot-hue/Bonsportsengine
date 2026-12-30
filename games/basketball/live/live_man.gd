@@ -1,0 +1,296 @@
+class_name LiveMan
+extends RefCounted
+## One player on the floor of a live game, as a body: legs that can only push so hard, a weight, a jump, and two hands that
+## have to get to the ball. His ratings say how strong, quick and exact all of that is, never what comes of it.
+
+enum Do {NOTHING, SHOOT, LAYUP, DUNK, PASS, CONTEST, GRAB, POKE}
+
+const PULL := 9.81
+## From the wrist side of the palm to the middle of the shoulder is this much less than half his wingspan, in metres.
+const SHOULDER := 0.19
+const PALM := 0.10
+## How far to the side of his chest he still sees the ball, with his head turned as far as a neck goes, and how long he has to
+## have seen it before his hands can do something about it.
+const VIEW := 1.95
+const NOTICES := 0.10
+## How far a chest is from the middle of the body.
+const THICK := 0.27
+
+var player: Player
+var line: GameSim.Man
+var side := 0
+## His place in the five, 0 (PG) to 4 (C), and the man he guards.
+var spot := 0
+var mark: LiveMan
+
+# The body.
+var tall := 1.95
+var mass := 90.0
+var wide := 0.29
+var arm := 0.9
+## How high he reaches flat-footed.
+var reach := 2.6
+var leap := 0.75
+var top := 7.0
+var push := 7.0
+var turn := 8.0
+var strong := 1.0
+var hand_speed := 6.0
+## How long he needs to see what somebody else does, in seconds.
+var reads := 0.25
+
+# How he moves.
+var at := Vector2.ZERO
+var speed := Vector2.ZERO
+var high := 0.0
+var rise := 0.0
+var face := Vector2.RIGHT
+var spin := 0.0
+var want := Vector2.ZERO
+var look := Vector2.RIGHT
+var hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var hand_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Where each hand is going, or nothing when it just hangs.
+var goes: Array = [null, null]
+## Knees bent for a jump, from 0 to 1, and low in a stance.
+var crouch := 0.0
+## How far up on his toes he is, from 0 to 1.
+var toes := 0.0
+var low := 0.0
+## Bent over for a ball near the floor, from 0 to 1.
+var stoop := 0.0
+var stoop_to := 0.0
+## Folded over at the hips above a dribble, from 0 to 1.
+var hunch := 0.0
+## Knocked off balance for this long, and what the last bumps did to his speed. The picture reads and clears the second.
+var stagger := 0.0
+var knock := Vector2.ZERO
+var set_for := 0.0
+
+# What he does.
+var act := Do.NOTHING
+var since := 0.0
+var plan := {}
+var think_at := 0.0
+## Where he means to be. It is changed by thinking and followed all the time.
+var goal := Vector2.ZERO
+var pace := 1.0
+var job := ""
+var job_until := 0.0
+var poke_at := 0.0
+var bumped_at := -9.0
+## What he believes the man he guards does: it follows the truth a little late.
+var seen := Vector2.ZERO
+var seen_speed := Vector2.ZERO
+## How wrong he is right now about his own shot, a teammate's and the way to the hoop, as shares of what a player can be off.
+var moods: Array[float] = [0.0, 0.0, 0.0]
+var mood_until := 0.0
+## For how long he has had the ball in view, and until when a teammate is about to throw it to him.
+var sight := 0.0
+var called := -9.0
+var strong_hand := 1
+var ball_hand := 1
+## The dribble move he is in, and how many he made so far.
+var trick := LiveDribble.Move.POUND
+var tricks := 0
+
+
+func _init(from: Player, its_line: GameSim.Man, its_side: int) -> void:
+	player = from
+	line = its_line
+	side = its_side
+	tall = player.height * Build.INCH
+	mass = player.weight * 0.4536 + 1.5
+	arm = player.wingspan * Build.INCH / 2.0 - SHOULDER - PALM
+	reach = tall * 0.825 + arm + 0.16
+	wide = 0.285 + clampf((mass / tall - 46.0) * 0.004, -0.02, 0.06)
+	leap = 0.48 + (player.rating("vertical") - 25) * 0.0072
+	strong = 0.75 + (player.rating("strength") - 25) * 0.0085
+	top = 5.7 + (player.rating("speed") - 25) * 0.031
+	push = 4.6 + (player.rating("agility") - 25) * 0.055
+	turn = 6.0 + (player.rating("agility") - 25) * 0.06
+	hand_speed = 4.6 + (player.rating("agility") - 25) * 0.02 + (player.rating("steal") - 25) * 0.022
+	reads = 0.40 - (player.rating("defensive_iq") - 25) * 0.0034
+	strong_hand = 1 if player.hand == "R" else 0
+	ball_hand = strong_hand
+
+
+func fresh() -> float:
+	return 0.80 + 0.20 * line.energy
+
+
+func place() -> Vector3:
+	return Vector3(at.x, high, at.y)
+
+
+## The middle of a shoulder: 0 is the left one.
+func shoulder(hand: int) -> Vector3:
+	var out := Vector2(face.y, -face.x) if hand == 0 else Vector2(-face.y, face.x)
+	var y := tall * 0.835 * (1.0 - 0.10 * low - 0.12 * crouch - 0.55 * stoop - 0.11 * hunch) + high
+	return Vector3(at.x + out.x * SHOULDER + face.x * 0.20 * hunch, y, at.y + out.y * SHOULDER + face.y * 0.20 * hunch)
+
+
+## A place seen from him: ahead, to his right and up from the floor under him.
+func from_him(ahead: float, right: float, up: float) -> Vector3:
+	return Vector3(at.x + face.x * ahead - face.y * right, up + high, at.y + face.y * ahead + face.x * right)
+
+
+## Keeps track of whether he sees the ball. Right at his chest he feels it.
+func watch(ball: Vector3, time: float) -> void:
+	var gap := Vector2(ball.x, ball.z) - at
+	if absf(face.angle_to(gap)) < VIEW:
+		sight += time
+	elif gap.length() > 0.35:
+		sight = 0.0
+
+
+## Turns to the ball. On the run he looks over his shoulder and only turns as far as he needs to see it, until it is close.
+func turn_to(ball: Vector3) -> void:
+	var gap := Vector2(ball.x, ball.z) - at
+	look = gap
+	if want.length() < 2.5 or gap.length() < 3.2:
+		return
+	var off := want.angle_to(gap)
+	var glance := VIEW - 0.30
+	look = want if absf(off) < glance else want.rotated(off - signf(off) * glance)
+
+
+func sees_ball() -> bool:
+	return sight >= NOTICES
+
+
+func is_up() -> bool:
+	return high > 0.0 or rise > 0.0
+
+
+func begin(what: Do, how := {}) -> void:
+	act = what
+	since = 0.0
+	plan = how
+
+
+func stop() -> void:
+	act = Do.NOTHING
+	plan = {}
+	crouch = 0.0
+	toes = 0.0
+	goes[0] = null
+	goes[1] = null
+
+
+func jump(share := 1.0) -> void:
+	if is_up():
+		return
+	rise = sqrt(2.0 * PULL * leap * share * fresh())
+	crouch = 0.0
+	toes = 0.0
+
+
+func can_reach(where: Vector3, more := 0.0) -> bool:
+	return minf(shoulder(0).distance_to(where), shoulder(1).distance_to(where)) < arm + more
+
+
+func move(time: float, with_ball: bool) -> void:
+	since += time
+	stoop = move_toward(stoop, stoop_to, 3.2 * time)
+	stoop_to = 0.0
+	stagger = maxf(stagger - time, 0.0)
+	if not with_ball:
+		hunch = move_toward(hunch, 0.0, 2.6 * time)
+	if is_up():
+		high += rise * time - 0.5 * PULL * time * time
+		rise -= PULL * time
+		if high <= 0.0 and rise < 0.0:
+			high = 0.0
+			rise = 0.0
+			# Landing takes the speed out of him.
+			speed *= 0.72
+		at += speed * time
+	else:
+		var most := top * fresh()
+		if with_ball:
+			most *= 0.76 + (player.rating("speed_with_ball") - 25) * 0.0028
+		var fast := want.length()
+		if fast > 0.05:
+			# Nobody runs backwards or sideways as fast as straight ahead.
+			var ahead := want.dot(face) / fast
+			most *= 1.0 if ahead > 0.6 else lerpf(0.58, 1.0, clampf((ahead + 0.6) / 1.2, 0.0, 1.0))
+			want *= minf(most / fast, 1.0)
+		var can := push * fresh() * (0.25 if stagger > 0.0 else 1.0)
+		var change := want - speed
+		# Legs brake harder than they start, and give less the faster he already is.
+		var braking := change.dot(speed) < 0.0
+		can *= 1.25 if braking else 1.0 - 0.55 * clampf(speed.length() / top, 0.0, 1.0)
+		speed += change.limit_length(can * time)
+		at += speed * time
+	set_for = set_for + time if speed.length() < 0.7 and not is_up() else 0.0
+	var turned := 0.0
+	var way := look if look.length_squared() > 0.01 else speed
+	if way.length_squared() > 0.04:
+		var off := face.angle_to(way)
+		var step := clampf(off, -turn * time, turn * time) * (0.3 if is_up() else 1.0)
+		face = face.rotated(step).normalized()
+		turned = step
+	_move_hands(time, turned)
+
+
+## Nothing that he holds goes through him: a place inside his trunk comes out at the side where it is nearest.
+func beside(where: Vector3, room: float) -> Vector3:
+	var top := tall * 0.80 * (1.0 - 0.10 * low - 0.12 * crouch) + high
+	if where.y > top + 0.15 or where.y < high + tall * 0.30:
+		return where
+	room *= smoothstep(top + 0.15, top, where.y)
+	var gap := Vector2(where.x, where.z) - at
+	if gap.length_squared() >= room * room:
+		return where
+	# Not quite straight out, so that it never gets stuck behind him: it slides to the front.
+	var out := (gap.normalized() + face * 0.6).normalized() if gap.length() > 0.02 else face
+	return Vector3(at.x + out.x * room, where.y, at.y + out.y * room)
+
+
+## The hands turn along with the body and then go where they are wanted.
+func _move_hands(time: float, turned: float) -> void:
+	var carried := Vector3(speed.x, rise, speed.y) * time
+	for i in 2:
+		hand_was[i] = hands[i]
+		if turned != 0.0:
+			var arm_out := (Vector2(hands[i].x, hands[i].z) - at).rotated(turned)
+			hands[i] = Vector3(at.x + arm_out.x, hands[i].y, at.y + arm_out.y)
+		if goes[i] == null:
+			# Hanging, or up in front of him when he is down in a stance.
+			var right := 0.33 if i == 1 else -0.33
+			hands[i] = hands[i] + carried
+			hands[i] = hands[i].move_toward(from_him(0.12 + 0.30 * low, right * (1.0 + 0.6 * low), tall * (0.48 + 0.12 * low)), 3.0 * time)
+		else:
+			hands[i] = beside((hands[i] + carried).move_toward(goes[i], hand_speed * time), 0.17)
+		var from := shoulder(i)
+		var gap := hands[i] - from
+		if gap.length_squared() > arm * arm:
+			hands[i] = from + gap.normalized() * arm
+
+
+func hand_velocity(hand: int, time: float) -> Vector3:
+	return (hands[hand] - hand_was[hand]) / time
+
+
+## Runs to a place and stops there, or runs through it.
+func head_for(where: Vector2, share := 1.0, stops := true) -> void:
+	var gap := where - at
+	var far := gap.length()
+	if far < 0.08:
+		want = Vector2.ZERO
+		return
+	var fast := top * share
+	if stops:
+		fast = minf(fast, sqrt(2.0 * push * 0.75 * far))
+	want = gap / far * fast
+
+
+## How long he needs to get there, roughly.
+func time_to(where: Vector2) -> float:
+	var gap := where - at
+	var far := gap.length()
+	if far < 0.01:
+		return 0.0
+	var along := speed.dot(gap / far)
+	return maxf(far - 0.35, 0.0) / (top * 0.82) + clampf((top - along) / push * 0.35, 0.0, 0.6)
