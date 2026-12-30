@@ -469,6 +469,9 @@ func _turnover(at: int) -> void:
 	elif luck < 0.66:
 		_foul(us, loser)
 		_say(at, "Offensive foul on %s" % loser.player.short_name())
+	elif luck < 0.74:
+		# About one a team a game, like in the live engine. Poor hands and heads lose more balls, so they travel more too.
+		_say(at, "Traveling on %s" % loser.player.short_name())
 	else:
 		_say(at, "%s loses the ball" % loser.player.short_name())
 

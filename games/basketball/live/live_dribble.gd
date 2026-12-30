@@ -68,6 +68,9 @@ func take(man: LiveMan, fresh := false) -> void:
 	_on = float(how["on"]) * lerpf(1.12, 0.90, skill) * lerpf(1.0, 0.62, run)
 	if _tight(man) and move == Move.POUND:
 		_on *= 0.8
+	if fresh and game.phase == LiveGame.Phase.LIVE:
+		# The first one is out in front of him at once: his pivot foot can't leave before the ball does.
+		_on *= 0.7
 	var side := sign_of(from_hand)
 	_start = _seen(man, game.ball.at)
 	_start_speed = Vector3.ZERO if fresh else _seen_way(man, game.ball.speed - Vector3(man.speed.x, 0, man.speed.y))

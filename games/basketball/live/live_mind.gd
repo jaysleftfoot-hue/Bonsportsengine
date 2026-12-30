@@ -587,18 +587,25 @@ func _drive(man: LiveMan, goal: Vector2, far: float) -> void:
 		return
 	var takes_off := 0.62 + maxf(fast, 0.8) * 0.42
 	if far < takes_off or (fast > 2.5 and far < 5.5 and far - fast * 0.60 < 1.3):
-		# The last two steps, with the ball in both hands.
-		_go_up(man, minf(far, takes_off), fast, clampf((far - takes_off) / maxf(fast, 1.0), 0.0, 0.42))
+		# The last steps, with the ball in both hands. He waits for the one that fits, unless he is too close for that.
+		if fast > 1.8 and far > takes_off * 0.8 and man.steps and man.steps.on and man.steps.may_go():
+			var way := man.steps.way_up(far, fast, man.ball_hand, false)
+			if float(way[3]) > 0.35:
+				return
+		_go_up(man, minf(far, takes_off), fast)
 	elif far < 2.2 and fast < 1.2:
 		_go_up(man, far, fast)
 
 
 ## Layup or dunk. Who can get the ball over the rim and likes to do it, dunks. The rating is also how far away he takes off, how
 ## hard he goes through people and what it looks like.
-func _go_up(man: LiveMan, far: float, fast: float, steps := 0.0) -> void:
-	if not game.pick_up():
+func _go_up(man: LiveMan, far: float, fast: float) -> void:
+	if game.dribbling and game.bouncing:
 		return
 	var running := fast > 1.8
+	var steps := man.steps
+	if running and (steps == null or not steps.on or not steps.may_go()):
+		running = false
 	var skill := man.player.rating("driving_dunk" if running else "standing_dunk")
 	var share := (0.93 + (skill - 25) * 0.0029) if running else (0.88 + (skill - 25) * 0.0020)
 	var tip := man.tall * 0.835 + man.arm + man.leap * share * man.fresh()
@@ -606,12 +613,21 @@ func _go_up(man: LiveMan, far: float, fast: float, steps := 0.0) -> void:
 	var likes := clampf((skill - 34) / 42.0, 0.03, 0.97)
 	if tip > Basket.HEIGHT + 0.10 and far < range_now + 0.2 and game.rng.randf() < likes:
 		var style := _dunk_style(man, running, skill, tip - Basket.HEIGHT)
-		man.begin(LiveMan.Do.DUNK, {"up": 0.22 + steps, "share": share, "running": running, "style": style, "two": style == "two", "feet": 1 if running and not _off_both(man, fast) else 2})
+		var feet := 1 if running and not _off_both(man, fast) else 2
+		var way := steps.way_up(man.at.distance_to(game.hoop(man.side)), fast, man.ball_hand, feet == 2) if running else []
+		game.pick_up()
+		man.begin(LiveMan.Do.DUNK, {"up": way[0] if running else 0.22, "share": share, "running": running, "style": style, "two": style == "two", "feet": feet})
+		if running:
+			steps.go_up(way)
 		return
-	var way := 0 if running else (2 if man.player.rating("close_shot") >= man.player.rating("post_control") else 3)
+	var kind := 0 if running else (2 if man.player.rating("close_shot") >= man.player.rating("post_control") else 3)
 	var out := game.hoop(man.side) - man.at
 	var aside := Vector2(-out.y, out.x).normalized() * 0.25 * float(man.plan.get("bend", 0.0))
-	man.begin(LiveMan.Do.LAYUP, {"up": 0.22 + steps if running else 0.28, "share": 0.72, "running": running, "way": way, "aside": aside})
+	var up := steps.way_up(man.at.distance_to(game.hoop(man.side)), fast, man.ball_hand, false) if running else []
+	game.pick_up()
+	man.begin(LiveMan.Do.LAYUP, {"up": up[0] if running else 0.28, "share": 0.72, "running": running, "way": kind, "aside": aside})
+	if running:
+		steps.go_up(up)
 
 
 ## Whether he goes up off both feet on the run: heavy men like to, and nobody does it at full speed.

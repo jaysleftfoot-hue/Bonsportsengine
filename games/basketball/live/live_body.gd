@@ -217,7 +217,7 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var shot := one.shot_body
 	var shoots := one.drive
 	var flies := one.flies
-	at.y -= (0.24 * one.bend + 0.30 * one.stoop) * legs
+	at.y -= (0.24 * one.bend + 0.30 * one.stoop) * legs + one.spread * (1.0 - minf(one.bend, 1.0))
 	# Up on his toes all of him rises, and he leans with it.
 	at.y += sin(0.6 * one.toes) * 0.145 * legs
 	at.z += 0.05 * one.toes * legs
@@ -347,7 +347,7 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 	var goal := into * (Vector3(foot.at.x, figure.high + up, foot.at.y) + forward * ahead)
 	var aside := into.basis * solid.aside[2 + i]
 	goal += aside
-	if figure.knee > 0.0 and i == (0 if figure.pose.main_hand == 0 else 1):
+	if figure.knee > 0.0 and i != figure.pose.off_foot:
 		goal = goal.lerp(start + Vector3(0, -0.52, 0.10) * figure.shape().legs, figure.knee * 0.85)
 	var own := (into.basis * forward).normalized()
 	var pole := (own + Vector3(0, 0, 0.6) + aside * 6.0).normalized()

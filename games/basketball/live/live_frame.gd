@@ -53,6 +53,18 @@ class Pose:
 	var swing := Vector2.ZERO
 	## The game is on, and he is in it.
 	var alert := false
+	## The engine knows where his feet are (see LiveSteps): the places, the way they point, which are down, how far one in the air is,
+	## and how far he is in a double step.
+	var knows_feet := false
+	var foot_at: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+	var foot_yaw: Array[float] = [0.0, 0.0]
+	var foot_down: Array[bool] = [true, true]
+	var foot_share: Array[float] = [0.0, 0.0]
+	var foot_far: Array[float] = [0.0, 0.0]
+	var phase := 0.0
+	var walks := false
+	## The foot he jumps off in a layup or a dunk off one foot.
+	var off_foot := 0
 
 
 var time := 0.0
@@ -95,11 +107,22 @@ static func take(game: LiveGame) -> LiveFrame:
 		pose.hooks_right = man.grips[1] != null
 		pose.swing = man.swing
 		pose.leaves = float(man.plan["up"]) - man.since if (pose.one_foot or pose.feet == 2) and not man.is_up() and not man.plan.get("jumped", false) else 0.0
+		pose.off_foot = man.plan.get("off", 1 - man.ball_hand) if pose.one_foot else 1 - man.ball_hand
+		if man.steps and man.steps.on:
+			pose.knows_feet = true
+			pose.phase = man.steps.phase
+			pose.walks = man.steps.walks()
+			for i in 2:
+				var foot := man.steps.feet[i]
+				pose.foot_at[i] = foot.at
+				pose.foot_yaw[i] = foot.yaw
+				pose.foot_down[i] = foot.is_down
+				pose.foot_share[i] = foot.share
+				pose.foot_far[i] = foot.from.distance_to(foot.at)
 		pose.up = man.is_up()
 		pose.alert = man in game.men and (game.phase in [LiveGame.Phase.LIVE, LiveGame.Phase.TIP] or (game.phase == LiveGame.Phase.FREE and man.low > 0.5))
 		pose.act = man.act
 		pose.knock = man.knock
-		man.knock = Vector2.ZERO
 		pose.main_hand = man.ball_hand
 		if game.holder == man:
 			pose.has_ball = true

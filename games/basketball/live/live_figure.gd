@@ -90,6 +90,11 @@ var _plants: Array = [null, null]
 var _plant_lift: Array = [0.0, 0.0]
 var _plant_from := 0.0
 var _first := 0
+## How far each foot still is from where the engine has it. It only goes away while the foot is in the air.
+var _apart: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _follows := false
+## How far his hips come down because his feet are far apart (metres).
+var spread := 0.0
 
 var _since_up := 0.0
 var _steps := false
@@ -235,7 +240,11 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	_turn(face, speed, time)
 	_handle(before, after, share, time)
 	_loosen(speed, pushing, time, after)
-	_step(speed, time, after)
+	if before.knows_feet and after.knows_feet and not aloft:
+		_follow(before, after, share, speed, time)
+	else:
+		_follows = false
+		_step(speed, time, after)
 	_shoot(after, time)
 	_choose_move(speed, face, after, time)
 	watch = ball_now
@@ -386,7 +395,7 @@ func _shoot(now: LiveFrame.Pose, time: float) -> void:
 func _dunk_leg(i: int, now: LiveFrame.Pose, lands_soon: bool, time: float) -> void:
 	var foot := feet[i]
 	var legs := shape().legs * LiveBody.LEG
-	var goal := LiveDunk.leg(now.feet, i == now.main_hand, dunk)
+	var goal := LiveDunk.leg(now.feet, i != now.off_foot, dunk)
 	var falls := 1.0 - clampf(high * 2.6, 0.0, 1.0) if lands_soon else 0.0
 	var ahead := lerpf(goal[0], 0.05, falls)
 	var up := lerpf(goal[1], 0.02, falls)
@@ -426,7 +435,71 @@ func _plant(speed: Vector2, leaves: float) -> void:
 		foot.tip = lerpf(-0.10, 0.0, share) if share < 1.0 else 0.75 * smoothstep(0.09, 0.0, leaves)
 
 
+## The engine keeps the feet of whoever has the ball or is about to get it. They go exactly there.
+func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: Vector2, time: float) -> void:
+	var fast := speed.length()
+	_air = move_toward(_air, 0.0, time * 9.0)
+	knee = move_toward(knee, 0.0, time * 5.0)
+	_steps = false
+	_plants = [null, null]
+	var forward := Vector2(sin(hips), cos(hips))
+	if now.act == LiveMan.Do.SHOOT:
+		motion.weight = move_toward(motion.weight, 0.0, time * 4.0)
+	else:
+		motion.choose(speed.dot(forward), speed.dot(Vector2(forward.y, -forward.x)), maxf(now.low, 0.45 * handling + 0.55 * hunch), time)
+		if now.has_ball and not now.walks and now.leaves <= 0.0:
+			# With his feet on the floor his hips don't walk.
+			motion.weight = move_toward(motion.weight, 0.0, time * 9.0)
+	if now.walks:
+		# The arms and the hips keep time with the feet.
+		var late := fposmod(now.phase - phase + 0.5, 1.0) - 0.5
+		phase = fposmod(phase + clampf(late, -0.5 * time, (motion.pace + 1.5) * time), 1.0)
+	motion.feel(phase)
+	var widest := 0.0
+	for i in 2:
+		var foot := feet[i]
+		var at := before.foot_at[i].lerp(now.foot_at[i], share)
+		var down := before.foot_down[i] and now.foot_down[i]
+		if not _follows:
+			_apart[i] = foot.at - at
+		foot.step = -1.0
+		var far := (foot.at if down and foot.is_down else at).distance_to(place)
+		if down and foot.is_down and _apart[i].length() < 0.45:
+			# It stays where it is and only turns on the ball of the foot.
+			foot.lift = move_toward(foot.lift, 0.0, time * 3.0)
+			foot.yaw = rotate_toward(foot.yaw, now.foot_yaw[i], time * 8.0)
+			var trails := -(at + _apart[i] - place).dot(speed.normalized() if fast > 0.5 else forward)
+			var heel := clampf((trails - 0.20) * 1.7, 0.0, 0.75)
+			if now.act == LiveMan.Do.SHOOT and now.has_ball:
+				heel = maxf(heel * 0.6, smoothstep(0.62, 0.95, now.shot) * 0.6)
+			elif now.leaves > 0.0 and i == now.off_foot or now.feet == 2 and now.leaves > 0.0:
+				heel = maxf(heel, 0.75 * smoothstep(0.09, 0.0, now.leaves))
+			foot.tip = move_toward(foot.tip, heel, time * 9.0)
+			widest = maxf(widest, far - foot.tip * 0.2)
+		else:
+			# In the air, or on its way to where the engine has it.
+			var u := now.foot_share[i] if now.foot_share[i] < before.foot_share[i] or before.foot_down[i] else lerpf(before.foot_share[i], now.foot_share[i], share)
+			_apart[i] = _apart[i].move_toward(Vector2.ZERO, time * (3.0 + _apart[i].length() * 14.0))
+			foot.is_down = down and _apart[i].length() < 0.01
+			foot.yaw = rotate_toward(foot.yaw, now.foot_yaw[i], time * 9.0)
+			var swings := motion.swing(i, clampf(u, 0.0, 1.0))
+			var step := sin(PI * u) * clampf(0.03 + maxf(now.foot_far[i], _apart[i].length()) * 0.13, 0.03, 0.11)
+			var stride := maxf(swings.y * LiveBody.LEG * shape().legs * sqrt(clampf(fast / 3.5, 0.5, 1.4)), 0.028 * sin(PI * u)) * smoothstep(1.0, 0.86, u)
+			var up := lerpf(step, stride, motion.weight)
+			if down:
+				up = minf(_apart[i].length() * 0.4, 0.06)
+			foot.lift = up if absf(foot.lift - up) < time * 2.5 else move_toward(foot.lift, up, time * 2.5)
+			foot.tip = move_toward(foot.tip, 0.0 if foot.is_down else lerpf(0.12 * sin(PI * u), clampf(swings.z, -0.25, 1.15), motion.weight), time * 16.0)
+		foot.at = at + _apart[i]
+	_follows = true
+	# Legs are only so long: with his feet far apart he sinks.
+	var leg := LiveBody.LEG * shape().legs
+	var needs := leg - sqrt(maxf(leg * leg - widest * widest, 0.2)) - 0.05
+	spread = lerpf(spread, clampf(needs, 0.0, 0.22) * (1.0 - motion.weight), 1.0 - exp(-time * 14.0))
+
+
 func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
+	spread = move_toward(spread, 0.0, time * 0.8)
 	var fast := speed.length()
 	_air = move_toward(_air, 1.0 if now.up else 0.0, time * (12.0 if now.up else 9.0))
 	var one_leg := now.one_foot
@@ -449,7 +522,7 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 			foot.is_down = false
 			foot.step = -1.0
 			# One leg trails, and both reach for the floor on the way down.
-			var trails := i == (now.main_hand if not one_leg else 1 - now.main_hand)
+			var trails := i == (now.main_hand if not one_leg else now.off_foot)
 			if now.act == LiveMan.Do.SHOOT and now.form:
 				# Both feet leave together, hang or swing forward, and land wide.
 				var falls := smoothstep(0.0, 0.5, 1.0 - clampf(high * 5.0, 0.0, 1.0)) if now.shot >= 1.0 and not now.has_ball else 0.0

@@ -15,10 +15,12 @@ func _run() -> void:
 	for team in _league.teams.slice(0, 60):
 		team.set_order()
 		team.rotation()
-	# One part on its own, so that the parts can run side by side: play, joints, throws or watch.
+	# One part on its own, so that the parts can run side by side: play, steps, joints, throws or watch.
 	var part: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
 	if part in ["", "play"]:
 		_games()
+	if part in ["", "steps"]:
+		await _steps()
 	if part in ["", "joints"]:
 		await _joints()
 	if part in ["", "throws"]:
@@ -72,6 +74,179 @@ func _games() -> void:
 	await _free_throws()
 	await _watched()
 	_finish()
+
+
+# --- Traveling ---
+
+func _steps() -> void:
+	var tests: Array[Callable] = [_travels.bind(30.0, 5, false), _travels.bind(30.0, 6, false), _travels.bind(30.0, 7, false), _travels.bind(92.0, 5, false), _travels.bind(92.0, 6, false), _travels.bind(92.0, 7, false), _travels.bind(0.0, 5, false), _travels.bind(0.0, 5, true)]
+	var results: Array = []
+	results.resize(tests.size())
+	var task := WorkerThreadPool.add_group_task(func(i: int) -> void: results[i] = tests[i].call(), tests.size(), 8)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var poor := 0
+	var good := 0
+	for i in results.size():
+		var seen: Dictionary = results[i]
+		if i < 3:
+			poor += int(seen["called"])
+		elif i < 6:
+			good += int(seen["called"])
+		_check(seen["holds"] > 100 and seen["missed"] == 0, "every step too many is called (%d missed, %d called, ball held %d times, %s)" % [seen["missed"], seen["called"], seen["holds"], seen["score"]])
+		_check(seen["called"] == seen["told"] and seen["called"] == seen["counted"] and seen["wrong"] == 0, "a travel is a turnover: told %d times, in the box score %d times, the ball to the wrong team %d times" % [seen["told"], seen["counted"], seen["wrong"]])
+		_check(seen["moved"] < 0.02, "the pivot foot stays where it is (%.2f m at most)" % seen["moved"])
+		_check(seen["gather"] <= 2 and seen["longest"] < 0.62, "two steps at most before a layup or a dunk (%d, %.2f s)" % [seen["gather"], seen["longest"]])
+	_check(poor > good * 2 and good < 8, "poor hands and heads travel far more often (%d to %d in three games)" % [poor, good])
+	_check(results[6]["score"] == results[7]["score"] and results[6]["called"] == results[7]["called"], "the same seed plays the same game, looked at or not (%s and %s)" % [results[6]["score"], results[7]["score"]])
+	await _steps_seen()
+
+
+## Plays a game and counts his steps for whoever has the ball in his hands. rating is for hands and heads, 0 for their own.
+## pictures: takes one of every step, as the view does.
+func _travels(rating: float, of_seed: int, pictures: bool) -> Dictionary:
+	var league := _new_league(3)
+	for team: Team in [league.teams[3], league.teams[40]]:
+		team.set_order()
+		team.rotation()
+		if rating > 0.0:
+			for player in team.roster:
+				player.ratings["ball_handle"] = rating
+				player.ratings["offensive_iq"] = rating
+	var game := LiveGame.new()
+	game.quick = true
+	game.begin(league.teams[3], league.teams[40], false, of_seed, true)
+	var seen := {"holds": 0, "missed": 0, "called": 0, "told": 0, "counted": 0, "wrong": 0, "moved": 0.0, "gather": 0, "longest": 0.0, "score": []}
+	var man: LiveMan
+	var pivot := -1
+	var came_up := false
+	var was := [true, true]
+	var place := Vector2.ZERO
+	var gathers := 0
+	while game.phase != LiveGame.Phase.OVER and game.time < 9000.0:
+		var before := game.travels
+		var lost := 0
+		for side in 2:
+			for line: GameSim.Man in game.squad(side).men:
+				lost -= line.tov
+		game.step()
+		if pictures:
+			LiveFrame.take(game)
+		if game.travels > before:
+			for side in 2:
+				for line: GameSim.Man in game.squad(side).men:
+					lost += line.tov
+			seen["counted"] += lost
+			var by := str(game.lines()[-1][3])
+			for line: Array in game.lines().slice(-4):
+				if str(line[3]).begins_with("Traveling on "):
+					by = str(line[3])
+			var side_of := 0
+			for line: GameSim.Man in game.squad(1).men:
+				side_of = 1 if by == "Traveling on %s" % line.player.short_name() else side_of
+			seen["wrong"] += int(game.attack == side_of)
+			man = null
+			continue
+		var holder := game.holder
+		if game.phase != LiveGame.Phase.LIVE or holder == null or holder == game.inbound or holder.steps == null or not holder.steps.holds or holder.is_up():
+			man = null
+			continue
+		var feet := holder.steps.feet
+		if holder != man:
+			man = holder
+			seen["holds"] += 1
+			pivot = -1
+			came_up = false
+			gathers = 0
+			was = [feet[0].is_down, feet[1].is_down]
+			if was[0] != was[1]:
+				pivot = 0 if was[0] else 1
+				place = feet[pivot].at
+			continue
+		var landed := 0
+		for i in 2:
+			landed += int(feet[i].is_down and not was[i])
+		for i in 2:
+			if was[i] and not feet[i].is_down:
+				if pivot < 0 and was[1 - i]:
+					pivot = 1 - i
+					place = feet[pivot].at
+				elif pivot == i:
+					came_up = true
+			if feet[i].is_down and not was[i]:
+				if pivot < 0 and landed == 1:
+					pivot = i
+					place = feet[i].at
+				elif pivot == i and came_up and not (landed == 2 and gathers == 0):
+					seen["missed"] += 1
+			if i == pivot and feet[i].is_down and not came_up:
+				seen["moved"] = maxf(seen["moved"], place.distance_to(feet[i].at))
+		if man.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK]:
+			gathers += int(landed > 0)
+			seen["gather"] = maxi(seen["gather"], gathers)
+			if man.steps.slip != "gather":
+				# Who is about to take a step too many is called for it, and that one takes longer.
+				seen["longest"] = maxf(seen["longest"], man.since)
+		was = [feet[0].is_down, feet[1].is_down]
+	seen["called"] = game.travels
+	seen["score"] = game.result.score.duplicate()
+	for line: Array in game.lines():
+		seen["told"] += int(str(line[3]).begins_with("Traveling on "))
+	return seen
+
+
+## The same from the shoes on the screen, for a minute.
+func _steps_seen() -> void:
+	var fixture := Fixture.new()
+	fixture.home = _league.teams[3]
+	fixture.away = _league.teams[40]
+	var view := LiveView.new()
+	view.league = _league
+	view.fixture = fixture
+	view.game_seed = 5
+	root.add_child(view)
+	while view._settles > 0 or view._cover:
+		await process_frame
+	var man: LiveMan
+	var holds := 0
+	var apart := 0.0
+	var pivot := -1
+	var came_up := false
+	var again := 0
+	var was := [true, true]
+	while view.sim.time < 75.0:
+		await process_frame
+		var game := view.sim
+		var holder := game.holder
+		var figure: LiveFigure = view.figures.get(holder.player.id) if holder else null
+		if game.phase != LiveGame.Phase.LIVE or figure == null or holder == game.inbound or figure.pose == null or not figure.pose.has_ball or figure.pose.dribbles or figure.aloft:
+			man = null
+			continue
+		var down := [figure.feet[0].is_down, figure.feet[1].is_down]
+		if holder != man:
+			man = holder
+			holds += 1
+			pivot = -1 if down[0] == down[1] else (0 if down[0] else 1)
+			came_up = false
+		else:
+			for i in 2:
+				if was[i] and not down[i]:
+					if pivot < 0 and was[1 - i]:
+						pivot = 1 - i
+					elif pivot == i:
+						came_up = true
+				elif down[i] and not was[i]:
+					if pivot < 0 and down[1 - i] == was[1 - i]:
+						pivot = i
+					elif pivot == i and came_up:
+						again += 1
+		if pivot >= 0 and down[pivot] and not came_up and holder.steps.feet[pivot].is_down:
+			apart = maxf(apart, figure.feet[pivot].at.distance_to(holder.steps.feet[pivot].at))
+		was = down
+	var called := view.sim.travels
+	view.queue_free()
+	await process_frame
+	_check(holds > 12 and again <= called + 1, "on the screen the pivot foot doesn't come down twice either (%d times, %d called, ball held %d times)" % [again, called, holds])
+	_check(apart < 0.45, "and it is where the engine has it (%.2f m off at most)" % apart)
 
 
 func _plays(home: int, away: int, of_seed: int) -> GameResult:
