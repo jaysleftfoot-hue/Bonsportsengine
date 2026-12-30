@@ -48,4 +48,4 @@ Boxing and MMA are the farthest away. `BseContact` works on speeds seen from abo
 
 ## Order
 
-Hockey and basketball are the two that exist. Finish one of them, then share bodies and replay, then choose the third sport. Soccer or tennis would reuse the most.
+**Hockey is launched first** (the owner, 2026-12-30). Finish it, then share bodies and replay, then choose the third sport. Soccer or tennis would reuse the most.
