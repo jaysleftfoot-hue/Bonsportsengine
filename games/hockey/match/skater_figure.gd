@@ -2702,7 +2702,9 @@ class Footing extends SkeletonModifier3D:
 			_true.top_free = maxf(hangs, empty * loose) * (1.0 - picks.share)
 			TrueJoints.back(skeleton, self)
 			_true.run(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies, _solid if lies and empty < 1.0 else null, delta)
-			TrueJoints.settle(skeleton, self, _true, lies, delta)
+			if lies:
+				# On his feet TrueArms has the say over his arms. Down there it is the joints, one by one.
+				TrueJoints.settle(skeleton, self, _true, lies, delta)
 			if empty < 1.0:
 				if _solid.last_out(skeleton, self, firm * (1.0 - let_go) > 0.5):
 					_true.follow(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies)

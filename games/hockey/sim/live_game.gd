@@ -3181,12 +3181,13 @@ func _plan(man: Man, open_ice: bool) -> void:
 	spot.x = maxf(spot.x, -0.15)
 	var side := signf(MatchDirector.BLADE.x)
 	spot.y = maxf(spot.y * side, -absf(MatchDirector.BLADE.x) - MOST_BACKHAND) * side
+	var meant := spot
 	if FIX.has("twohands"):
 		spot = TwoHands.keeps(spot, Vector2(0.95, MatchDirector.BLADE.x), pressed)
 	# Nobody puts it exactly where he means to.
 	var miss := 0.05 * exp((70.0 - man.hands) * 0.03) * (0.5 + pace / 8.0) * (1.0 + 0.7 * pressed)
 	man.plan = spot + Vector2(_rng.randfn(0.0, miss), _rng.randfn(0.0, miss))
-	man.rolls_to = _along_blade(man, spot, pressed)
+	man.rolls_to = _along_blade(man, meant, pressed)
 	man.touch_at = clock + time
 
 
