@@ -26,3 +26,17 @@ func new_game(number: int) -> Object:
 func one_step(game: Object) -> bool:
 	(game as LiveGame).step()
 	return (game as LiveGame).phase != LiveGame.Phase.OVER
+
+
+func new_view(number: int) -> Object:
+	return new_game(number)
+
+
+func game_in(view: Object) -> Object:
+	return view
+
+
+func watched_step(view: Object) -> bool:
+	var goes := one_step(view)
+	LiveFrame.take(view)
+	return goes
