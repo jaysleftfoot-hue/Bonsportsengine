@@ -56,7 +56,7 @@ The launcher's buttons for both games, both exhibitions and one lab trial of eac
 
 Ten minutes of each game, seeds 1 to 3, are kept in `recordings/all-work-2026-12-30`. For seeds 1 and 2 of both sports every step was the same when played twice, one step at a time, at normal speed and at 16 times the speed. This went through the shared clock without a picture.
 
-Hockey is also the same with everything the 3D view reads of it. **Basketball isn't**: a game whose `LiveFrame` is taken after each step parts from the plain one at step 6283 (seed 1) and 671 (seed 2), see ROADMAP.md, number 9. With `knock` put back after each frame it was the same for all 18001 steps.
+Hockey is also the same with everything the 3D view reads of it. Basketball wasn't at first: a bump was forgotten only when a picture was taken. Since the engine forgets it itself, seeds 1 and 2 are the same for all 18001 steps, watched or not.
 
 Against the first recordings, from the original games, this build parts at step 1 in hockey and at step 104 in basketball (seed 1).
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- All finished work of both games is in one build: hockey's newest merged build with the gear, shots, edge work, player size and age, hit force and joint limits, and basketball's newest build with the recorded dunks and layups.
+- Basketball: real traveling. The engine keeps the pivot foot and the steps of whoever has the ball, and calls it.
+- Basketball: a game goes the same way whether somebody watches it or not. A bump is now forgotten in the engine, not when a picture is taken.
+- Basketball: whoever stands in the way of a throw-in lets the thrower by.
+- Hockey: both hands stay on the stick for a wrist and a snap shot. A shot leaves at its real speed, and goalies read a puck that is drawn back.
+- Hockey: skaters out of the picture work out their arms in every third picture.
+- Whole games can be shown and measured with `stage.tscn -- game`.
 - Recordings by the name of the build, next to the first ones: `recordings/all-work-2026-12-30`. The trace check also compares the same seed twice, one step at a time and fast, and watched and not.
 - Simulation Lab: a shot from one spot and a pass in both sports, a check and the fall after it in hockey, a jump in basketball. Every try is measured.
 - Hockey: `HockeyFrame`, a plain copy of one moment that a replay could be drawn from. The replays don't use it yet.
