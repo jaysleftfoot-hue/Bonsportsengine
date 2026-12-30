@@ -2616,11 +2616,6 @@ class Footing extends SkeletonModifier3D:
 			_solid.lone = let_go > 0.5
 			stick = _solid.clear_stick(skeleton, self, stick, false, delta)
 			spot = stick * on
-		if not _is_goalie and empty < 1.0 and _still_lies <= 0.0 and not is_down:
-			# Whatever he reaches for: his stick goes through nobody.
-			_solid.lone = let_go > 0.5
-			stick = _solid.clear_stick(skeleton, self, stick, false, delta)
-			spot = stick * on
 		held = spot if spot.y < LIFTED * 2.0 else carry
 		middle = stick * _middle
 		blade_low = blade_height(stick)
