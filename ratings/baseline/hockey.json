@@ -1,0 +1,880 @@
+{
+	"constants": {
+		"res://core/personality.gd": {
+			"DRIVE": "0.12",
+			"FILE": "\"personality.json\"",
+			"GROWN_UP": "32",
+			"SPEED_LIMITS": "[0.6, 1.6]",
+			"TRAITS": "Array[String]([\"drive\", \"ambition\", \"loyalty\", \"money\", \"leadership\", \"cool\", \"spotlight\"])"
+		},
+		"res://core/player.gd": {
+			"GOALIE_CRAFT": "Array[String]([\"goalie_iq\", \"butterfly\", \"stand_up\"])",
+			"GOALIE_RATINGS": "Array[String]([\"reflexes\", \"positioning\", \"rebounds\", \"goalie_iq\", \"butterfly\", \"stand_up\", \"durability\"])",
+			"HOT": "3.0",
+			"IQ_RATINGS": "Array[String]([\"offensive_iq\", \"defensive_iq\"])",
+			"LEFT_SHARE": "{\n\"C\": 0.7,\n\"D\": 0.62,\n\"G\": 0.1,\n\"LW\": 0.8,\n\"RW\": 0.35\n}",
+			"OLD_GOALIE_WEIGHTS": "{\n\"positioning\": 5,\n\"rebounds\": 2,\n\"reflexes\": 5\n}",
+			"OLD_WEIGHTS": "{\n\"C\": {\n\"acceleration\": 1,\n\"checking\": 1,\n\"defense\": 1,\n\"defensive_iq\": 3,\n\"faceoffs\": 2,\n\"offensive_iq\": 4,\n\"passing\": 3,\n\"puck_handling\": 2,\n\"shooting\": 2,\n\"skating\": 1\n},\n\"D\": {\n\"acceleration\": 1,\n\"checking\": 2,\n\"defense\": 4,\n\"defensive_iq\": 5,\n\"offensive_iq\": 3,\n\"passing\": 2,\n\"puck_handling\": 1,\n\"shooting\": 1,\n\"skating\": 1\n},\n\"LW\": {\n\"acceleration\": 1,\n\"checking\": 1,\n\"defense\": 1,\n\"defensive_iq\": 3,\n\"offensive_iq\": 4,\n\"passing\": 2,\n\"puck_handling\": 2,\n\"shooting\": 3,\n\"skating\": 1\n},\n\"RW\": {\n\"acceleration\": 1,\n\"checking\": 1,\n\"defense\": 1,\n\"defensive_iq\": 3,\n\"offensive_iq\": 4,\n\"passing\": 2,\n\"puck_handling\": 2,\n\"shooting\": 3,\n\"skating\": 1\n}\n}",
+			"OVERALL_WEIGHTS": "{\n\"C\": {\n\"agility\": 2,\n\"defending\": 1.5,\n\"defensive_iq\": 3,\n\"faceoffs\": 1.5,\n\"offensive_iq\": 5,\n\"physical\": 1,\n\"playmaking\": 4,\n\"shooting\": 2\n},\n\"D\": {\n\"agility\": 2,\n\"defending\": 4,\n\"defensive_iq\": 5,\n\"offensive_iq\": 3,\n\"physical\": 2,\n\"playmaking\": 3,\n\"shooting\": 1\n},\n\"G\": {\n\"butterfly\": 4,\n\"goalie_iq\": 6,\n\"positioning\": 4,\n\"rebounds\": 3,\n\"reflexes\": 4,\n\"stand_up\": 2\n},\n\"LW\": {\n\"agility\": 2.5,\n\"defending\": 2,\n\"defensive_iq\": 3,\n\"offensive_iq\": 5,\n\"physical\": 1,\n\"playmaking\": 3.5,\n\"shooting\": 3\n},\n\"RW\": {\n\"agility\": 2.5,\n\"defending\": 2,\n\"defensive_iq\": 3,\n\"offensive_iq\": 5,\n\"physical\": 1,\n\"playmaking\": 3.5,\n\"shooting\": 3\n}\n}",
+			"POSITIONS": "Array[String]([\"C\", \"LW\", \"RW\", \"D\", \"G\"])",
+			"SKATER_RATINGS": "Array[String]([\"pass_vision\", \"shot_vision\", \"shot_decisions\", \"offensive_positioning\", \"offensive_stick\", \"takeaways\", \"defensive_stick\", \"defensive_pass_vision\", \"defensive_positioning\", \"gap_control\", \"wrist_power\", \"wrist_accuracy\", \"slap_power\", \"slap_accuracy\", \"quick_release\", \"pass_accuracy\", \"pass_power\", \"deking\", \"puck_control\", \"puck_protection\", \"skating\", \"acceleration\", \"edge_work\", \"strength\", \"toughness\", \"balance\", \"durability\", \"checking_accuracy\", \"checking_power\", \"stick_checking\", \"shot_blocking\", \"faceoffs\"])",
+			"STAMINA": "\"stamina\""
+		},
+		"res://core/player_randomizer.gd": {
+			"FEATURES": "Array[String]([\"face_width\", \"face_length\", \"jaw\", \"chin\", \"cheeks\", \"nose_size\", \"nose_width\", \"nose_bridge\", \"mouth_width\", \"eye_size\", \"ears\"])",
+			"FILE": "\"players.json\"",
+			"GEAR": "{\n\"blade_tape\": {\n\"for\": \"skater\",\n\"options\": [\"full\", \"toe\", \"middle\", \"stripes\"],\n\"title\": \"Blade tape\"\n},\n\"blade_tape_color\": {\n\"for\": \"all\",\n\"options\": [\"black\", \"white\", \"team\"],\n\"title\": \"Blade tape color\"\n},\n\"gloves\": {\n\"for\": \"skater\",\n\"options\": [\"dark\", \"team\", \"two-tone\"],\n\"title\": \"Gloves\"\n},\n\"gloves_color\": {\n\"for\": \"goalie\",\n\"options\": [\"matching\", \"white\", \"team\", \"dark\"],\n\"title\": \"Glove and blocker color\"\n},\n\"grip_pattern\": {\n\"for\": \"all\",\n\"options\": [\"plain\", \"spiral\"],\n\"title\": \"Grip tape\"\n},\n\"grip_tape\": {\n\"for\": \"all\",\n\"options\": [\"white\", \"black\", \"team\"],\n\"title\": \"Grip tape color\"\n},\n\"helmet\": {\n\"for\": \"skater\",\n\"options\": [\"classic\", \"vented\", \"ridged\"],\n\"title\": \"Helmet\"\n},\n\"laces\": {\n\"for\": \"all\",\n\"options\": [\"white\", \"black\", \"yellow\", \"team\"],\n\"title\": \"Skate laces\"\n},\n\"mask_art\": {\n\"for\": \"goalie\",\n\"options\": [\"lightning\", \"beast\", \"flames\", \"scales\", \"stripes\", \"wings\", \"claws\", \"crown\"],\n\"title\": \"Mask design\"\n},\n\"mask_cage\": {\n\"for\": \"goalie\",\n\"options\": [\"chrome\", \"white\", \"black\", \"gold\"],\n\"title\": \"Mask cage\"\n},\n\"mask_colors\": {\n\"for\": \"goalie\",\n\"options\": [\"team\", \"swapped\", \"dark\", \"light\"],\n\"title\": \"Mask colors\"\n},\n\"neck_guard\": {\n\"for\": \"skater\",\n\"options\": [\"no\", \"yes\"],\n\"title\": \"Neck guard\"\n},\n\"pads\": {\n\"for\": \"goalie\",\n\"options\": [\"slashes\", \"blocks\", \"bands\", \"plain\", \"chevrons\", \"split\"],\n\"title\": \"Pad design\"\n},\n\"pads_build\": {\n\"for\": \"goalie\",\n\"options\": [\"flat face\", \"single break\", \"double break\", \"classic rolls\"],\n\"title\": \"Pad construction\"\n},\n\"pads_color\": {\n\"for\": \"goalie\",\n\"options\": [\"white\", \"team\", \"dark\"],\n\"title\": \"Pad color\"\n},\n\"pads_roll\": {\n\"for\": \"goalie\",\n\"options\": [\"plain\", \"colored\"],\n\"title\": \"Pad outer roll\"\n},\n\"skate_holders\": {\n\"for\": \"all\",\n\"options\": [\"white\", \"black\", \"team\"],\n\"title\": \"Skate holders\"\n},\n\"stick\": {\n\"for\": \"all\",\n\"options\": [\"team\", \"black\", \"white\", \"silver\", \"gold\", \"red\"],\n\"title\": \"Stick\"\n},\n\"throat_guard\": {\n\"for\": \"goalie\",\n\"options\": [\"no\", \"yes\"],\n\"title\": \"Throat guard\"\n},\n\"undershirt\": {\n\"for\": \"all\",\n\"options\": [\"black\", \"white\", \"grey\", \"team\"],\n\"title\": \"Undershirt\"\n},\n\"visor\": {\n\"for\": \"skater\",\n\"options\": [\"clear\", \"smoke\", \"mirrored\", \"none\", \"cage\", \"bubble\"],\n\"title\": \"Visor\"\n}\n}",
+			"LOOKS": "{\n\"beard\": {\n\"options\": [\"clean\", \"stubble\", \"heavy stubble\", \"scruff\", \"moustache\", \"moustache and stubble\", \"goatee\", \"chin beard\", \"trimmed beard\", \"short beard\", \"full beard\"],\n\"title\": \"Facial hair\"\n},\n\"beard_density\": {\n\"limits\": [10, 100],\n\"title\": \"Beard thickness\"\n},\n\"brows\": {\n\"options\": [\"light\", \"normal\", \"heavy\"],\n\"title\": \"Eyebrows\"\n},\n\"cheeks\": {\n\"limits\": [0, 100],\n\"title\": \"Cheek fullness\"\n},\n\"chin\": {\n\"limits\": [0, 100],\n\"title\": \"Chin size\"\n},\n\"complexion\": {\n\"limits\": [1, 6],\n\"title\": \"Complexion\"\n},\n\"details\": {\n\"limits\": [1, 999],\n\"title\": \"Small differences\"\n},\n\"ears\": {\n\"limits\": [0, 100],\n\"title\": \"Ear size\"\n},\n\"expression\": {\n\"options\": [\"relaxed\", \"slight smile\", \"smile\", \"smirk\", \"serious\"],\n\"title\": \"Expression\"\n},\n\"eye_size\": {\n\"limits\": [0, 100],\n\"title\": \"Eye size\"\n},\n\"eyes\": {\n\"options\": [\"blue\", \"light blue\", \"grey\", \"green\", \"hazel\", \"brown\"],\n\"title\": \"Eyes\"\n},\n\"face\": {\n\"limits\": [1, 20],\n\"title\": \"Face\"\n},\n\"face_length\": {\n\"limits\": [0, 100],\n\"title\": \"Head length\"\n},\n\"face_width\": {\n\"limits\": [0, 100],\n\"title\": \"Head width\"\n},\n\"freckles\": {\n\"limits\": [0, 100],\n\"title\": \"Freckles\"\n},\n\"hair\": {\n\"options\": [\"black\", \"dark brown\", \"brown\", \"light brown\", \"dark blond\", \"blond\", \"auburn\", \"red\"],\n\"title\": \"Hair color\"\n},\n\"hair_style\": {\n\"options\": [\"bald\", \"buzz cut\", \"crew cut\", \"spiky\", \"short\", \"messy\", \"side part\", \"swept back\", \"slicked back\", \"curly\", \"tight curls\", \"flow\", \"long\"],\n\"title\": \"Hair\"\n},\n\"hairline\": {\n\"options\": [\"low\", \"high\", \"receding\"],\n\"title\": \"Hairline\"\n},\n\"height\": {\n\"limits\": [165, 208],\n\"title\": \"Height (cm)\"\n},\n\"jaw\": {\n\"limits\": [0, 100],\n\"title\": \"Jaw width\"\n},\n\"jersey_fit\": {\n\"options\": [\"snug\", \"regular\", \"loose\"],\n\"title\": \"Jersey fit\"\n},\n\"legs\": {\n\"limits\": [0, 100],\n\"title\": \"Leg length\"\n},\n\"mouth_width\": {\n\"limits\": [0, 100],\n\"title\": \"Mouth width\"\n},\n\"nose_bridge\": {\n\"limits\": [0, 100],\n\"title\": \"Nose bump\"\n},\n\"nose_size\": {\n\"limits\": [0, 100],\n\"title\": \"Nose size\"\n},\n\"nose_width\": {\n\"limits\": [0, 100],\n\"title\": \"Nose width\"\n},\n\"redness\": {\n\"limits\": [0, 100],\n\"title\": \"Red cheeks\"\n},\n\"scar\": {\n\"options\": [\"none\", \"cheek\", \"chin\", \"brow\"],\n\"title\": \"Scar\"\n},\n\"shoulders\": {\n\"limits\": [0, 100],\n\"title\": \"Shoulder width\"\n},\n\"skin\": {\n\"limits\": [1, 10],\n\"title\": \"Skin tone\"\n},\n\"weight\": {\n\"limits\": [65, 125],\n\"title\": \"Weight (kg)\"\n}\n}",
+			"NEEDS_TEMPLES": "Array[String]([\"spiky\", \"messy\", \"side part\", \"flow\", \"long\", \"curly\"])",
+			"PEOPLE_PARTS": "Array[String]([\"face\", \"complexion\", \"hair\", \"hair_style\", \"eyes\"])",
+			"RECEDING_CUTS": "{\n\"buzz cut\": 40,\n\"crew cut\": 40,\n\"short\": 20\n}",
+			"SECTIONS": "Array[String]([\"looks\", \"gear\", \"tendencies\", \"sense\", \"skills\"])"
+		},
+		"res://core/roster_file.gd": {
+			"BEFORE": "{\n\"gear\": \"\",\n\"looks\": \"\",\n\"sense\": \"sense_\",\n\"skills\": \"skill_\",\n\"tendencies\": \"style_\"\n}",
+			"COLUMNS": "Array[String]([\"team\", \"squad\", \"first_name\", \"last_name\", \"position\", \"shoots_catches\", \"age\", \"number\", \"potential\", \"salary\", \"contract_years\"])",
+			"COLUMN_NAMES": "{\n\"acceleration\": [\"acceleration\", \"accel\", \"acc\", \"quickness\"],\n\"age\": [\"age\"],\n\"butterfly\": [\"butterfly\", \"butterflyskill\"],\n\"catches\": [\"catches\", \"glove\"],\n\"checking\": [\"checking\", \"hitting\"],\n\"contract_years\": [\"contractyears\", \"years\", \"yearsleft\", \"contract\", \"contractlength\", \"term\"],\n\"defense\": [\"defense\", \"defence\"],\n\"defensive_iq\": [\"defensiveiq\", \"defenseiq\", \"defiq\", \"diq\", \"defensiveawareness\", \"defawareness\"],\n\"faceoffs\": [\"faceoffs\", \"faceoff\"],\n\"first_name\": [\"firstname\", \"first\", \"givenname\", \"forename\"],\n\"goalie_iq\": [\"goalieiq\", \"giq\", \"goalieawareness\", \"iq\"],\n\"last_name\": [\"lastname\", \"last\", \"surname\", \"familyname\"],\n\"name\": [\"name\", \"player\", \"playername\", \"fullname\"],\n\"number\": [\"number\", \"no\", \"num\", \"jersey\", \"jerseynumber\", \"shirtnumber\"],\n\"offensive_iq\": [\"offensiveiq\", \"offenseiq\", \"offiq\", \"oiq\", \"offensiveawareness\", \"offawareness\"],\n\"overall\": [\"overall\", \"ovr\", \"rating\"],\n\"passing\": [\"passing\", \"pass\"],\n\"position\": [\"position\", \"pos\"],\n\"positioning\": [\"positioning\"],\n\"potential\": [\"potential\", \"pot\"],\n\"puck_handling\": [\"puckhandling\", \"stickhandling\", \"puckskills\", \"hands\"],\n\"rebounds\": [\"rebounds\", \"rebound\", \"reboundcontrol\"],\n\"reflexes\": [\"reflexes\", \"reflex\"],\n\"salary\": [\"salary\", \"caphit\", \"aav\", \"pay\", \"wage\"],\n\"shooting\": [\"shooting\"],\n\"shoots\": [\"shoots\", \"shot\", \"shootinghand\"],\n\"shoots_catches\": [\"shootscatches\", \"sc\", \"hand\", \"handedness\"],\n\"skating\": [\"skating\", \"speed\"],\n\"slap_power\": [\"slappower\", \"slapshot\", \"slapshotpower\", \"slap\", \"shotpower\"],\n\"squad\": [\"squad\", \"roster\", \"status\", \"level\"],\n\"stamina\": [\"stamina\", \"endurance\", \"conditioning\"],\n\"stand_up\": [\"standup\", \"standupskill\"],\n\"stick_checking\": [\"stickchecking\", \"stickcheck\", \"pokecheck\", \"pokechecking\"],\n\"team\": [\"team\", \"teamid\", \"teamname\", \"club\"],\n\"wrist_power\": [\"wristpower\", \"wristshot\", \"wristshotpower\", \"wrist\"]\n}",
+			"MAX_BYTES": "3000000",
+			"MAX_NAME_LENGTH": "30",
+			"MAX_PLAYERS": "5000",
+			"POSITION_NAMES": "{\n\"C\": [\"c\", \"center\", \"centre\", \"f\", \"forward\"],\n\"D\": [\"d\", \"ld\", \"rd\", \"lhd\", \"rhd\", \"defense\", \"defence\", \"defenseman\", \"defenceman\", \"defender\", \"leftdefense\", \"rightdefense\"],\n\"G\": [\"g\", \"gk\", \"goalie\", \"goaltender\", \"goalkeeper\"],\n\"LW\": [\"lw\", \"l\", \"w\", \"leftwing\", \"leftwinger\", \"wing\", \"winger\"],\n\"RW\": [\"rw\", \"r\", \"rightwing\", \"rightwinger\"]\n}",
+			"SENSE": "\"sense_\"",
+			"SKILL": "\"skill_\"",
+			"STYLE": "\"style_\""
+		},
+		"res://core/sense.gd": {
+			"ALL": "{\n\"anticipation\": {\n\"about\": \"Knowing where the puck will be.\",\n\"for\": \"skater\",\n\"high_text\": \"Gets to loose pucks early and steps into passes. Now and then he guesses wrong, and leaves a gap behind him.\",\n\"low_text\": \"Follows the puck instead of reading it, so he is late to loose ones.\",\n\"title\": \"Anticipation\"\n},\n\"composure\": {\n\"about\": \"The same player when it matters.\",\n\"for\": \"skater\",\n\"high_text\": \"Plays his own game late in close games and in overtime. The rest of the night it makes no difference.\",\n\"low_text\": \"Hurries when a close game gets late.\",\n\"title\": \"Composure\"\n},\n\"decisions\": {\n\"about\": \"Choosing the right play.\",\n\"for\": \"skater\",\n\"high_text\": \"Waits for the better shot, so he takes a few less. Fewer giveaways, icings, offsides and careless penalties.\",\n\"low_text\": \"Forces plays: bad shots, giveaways, icings, offsides and needless penalties.\",\n\"title\": \"Decisions\"\n},\n\"judgment\": {\n\"about\": \"When to come out, cover up or play the puck.\",\n\"for\": \"goalie\",\n\"high_text\": \"Covers the dangerous ones and picks his moments. Fewer second chances, but more faceoffs beside him.\",\n\"low_text\": \"Comes out at the wrong time and leaves pucks lying in front.\",\n\"title\": \"Decisions\"\n},\n\"nerve\": {\n\"about\": \"The next shot after a goal.\",\n\"for\": \"goalie\",\n\"high_text\": \"Shakes off a goal, and is at his best late in close games. The rest of the night it makes no difference.\",\n\"low_text\": \"One goal often brings another.\",\n\"title\": \"Composure\"\n},\n\"posts\": {\n\"about\": \"Closing the short side.\",\n\"for\": \"goalie\",\n\"high_text\": \"Seals the post when the puck is behind the net or at a sharp angle, and leaves it in time.\",\n\"low_text\": \"Leaves a gap at the post, or hugs it when he should be out facing the shooter.\",\n\"title\": \"Post play\"\n},\n\"reads\": {\n\"about\": \"Being set and square before the shot.\",\n\"for\": \"goalie\",\n\"high_text\": \"Sees passes and shots through traffic early. It doesn't help on rebounds, when there is no time to read anything.\",\n\"low_text\": \"Follows the puck late, so passes across and shots through traffic catch him moving.\",\n\"title\": \"Reads\"\n}\n}",
+			"EXPERIENCE": "{\n18: -8.0,\n20: -6.0,\n22: -3.5,\n24: -1.5,\n26: 0.0,\n28: 1.5,\n30: 2.8,\n33: 4.0,\n38: 4.0,\n43: 2.0\n}",
+			"FROM_IQ": "{\n\"anticipation\": {\n\"defensive_pass_vision\": 0.5,\n\"takeaways\": 0.5\n},\n\"decisions\": {\n\"pass_vision\": 0.5,\n\"shot_decisions\": 0.5\n},\n\"judgment\": {\n\"goalie_iq\": 1.0\n},\n\"posts\": {\n\"goalie_iq\": 0.5\n},\n\"reads\": {\n\"goalie_iq\": 1.0\n}\n}",
+			"FROM_RATINGS": "{\n\"anticipation\": {\n\"defense\": 0.12\n},\n\"composure\": {},\n\"decisions\": {\n\"passing\": 0.22\n},\n\"judgment\": {\n\"rebounds\": 0.15\n},\n\"nerve\": {},\n\"posts\": {\n\"positioning\": 0.15\n},\n\"reads\": {\n\"positioning\": 0.15\n}\n}",
+			"FROM_STYLE": "{\n\"composure\": {\n\"fight\": -2.0,\n\"streaky\": -3.0\n},\n\"decisions\": {\n\"discipline\": 3.0,\n\"risk\": -4.0\n},\n\"judgment\": {\n\"play_puck\": 2.0\n},\n\"nerve\": {\n\"streaky\": -4.0\n}\n}",
+			"HABITS": "0.5",
+			"HIGHEST": "99",
+			"LOWEST": "20",
+			"MOST_WORTH": "1.5",
+			"SHARED": "0.6",
+			"USUAL": "70.0",
+			"USUAL_IQ": "{\n\"D\": {\n\"defensive_iq\": 78.0,\n\"offensive_iq\": 70.0\n},\n\"F\": {\n\"defensive_iq\": 70.0,\n\"offensive_iq\": 74.0\n},\n\"G\": {\n\"goalie_iq\": 82.5\n}\n}",
+			"WORDS": "{\n0: \"Poor\",\n58: \"Below average\",\n66: \"Average\",\n72: \"Good\",\n77: \"Very good\",\n84: \"Exceptional\"\n}",
+			"WORTH": "0.5",
+			"YEARS_MATTER": "{\n\"anticipation\": 0.8,\n\"composure\": 1.3,\n\"nerve\": 1.3\n}"
+		},
+		"res://core/skills.gd": {
+			"ABOUT": "{\n\"acceleration\": [\"Acceleration\", \"How quickly he gets up to speed.\"],\n\"balance\": [\"Balance\", \"Stays on his feet and keeps the puck when he is hit.\"],\n\"checking_accuracy\": [\"Checking accuracy\", \"Hits cleanly: more hits that land and fewer penalties.\"],\n\"checking_power\": [\"Checking power\", \"Hits that win the puck back.\"],\n\"defensive_pass_vision\": [\"Pass vision\", \"Sees the pass before it is made, so less gets through.\"],\n\"defensive_positioning\": [\"Positioning\", \"Stands between his man and the net.\"],\n\"defensive_stick\": [\"Stick positioning\", \"Keeps his stick in the passing lane.\"],\n\"deking\": [\"Deking\", \"Beats a defender one against one.\"],\n\"durability\": [\"Durability\", \"How seldom he gets hurt and how soon he is back. It doesn't count towards his overall.\"],\n\"edge_work\": [\"Edge work\", \"Turns, cuts and stops. Harder to catch with the puck and to lose without it.\"],\n\"faceoffs\": [\"Faceoffs\", \"How often he wins the draw.\"],\n\"gap_control\": [\"Gap control\", \"Stays close to the one who carries the puck in. Fewer get past him, and there are fewer rushes.\"],\n\"offensive_positioning\": [\"Positioning\", \"Finds the open ice in front of the net, and is there for a pass.\"],\n\"offensive_stick\": [\"Stick positioning\", \"Has his stick where the puck will be. Better on chances in close.\"],\n\"pass_accuracy\": [\"Pass accuracy\", \"Puts his passes on the stick.\"],\n\"pass_power\": [\"Pass power\", \"Passes hard enough to get through, up the ice and across.\"],\n\"pass_vision\": [\"Pass vision\", \"Sees the open man. His team creates more.\"],\n\"puck_control\": [\"Puck control\", \"Catches hard passes and seldom fumbles.\"],\n\"puck_protection\": [\"Puck protection\", \"Keeps his body between the puck and the defender, and draws penalties.\"],\n\"quick_release\": [\"Quick release\", \"Gets the shot away before a defender or the goalie is ready.\"],\n\"shot_blocking\": [\"Shot blocking\", \"Gets in the lane when the shot comes.\"],\n\"shot_decisions\": [\"Shot decisions\", \"Knows when to shoot and when to wait. Fewer shots into a defender, fewer pucks given away.\"],\n\"shot_vision\": [\"Shot vision\", \"Sees where the goalie leaves room. His chances are better.\"],\n\"skating\": [\"Speed\", \"How fast he gets.\"],\n\"slap_accuracy\": [\"Slap accuracy\", \"How often his slap shot goes where he wants it. Matters most from the point.\"],\n\"slap_power\": [\"Slap power\", \"How hard his slap shot is. Matters most from the point.\"],\n\"stamina\": [\"Stamina\", \"How slowly he tires, how fast he recovers on the bench and how long his shifts can be.\"],\n\"stick_checking\": [\"Stick checking\", \"Takes the puck off a carrier with his stick.\"],\n\"strength\": [\"Strength\", \"Wins battles along the boards and holds his place in front of the net.\"],\n\"takeaways\": [\"Takeaways\", \"Reads the play and steps in to take the puck.\"],\n\"toughness\": [\"Toughness\", \"Plays through hits and small injuries, and drops the gloves more often.\"],\n\"wrist_accuracy\": [\"Wrist accuracy\", \"How well he picks his spots with a wrist shot.\"],\n\"wrist_power\": [\"Wrist power\", \"How hard his wrist shot is.\"]\n}",
+			"DURABILITY": "\"durability\"",
+			"DURABILITY_SPREAD": "10.0",
+			"FALLBACK": "{\n\"acceleration\": \"skating\",\n\"balance\": \"checking\",\n\"checking_accuracy\": \"checking\",\n\"checking_power\": \"checking\",\n\"defensive_pass_vision\": \"defensive_iq\",\n\"defensive_positioning\": \"defensive_iq\",\n\"defensive_stick\": \"defensive_iq\",\n\"deking\": \"puck_handling\",\n\"edge_work\": \"skating\",\n\"gap_control\": \"defensive_iq\",\n\"offensive_positioning\": \"offensive_iq\",\n\"offensive_stick\": \"offensive_iq\",\n\"pass_accuracy\": \"passing\",\n\"pass_power\": \"passing\",\n\"pass_vision\": \"offensive_iq\",\n\"puck_control\": \"puck_handling\",\n\"puck_protection\": \"puck_handling\",\n\"quick_release\": \"shooting\",\n\"shot_blocking\": \"defense\",\n\"shot_decisions\": \"offensive_iq\",\n\"shot_vision\": \"offensive_iq\",\n\"slap_accuracy\": \"shooting\",\n\"slap_power\": \"shooting\",\n\"stick_checking\": \"defense\",\n\"strength\": \"checking\",\n\"takeaways\": \"defensive_iq\",\n\"toughness\": \"checking\",\n\"wrist_accuracy\": \"shooting\",\n\"wrist_power\": \"shooting\"\n}",
+			"FROM": "{\n\"checking_accuracy\": {\n\"ratings\": {\n\"skating\": 0.15\n},\n\"style\": {\n\"discipline\": 4.0\n}\n},\n\"checking_power\": {\n\"ratings\": {\n\"checking\": 0.2\n},\n\"style\": {\n\"physical\": 5.0\n}\n},\n\"defensive_pass_vision\": {\n\"sense\": \"anticipation\"\n},\n\"defensive_positioning\": {\n\"ratings\": {\n\"defense\": 0.2\n},\n\"style\": {\n\"join\": -3.0\n}\n},\n\"defensive_stick\": {\n\"ratings\": {\n\"defense\": 0.15\n}\n},\n\"deking\": {\n\"ratings\": {\n\"skating\": 0.2\n},\n\"style\": {\n\"risk\": 6.0\n}\n},\n\"gap_control\": {\n\"ratings\": {\n\"checking\": -0.1,\n\"skating\": 0.4\n},\n\"style\": {\n\"block\": -3.0,\n\"discipline\": 2.0\n}\n},\n\"offensive_positioning\": {\n\"style\": {\n\"net\": 2.0\n}\n},\n\"offensive_stick\": {\n\"ratings\": {\n\"puck_handling\": 0.2\n},\n\"style\": {\n\"net\": 4.0\n}\n},\n\"pass_accuracy\": {\n\"style\": {\n\"discipline\": 3.0\n}\n},\n\"pass_power\": {\n\"ratings\": {\n\"shooting\": 0.2\n}\n},\n\"pass_vision\": {\n\"ratings\": {\n\"passing\": 0.35\n}\n},\n\"puck_control\": {\n\"style\": {\n\"risk\": -3.0\n}\n},\n\"puck_protection\": {\n\"ratings\": {\n\"checking\": 0.35,\n\"skating\": -0.1\n},\n\"style\": {\n\"net\": 4.0,\n\"physical\": 4.0\n}\n},\n\"quick_release\": {\n\"ratings\": {\n\"skating\": 0.2\n},\n\"style\": {\n\"shoot\": 4.0\n}\n},\n\"shot_blocking\": {\n\"ratings\": {\n\"skating\": -0.2\n},\n\"style\": {\n\"block\": 9.0\n}\n},\n\"shot_decisions\": {\n\"sense\": \"decisions\",\n\"style\": {\n\"discipline\": 2.0,\n\"risk\": -4.0\n}\n},\n\"shot_vision\": {\n\"ratings\": {\n\"shooting\": 0.35\n}\n},\n\"slap_accuracy\": {},\n\"slap_power\": {},\n\"stick_checking\": {},\n\"strength\": {\n\"ratings\": {\n\"checking\": 0.2,\n\"skating\": -0.15\n},\n\"style\": {\n\"net\": 3.0\n}\n},\n\"takeaways\": {\n\"ratings\": {\n\"puck_handling\": 0.15\n},\n\"sense\": \"anticipation\",\n\"style\": {\n\"forecheck\": 2.0,\n\"physical\": -3.0\n}\n},\n\"wrist_accuracy\": {},\n\"wrist_power\": {}\n}",
+			"GROUPS": "{\n\"agility\": [\"skating\", \"acceleration\", \"stamina\", \"edge_work\"],\n\"checking\": [\"checking_accuracy\", \"checking_power\", \"strength\"],\n\"defending\": [\"checking_accuracy\", \"checking_power\", \"stick_checking\", \"shot_blocking\"],\n\"defense\": [\"stick_checking\", \"shot_blocking\"],\n\"defensive_iq\": [\"takeaways\", \"defensive_stick\", \"defensive_pass_vision\", \"defensive_positioning\", \"gap_control\"],\n\"offensive_iq\": [\"pass_vision\", \"shot_vision\", \"shot_decisions\", \"offensive_positioning\", \"offensive_stick\"],\n\"passing\": [\"pass_accuracy\", \"pass_power\"],\n\"physical\": [\"strength\", \"toughness\", \"balance\"],\n\"playmaking\": [\"pass_accuracy\", \"pass_power\", \"deking\", \"puck_control\", \"puck_protection\"],\n\"puck_handling\": [\"deking\", \"puck_control\", \"puck_protection\"],\n\"shooting\": [\"wrist_power\", \"wrist_accuracy\", \"slap_power\", \"slap_accuracy\", \"quick_release\"]\n}",
+			"HEAD": "Array[String]([\"offensive_iq\", \"defensive_iq\"])",
+			"HIGHEST": "99",
+			"LOWEST": "20",
+			"LUCK": "6.0",
+			"MAIN": "{\n\"agility\": {\n\"about\": \"How well he skates, and for how long.\",\n\"parts\": [\"skating\", \"acceleration\", \"stamina\", \"edge_work\"],\n\"title\": \"Agility\"\n},\n\"defending\": {\n\"about\": \"How well he takes the puck away and stops shots.\",\n\"parts\": [\"checking_accuracy\", \"checking_power\", \"stick_checking\", \"shot_blocking\"],\n\"title\": \"Defense\"\n},\n\"defensive_iq\": {\n\"about\": \"How well he thinks the game without the puck.\",\n\"parts\": [\"takeaways\", \"defensive_stick\", \"defensive_pass_vision\", \"defensive_positioning\", \"gap_control\"],\n\"title\": \"Defensive IQ\"\n},\n\"faceoffs\": {\n\"about\": \"How often he wins the draw.\",\n\"parts\": [],\n\"title\": \"Faceoffs\"\n},\n\"offensive_iq\": {\n\"about\": \"How well he thinks the game when his team has the puck.\",\n\"parts\": [\"pass_vision\", \"shot_vision\", \"shot_decisions\", \"offensive_positioning\", \"offensive_stick\"],\n\"title\": \"Offensive IQ\"\n},\n\"physical\": {\n\"about\": \"How strong and hard to knock over he is. Durability is not in it.\",\n\"parts\": [\"strength\", \"toughness\", \"balance\", \"durability\"],\n\"title\": \"Physical\"\n},\n\"playmaking\": {\n\"about\": \"What he does with the puck on his stick.\",\n\"parts\": [\"pass_accuracy\", \"pass_power\", \"deking\", \"puck_control\", \"puck_protection\"],\n\"title\": \"Playmaking\"\n},\n\"shooting\": {\n\"about\": \"How well and how hard he shoots.\",\n\"parts\": [\"wrist_power\", \"wrist_accuracy\", \"slap_power\", \"slap_accuracy\", \"quick_release\"],\n\"title\": \"Shooting\"\n}\n}",
+			"OLD": "Array[String]([\"skating\", \"shooting\", \"passing\", \"puck_handling\", \"checking\", \"defense\", \"faceoffs\", \"offensive_iq\", \"defensive_iq\", \"stick_checking\", \"acceleration\", \"wrist_power\", \"slap_power\"])",
+			"OLD_GROUPS": "Array[String]([\"shooting\", \"passing\", \"puck_handling\", \"checking\", \"defense\", \"offensive_iq\", \"defensive_iq\"])",
+			"PARTS": "Array[String]([\"pass_vision\", \"shot_vision\", \"shot_decisions\", \"offensive_positioning\", \"offensive_stick\", \"takeaways\", \"defensive_stick\", \"defensive_pass_vision\", \"defensive_positioning\", \"gap_control\", \"wrist_power\", \"wrist_accuracy\", \"slap_power\", \"slap_accuracy\", \"quick_release\", \"pass_accuracy\", \"pass_power\", \"deking\", \"puck_control\", \"puck_protection\", \"skating\", \"acceleration\", \"edge_work\", \"strength\", \"toughness\", \"balance\", \"durability\", \"checking_accuracy\", \"checking_power\", \"stick_checking\", \"shot_blocking\", \"faceoffs\"])",
+			"USUAL_DURABILITY": "70.0"
+		},
+		"res://core/stamina.gd": {
+			"LIMITS": "[25, 99]",
+			"MEANING": "\"Stamina: how slowly he tires, how fast he recovers on the bench and how long his shifts can be. It doesn't count towards his overall.\"",
+			"SKATING": "0.15",
+			"SPREAD": "8.0",
+			"USUAL": "72.0"
+		},
+		"res://core/stick_skill.gd": {
+			"FROM_ANTICIPATION": "0.12",
+			"FROM_RATINGS": "{\n\"checking\": -0.06,\n\"defense\": 0.36,\n\"puck_handling\": 0.14,\n\"shooting\": -0.22,\n\"skating\": 0.08\n}",
+			"FROM_STYLE": "{\n\"block\": 1.0,\n\"discipline\": 1.5,\n\"fight\": -1.5,\n\"forecheck\": 1.5,\n\"physical\": -5.0\n}",
+			"HIGHEST": "99",
+			"KEY": "\"stick_checking\"",
+			"LOWEST": "20",
+			"SPREAD": "4.6",
+			"USUAL": "{\n\"D\": 2.7,\n\"F\": -4.8\n}"
+		},
+		"res://core/sub_skills.gd": {
+			"LEARNS": "0.02",
+			"LEARNS_UNTIL": "30",
+			"MOST_WORTH": "0.8",
+			"NO": "\"no\"",
+			"TRAITS": "{\n\"net_front_hands\": {\n\"about\": \"Quick hands in front of the goalie. He gets to more tips and rebounds, and finishes more of them.\",\n\"for\": [\"C\", \"LW\", \"RW\"],\n\"title\": \"Net-front hands\"\n}\n}",
+			"TRAIT_RATINGS": "{\n\"net_front_hands\": {\n\"puck_handling\": 0.04,\n\"shooting\": 0.04\n}\n}",
+			"TRAIT_STYLE": "{\n\"net_front_hands\": {\n\"net\": 3.0\n}\n}",
+			"TRAIT_WORTH": "0.4",
+			"YES": "\"yes\""
+		},
+		"res://core/tendencies.gd": {
+			"ALL": "{\n\"block\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Gets in the way\",\n\"high_text\": \"Blocks a lot of shots, and hides some of the others from his goalie.\",\n\"low\": \"Leaves it to the goalie\",\n\"low_text\": \"Gives his goalie a clear view.\",\n\"title\": \"Shot blocking\"\n},\n\"challenge\": {\n\"for\": [\"G\"],\n\"high\": \"Challenges\",\n\"high_text\": \"Comes out to cut the angle: strong on long shots, weaker on rebounds and against teams that pass well.\",\n\"low\": \"Stays deep\",\n\"low_text\": \"Deep in his net: quick across for passes and rebounds, more open to shots from further out.\",\n\"title\": \"Depth\"\n},\n\"discipline\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Disciplined\",\n\"high_text\": \"Rarely in the box, but gives opponents more room.\",\n\"low\": \"On the edge\",\n\"low_text\": \"Hard to get past, and often in the penalty box.\",\n\"title\": \"Discipline\"\n},\n\"fight\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Drops the gloves\",\n\"high_text\": \"Stands up for his team, five minutes at a time.\",\n\"low\": \"Never fights\",\n\"low_text\": \"Stays out of it.\",\n\"title\": \"Fighting\"\n},\n\"forecheck\": {\n\"for\": [\"F\"],\n\"high\": \"Goes deep\",\n\"high_text\": \"Chases pucks behind the net: wins more of them, but tires and leaves more room behind him.\",\n\"low\": \"Stays high\",\n\"low_text\": \"Waits in the neutral zone and saves his legs.\",\n\"title\": \"Forechecking\"\n},\n\"join\": {\n\"for\": [\"D\"],\n\"high\": \"Joins the rush\",\n\"high_text\": \"Jumps into the attack: more points for him, more chances at both ends.\",\n\"low\": \"Stays back\",\n\"low_text\": \"Stays home, so less happens at both ends.\",\n\"title\": \"Attacking\"\n},\n\"net\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Net front\",\n\"high_text\": \"Lives in front of the net: fewer shots, but better ones. He gets hit more and handles the puck less.\",\n\"low\": \"Perimeter\",\n\"low_text\": \"Carries the puck and shoots from further out.\",\n\"title\": \"Favorite place\"\n},\n\"physical\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Finishes checks\",\n\"high_text\": \"Hits everything: wins pucks along the boards, but steals fewer and gets caught out of place.\",\n\"low\": \"Uses his stick\",\n\"low_text\": \"Takes the puck away rather than the man.\",\n\"title\": \"Contact\"\n},\n\"play_puck\": {\n\"for\": [\"G\"],\n\"high\": \"Plays the puck\",\n\"high_text\": \"Stops dump-ins and helps the breakout, with the odd costly mistake.\",\n\"low\": \"Stays in net\",\n\"low_text\": \"Leaves it to his defensemen: no mistakes, but opponents win more of the pucks they shoot in.\",\n\"title\": \"Handling the puck\"\n},\n\"power\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Big shot\",\n\"high_text\": \"Winds up: harder to stop, but blocked and missed more often.\",\n\"low\": \"Quick release\",\n\"low_text\": \"Gets the puck on net before it can be blocked.\",\n\"title\": \"Shot\"\n},\n\"risk\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Creative\",\n\"high_text\": \"Tries the difficult pass: more controlled entries and chances, more giveaways.\",\n\"low\": \"Safe\",\n\"low_text\": \"Takes the simple play.\",\n\"title\": \"With the puck\"\n},\n\"shoot\": {\n\"for\": [\"F\", \"D\"],\n\"high\": \"Shoot first\",\n\"high_text\": \"Shoots whenever he can: more shots and goals, fewer assists.\",\n\"low\": \"Pass first\",\n\"low_text\": \"Looks for a teammate: more assists, fewer shots.\",\n\"title\": \"Shooting\"\n},\n\"smother\": {\n\"for\": [\"G\"],\n\"high\": \"Covers up\",\n\"high_text\": \"Freezes everything: fewer second chances, more faceoffs beside him.\",\n\"low\": \"Keeps play going\",\n\"low_text\": \"Steers pucks to the corners: few faceoffs beside him, more second chances.\",\n\"title\": \"Loose pucks\"\n},\n\"streaky\": {\n\"for\": [\"F\", \"D\", \"G\"],\n\"high\": \"Streaky\",\n\"high_text\": \"Great nights and poor ones, and longer hot and cold spells.\",\n\"low\": \"Steady\",\n\"low_text\": \"Much the same every night.\",\n\"title\": \"From night to night\"\n}\n}",
+			"FROM_RATINGS": "{\n\"block\": {\n\"defense\": 1.0,\n\"shooting\": -0.3\n},\n\"challenge\": {\n\"butterfly\": -0.4,\n\"positioning\": 0.3,\n\"reflexes\": -0.3,\n\"stand_up\": 0.4\n},\n\"discipline\": {\n\"checking\": -0.5,\n\"passing\": 0.2\n},\n\"fight\": {\n\"checking\": 1.0,\n\"puck_handling\": -0.5\n},\n\"forecheck\": {\n\"checking\": 0.6,\n\"shooting\": -0.3,\n\"skating\": 0.4\n},\n\"join\": {\n\"defense\": -0.9,\n\"passing\": 0.5,\n\"shooting\": 0.4,\n\"skating\": 0.3\n},\n\"net\": {\n\"checking\": 0.45,\n\"shooting\": 0.2,\n\"skating\": -0.5\n},\n\"physical\": {\n\"checking\": 1.2,\n\"skating\": -0.2\n},\n\"play_puck\": {},\n\"power\": {\n\"puck_handling\": -0.5,\n\"shooting\": 0.6\n},\n\"risk\": {\n\"defense\": -0.7,\n\"passing\": 0.3,\n\"puck_handling\": 0.7\n},\n\"shoot\": {\n\"passing\": -0.8,\n\"shooting\": 0.6\n},\n\"smother\": {\n\"rebounds\": 0.5\n},\n\"streaky\": {}\n}",
+			"STYLES": "{\n\"All-round forward\": \"Does a bit of everything.\",\n\"Athletic goalie\": \"Relies on his reflexes.\",\n\"Bruiser\": \"Makes opponents pay for coming near the net.\",\n\"Butterfly goalie\": \"Drops to his pads and takes away the bottom of the net.\",\n\"Challenging goalie\": \"Comes out to meet the shooter.\",\n\"Enforcer\": \"Looks after his teammates.\",\n\"Grinder\": \"Wears opponents down on the forecheck.\",\n\"Hybrid goalie\": \"Mixes styles to suit the shot.\",\n\"Net-front scorer\": \"Makes his living in front of the goalie.\",\n\"Offensive defenseman\": \"A fourth attacker who runs the power play.\",\n\"Playmaker\": \"Sets up his teammates.\",\n\"Point shooter\": \"Lets it go from the blue line.\",\n\"Positional goalie\": \"Makes it look easy by already being there.\",\n\"Power forward\": \"Scores by going through people to the net.\",\n\"Puck-moving goalie\": \"A third defenseman with the puck.\",\n\"Sniper\": \"Gets his goals with his shot.\",\n\"Speedster\": \"Beats defenders with his legs and hands.\",\n\"Stand-up goalie\": \"Stays on his feet and square to the shooter.\",\n\"Stay-at-home defenseman\": \"Defends first, blocks shots and keeps it simple.\",\n\"Two-way defenseman\": \"Can be used at both ends.\",\n\"Two-way forward\": \"As useful without the puck as with it.\"\n}",
+			"USUAL": "{\n\"D\": {\n\"checking\": 4.0,\n\"defense\": 5.0,\n\"passing\": 0.0,\n\"puck_handling\": -5.0,\n\"shooting\": -8.0,\n\"skating\": 0.0\n},\n\"F\": {\n\"checking\": -4.0,\n\"defense\": -5.0,\n\"passing\": 0.0,\n\"puck_handling\": 0.0,\n\"shooting\": 0.0,\n\"skating\": 0.0\n},\n\"G\": {\n\"butterfly\": 0.0,\n\"goalie_iq\": 0.0,\n\"positioning\": 0.0,\n\"rebounds\": 0.0,\n\"reflexes\": 0.0,\n\"stand_up\": 0.0\n}\n}"
+		},
+		"res://sim/goaltending.gd": {
+			"ALONE": "{\n\"butterfly\": 0.18,\n\"goalie_iq\": 0.2,\n\"positioning\": 0.22,\n\"reflexes\": 0.28,\n\"stand_up\": 0.12\n}",
+			"AROUND": "{\n\"butterfly\": 0.05,\n\"goalie_iq\": 0.2,\n\"positioning\": 0.1,\n\"reflexes\": 0.45,\n\"stand_up\": 0.2\n}",
+			"CLOSE": "{\n\"butterfly\": 0.27,\n\"goalie_iq\": 0.2,\n\"positioning\": 0.19,\n\"reflexes\": 0.28,\n\"stand_up\": 0.06\n}",
+			"FAR": "{\n\"butterfly\": 0.1,\n\"goalie_iq\": 0.2,\n\"positioning\": 0.28,\n\"reflexes\": 0.1,\n\"stand_up\": 0.32\n}"
+		},
+		"res://sim/skill_effects.gd": {
+			"BLOCKING": "2",
+			"BLOCKS": "0.24",
+			"CLOSES": "-0.035",
+			"COVERS": "2.0",
+			"DEKES": "3.0",
+			"DRAWS": "0.35",
+			"EDGES": "1.6",
+			"ENTRIES": "-0.04",
+			"FUMBLES": "-0.18",
+			"GAP": "1",
+			"GETS_THROUGH": "{\n\"quick_release\": -0.1,\n\"shot_decisions\": -0.08\n}",
+			"HEALS": "-0.22",
+			"HITS_STICKS": "1.2",
+			"HOLDS_GAP": "4.0",
+			"HURTS": "-0.42",
+			"KEEPS": "-0.09",
+			"LANES": "3",
+			"MISSES": "-0.1",
+			"NET_FINDS": "1.25",
+			"NET_FINISH": "1.12",
+			"PROTECTION": "0",
+			"PROTECTS": "3.5",
+			"RUSHES": "-0.1",
+			"SCREENS": "-0.02",
+			"SEES": "1.6",
+			"SHOT": "{\n\"crease\": {\n\"offensive_stick\": 0.045,\n\"quick_release\": 0.035,\n\"shot_vision\": 0.03,\n\"strength\": 0.02,\n\"wrist_accuracy\": 0.035\n},\n\"outside\": {\n\"quick_release\": 0.02,\n\"shot_vision\": 0.035,\n\"wrist_accuracy\": 0.05,\n\"wrist_power\": 0.05\n},\n\"point\": {\n\"shot_vision\": 0.035,\n\"slap_accuracy\": 0.06,\n\"slap_power\": 0.07\n},\n\"slot\": {\n\"quick_release\": 0.035,\n\"shot_vision\": 0.035,\n\"wrist_accuracy\": 0.05,\n\"wrist_power\": 0.035\n}\n}",
+			"SHRUGS": "-0.45",
+			"STANDS": "1.6",
+			"STICK": "1.6",
+			"STRETCHES": "1.2",
+			"USUAL": "{\n\"D\": {\n\"edge_work\": 0.0,\n\"quick_release\": -3.4,\n\"slap_accuracy\": -3.2,\n\"slap_power\": 9.8,\n\"toughness\": -4.5,\n\"wrist_accuracy\": -3.3\n},\n\"F\": {\n\"edge_work\": -0.1,\n\"toughness\": -1.7\n}\n}",
+			"WINS_PUCKS": "1.6"
+		}
+	},
+	"fields": {
+		"age": {
+			"count": 15049,
+			"high": 40.0,
+			"kind": "number",
+			"low": 18.0,
+			"whole": true
+		},
+		"form": {
+			"count": 15049,
+			"high": 0.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"looks_height": {
+			"count": 15049,
+			"high": 206.0,
+			"kind": "number",
+			"low": 167.0,
+			"whole": true
+		},
+		"looks_weight": {
+			"count": 15049,
+			"high": 125.0,
+			"kind": "number",
+			"low": 68.0,
+			"whole": true
+		},
+		"others": {
+			"count": 15049,
+			"kind": "Array"
+		},
+		"personality.ambition": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"personality.cool": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"personality.drive": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"personality.leadership": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"personality.loyalty": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"personality.money": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"personality.spotlight": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"position": {
+			"count": 15049,
+			"kind": "String"
+		},
+		"potential": {
+			"count": 15049,
+			"high": 99.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"ratings.acceleration": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.balance": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.butterfly": {
+			"count": 1321,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.checking_accuracy": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.checking_power": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.defensive_pass_vision": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.defensive_positioning": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.defensive_stick": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.deking": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.durability": {
+			"count": 15049,
+			"high": 99.0,
+			"kind": "number",
+			"low": 36.0,
+			"whole": true
+		},
+		"ratings.edge_work": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.faceoffs": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.gap_control": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.goalie_iq": {
+			"count": 1321,
+			"high": 99.0,
+			"kind": "number",
+			"low": 23.0,
+			"whole": true
+		},
+		"ratings.offensive_positioning": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.offensive_stick": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.pass_accuracy": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.pass_power": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.pass_vision": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.positioning": {
+			"count": 1321,
+			"high": 99.0,
+			"kind": "number",
+			"low": 22.0,
+			"whole": true
+		},
+		"ratings.puck_control": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.puck_protection": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.quick_release": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.rebounds": {
+			"count": 1321,
+			"high": 99.0,
+			"kind": "number",
+			"low": 21.0,
+			"whole": true
+		},
+		"ratings.reflexes": {
+			"count": 1321,
+			"high": 99.0,
+			"kind": "number",
+			"low": 23.0,
+			"whole": true
+		},
+		"ratings.shot_blocking": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.shot_decisions": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.shot_vision": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.skating": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.slap_accuracy": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.slap_power": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.stand_up": {
+			"count": 1321,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.stick_checking": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.strength": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.takeaways": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.toughness": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.wrist_accuracy": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"ratings.wrist_power": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": true
+		},
+		"scout_error": {
+			"count": 15049,
+			"high": 23.0,
+			"kind": "number",
+			"low": -30.0,
+			"whole": true
+		},
+		"scout_range": {
+			"count": 15049,
+			"high": 12.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"scouted": {
+			"count": 15049,
+			"high": 0.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"sense.anticipation": {
+			"count": 13728,
+			"high": 97.0,
+			"kind": "number",
+			"low": 32.0,
+			"whole": true
+		},
+		"sense.composure": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 34.0,
+			"whole": true
+		},
+		"sense.decisions": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 35.0,
+			"whole": true
+		},
+		"sense.judgment": {
+			"count": 1321,
+			"high": 93.0,
+			"kind": "number",
+			"low": 38.0,
+			"whole": true
+		},
+		"sense.nerve": {
+			"count": 1321,
+			"high": 97.0,
+			"kind": "number",
+			"low": 37.0,
+			"whole": true
+		},
+		"sense.posts": {
+			"count": 1321,
+			"high": 94.0,
+			"kind": "number",
+			"low": 39.0,
+			"whole": true
+		},
+		"sense.reads": {
+			"count": 1321,
+			"high": 93.0,
+			"kind": "number",
+			"low": 42.0,
+			"whole": true
+		},
+		"shoots": {
+			"count": 15049,
+			"kind": "String"
+		},
+		"side": {
+			"count": 4793,
+			"kind": "String"
+		},
+		"skills.net_front_hands": {
+			"count": 8935,
+			"kind": "String"
+		},
+		"sure": {
+			"count": 15049,
+			"high": 0.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.block": {
+			"count": 13728,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.challenge": {
+			"count": 1321,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.discipline": {
+			"count": 13728,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.fight": {
+			"count": 13728,
+			"high": 96.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.forecheck": {
+			"count": 8935,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.join": {
+			"count": 4793,
+			"high": 98.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.net": {
+			"count": 13728,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.physical": {
+			"count": 13728,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.play_puck": {
+			"count": 1321,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.power": {
+			"count": 13728,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.risk": {
+			"count": 13728,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.shoot": {
+			"count": 13728,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.smother": {
+			"count": 1321,
+			"high": 93.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"tendencies.streaky": {
+			"count": 15049,
+			"high": 100.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"worked_out.agility": {
+			"count": 13728,
+			"high": 95.75,
+			"kind": "number",
+			"low": 27.25,
+			"whole": false
+		},
+		"worked_out.checking": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.defending": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.defense": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.defensive_iq": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.offensive_iq": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.overall": {
+			"count": 15049,
+			"high": 94.0,
+			"kind": "number",
+			"low": 23.0,
+			"whole": true
+		},
+		"worked_out.passing": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.physical": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.playmaking": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.puck_handling": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.sense_anticipation": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.sense_composure": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 34.0,
+			"whole": true
+		},
+		"worked_out.sense_decisions": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.sense_judgment": {
+			"count": 1321,
+			"high": 93.5,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.sense_nerve": {
+			"count": 1321,
+			"high": 97.0,
+			"kind": "number",
+			"low": 37.0,
+			"whole": true
+		},
+		"worked_out.sense_posts": {
+			"count": 1321,
+			"high": 85.75,
+			"kind": "number",
+			"low": 32.25,
+			"whole": false
+		},
+		"worked_out.sense_reads": {
+			"count": 1321,
+			"high": 94.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.sense_total": {
+			"count": 15049,
+			"high": 93.0,
+			"kind": "number",
+			"low": 28.0,
+			"whole": true
+		},
+		"worked_out.shooting": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 20.0,
+			"whole": false
+		},
+		"worked_out.stamina": {
+			"count": 13728,
+			"high": 99.0,
+			"kind": "number",
+			"low": 38.0,
+			"whole": true
+		}
+	},
+	"files": {
+		"res://core/personality.gd": "6bac4275b2c069a225fe85686c78672d8d205ab6859afe66b61dc3bc71292325",
+		"res://core/player.gd": "3d06d116915a2fd886b8f47587419b0f9bcb5c5d1bc92689e526ecf41d5c1831",
+		"res://core/player_generator.gd": "12ad9fcbd51c109aa0fac235e232b5424d02a6959e66b107b0a7d843789fdfea",
+		"res://core/player_randomizer.gd": "0f53eca6803778f7432c6522e105756b90e6b3897accd8d3d8f9e8398e5516e8",
+		"res://core/roster_file.gd": "7163de0564dda970aa1673e6cf47c104076f1180e52fb7ef923a9e7a074e7378",
+		"res://core/roster_import.gd": "38fb3ff76958aa0091a2903dba176c1a0ec4df3d0b4013f5afb232b402da176a",
+		"res://core/sense.gd": "c3db3d060569d8bd43c8316b4115d0e414f053e4b8aefaacb60b1366f142e80f",
+		"res://core/skills.gd": "a0d57c5833304ed4eb761c17988f8487fa9f4b0bb7ed9e5fb860bbf759d6e0e7",
+		"res://core/stamina.gd": "f7b3d88a14ad7dcc852640ac8873f31381edc4e093cca30e23348f023b7cf7e8",
+		"res://core/stick_skill.gd": "ccad6f1c80498e94cb39f3b804085d58f41d4674429324d261854a49a4412284",
+		"res://core/sub_skills.gd": "55e2d9acfa12ddc7547f6469b35c4e189a10ef120b3403a13b4895ac48ba95b0",
+		"res://core/tendencies.gd": "76d51c1fd2399f1aa59642f9dd6b169d07a65a119cf5e3298169a7a86715574e",
+		"res://leagues/default/league.json": "44d3e472b7658616f0d8a3fd53ee392c930433a133feb05ee85768e829b702aa",
+		"res://leagues/default/personality.json": "3d66ece42c8f292b91909bc0cfe81b7e5f47bcc3c1dc4318481de739a7cdc97b",
+		"res://leagues/default/players.json": "dd72a1fae74c0e772da299bb25f030024fd59b6e6cae5d42f40e7fcf4e9fefcc"
+	},
+	"game": "hockey",
+	"records_sha256": "e346343de64553e8db9c7bbaa53e10d43908767d014aa6275ddf52b09f85e643",
+	"sources": {
+		"league1": 1668,
+		"league1_saved": 1668,
+		"league2": 1668,
+		"league2_saved": 1668,
+		"old_combined": 1392,
+		"old_combined_saved": 1392,
+		"old_menu": 1392,
+		"old_menu_saved": 1392,
+		"old_menus": 1392,
+		"old_menus_saved": 1392,
+		"oldest": 25
+	}
+}

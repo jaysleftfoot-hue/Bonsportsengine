@@ -4,3 +4,8 @@ out/
 /android/
 __pycache__/
 *.avi
+
+# The shared engine is linked into each game by tools/link, not copied.
+games/*/bse
+launcher/bse
+games/*/override.cfg.local
