@@ -9,4 +9,6 @@
 7. **More lab trials**: a shot from the same spot, a pass, a jump, a fall.
 8. **Watching and simming brought closer**, measured over seasons.
 
+**Later sports:** MULTI_SPORT_PLAN.md. One sport is launched first.
+
 Not now: a Roblox version, online play, controlling a player.

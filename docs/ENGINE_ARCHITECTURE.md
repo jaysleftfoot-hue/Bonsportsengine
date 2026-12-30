@@ -13,7 +13,7 @@ engine/bse/            shared, knows no sport
 games/hockey/          the hockey game
   bse_sport/           what hockey tells the engine, its curves, exhibition and lab
 games/basketball/      the basketball game, the same way
-launcher/              starts both
+launcher/              starts every game that has a bse_sport/sport.cfg
 tools/  recordings/  ratings/  docs/
 ```
 
@@ -38,6 +38,7 @@ The games themselves decide, move, shoot and score. The engine never does that f
 
 - The shared folder never names a class of a game.
 - Nothing shared writes a rating. Things are tried on copies with an id of their own.
+- The shared folder takes any number of players, no ball, and turns instead of a clock. `launcher/tests/shape_tests.gd` checks it. MULTI_SPORT_PLAN.md says what further sports need.
 - A new shared piece needs both games using it. Otherwise it belongs to the sport.
 - The same steps give the same game. What was checked: the same computer, the same build of Godot, headless. Other computers and systems are untested, and nothing is claimed for them.
 

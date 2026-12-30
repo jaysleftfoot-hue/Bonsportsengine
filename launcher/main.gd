@@ -1,12 +1,13 @@
 extends Control
-## Starts both games and the engine's own tools. Each game runs as a program of its own: both have classes with the same
+## Starts the games and the engine's own tools. Each game runs as a program of its own: they have classes with the same
 ## names, so they can't be open in one.
 
 const INK := Color(0.93, 0.95, 0.98)
 const DIM := Color(0.62, 0.69, 0.78)
 const BACK := Color(0.05, 0.07, 0.11)
-const HOCKEY := Color(0.20, 0.52, 0.86)
-const BASKETBALL := Color(0.90, 0.46, 0.16)
+const PRESSED := Color(0.15, 0.39, 0.65)
+## What a game says about itself. Every folder in games/ that has one is shown.
+const CARD := "bse_sport/sport.cfg"
 const STAGE := "res://bse_sport/stage.tscn"
 const KEPT := "user://settings.cfg"
 const SIZES: Array[String] = ["1280x720", "1920x1080", "2560x1440"]
@@ -14,6 +15,8 @@ const SIZES: Array[String] = ["1280x720", "1920x1080", "2560x1440"]
 var full := false
 var size_wanted := "1280x720"
 var facts := false
+## { folder, order, name, title, color, exhibition, trials } of each game.
+var _sports: Array[Dictionary] = []
 var _page: VBoxContainer
 var _note: Label
 var _open := {}
@@ -27,21 +30,19 @@ func _ready() -> void:
 		size_wanted = kept.get_value("video", "size", size_wanted)
 		facts = kept.get_value("engine", "facts", facts)
 	theme = _look()
+	_find_sports()
 	var back := ColorRect.new()
 	back.color = BACK
 	back.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(back)
-	var strip := ColorRect.new()
-	strip.color = HOCKEY
-	strip.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
-	strip.offset_right = 10
-	add_child(strip)
-	var other := ColorRect.new()
-	other.color = BASKETBALL
-	other.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
-	other.anchor_top = 0.5
-	other.offset_right = 10
-	add_child(other)
+	for i in _sports.size():
+		var strip := ColorRect.new()
+		strip.color = _sports[i]["color"]
+		strip.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
+		strip.anchor_top = float(i) / _sports.size()
+		strip.anchor_bottom = float(i + 1) / _sports.size()
+		strip.offset_right = 10
+		add_child(strip)
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	column.offset_left = 72
@@ -52,10 +53,15 @@ func _ready() -> void:
 	add_child(column)
 	_words(column, "BON SPORTS", 52, INK)
 	_words(column, Bse.POWERED, 18, DIM)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
 	_page = VBoxContainer.new()
 	_page.size_flags_vertical = SIZE_EXPAND_FILL
+	_page.size_flags_horizontal = SIZE_EXPAND_FILL
 	_page.add_theme_constant_override("separation", 10)
-	column.add_child(_page)
+	scroll.add_child(_page)
 	_note = _words(column, "", 16, DIM)
 	_words(column, "%s %s" % [Bse.NAME, Bse.VERSION], 14, DIM)
 	var page := "main"
@@ -89,8 +95,8 @@ func _process(_delta: float) -> void:
 
 func _main() -> void:
 	_clear()
-	_game_row("PRO HOCKEY MANAGER", "hockey", HOCKEY, "2 on 2 exhibition")
-	_game_row("COLLEGE BASKETBALL", "basketball", BASKETBALL, "3 on 3 exhibition")
+	for sport in _sports:
+		_game_row(sport)
 	var row := _row()
 	_button(row, "Simulation Lab", _lab)
 	_button(row, "Engine Diagnostics", _diagnostics)
@@ -102,30 +108,34 @@ func _lab() -> void:
 	_clear()
 	_words(_page, "Simulation Lab", 30, INK)
 	_words(_page, "Real players from each league, as copies, in measured trials. One rating at a time is changed to see what it does.", 17, DIM)
-	for entry: Array in [["hockey", "Hockey", ["Three players, one sprint", "Only speed differs", "Only acceleration differs", "Light and heavy collide"]], ["basketball", "Basketball", ["Three players, one sprint", "Only speed differs", "Only agility differs", "Only strength differs"]]]:
-		_words(_page, entry[1], 22, HOCKEY if entry[0] == "hockey" else BASKETBALL)
-		var row := _row()
-		for i in (entry[2] as Array).size():
-			_button(row, entry[2][i], _start.bind(entry[0], "%s lab" % entry[1], ["lab", "trial=%d" % (i + 1)]))
+	for sport in _sports:
+		_words(_page, sport["name"], 22, sport["color"])
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 10)
+		row.add_theme_constant_override("v_separation", 10)
+		_page.add_child(row)
+		for i in (sport["trials"] as Array).size():
+			_button(row, sport["trials"][i], _start.bind(sport["folder"], "%s lab" % sport["name"], ["lab", "trial=%d" % (i + 1)]))
 	_back()
 
 
 func _diagnostics() -> void:
 	_clear()
 	_words(_page, "Engine Diagnostics", 30, INK)
-	var lines: Array[String] = ["%s %s, from one folder shared by both games" % [Bse.NAME, Bse.VERSION]]
-	for game: String in ["hockey", "basketball"]:
+	var lines: Array[String] = ["%s %s, from one folder shared by all games" % [Bse.NAME, Bse.VERSION]]
+	for sport in _sports:
+		var game: String = sport["folder"]
 		var here := _folder(game).path_join("bse/bse.gd")
 		var same := FileAccess.file_exists(here) and FileAccess.get_md5(here) == FileAccess.get_md5("res://bse/bse.gd")
-		lines.append("%s: %s" % [game.capitalize(), "loads the shared engine" if same else "has no link to the shared engine. Run tools/link.sh"])
+		lines.append("%s: %s" % [sport["name"], "loads the shared engine" if same else "has no link to the shared engine. Run tools/link.sh"])
 	lines.append("%s   %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name()])
 	lines.append("Godot %s" % Engine.get_version_info()["string"])
 	lines.append("In a game: F3 shows the diagnostics, full stop goes one step while paused, R plays the same game again, T another one.")
 	for line in lines:
 		_words(_page, line, 17, DIM)
 	var row := _row()
-	_button(row, "Hockey with diagnostics", _start.bind("hockey", "Hockey exhibition", ["exhibition", "facts"]))
-	_button(row, "Basketball with diagnostics", _start.bind("basketball", "Basketball exhibition", ["exhibition", "facts"]))
+	for sport in _sports:
+		_button(row, "%s with diagnostics" % sport["name"], _start.bind(sport["folder"], "%s exhibition" % sport["name"], ["exhibition", "facts"]))
 	_back()
 
 
@@ -157,6 +167,18 @@ func _settings() -> void:
 
 
 # --- Starting ---
+
+func _find_sports() -> void:
+	var games := _folder("")
+	for folder in DirAccess.get_directories_at(games):
+		var card := ConfigFile.new()
+		if card.load(games.path_join(folder).path_join(CARD)) != OK:
+			continue
+		_sports.append({"folder": folder, "order": card.get_value("sport", "order", 99), "name": card.get_value("sport", "name", folder.capitalize()),
+			"title": card.get_value("sport", "title", folder.to_upper()), "color": card.get_value("sport", "color", DIM),
+			"exhibition": card.get_value("sport", "exhibition", "Exhibition"), "trials": card.get_value("sport", "trials", [])})
+	_sports.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["order"] < b["order"])
+
 
 func _folder(game: String) -> String:
 	return ProjectSettings.globalize_path("res://").path_join("../games/%s" % game).simplify_path()
@@ -211,7 +233,7 @@ func _try_button(number: int) -> void:
 
 func _look() -> Theme:
 	var made := Theme.new()
-	for state: Array in [["normal", Color(0.13, 0.17, 0.24)], ["hover", Color(0.19, 0.26, 0.37)], ["pressed", HOCKEY.darkened(0.25)], ["hover_pressed", HOCKEY.darkened(0.15)], ["focus", Color.TRANSPARENT]]:
+	for state: Array in [["normal", Color(0.13, 0.17, 0.24)], ["hover", Color(0.19, 0.26, 0.37)], ["pressed", PRESSED], ["hover_pressed", PRESSED.lightened(0.1)], ["focus", Color.TRANSPARENT]]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = state[1]
 		box.set_corner_radius_all(4)
@@ -234,12 +256,12 @@ func _clear() -> void:
 	_page.add_child(gap)
 
 
-func _game_row(title: String, game: String, color: Color, small: String) -> void:
-	_words(_page, "BON SPORTS", 15, color)
-	_words(_page, title, 34, INK)
+func _game_row(sport: Dictionary) -> void:
+	_words(_page, "BON SPORTS", 15, sport["color"])
+	_words(_page, sport["title"], 34, INK)
 	var row := _row()
-	_button(row, "Play", _start.bind(game, title.capitalize(), []))
-	_button(row, small, _start.bind(game, small, ["exhibition"]))
+	_button(row, "Play", _start.bind(sport["folder"], (sport["title"] as String).capitalize(), []))
+	_button(row, sport["exhibition"], _start.bind(sport["folder"], sport["exhibition"], ["exhibition"]))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14
 	_page.add_child(gap)
