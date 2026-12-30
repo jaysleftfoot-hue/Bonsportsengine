@@ -550,6 +550,8 @@ func way_up(far: float, fast: float, hand: int, both: bool) -> Array:
 	for one: Array in ways:
 		var last: float = one[1][-1][1]
 		var up := clampf((far - wanted) / maxf(fast, 1.0), maxf(last * float(one[2]) + PUSHES, 0.20), maxf(last * float(one[3]) + PUSHES, 0.20))
+		# Nobody carries the ball longer than this, however slow he is.
+		up = minf(up, 0.60)
 		var cost := absf(far - up * fast - wanted) + (0.45 if int(one[0]) == hand else 0.0)
 		if cost < least:
 			least = cost
@@ -564,9 +566,9 @@ func go_up(way: Array) -> void:
 	jumps_off = way[1]
 	man.plan["lands"] = lands
 	man.plan["off"] = jumps_off
-	if _slips("gather"):
+	var slipped := _slips("gather")
+	if slipped:
 		# One step more than he has.
-		slip = "gather"
 		var first: int = lands[0][0]
 		var last: float = lands[-1][1]
 		if lands.size() == 1:
@@ -577,6 +579,8 @@ func go_up(way: Array) -> void:
 	if not holds:
 		holds = true
 		_begin()
+	if slipped:
+		slip = "gather"
 	for land: Array in lands:
 		if feet[land[0]].is_down:
 			if jumps_off < 0 or lands.size() > 1:
