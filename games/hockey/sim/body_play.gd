@@ -42,6 +42,8 @@ const STOCKY := -0.45
 ## How much of a check lands: there is less of a small man to catch square. And how much of a shooting lane a body fills.
 const CATCHES := Vector2(0.6, 0.3)
 const FILLS := Vector2(0.5, 0.25)
+## How much sooner a tough one is himself again after a check that did not put him down, for twenty points more than the rest of him.
+const SHRUGS := -0.25
 ## A heavy body burns more in a shift.
 const BURNS := -0.3
 
@@ -56,6 +58,8 @@ var shot := 0.0
 var tips := 1.0
 var target := 1.0
 var width := 1.0
+## How long a check rattles him. LiveGame.FIX "tough" switches it.
+var shrugs := 1.0
 ## How long he goes in a shift before it shows.
 var wind := 1.0
 ## What his age gives his first step and his speed, or takes from them, in points of the ratings.
@@ -93,6 +97,8 @@ static func of(player: Player) -> BodyPlay:
 	body.legs = AgeCurve.tilt("skating", player.age)
 	body.accuracy = player.rating("checking_accuracy") - player.rating("checking")
 	body.power = player.rating("checking_power") - player.rating("checking") + AgeCurve.tilt("checking_power", player.age)
+	if Skills.is_split(player):
+		body.shrugs = exp(SHRUGS * float(LiveGame.FIX.get("tough", 0.0)) * SkillEffects.edge(player, "toughness"))
 	return body
 
 

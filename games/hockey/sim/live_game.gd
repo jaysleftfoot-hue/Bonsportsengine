@@ -275,6 +275,11 @@ class Man:
 	var corner := 0.0
 	var down_at := -9.0
 	var first_down := -9.0
+	## His post play, his decisions and his nerve, from about -1.5 to 1.5, and when he last let one in. See GoalieMind.
+	var at_post := 0.0
+	var judges := 0.0
+	var nerve := 0.0
+	var beaten_at := -999.0
 
 	func top() -> float:
 		return Skating.top_speed(skate)
@@ -372,7 +377,7 @@ var _dropped_at := -9.0
 var _delayed := -1
 var _free_for := 0.0
 ## AUDIT
-static var FIX := {"turnfirst": 1.0, "twohands": true, "agile": 1.0, "oomph": 1.0, "commit": 0.66, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0, "edges": 1.0, "sweep": 1.0}
+static var FIX := {"turnfirst": 1.0, "twohands": true, "agile": 1.0, "oomph": 1.0, "commit": 0.66, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0, "edges": 1.0, "sweep": 1.0, "craft": 1.0, "posts": 1.0, "judgment": 1.0, "nerve": 1.0, "tough": 1.0}
 static var AUD := false
 var aud := {}
 var _why := ""
@@ -459,6 +464,9 @@ func _man(player: Player, role: String, side: int) -> Man:
 	man.guard = player.defend() + night * 0.5 - lost * 0.5
 	if role == "G":
 		man.reads = Sense.edge(player, "reads")
+		man.at_post = Sense.edge(player, "posts")
+		man.judges = Sense.edge(player, "judgment")
+		man.nerve = Sense.edge(player, "nerve")
 	else:
 		man.reads = (Sense.edge(player, "anticipation") + Sense.places(player)) * 0.5
 		man.decides = Sense.edge(player, "decisions")
@@ -2226,7 +2234,7 @@ func _mind_net(man: Man) -> void:
 		man.corner = signf(at.y)
 	if _shot.is_empty() and deep < 0.9 and at.distance_to(net) < 9.0 and man.corner != 0.0 and (absf(at.y) > 0.8 or deep < 0.0):
 		var at_post := net + Vector2(dir(man.side) * 0.06, man.corner * 0.254)
-		man.want = ((at_post - man.pos) * 6.0).limit_length(quick * 1.3)
+		man.want = ((at_post - man.pos) * 6.0).limit_length(quick * 1.3 * GoalieMind.to_post(man))
 		var there := man.pos.distance_to(at_post) < 0.5
 		man.post = int(man.corner * signf(net.x)) if there else 0
 		# Down only when they can jam it in or bank it off him.
@@ -3329,6 +3337,7 @@ func _follow_shot(at: Vector2, speed: Vector2) -> void:
 			# Even square to it there are holes: between the pads, over the shoulder, under the arm.
 			var hole := clampf(HOLES + (1.0 - seen) * 0.09 * ShotSweep.opens(by, _shot["kind"], goalie, law.in_shootout()) + ((by.shooting - 70.0) - (tight - 70.0)) * 0.0015, 0.01, 0.4)
 			var stops := (1.0 - smoothstep(covers * 0.95, gets + 0.1, off) * 0.95) * (1.0 - hole)
+			stops = 1.0 - minf((1.0 - stops) * GoalieMind.lets_in(self, goalie, _shot["from"], net), 1.0)
 			# How many should have gone in, for checks: steadier over a few games than those that did.
 			stats["likely"] = float(stats.get("likely", 0.0)) + 1.0 - stops
 			if _rng.randf() < stops:
@@ -3354,6 +3363,7 @@ func _never_got_there() -> void:
 func _save(goalie: Man, by: Man, speed: Vector2, where: Vector2, height: float) -> void:
 	_note("save", goalie.side, goalie, {"by": by.player.id})
 	var holds := 0.17 + (goalie.rated("rebounds") - 50.0) * 0.005 - (speed.length() - 25.0) * 0.006
+	holds *= GoalieMind.holds_on(goalie)
 	if _rng.randf() < holds:
 		stats["freezes"] += 1
 		_shot = {}
@@ -3405,7 +3415,7 @@ func _goalie_plays(goalie: Man, speed: Vector2) -> bool:
 	var near := 99.0
 	for other in sides[1 - goalie.side].on:
 		near = minf(near, other.pos.distance_to(goalie.pos))
-	if near < 2.0:
+	if near < GoalieMind.covers_at(goalie, 2.0):
 		if away > 0.8:
 			# He has to get on top of it first, and until he does it is anybody's.
 			return false
@@ -3445,6 +3455,7 @@ func _goal() -> void:
 	var by: Man = _shot.get("by", _last)
 	var side := 0 if puck.pos.x > 0.0 else 1
 	stats["goals"][side] += 1
+	sides[1 - side].goalie.beaten_at = clock
 	if by and by.side == side and _shot.get("wide", false):
 		# It looked to be going wide and went in.
 		stats["missed"][side] -= 1
@@ -3520,7 +3531,7 @@ func _check() -> void:
 			man.knock += hit.back
 			if hit.pinned:
 				puck.strikes.append({"what": "body", "at": Vector3(carrier.pos.x, 1.2, carrier.pos.y), "speed": hit.change.length()})
-			carrier.stagger = maxf(carrier.stagger, hit.stagger)
+			carrier.stagger = maxf(carrier.stagger, hit.stagger * carrier.body.shrugs)
 			man.stagger = maxf(man.stagger, hit.bounce)
 			stats["hits"][man.side] += 1
 			stats["hit_" + hit.kind] = int(stats.get("hit_" + hit.kind, 0)) + 1
