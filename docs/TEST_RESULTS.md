@@ -83,6 +83,7 @@ The new trials give the same numbers when everything is loaded and played again.
 | hockey.coach_tests | 10 passed | first merge |
 | hockey.deke_tests | 54 passed | first merge |
 | hockey.difficulty_tests | 0 passed | first merge |
+| hockey.engine_tests | **1 failed**, 37 passed | last |
 | hockey.faceoff_tests | 12 passed | first merge |
 | hockey.fall_tests | 30 passed | last |
 | hockey.fit_tests | 35 passed | first merge |
@@ -113,6 +114,7 @@ The new trials give the same numbers when everything is loaded and played again.
 | hockey.paper_tests | 211 passed | first merge |
 | hockey.period_tests | 8 passed | first merge |
 | hockey.personality_tests | 66 passed | first merge |
+| hockey.player_tests | 76 passed | last |
 | hockey.replay_tests | 2 passed | first merge |
 | hockey.rig_tests | 65 passed | last |
 | hockey.roster_tests | 57 passed | first merge |
@@ -124,18 +126,19 @@ The new trials give the same numbers when everything is loaded and played again.
 | hockey.shot_tests | 12 passed | first merge |
 | hockey.size_age_tests | 30 passed | first merge |
 | hockey.skill_tests.data | 27 passed | last |
+| hockey.skill_tests.four | 9 passed | last |
+| hockey.skill_tests.league | 1 passed | last |
 | hockey.sound_tests | 12 passed | first merge |
 | hockey.sponsor_tests | 77 passed | first merge |
 | hockey.staff_tests.save | 3 passed | first merge |
 | hockey.stick_tests | 28 passed | last |
+| hockey.strategy_tests | 32 passed | last |
 | hockey.theme_tests | 57 passed | first merge |
 | hockey.tv_replay_tests.goals | 13 passed | first merge |
 | hockey.tv_replay_tests.penalties | 5 passed | first merge |
 | hockey.tv_replay_tests.start | 6 passed | first merge |
 | hockey.upset_tests | **1 failed**, 16 passed | first merge |
 | hockey.world_tests | 63 passed | first merge |
-
-Not finished at 13:07: hockey.player_tests (69 passed so far, none failed), hockey.strategy_tests (30, none failed). Not started: hockey.engine_tests, hockey.skill_tests.four and .league.
 
 Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6.07 give or take 0.14 (320). Shots 58.0 and 59.0. Before goalies read the drawn-back shot it was 8.00 goals.
 <!-- all -->
