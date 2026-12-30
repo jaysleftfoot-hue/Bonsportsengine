@@ -30,6 +30,7 @@ tools/  recordings/  ratings/  docs/
 | `BseGuard` | Numbers that can't be: not a number, off the ice, faster than anybody goes | overlay, checks | overlay, checks |
 | `BseStreams` | Dice by name from one seed, so that one part's luck can't move another's | not yet | not yet |
 | `BseTrial` | A sprint, a shuttle or a collision, measured | lab | lab |
+| `BseSeries` | The same task many times over with the same dice for everybody: mean, spread and share | lab | lab |
 | `BseOverlay`, `BseStage`, `BseSideCamera` | Diagnostics, exhibitions and trials | stage | stage |
 
 The games themselves decide, move, shoot and score. The engine never does that for them.

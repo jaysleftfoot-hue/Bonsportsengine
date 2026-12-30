@@ -1,10 +1,11 @@
 extends SceneTree
 ## Plays the first minutes of a few games without a picture and keeps a fingerprint of every step, or compares with those
-## kept before:  -- <workspace> keep|check|twice|paced [seeds, such as 1,2,3] [seconds] [set=<build>]
+## kept before:  -- <workspace> keep|check|twice|paced|watched [seeds, such as 1,2,3] [seconds] [set=<build>]
 ##
 ## twice: the same seed is played two times and every number of every step is compared.
 ## paced: one step at a time, at normal speed and at 16 times the speed, all through the shared clock and with uneven
 ## pictures, against the plain game.
+## watched: with everything that a view reads of the game after each step, against the plain game.
 ## set: which recordings, by the name of the build they were made on: recordings/<build>/. Without it they are the first
 ## ones, from the original games, in recordings/ itself. A recording is never written over.
 
@@ -26,6 +27,20 @@ func one_step(_game: Object) -> bool:
 	return false
 
 
+## Does what a view does with the game after a step, without drawing. Gives back whether the game goes on.
+func watched_step(_view: Object) -> bool:
+	return false
+
+
+## What a view holds the same game in, and the game in it.
+func new_view(_number: int) -> Object:
+	return null
+
+
+func game_in(_view: Object) -> Object:
+	return null
+
+
 func step_length() -> float:
 	return 0.05
 
@@ -42,7 +57,7 @@ func _init() -> void:
 	var seconds := float(args[3]) if args.size() > 3 else 600.0
 	var folder := place.path_join("recordings").path_join(build)
 	var bad := 0
-	if not args[1] in ["keep", "check", "twice", "paced"]:
+	if not args[1] in ["keep", "check", "twice", "paced", "watched"]:
 		print("Unknown: ", args[1])
 		bad += 1
 	if args[1] == "check" and not DirAccess.dir_exists_absolute(folder):
@@ -59,7 +74,7 @@ func _init() -> void:
 			print("There is no recording: ", file)
 			bad += 1
 			continue
-		var first := play(int(text), seconds, args[1] in ["twice", "paced"])
+		var first := play(int(text), seconds, args[1] in ["twice", "paced", "watched"])
 		match args[1]:
 			"keep":
 				DirAccess.make_dir_recursive_absolute(folder)
@@ -77,6 +92,8 @@ func _init() -> void:
 				print("%s seed %s: %s" % [game_name, text, "the same for all %d steps" % was.size() if fine else "parts at step %d of %d" % [at if at >= 0 else mini(was.size(), first.prints.size()), was.size()]])
 			"twice":
 				bad += _compare(first, play(int(text), seconds, true), "%s seed %s, played twice" % [game_name, text])
+			"watched":
+				bad += _compare(first, play_watched(int(text), first.prints.size() - 1), "%s seed %s, watched" % [game_name, text])
 			"paced":
 				for how: String in PACES:
 					bad += _compare(first, play_paced(int(text), first.prints.size() - 1, how), "%s seed %s, %s" % [game_name, text, how])
@@ -102,6 +119,17 @@ func play(number: int, seconds: float, all: bool) -> BseRecorder:
 		guard.look(recorder.latest(), recorder.prints.size() - 1)
 	if not guard.is_fine():
 		print("  seed %d out of bounds: %s" % [number, guard.found])
+	return recorder
+
+
+func play_watched(number: int, steps: int) -> BseRecorder:
+	var view := new_view(number)
+	var recorder := BseRecorder.new(reader(), true)
+	recorder.note(game_in(view))
+	for i in steps:
+		if not watched_step(view):
+			break
+		recorder.note(game_in(view))
 	return recorder
 
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Recordings by the name of the build, next to the first ones: `recordings/all-work-2026-12-30`. The trace check also compares the same seed twice, one step at a time and fast, and watched and not.
+- Simulation Lab: a shot from one spot and a pass in both sports, a check and the fall after it in hockey, a jump in basketball. Every try is measured.
+- Hockey: `HockeyFrame`, a plain copy of one moment that a replay could be drawn from. The replays don't use it yet.
 - Hockey: edge work decides how hard a skater turns and stops in a watched game.
 - Hockey: shots are drawn back and swept through, the backhand has a motion of its own, and there is a shooting range (SHOOTING_MOTION.md).
 - Hockey: new skater gear, built around how the engine moves him: gloves with fingers that close on the stick, a cuff the wrist turns in, a closer jersey and boxier shin pads. The top hand holds the stick from above. The game reads the sizes of the gear from the model.

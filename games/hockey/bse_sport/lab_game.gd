@@ -1,27 +1,40 @@
 class_name LabGame
 extends LiveGame
 ## The rink with only the athletes of a trial on it. They are told where to go, and the game's own skating and body contact
-## take them there. Nobody has a good or a bad night here, so that what differs is what the ratings make of it.
+## take them there. Everybody has the same night here, so that what differs is what the ratings make of it.
 
 var trial: BseTrial
+## For a trial of many tries.
+var tasks: LabTasks
 var _all := {}
+var _usual: LiveRules
+var _close := ShotGame.Close.new()
 
 
 func _init(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerator, players: Array[Player]) -> void:
 	super(home, away, rules, rng)
+	_close.setup(self, rules)
+	# Nobody is hurt in a trial.
+	coach._injuries = 0.0
 	var line: Array[Man] = []
+	var visitors: Array[Man] = []
 	for player in players:
-		var man := _man(player, "LW", 0)
+		# The same night for everybody, whatever dice the lab was opened with.
+		_rng.seed = 1
+		var man := _man(player, "LW", 1 if player.has_meta("visitor") else 0)
 		man.skate = player.rating("skating")
 		man.quick = player.rating("acceleration")
 		if man.edges >= 0.0:
 			man.edges = player.rating("edge_work")
 		man.checking = player.rating("checking")
 		_all[player.id] = man
-		line.append(man)
+		if man.side == 0:
+			line.append(man)
+		else:
+			visitors.append(man)
 	sides[0].lines = [line]
 	sides[0].pairs = [[]]
-	sides[1].lines = [[]]
+	sides[1].lines = [visitors]
 	sides[1].pairs = [[]]
 	phase = Phase.PLAY
 	puck.begin()
@@ -34,26 +47,66 @@ func _init(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerator
 func take(the_trial: BseTrial) -> void:
 	trial = the_trial
 	trial.begin()
+	_rng.seed = 1
 	men.clear()
+	tasks = null
+	owner = null
+	if _usual == null:
+		_usual = law
+	law = _usual
+	if trial is BseSeries:
+		# He keeps the puck on his stick until he is told to shoot or pass.
+		law = _close
+		tasks = LabTasks.new(self, trial)
+		return
 	for i in trial.athletes.size():
 		var man: Man = _all[trial.athletes[i].id]
-		man.pos = trial.start(i)
-		man.vel = Vector2.ZERO
-		man.accel = Vector2.ZERO
-		man.spin = 0.0
-		man.shift = 0.0
-		man.stagger = 0.0
-		man.down = 0.0
-		man.facing = Vector2(-signf(man.pos.x), 0)
-		man.stick = _blade(man)
-		man.reach = Vector2.ZERO
-		man.reach_vel = Vector2.ZERO
+		settle(man, trial.start(i), Vector2(-signf(trial.start(i).x), 0), 0.0)
 		men.append(man)
 	sides[0].on.assign(men)
 	sides[1].on.clear()
 
 
+## Puts somebody down in a place, with nothing left of what he did before.
+func settle(man: Man, spot: Vector2, way: Vector2, pace: float) -> void:
+	man.pos = spot
+	man.vel = way * pace
+	man.want = man.vel
+	man.accel = Vector2.ZERO
+	man.spin = 0.0
+	man.shift = 0.0
+	man.stagger = 0.0
+	man.down = 0.0
+	man.facing = way
+	man.look = way
+	man.reach = Vector2.ZERO
+	man.reach_vel = Vector2.ZERO
+	man.stick = _blade(man)
+	man.stick_was = man.stick
+	man.stick_vel = man.vel
+	man.doing = ""
+	man.back_move = false
+	man.swings = false
+	man.one_hand = false
+	man.bare = false
+	man.commits = false
+	man.checker = null
+	man.sees_check = false
+	man.knock = Vector2.ZERO
+	man.met.clear()
+	man.vel_in = man.vel
+
+
+func man_of(id: int) -> Man:
+	return _all[id]
+
+
 func step() -> void:
+	if tasks:
+		played += STEP
+		trial.time += STEP
+		tasks.step()
+		return
 	clock += STEP
 	played += STEP
 	trial.time += STEP

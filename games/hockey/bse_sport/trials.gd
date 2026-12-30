@@ -42,6 +42,15 @@ func _init(league: League) -> void:
 			heavy = player
 	_add("Light into heavy, and heavy into heavy", "Weight and speed decide who is thrown off his line", BseTrial.Kind.MEET, [_copy(light), _copy(heavy), _copy(heavy), _copy(heavy)], ["weight", "skating", "strength"], 14.0, 5.0)
 
+	# The same thing again and again: a shot, a pass, a check. Every try has the same dice for everybody.
+	var sniper: Player = by.call("wrist_accuracy")
+	_series("A wrist shot from the same spot, ten metres out", "Nobody is in goal. * changed on a copy", "shot", [_copy(mind), _copy(mind, {"wrist_power": 45}), _copy(mind, {"wrist_accuracy": 45}), _copy(mind, {"quick_release": 99}), _copy(sniper)], ["wrist_power", "wrist_accuracy", "quick_release"], [
+		["speed", "%.1f m/s", 1.0, "mean"], ["release", "away after %.2f s", 1.0, "mean"], ["across", "+-%.0f cm across", 100.0, "spread"], ["height", "+-%.0f cm high", 100.0, "spread"], ["goal", "%.0f%% in the net", 1.0, "share"]])
+	_series("A pass to the same man skating by", "* changed on a copy, everything else is his own", "pass", [_copy(strong, {"pass_accuracy": 45, "pass_power": 45}), _copy(strong, {"pass_accuracy": 95, "pass_power": 45}), _copy(strong, {"pass_accuracy": 95, "pass_power": 95}), _copy(mind)], ["pass_accuracy", "pass_power"], [
+		["speed", "%.1f m/s", 1.0, "mean"], ["takes", "%.2f s on its way", 1.0, "mean"], ["off", "%.0f cm off his blade", 100.0, "mean"], ["there", "%.0f%% taken", 1.0, "share"]], [_copy(fast)])
+	_series("The same check on the man with the puck", "He doesn't see it coming. * changed on a copy", "check", [_visitor(mind, {"balance": 45, "strength": 45}), _visitor(mind, {"balance": 95, "strength": 45}), _visitor(mind, {"balance": 45, "strength": 95}), _visitor(mind, {"balance": 95, "strength": 95})], ["balance", "strength", "weight"], [
+		["force", "force %.1f", 1.0, "mean"], ["thrown", "thrown off by %.1f m/s", 1.0, "mean"], ["falls", "%.0f%% fall", 1.0, "share"], ["down", "down for %.2f s", 1.0, "mean"], ["slides", "slides %.1f m", 1.0, "mean"]], [_copy(strong)])
+
 
 func _copy(player: Player, changes := {}) -> Player:
 	var made := HockeyAttributes.copy_of(player, _next, changes)
@@ -53,14 +62,34 @@ func _copy(player: Player, changes := {}) -> Player:
 	return made
 
 
+## Somebody for the other side, who can be checked.
+func _visitor(player: Player, changes := {}) -> Player:
+	var made := _copy(player, changes)
+	made.set_meta("visitor", true)
+	return made
+
+
+func _series(title: String, about: String, task: String, who: Array, shows: Array, reads: Array, helpers: Array = []) -> void:
+	var trial := BseSeries.new()
+	trial.task = task
+	trial.reads.assign(reads)
+	for helper: Player in helpers:
+		trial.helpers.append(helper.id)
+	_enter(trial, title, about, who, shows)
+
+
 func _add(title: String, about: String, kind: BseTrial.Kind, who: Array, shows: Array, length: float, seconds: float) -> void:
 	var trial := BseTrial.new()
-	trial.title = title
-	trial.about = about
 	trial.kind = kind
-	trial.shows.assign(shows)
 	trial.length = length
 	trial.seconds = seconds
+	_enter(trial, title, about, who, shows)
+
+
+func _enter(trial: BseTrial, title: String, about: String, who: Array, shows: Array) -> void:
+	trial.title = title
+	trial.about = about
+	trial.shows.assign(shows)
 	for player: Player in who:
 		var one := HockeyAttributes.of(player)
 		one.changed = _really.get(player.id, {})
