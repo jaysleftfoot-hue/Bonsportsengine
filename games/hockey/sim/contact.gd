@@ -37,11 +37,9 @@ static func weight(player: Player) -> float:
 
 ## The velocities of two players after they meet. `way` points from the first to the second.
 static func collide(one: Vector2, two: Vector2, weight_one: float, weight_two: float, way: Vector2, bounce := BOUNCE) -> Array[Vector2]:
-	var closing := (one - two).dot(way)
-	if closing <= 0.0:
-		return [one, two]
-	var push := way * closing * (1.0 + bounce) / (1.0 / weight_one + 1.0 / weight_two)
-	return [one - push / weight_one, two + push / weight_two]
+	# BSE: the engine works out the bump, for basketball as for hockey.
+	var changes := BseContact.changes(one, two, weight_one, weight_two, way, bounce)
+	return [one + changes[0], two + changes[1]]
 
 
 ## How much of a change of speed tips a body over, with skates running along `way` and his chest to `facing`. A player

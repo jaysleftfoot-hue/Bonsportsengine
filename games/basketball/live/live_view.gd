@@ -39,7 +39,8 @@ var _ball_wanted := Vector3.ZERO
 var _before: LiveFrame
 var _after: LiveFrame
 var _kept: Array[LiveFrame] = []
-var _time := 0.0
+## BSE: the shared clock.
+var clock := BseClock.new(LiveGame.STEP)
 var _settles := SETTLES
 var _cover: ColorRect
 var _hud: Control
@@ -134,16 +135,17 @@ func _process(delta: float) -> void:
 		_run_replay(delta)
 		return
 	var passed := 0.0
-	if not is_paused and sim.phase != LiveGame.Phase.OVER:
-		passed = minf(delta, 0.1) * speed
-		_time += passed
-		while _time >= LiveGame.STEP and sim.phase != LiveGame.Phase.OVER:
-			_time -= LiveGame.STEP
+	clock.paused = is_paused
+	if sim.phase != LiveGame.Phase.OVER:
+		passed = clock.add(delta, speed)
+		while clock.due() and sim.phase != LiveGame.Phase.OVER:
+			clock.take()
 			sim.step()
 			_before = _after
 			_note_big()
 			_after = LiveFrame.take(sim)
 			_kept.append(_after)
+			clock.done()
 		while _kept.size() > KEEPS / LiveGame.STEP:
 			_kept.pop_front()
 		if _replay_now():
@@ -161,7 +163,7 @@ func _draw(passed: float) -> void:
 	for figure: LiveFigure in figures.values():
 		figure.body.pace = float(maxi(speed, 1))
 	_meet()
-	_draw_between(_before, _after, clampf(_time / LiveGame.STEP, 0.0, 1.0), passed)
+	_draw_between(_before, _after, clock.share(), passed)
 
 
 ## Nobody goes through anybody: whoever stand close push each other's arms, legs and bodies aside.

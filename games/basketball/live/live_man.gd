@@ -5,6 +5,12 @@ extends RefCounted
 
 enum Do {NOTHING, SHOOT, LAYUP, DUNK, PASS, CONTEST, GRAB, POKE}
 
+const LEAP: BseCurve = preload("res://bse_sport/curves/leap.tres")
+const STRONG: BseCurve = preload("res://bse_sport/curves/strength.tres")
+const TOP: BseCurve = preload("res://bse_sport/curves/top_speed.tres")
+const PUSH: BseCurve = preload("res://bse_sport/curves/push.tres")
+const TURN: BseCurve = preload("res://bse_sport/curves/turn.tres")
+const READS: BseCurve = preload("res://bse_sport/curves/reads.tres")
 const PULL := 9.81
 ## From the wrist side of the palm to the middle of the shoulder is this much less than half his wingspan, in metres.
 const SHOULDER := 0.19
@@ -104,13 +110,14 @@ func _init(from: Player, its_line: GameSim.Man, its_side: int) -> void:
 	arm = player.wingspan * Build.INCH / 2.0 - SHOULDER - PALM
 	reach = tall * 0.825 + arm + 0.16
 	wide = 0.285 + clampf((mass / tall - 46.0) * 0.004, -0.02, 0.06)
-	leap = 0.48 + (player.rating("vertical") - 25) * 0.0072
-	strong = 0.75 + (player.rating("strength") - 25) * 0.0085
-	top = 5.7 + (player.rating("speed") - 25) * 0.031
-	push = 4.6 + (player.rating("agility") - 25) * 0.055
-	turn = 6.0 + (player.rating("agility") - 25) * 0.06
+	# BSE: what each rating is worth is a curve that can be edited, in bse_sport/curves.
+	leap = LEAP.at(player.rating("vertical"))
+	strong = STRONG.at(player.rating("strength"))
+	top = TOP.at(player.rating("speed"))
+	push = PUSH.at(player.rating("agility"))
+	turn = TURN.at(player.rating("agility"))
 	hand_speed = 4.6 + (player.rating("agility") - 25) * 0.02 + (player.rating("steal") - 25) * 0.022
-	reads = 0.40 - (player.rating("defensive_iq") - 25) * 0.0034
+	reads = READS.at(player.rating("defensive_iq"))
 	strong_hand = 1 if player.hand == "R" else 0
 	ball_hand = strong_hand
 

@@ -5,6 +5,8 @@ extends RefCounted
 ## Nobody measured all of this. Top speeds and leans come from the NHL footage study, speeding up fits sprint tests (about
 ## 7 m/s after 2 seconds), and stopping is an estimate from how far hockey stops take.
 
+## BSE: what skating is worth is a curve that can be edited.
+const TOP: BseCurve = preload("res://bse_sport/curves/top_speed.tres")
 const STEP := 0.05
 const GRAVITY := 9.81
 ## Speeding up from a standstill, stopping and turning, in m/s², for someone whose skating is average.
@@ -28,7 +30,7 @@ const SPIN_GAIN := 60.0
 
 ## Top speed in m/s.
 static func top_speed(rating: float) -> float:
-	return 8.6 + (rating - 50.0) * 0.036
+	return TOP.at(rating)
 
 
 static func _skill(rating: float) -> float:

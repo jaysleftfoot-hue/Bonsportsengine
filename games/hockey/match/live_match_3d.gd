@@ -49,7 +49,11 @@ var _row: HBoxContainer
 var _continue: Button
 var _heads_button: Button
 var _period_button: Button
-var _time := 0.0
+## BSE: the shared clock. `_time` is what is left of the picture's time after the last step.
+var clock := BseClock.new(MatchDirector.STEP)
+var _time: float:
+	get:
+		return clock.left
 var _camera: Camera3D
 var _broadcast: Broadcast
 var _bowl: Bowl
@@ -179,17 +183,18 @@ func _process(delta: float) -> void:
 	if _replays.run(delta, _paused, _speed):
 		_sound.hush(delta)
 		return
-	if not _paused:
-		_time += minf(delta, 0.1) * _speed
-		while _time >= MatchDirector.STEP:
-			sim.step()
-			_sound.notice(sim, _speed)
-			_crew.step(sim)
-			_time -= MatchDirector.STEP
-			_puck.notice(sim)
-			_nets.notice(sim)
-			if _speed < 4:
-				_spray.notice(sim)
+	clock.paused = _paused
+	_passed = clock.add(delta, _speed)
+	while clock.due():
+		clock.take()
+		sim.step()
+		_sound.notice(sim, _speed)
+		_crew.step(sim)
+		_puck.notice(sim)
+		_nets.notice(sim)
+		if _speed < 4:
+			_spray.notice(sim)
+		clock.done()
 	_draw_state(delta)
 	_sound.draw(sim, delta, 0.0 if _paused else float(_speed))
 	if sim.is_finished() and not _continue.visible and not is_test:
@@ -255,7 +260,7 @@ func _sim_on() -> void:
 	_is_skipping = false
 	_period_button.disabled = false
 	_period_button.text = "Sim period"
-	_time = 0.0
+	clock.left = 0.0
 	_crew.place(sim)
 	_replays.jump()
 	_sound.jump(sim)
@@ -263,6 +268,8 @@ func _sim_on() -> void:
 	_draw_state(0.0)
 
 
+## How much of the game this picture has moved on by, in seconds.
+var _passed := 0.0
 var _on_blade := Vector2.ZERO
 var _held_by: SkaterFigure
 var _puck_from := Vector2.ZERO
@@ -362,6 +369,9 @@ func _keep_sides(holder: MatchDirector.Skater, at: Vector3, ahead: float, time: 
 func _draw_state(delta: float) -> void:
 	var ahead := _time
 	var rate := 0.0 if _paused else float(_speed)
+	if _paused and _passed > 0.0 and delta > 0.0:
+		# One step at a time.
+		rate = _passed / delta
 	var time := delta * rate
 	_settle_time = time
 	var at := sim.puck_seen(ahead)

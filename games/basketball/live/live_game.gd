@@ -635,6 +635,10 @@ func _poking(man: LiveMan) -> void:
 
 # --- Bodies ---
 
+## This much of the closing speed comes back when two bodies meet.
+const BOUNCE := 0.08
+
+
 func _bodies_meet() -> void:
 	for i in men.size():
 		var one := men[i]
@@ -658,11 +662,12 @@ func _bodies_meet() -> void:
 			var closing := (one.speed - two.speed).dot(out)
 			if closing <= 0.0:
 				continue
-			var hit := out * closing * 1.08
-			one.speed -= hit * share
-			two.speed += hit * (1.0 - share)
-			one.knock -= hit * share
-			two.knock += hit * (1.0 - share)
+			# BSE: the engine works out the bump, for hockey as for basketball.
+			var changes := BseContact.changes(one.speed, two.speed, heavy, other, out, BOUNCE)
+			one.speed += changes[0]
+			two.speed += changes[1]
+			one.knock += changes[0]
+			two.knock += changes[1]
 			if closing > 1.6:
 				if closing * share > 1.5:
 					one.stagger = maxf(one.stagger, 0.10 + closing * share * 0.07)
