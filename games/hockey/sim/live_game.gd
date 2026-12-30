@@ -1865,6 +1865,9 @@ func _strike(man: Man, way: Vector2, speed: float, skill: float, slaps: bool) ->
 		# harder, one running away from him softer, and a blade that has had no time to get moving gives it little.
 		var whip := SLAP_WHIP if slaps else WHIP
 		var away := (puck_speed() - man.vel).dot(turned)
+		if _a_what == "shoot" and not slaps and ShotSweep.is_on():
+			# Swept, not hit: the blade has been behind it and pushing all the way, so what it already has isn't lost.
+			away = minf(away, 0.0)
 		var swung := clock - man.swung_at
 		var arm := (ARM + (man.slap if slaps else man.wrist) * 0.3) * maxf(swung, STEP)
 		# A shot is swung as hard as he can. A pass is weighted: he allows for how the puck is moving.
@@ -2901,6 +2904,9 @@ func _handle(man: Man) -> void:
 		if strikes and man.back_move:
 			# Drawn back across him a little, then swept away off the back of the blade.
 			spot = rest - hold * 0.22
+			if FIX.has("twohands"):
+				# From as far out as he carries it: there is no time to bring it in first.
+				spot += man.facing * TwoHands.keeps(Vector2.ZERO, Vector2(0.95, MatchDirector.BLADE.x), 0.0).x
 			want = man.vel + ((spot - at) * 8.0).limit_length(4.0) if man.do_at - clock > 0.1 else man.vel + (_sends(man, man.doing) if FIX.has("aim") else hold) * 5.0
 		elif strikes:
 			var draws := ShotSweep.draws(man)

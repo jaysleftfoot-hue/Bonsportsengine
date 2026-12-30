@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole games of the 3D engine without a picture and adds up what happened, to see what a rating is worth there.
 ## Run: godot --headless --path . -s res://bse_sport/tests/games.gd -- <first> <games> [old] [more=edge_work:15]
-## `old` leaves edge work out, as before. `more` gives the skaters of one team that much more of a rating: the home team in
+## `old` leaves edge work out, as before. `off=sweep,turn` leaves out those of LiveGame.FIX. `more` gives the skaters of one team that much more of a rating: the home team in
 ## even games and the visitors in odd ones. Only the loaded copies are changed.
 
 
@@ -13,6 +13,9 @@ func _init() -> void:
 	for text in args:
 		if text == "old":
 			LiveGame.FIX.erase("edges")
+		elif text.begins_with("off="):
+			for what in text.trim_prefix("off=").split(","):
+				LiveGame.FIX.erase(what)
 		elif text.begins_with("more="):
 			key = text.trim_prefix("more=").get_slice(":", 0)
 			by = int(text.get_slice(":", 1))

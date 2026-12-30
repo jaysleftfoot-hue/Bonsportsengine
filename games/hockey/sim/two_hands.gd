@@ -6,7 +6,7 @@ extends RefCounted
 
 ## How far in front of him it is at least with the puck straight ahead, in metres, and how much less for each metre that it
 ## is out to his forehand.
-const AHEAD := 1.6
+const AHEAD := 1.3
 const NEARER_BESIDE := 0.25
 ## Somebody who is being pushed off it takes it in closer than is comfortable, by up to this much, in metres.
 const TUCKS_IN := 0.16

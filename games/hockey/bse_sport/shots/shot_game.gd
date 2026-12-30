@@ -9,7 +9,7 @@ const KINDS := {
 	"wrist": {"from": Vector2(8.0, 1.5), "way": Vector2(1, -0.05), "pace": 6.5, "at": 9.5},
 	"snap": {"from": Vector2(8.0, 1.5), "way": Vector2(1, -0.05), "pace": 6.5, "at": 9.5},
 	"slap": {"from": Vector2(3.0, 2.0), "way": Vector2(1, -0.05), "pace": 5.0, "at": 16.5},
-	"backhand": {"from": Vector2(18.5, -7.0), "way": Vector2(0.25, 1), "pace": 5.0, "at": 7.0},
+	"backhand": {"from": Vector2(18.5, -7.0), "way": Vector2(0.25, 1), "pace": 5.0, "at": 8.8},
 	"once": {"from": Vector2(12.5, -4.0), "way": Vector2(1, 0.25), "pace": 0.0, "at": 0.0},
 	"turning": {"from": Vector2(11.0, 8.0), "way": Vector2(0.7, -1), "pace": 6.0, "at": 13.0},
 }
