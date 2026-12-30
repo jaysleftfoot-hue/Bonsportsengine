@@ -16,7 +16,7 @@ const SWEEPS := 0.13
 const DRAWS := 12.0
 const DRAWS_MOST := 6.0
 ## How much sooner a goalie is on his way for a shot he has seen drawn back, in seconds.
-const TELLS := {"wrist": 0.04, "snap": 0.025}
+const TELLS := {"wrist": 0.052, "snap": 0.034}
 
 
 static func is_on() -> bool:
@@ -40,8 +40,8 @@ static func leaves_from(man: LiveGame.Man) -> Vector2:
 
 
 ## Drawing it back gives the shot away a little: how much of his reaction it saves the goalie, in seconds.
-static func tells(by: LiveGame.Man, kind: String) -> float:
-	return float(TELLS.get(kind, 0.0)) if is_on() and not by.back_move else 0.0
+static func tells(by: LiveGame.Man, kind: String, alone := false) -> float:
+	return float(TELLS.get(kind, 0.0)) if is_on() and not by.back_move and not alone else 0.0
 
 
 ## Both hands stay on the stick until he has followed through, whatever happens to the puck.

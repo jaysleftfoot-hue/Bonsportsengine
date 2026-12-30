@@ -2202,7 +2202,7 @@ func _cover(man: Man, marked: Dictionary, presser: Man, jobs := {}) -> void:
 func _mind_net(man: Man) -> void:
 	var net := net_of(man.side)
 	var at := law.goalie_sees(man, puck_at()) # RULES
-	if owner and owner.side != man.side and ShotSweep.draws(owner):
+	if owner and owner.side != man.side and ShotSweep.draws(owner) and not law.in_shootout():
 		# He knows a puck drawn back comes through again, and stays square to where it will leave.
 		at = at.lerp(ShotSweep.leaves_from(owner), clampf(0.6 + (man.rated("positioning") - 70.0) * 0.012, 0.2, 1.0))
 	# Out along the line to the puck, square to it, never off his crease.
@@ -3305,7 +3305,7 @@ func _follow_shot(at: Vector2, speed: Vector2) -> void:
 			# He sees it late from close in, and through bodies in front of him.
 			var flown := (_shot["from"] as Vector2).distance_to(at)
 			# What counts is time: how long it is on its way, less how long he takes to react. Reading it early helps.
-			var to_react := 0.19 - (goalie.rated("reflexes") - 70.0) * 0.0015 - 0.08 - 0.02 * goalie.reads - ShotSweep.tells(by, _shot["kind"])
+			var to_react := 0.19 - (goalie.rated("reflexes") - 70.0) * 0.0015 - 0.08 - 0.02 * goalie.reads - ShotSweep.tells(by, _shot["kind"], law.in_shootout())
 			# What kind of shot it is decides which of his ratings stop it: from far out the one who stays on his feet, in
 			# close the one who gets down, and a man carrying it across him the one who doesn't drop too soon.
 			var kind := Goaltending.CLOSE
@@ -3329,6 +3329,8 @@ func _follow_shot(at: Vector2, speed: Vector2) -> void:
 			# Even square to it there are holes: between the pads, over the shoulder, under the arm.
 			var hole := clampf(HOLES + (1.0 - seen) * 0.09 + ((by.shooting - 70.0) - (tight - 70.0)) * 0.0015, 0.01, 0.4)
 			var stops := (1.0 - smoothstep(covers * 0.95, gets + 0.1, off) * 0.95) * (1.0 - hole)
+			# How many should have gone in, for checks: steadier over a few games than those that did.
+			stats["likely"] = float(stats.get("likely", 0.0)) + 1.0 - stops
 			if _rng.randf() < stops:
 				# Where it meets him: on its own line, as far across as he reached for it.
 				_save(goalie, by, speed, Vector2(goalie.pos.x - towards * 0.2, clampf(across, goalie.pos.y - 1.0, goalie.pos.y + 1.0)), height)
