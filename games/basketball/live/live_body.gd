@@ -567,9 +567,13 @@ static func _angle_round(chest: Basis, way: Vector3, elbow: Vector3, out: float)
 func _no_faster(i: int, arm: Array[Vector3], start: Vector3, chest: Basis, a: float, b: float) -> Array[Vector3]:
 	var back := chest.inverse()
 	var ways: Array[Vector3] = [back * (arm[0] - start).normalized(), back * (arm[1] - arm[0]).normalized()]
-	# With a hand on a ball that he dribbles or takes to the rim it is quicker, or it would go into the ball.
-	var quick := figure.pose.dribbles or figure.pose.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK]
-	var most := ARM_FAST * _time * (1.6 if figure.pose.act == LiveMan.Do.SHOOT or figure.pose.up else 1.0 + (0.9 * figure.hand_ball[i] if quick else 0.0))
+	# With a hand on the ball it is quicker, or the ball would leave without it: close to his chest a short way is a wide swing.
+	var quick := 0.0
+	if figure.pose.dribbles or figure.pose.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK, LiveMan.Do.PASS]:
+		quick = 0.9
+	elif figure.pose.has_ball:
+		quick = 0.4
+	var most := ARM_FAST * _time * (1.6 if figure.pose.act == LiveMan.Do.SHOOT or figure.pose.up else 1.0 + quick * figure.hand_ball[i])
 	var late := false
 	for part in 2:
 		var was := _swung[i * 2 + part]
