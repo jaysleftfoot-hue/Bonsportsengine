@@ -6,7 +6,7 @@ extends RefCounted
 
 ## Where his blade can be, in metres from the middle of him, with both hands on: not nearer and not further.
 const NEAR := 0.62
-const FAR := 1.5
+const FAR := 1.85
 ## For a shot or a pass he gets both hands on one that is nearer than that, too.
 const NEAR_TO_SHOOT := 0.5
 ## How much further out that has to be round on his weak side, for each radian, and how far round he can get at all.

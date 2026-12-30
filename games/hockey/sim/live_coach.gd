@@ -14,9 +14,8 @@ extends RefCounted
 const LOOK := 1.0
 ## Rating points that make one step of hockey sense (see Sense.edge).
 const SENSE := 20.0
-## A check hurts about as often as in GameSim: rarely when he keeps his feet, more often when he goes down.
-const HURT_STANDING := 0.0052
-const HURT_FALLING := 0.0245
+## An average hit hurts this often. A harder one more often and a lighter one less, see HitForce.hurts.
+const HURT := 0.0052
 const HURT_GOALIE := 0.0020
 ## How fast a hurt man gets to his bench, in m/s.
 const LIMPS := 3.0
@@ -281,19 +280,19 @@ func _stands_in(side: int, gone: LiveGame.Man, taken: Array) -> LiveGame.Man:
 # --- Hurt ---
 
 ## After a check. Most of the time nothing is wrong.
-func was_hit(man: LiveGame.Man, falls: bool) -> void:
+func was_hit(man: LiveGame.Man, hit: HitForce) -> void:
 	if man.hurt or man.role == "G" or _injuries <= 0.0:
 		return
-	if _dice.randf() < (HURT_FALLING if falls else HURT_STANDING) * _injuries * SkillEffects.hurts(man.player):
-		hurt(man)
+	if _dice.randf() < HURT * hit.hurts * _injuries * SkillEffects.hurts(man.player):
+		hurt(man, hit.severity)
 
 
-## He won't be back tonight.
-func hurt(man: LiveGame.Man) -> void:
+## He won't be back tonight. How bad it is follows from how hard he was hit, where a hit did it.
+func hurt(man: LiveGame.Man, severity := -1.0) -> void:
 	man.hurt = true
 	if _skaters.has(man):
 		(_skaters[man] as GameSim.Skater).hurt = true
-	game.book.result.injuries.append(Injuries.roll(man.player, _dice))
+	game.book.result.injuries.append(Injuries.roll(man.player, _dice, severity))
 	game._note("injury", man.side, man)
 
 

@@ -7,9 +7,16 @@ const KINDS: Array[String] = [
 ]
 
 
+## How rare a long injury is after the lightest blow and after the hardest. The bigger, the rarer.
+const LIGHT := 5.0
+const HEAVY := 1.4
+
+
 ## Decides how bad an injury is: { player, kind, days }. Most are short. A few last months.
-static func roll(player: Player, rng: RandomNumberGenerator) -> Dictionary:
-	return {"player": player, "days": SkillEffects.days_out(player, 3 + int(75.0 * pow(rng.randf(), 3.0))), "kind": KINDS[rng.randi() % KINDS.size()]}
+## `severity`, from 0 to 1, is how hard the blow was. Left out, it is an ordinary one.
+static func roll(player: Player, rng: RandomNumberGenerator, severity := -1.0) -> Dictionary:
+	var rare := 3.0 if severity < 0.0 else lerpf(LIGHT, HEAVY, severity)
+	return {"player": player, "days": SkillEffects.days_out(player, 3 + int(75.0 * pow(rng.randf(), rare))), "kind": KINDS[rng.randi() % KINDS.size()]}
 
 
 static func apply(league: League, team: Team, hurt: Dictionary) -> void:

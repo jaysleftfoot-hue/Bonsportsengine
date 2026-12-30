@@ -29,6 +29,8 @@ const LEAN_DAMPING := 0.9
 const SWING := 9.0
 const DAMPING := 0.72
 const GIVE := 0.97
+## How quickly he sits down or straightens up, in metres and radians a second.
+const SETTLES := Vector2(0.35, 0.4)
 const MOST_SWAY := 0.6
 
 ## What the skates do to him, in m/s², in the world: (x, z).
@@ -41,6 +43,8 @@ var shown := 0.0
 var hips := 0.0
 ## Where he leans his shoulder in, to push someone, and how hard: up to 1.
 var press := Vector2.ZERO
+## How his age has him carry himself: how much lower he sits, in metres, and how much straighter his back is, in radians. See AgeLooks.
+var carriage := Vector2.ZERO
 
 var _footing: SkaterFigure.Footing
 var _pelvis := -1
@@ -51,6 +55,8 @@ var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 var _sway := Vector2.ZERO
 var _sway_speed := Vector2.ZERO
+## How he carries himself now, on its way to `carriage`.
+var _carries := Vector2.ZERO
 
 
 func _init(skeleton: Skeleton3D, footing: SkaterFigure.Footing) -> void:
@@ -73,6 +79,7 @@ func still() -> void:
 	_lean_speed = Vector2.ZERO
 	_sway = Vector2.ZERO
 	_sway_speed = Vector2.ZERO
+	_carries = Vector2.ZERO
 	hips = 0.0
 
 
@@ -100,7 +107,8 @@ func advance(time: float, share: float, is_seen: bool) -> void:
 		_sway_speed += ((press * 0.3 * share - _sway) * SWING * SWING - _sway_speed * 2.0 * DAMPING * SWING) * part
 		_sway = (_sway + _sway_speed * part).limit_length(MOST_SWAY)
 		left -= part
-	active = is_seen and (_lean.length_squared() > STILL or _sway.length_squared() > STILL or absf(hips) > STILL_HIPS)
+	_carries = Vector2(move_toward(_carries.x, carriage.x * share, SETTLES.x * time), move_toward(_carries.y, carriage.y, SETTLES.y * time))
+	active = is_seen and (_carries.length_squared() > STILL or _lean.length_squared() > STILL or _sway.length_squared() > STILL or absf(hips) > STILL_HIPS)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -118,17 +126,19 @@ func _process_modification_with_delta(_delta: float) -> void:
 		feet.append(skeleton.get_bone_global_pose(leg[2]))
 	var blade := _footing.blade_height(skeleton.get_bone_global_pose(_stick))
 	var tilt := _tilt(to_local, _lean)
-	if _lean.length_squared() > STILL:
+	if _lean.length_squared() > STILL or _carries.x > 0.001:
 		var pivot := (feet[0].origin + feet[1].origin) / 2.0
 		pivot.y = 0.0
 		var pelvis := skeleton.get_bone_global_pose(_pelvis)
-		skeleton.set_bone_global_pose(_pelvis, Transform3D(tilt * pelvis.basis, pivot + tilt * (pelvis.origin - pivot)))
+		skeleton.set_bone_global_pose(_pelvis, Transform3D(tilt * pelvis.basis, pivot + tilt * (pelvis.origin - pivot) + Vector3.DOWN * _carries.x))
 		for i in 2:
 			# The skates tip over onto their edges with him, where they stood.
 			var foot := skeleton.get_bone_global_pose(_footing.legs[i][2])
 			_footing.move_end(skeleton, _footing.legs[i], Transform3D(tilt * feet[i].basis, foot.origin), feet[i].origin - foot.origin)
-	if _sway.length_squared() > STILL:
-		var bend := _tilt(to_local, _sway * 0.5)
+	if _sway.length_squared() > STILL or _carries.y > 0.002:
+		# Straightening up is leaning back a little from where he faces.
+		var back := skeleton.global_basis.z
+		var bend := _tilt(to_local, _sway * 0.5 + Vector2(back.x, back.z).normalized() * _carries.y * 0.5)
 		for bone: int in [_spine, _chest]:
 			var pose := skeleton.get_bone_global_pose(bone)
 			pose.basis = bend * pose.basis

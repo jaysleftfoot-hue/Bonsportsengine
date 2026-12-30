@@ -282,6 +282,7 @@ func _settle() -> void:
 	_feet_speed = Vector3.ZERO
 	_hand_off = 0.0
 	_footing.loose = 0.0
+	_footing.falls = false
 	_footing.strained = false
 	for i in 2:
 		_foot[i] = Vector3.ZERO
@@ -323,6 +324,8 @@ func advance(time: float, is_seen := true) -> void:
 		_move_feet(part)
 		_hand_off = move_toward(_hand_off, 0.0, part / 0.45)
 	_footing.loose = lets_go()
+	_footing.falls = _is_down
+	_footing.went_by += minf(time, 0.5)
 	_footing.strained = true
 	_rising = move_toward(_rising, 0.0, minf(time, 0.5) / RISE_TIME)
 	busy = _rising > 0.0 or _foot[0].length_squared() > STILL or _foot[1].length_squared() > STILL or _feet_speed.length_squared() > 0.0004 or _hand_off > 0.0
@@ -491,6 +494,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 			# Down, his skates are on the ice or near it, not in the air.
 			stays.y = lerpf(stays.y, minf(stays.y, SKATES_DOWN), gone)
 			_footing.move_end(skeleton, _footing.legs[i], Transform3D(feet[i].basis.slerp(foot.basis, _down), foot.origin), stays - foot.origin)
+	# No blow bends his back or his neck further than they go.
+	TrueJoints.column(skeleton)
 	if _down > 0.0:
 		_reach_for_ice(skeleton)
 	if _is_down:

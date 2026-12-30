@@ -25,8 +25,8 @@ const TURNS := 0.12
 
 ## How long he is given to turn before he looks again whether it is worth it, in seconds. The same for everybody so far: this
 ## is the one place where a turn takes a time here, so his agility goes in here.
-static func turning_time(_man: LiveGame.Man) -> float:
-	return TURNS
+static func turning_time(man: LiveGame.Man) -> float:
+	return TURNS / BodyPlay.turns(man.agile)
 
 
 ## Whether his stick goes to the puck now, which will be at `spot`. Asked every step in which there is one to be had. `sense` is

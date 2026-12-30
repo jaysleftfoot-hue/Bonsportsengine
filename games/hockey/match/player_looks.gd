@@ -199,7 +199,7 @@ func _hair_color() -> Color:
 
 
 func _grey() -> float:
-	return clampf((_player.age - 34) / 14.0, 0.0, 0.5)
+	return AgeLooks.grey(_player)
 
 
 ## A colour with this share of grey hairs in it, as the skin shows it from under the hair.
@@ -215,7 +215,7 @@ func _wear_face() -> void:
 	_skin.set_shader_parameter("picture", load("%sskin_%s.jpg" % [FACES, picture]))
 	_skin.set_shader_parameter("tint", Vector3(target.r, target.g, target.b) / CHEEKS[picture])
 	_skin.set_shader_parameter("tone", TONES[tone - 1])
-	_skin.set_shader_parameter("age", clampf((_player.age - 20) / 18.0, 0.0, 1.0))
+	_skin.set_shader_parameter("age", AgeLooks.lines(_player))
 	# Blood shows less through darker skin.
 	_skin.set_shader_parameter("flush", float(looks["redness"]) / 100.0 * clampf(1.15 - tone * 0.09, 0.2, 1.0))
 	_skin.set_shader_parameter("freckles", float(looks["freckles"]) / 100.0)
@@ -273,6 +273,7 @@ func beard_now() -> String:
 	var kind: String = _player.looks["beard"]
 	if _player.age < 20 and WHISKERS.has(kind):
 		kind = "stubble"
+	kind = AgeLooks.beard(_player, kind)
 	for games: int in PLAYOFF_BEARDS:
 		if int(_player.playoff_stats.get("gp", 0)) >= games and kinds.find(PLAYOFF_BEARDS[games]) > kinds.find(kind):
 			kind = PLAYOFF_BEARDS[games]
@@ -291,7 +292,7 @@ func _wear_beard() -> void:
 	color = color.lerp(Color("463c35"), 0.42 * clampf(1.0 - color.get_luminance() / 0.2, 0.0, 1.0))
 	_skin.set_shader_parameter("beard_kind", beard[0])
 	_skin.set_shader_parameter("beard_depth", float(beard[1]) * lerpf(0.55, 1.0, density))
-	_skin.set_shader_parameter("beard_color", _greyed(color, _grey() * 1.3))
+	_skin.set_shader_parameter("beard_color", _greyed(color, AgeLooks.grey(_player, true)))
 	_beard_mesh.visible = WHISKERS.has(kind) and (not _is_goalie or _is_bare)
 	if _beard_mesh.visible:
 		var hair: Array = WHISKERS[kind]
@@ -307,7 +308,7 @@ func _wear_beard() -> void:
 		_beard.set_shader_parameter("beard_kind", beard[0])
 		_beard.set_shader_parameter("density", lerpf(0.45, 1.0, density))
 		_beard.set_shader_parameter("color", color)
-		_beard.set_shader_parameter("grey", _grey() * 1.3)
+		_beard.set_shader_parameter("grey", AgeLooks.grey(_player, true))
 		_beard.set_shader_parameter("strapped", not _is_bare)
 
 
@@ -316,9 +317,10 @@ func _wear_hair() -> void:
 	var line: Array = HAIRLINES[_player.looks["hairline"]]
 	# A receding hairline takes its time.
 	var share := clampf((_player.age - 21) / 9.0, 0.15, 1.0) if _player.looks["hairline"] == "receding" else 1.0
+	var gone := AgeLooks.hairline(_player)
 	for material: ShaderMaterial in [_skin, _hair, _fuzz, _beard]:
-		material.set_shader_parameter("hairline", line[0] * share)
-		material.set_shader_parameter("receding", line[1] * share)
+		material.set_shader_parameter("hairline", line[0] * share + gone.x)
+		material.set_shader_parameter("receding", line[1] * share + gone.y)
 	_skin.set_shader_parameter("hair_color", _greyed(_hair_color(), _grey()))
 	_skin.set_shader_parameter("scalp", 0.22 if style == "bald" else (0.98 if style == "buzz cut" else 1.0))
 	# A goalie's mask covers everything but long hair.

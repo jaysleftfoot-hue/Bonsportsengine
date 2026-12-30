@@ -73,6 +73,20 @@ func show_start(new_league: League = null, pack := "") -> void:
 	start.back_pressed.connect(show_menu)
 	start.mods_pressed.connect(func(chosen: String) -> void: show_mods(chosen, func() -> void: show_start(null, chosen)))
 	_show(start)
+	DevMode.offer(start, show_test_rink)
+
+
+## Only in dev mode.
+func show_test_rink() -> void:
+	var rink := TestRink.new()
+	rink.left.connect(show_start)
+	_show(rink)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _screen is StartScreen and DevMode.is_key(event):
+		DevMode.turn()
+		show_start()
 
 
 func show_hub(message := "") -> void:
@@ -165,7 +179,7 @@ func _on_league_ready(league: League) -> void:
 
 ## The menus choose their own size. The match keeps the one from the project settings.
 func _fit() -> void:
-	if _screen is LiveMatch3D:
+	if _screen is LiveMatch3D or _screen is TestRink:
 		get_window().content_scale_size = _match_size
 	else:
 		UiKit.fit_window(get_window())

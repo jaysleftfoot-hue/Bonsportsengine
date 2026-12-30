@@ -42,9 +42,10 @@ static func _skill(rating: float) -> float:
 
 ## The velocity after one step for someone who wants to go `wanted`. `control` is below 1 for a player who is off balance.
 ## `quick` is his acceleration rating where that is told apart from his speed; left out, `rating` stands for both.
-## `edges` is his edge work, for turns and stops. Left out, the other two stand for it.
-static func change(vel: Vector2, wanted: Vector2, facing: Vector2, rating: float, control := 1.0, quick := -1.0, edges := -1.0) -> Vector2:
-	var limits := limits_at(vel, facing, rating, quick, edges) * control
+## `edges` is his edge work, for turns and stops. Left out, the other two stand for it. `body` is what
+## his size makes of his push, his stops and his turns, see BodyPlay.
+static func change(vel: Vector2, wanted: Vector2, facing: Vector2, rating: float, control := 1.0, quick := -1.0, edges := -1.0, body := Vector3.ONE) -> Vector2:
+	var limits := limits_at(vel, facing, rating, quick, edges) * body * control
 	var speed := vel.length()
 	var gap := wanted - vel
 	if speed < 0.6:
@@ -116,14 +117,15 @@ static func pace_for(distance: float, time: float, speed: float) -> float:
 	return needed
 
 
-## Turns the body towards `look` as fast as hips and skates allow. Returns the new facing and its turning speed.
-static func turn(facing: Vector2, spin: float, look: Vector2, control := 1.0) -> Array:
+## Turns the body towards `look` as fast as hips and skates allow. Returns the new facing and its turning speed. `agile` is how much
+## quicker than usual he gets into a turn, through it and out of it, see BodyPlay.turns.
+static func turn(facing: Vector2, spin: float, look: Vector2, control := 1.0, agile := 1.0) -> Array:
 	var off := facing.angle_to(look)
 	# Starts to slow the turn in time to end it in the right place.
-	var wanted := signf(off) * minf(sqrt(2.0 * SPIN_GAIN * 0.5 * absf(off)), SPIN) * control
+	var wanted := signf(off) * minf(sqrt(2.0 * SPIN_GAIN * agile * 0.5 * absf(off)), SPIN * agile) * control
 	if absf(off) < 0.25:
 		wanted = off / STEP * 0.35
-	spin = move_toward(spin, wanted, SPIN_GAIN * STEP)
+	spin = move_toward(spin, wanted, SPIN_GAIN * agile * STEP)
 	return [facing.rotated(spin * STEP).normalized(), spin]
 
 

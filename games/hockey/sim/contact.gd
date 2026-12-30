@@ -32,7 +32,7 @@ const BEHIND_TIPS := 0.85
 
 ## With everything he wears.
 static func weight(player: Player) -> float:
-	return float(player.looks.get("weight", 90.0)) + 10.0
+	return AgeCurve.weight(player) + 10.0
 
 
 ## The velocities of two players after they meet. `way` points from the first to the second.

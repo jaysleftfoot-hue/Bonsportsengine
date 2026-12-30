@@ -14,6 +14,9 @@ const BLUE := MatchDirector.BLUE_LINE
 ## How far from his body a stick reaches a puck on the ice, and how wide a body is for a puck, in metres.
 const REACH := 1.55
 const BODY := 0.42
+## How far from the middle of him a shot can still hit somebody who is in its way, in metres: his legs and his arms as far out as they are,
+## and what somebody who is good at it makes himself wider by. A puck that is stopped further out would stop in the air.
+const BLOCKS := Vector2(0.37, 0.32)
 ## A carried puck trails his blade by about this long, in seconds. Further than LOST from him it is nobody's.
 const CARRY_LAG := 0.11
 ## How far a blade can go from where he usually holds it, how near the puck it has to get to play it, and how fast it
@@ -63,6 +66,8 @@ const MOST_BACKHAND := 0.3
 const PROTECTS: Array[Vector2] = [Vector2.ZERO, Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0.8, -0.3), Vector2(-0.8, -0.3), Vector2(0, -0.45)]
 ## How near two players' middles can get, in metres.
 const APART := 0.95
+## For how long after they ran into each other two men stay up against one another, in seconds.
+const AGAINST := 0.5
 ## How fast he gets round to where he is about to shoot or pass, in radians a second, and how long he follows through.
 const TURNS_TO_IT := 5.0
 const FOLLOWS := 0.4
@@ -111,6 +116,8 @@ class Man:
 	## Whether he goes through the puck carrier or stays with him, and until when he has made up his mind.
 	var commits := false
 	var commits_until := -1.0
+	## How far beside the middle of the puck carrier his line goes, in metres, see CheckLine.
+	var beside := 0.0
 	var stagger := 0.0
 	var shift := 0.0
 	## On his way to the bench: he is still on the ice but out of the play.
@@ -134,6 +141,8 @@ class Man:
 	var reach_vel := Vector2.ZERO
 	## He is turning round to a puck that is behind him.
 	var turns_until := -1.0
+	## Until when he tries to get round to where he wants to send the puck. See TurnFirst.
+	var turns_by := 0.0
 	## He has made up his mind to get his stick to a puck, when he sees that he can, and until when he keeps it in mind. See PuckTry.
 	var goes_for := false
 	var sees_at := 0.0
@@ -206,6 +215,10 @@ class Man:
 	var round_by := 0.0
 	## His speed before this step's bumps.
 	var vel_in := Vector2.ZERO
+	## Whom he has run into in this step, and which way that one was the moment they touched.
+	var met := {}
+	## Until when he is up against somebody he has just hit or been hit by: they part again little by little.
+	var against_until := -1.0
 	## How quickly he reads the play without the puck and how well he chooses with it, from about -1.5 to 1.5. See Sense.
 	var reads := 0.0
 	## His positioning: the part of his IQ that puts him in the right place, and set for what is coming, from about -1.5 to 1.5.
@@ -232,6 +245,8 @@ class Man:
 	var quick := 60.0
 	## Edge work, for turns and stops, or below 0 while his skating stands for it.
 	var edges := -1.0
+	## How well he turns, see BodyPlay.agility.
+	var agile := BodyPlay.USUAL_AGILITY
 	var hands := 60.0
 	var passing := 60.0
 	var shooting := 60.0
@@ -241,6 +256,8 @@ class Man:
 	var checking := 60.0
 	var guard := 60.0
 	var hand := 1.0
+	## What his size does for him and costs him, see BodyPlay.
+	var body := BodyPlay.new()
 	## What he brought tonight, in rating points, and what he is worth with nothing added: see play_at().
 	var night := 0.0
 	var luck := 0.0
@@ -272,7 +289,7 @@ class Man:
 		skate = usual[0] + (all + team.x) * 0.5
 		quick = usual[1] + (all + team.x) * 0.5
 		if edges >= 0.0:
-			edges = usual[13] + (all + team.x) * 0.5
+			edges = usual[14] + (all + team.x) * 0.5
 		hands = usual[2] + all + (team.x + team.y) * 0.5
 		passing = usual[3] + all + (team.x + team.y) * 0.5
 		shooting = usual[4] + all + team.y
@@ -284,6 +301,7 @@ class Man:
 		decides = usual[10] + (all + (team.x + team.y) * 0.5) / LiveCoach.SENSE
 		places = usual[11] + (all + (team.y + team.z) * 0.5) / LiveCoach.SENSE
 		defends = usual[12] + (all + team.z) / LiveCoach.SENSE
+		agile = usual[13] + (all + team.x) * 0.5
 
 	## A goalie's rating tonight, and how well he stops one kind of shot (see Goaltending).
 	func rated(key: String) -> float:
@@ -354,7 +372,7 @@ var _dropped_at := -9.0
 var _delayed := -1
 var _free_for := 0.0
 ## AUDIT
-static var FIX := {"oomph": 1.0, "commit": 0.4, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0, "edges": 1.0, "sweep": 1.0}
+static var FIX := {"turnfirst": 1.0, "twohands": true, "agile": 1.0, "oomph": 1.0, "commit": 0.66, "wary": 1.0, "clears": 1.0, "solid": 1.0, "swing": 1.0, "goesback": 1.0, "vside": 2.0, "vself": 1.0, "vclear": 1.0, "holds": 1.0, "above": 1.0, "trails": 1.0, "lastman": 1.0, "trail": 1.0, "turn": 1.0, "glove": 1.0, "slide": 1.0, "draw": 1.0, "meets": 1.0, "slapdown": 1.0, "aim": 1.0, "vreach": 14.0, "nopull": 1.0, "behind": 0.1, "recover": 0.025, "room": 1.0, "edges": 1.0, "sweep": 1.0}
 static var AUD := false
 var aud := {}
 var _why := ""
@@ -430,6 +448,8 @@ func _man(player: Player, role: String, side: int) -> Man:
 	man.quick = player.rating("acceleration") + night * 0.5
 	if FIX.has("edges") and role != "G":
 		man.edges = player.rating("edge_work") + night * 0.5
+	if role != "G":
+		man.agile = BodyPlay.agility(player) + night * 0.5
 	man.hands = player.rating("puck_handling") + night
 	man.passing = player.rating("passing") + night
 	man.shooting = player.rating("shooting") + night
@@ -451,9 +471,12 @@ func _man(player: Player, role: String, side: int) -> Man:
 		man.places -= lost / LiveCoach.SENSE
 		man.defends -= lost / LiveCoach.SENSE
 	man.hand = -1.0 if player.shoots == "L" else 1.0
+	man.body = BodyPlay.of(player)
+	man.skate += man.body.legs
+	man.quick += man.body.first_step
 	man.shot = ShotStyle.numbers(player)
 	man.blocks = ShotStyle.blocks(player)
-	man.usual = PackedFloat32Array([man.skate, man.quick, man.hands, man.passing, man.shooting, man.wrist, man.slap, man.checking, man.guard, man.reads, man.decides, man.places, man.defends, man.edges])
+	man.usual = PackedFloat32Array([man.skate, man.quick, man.hands, man.passing, man.shooting, man.wrist, man.slap, man.checking, man.guard, man.reads, man.decides, man.places, man.defends, man.agile, man.edges])
 	return man
 
 
@@ -1213,10 +1236,10 @@ func _gets_in_front(man: Man) -> bool:
 	var net := net_of(man.side)
 	var near := Geometry2D.get_closest_point_to_segment(man.pos, from, net)
 	var off := near.distance_to(man.pos)
-	if off > 1.5 + 2.2 * man.blocks or near.distance_to(from) < 0.9 or near.distance_to(net) < 1.8:
+	if off > 1.8 + 2.6 * man.blocks or near.distance_to(from) < 0.9 or near.distance_to(net) < 1.8:
 		return false
 	# He makes up his mind once for each shot.
-	if float(hash([man.player.id, int(owner.do_at * 20.0)]) % 1000) / 1000.0 > man.blocks:
+	if float(hash([man.player.id, int(owner.do_at * 20.0)]) % 1000) / 1000.0 > man.blocks * 1.35:
 		return false
 	man.want = ((near - man.pos) / 0.12).limit_length(man.top())
 	man.look = from - man.pos
@@ -1299,7 +1322,7 @@ func _lane(from: Vector2, to: Vector2, side: int) -> float:
 			continue
 		var near := Geometry2D.get_closest_point_to_segment(other.pos, from, to).distance_to(other.pos)
 		# The further along, the more time he has to step into it.
-		var covers := (0.5 if other.role == "G" or other.bare else 1.0) + along * 0.11
+		var covers := (0.5 if other.role == "G" or other.bare else other.body.reach) + along * 0.11
 		open = minf(open, smoothstep(covers * 0.45, covers * 1.6, near))
 	return open * clampf(1.25 - distance / 38.0, 0.25, 1.0)
 
@@ -1312,7 +1335,7 @@ func _shot_lane(from: Vector2, side: int) -> float:
 		if other.role == "G" or (other.pos - from).dot(net - from) < 0.0:
 			continue
 		var near := Geometry2D.get_closest_point_to_segment(other.pos, from, net).distance_to(other.pos)
-		open = minf(open, smoothstep(0.3, 1.15, near))
+		open = minf(open, smoothstep(0.3, 1.15, near / other.body.width))
 	return open
 
 
@@ -1407,6 +1430,19 @@ func _carry(man: Man) -> void:
 			# He needs his stick on it first.
 			man.do_at = maxf(man.do_at, clock + man.lead)
 			return
+		if FIX.has("turnfirst") and not man.swings and clock >= man.swing_at and not TurnFirst.is_round(self, man, man.doing):
+			# He turns round to it first.
+			stats["turns_first"] = float(stats.get("turns_first", 0.0)) + STEP
+			if clock > man.turns_by:
+				man.doing = ""
+				man.back_move = false
+				man.think_at = clock + 0.1
+				stats["never_round"] = int(stats.get("never_round", 0)) + 1
+				return
+			if man.back_move and absf(TurnFirst.round_to(self, man, man.doing)) > TurnFirst.BACK_SIDE.y:
+				man.back_move = false
+			man.do_at = maxf(man.do_at, clock + man.lead)
+			return
 		if not man.swings and clock >= man.swing_at and not ShotChoice.is_set(self, man):
 			# For a slap shot he lays it where he will hit it before he draws his stick back.
 			man.do_at = clock + man.lead
@@ -1451,6 +1487,11 @@ func _carry(man: Man) -> void:
 				# Somebody has stepped into the lane while he was drawing it back: he holds on to it.
 				man.think_at = clock + 0.15
 				stats["held_passes"] = int(stats.get("held_passes", 0)) + 1
+				return
+			if FIX.has("turnfirst") and absf(TurnFirst.round_to(self, man, what)) > (TurnFirst.BACK_SIDE.y if man.back_move else TurnFirst.LEAVES):
+				# It would have to go out behind him by now: he holds on to it and comes round.
+				man.think_at = clock + 0.1
+				stats["kept_it"] = int(stats.get("kept_it", 0)) + 1
 				return
 			_a_what = what
 			match what:
@@ -1678,10 +1719,13 @@ func _set_to(man: Man, what: String, to: Man, lead: float) -> void:
 	if man.one_hand and _room(man) > 1.2:
 		# He takes the moment to get his other hand back on the stick.
 		lead += 0.12
+	if what == "shoot":
+		lead *= man.body.swing
 	man.lead = lead
 	man.wound = false
 	man.do_at = man.swing_at + lead
 	man.swings = false
+	man.turns_by = clock + TurnFirst.TRIES
 
 
 func _shoot(man: Man) -> void:
@@ -1705,7 +1749,7 @@ func _shoot(man: Man) -> void:
 	# A slap shot from out there and a wrist shot from closer in, the same as the motion he makes.
 	var slaps := man.kind == "slap" and not man.back_move
 	# How hard it goes is his shot power, not his aim: about 30 to 41 m/s for a slap shot, 22 to 30 for a wrist shot.
-	var speed := (35.0 + (man.slap - 70.0) * 0.3 if slaps else (25.5 + (man.wrist - 70.0) * 0.22) * ShotChoice.pace(man)) + _rng.randfn(0.0, 1.5)
+	var speed := (35.0 + (man.slap - 70.0) * 0.3 if slaps else (25.5 + (man.wrist - 70.0) * 0.22) * ShotChoice.pace(man)) + man.body.shot + _rng.randfn(0.0, 1.5)
 	stats["slap_speed" if slaps else "wrist_speed"] = float(stats.get("slap_speed" if slaps else "wrist_speed", 0.0)) + speed
 	stats["slaps" if slaps else "wrists"] = int(stats.get("slaps" if slaps else "wrists", 0)) + 1
 	if man.back_move:
@@ -1993,7 +2037,8 @@ func _press(man: Man) -> void:
 
 
 ## Close to the puck carrier he does one thing or the other: he goes through him, or he slows down to skate with him and works
-## with his stick. Which one is his nature. How well he judges his speed is his positioning.
+## with his stick. Which one is his nature. How good a chance he waits for, how early he goes and how straight is his checking and his
+## defensive sense, see CheckLine. How well he judges his speed is his positioning.
 func _body_or_stay(man: Man) -> void:
 	var gap := owner.pos - man.pos
 	var near := gap.length()
@@ -2001,12 +2046,13 @@ func _body_or_stay(man: Man) -> void:
 		return
 	var way := gap / near
 	if clock > man.commits_until:
-		man.commits = _rng.randf() < clampf((0.06 + man.checking * 0.0016 + 0.12 * man.player.tendency("physical")) * float(FIX["commit"]), 0.02, 0.8)
+		man.commits = _rng.randf() < clampf((0.06 + man.checking * 0.0016 + 0.12 * man.player.tendency("physical")) * float(FIX["commit"]) * CheckLine.takes(man, owner), 0.02, 0.8)
+		man.beside = CheckLine.misses_by(man, _rng)
 		man.commits_until = clock + 2.0
 	if man.commits:
-		if clock >= man.hit_at and near < 3.5:
+		if clock >= man.hit_at and near < CheckLine.starts(man):
 			# At where he will be, with all he has.
-			man.want = ((owner.pos + owner.vel * clampf(near / 7.0, 0.0, 0.5) - man.pos).normalized() * man.top()).limit_length(man.top())
+			man.want = CheckLine.skates(man, owner, man.beside)
 
 
 
@@ -2216,14 +2262,17 @@ func _move_men() -> void:
 			man.want = man.vel
 			man.accel = Vector2.ZERO
 			man.busy_until = maxf(man.busy_until, clock + 0.3)
+		var agile := 1.0
 		var control := (1.0 - 0.75 * minf(man.stagger * 2.5, 1.0)) * (0.0 if man.down > 0.0 else 1.0)
 		if man.role == "G":
 			man.vel = man.vel.move_toward(man.want, 14.0 * STEP)
 		else:
 			# Tired legs late in a shift: less of a push, and a little less speed.
-			var tired := clampf((man.shift - 25.0) / 50.0, 0.0, 1.0)
+			var tired := clampf((man.shift - 25.0 * man.body.wind) / 50.0, 0.0, 1.0)
+			if FIX.has("agile"):
+				agile = BodyPlay.turns(man.agile - 12.0 * tired)
 			var goes := man.want.limit_length(man.top() * (1.0 - 0.06 * tired))
-			man.accel = Skating.build_up(man.accel, Skating.change(man.vel, goes, man.facing, man.skate, control, man.quick - 12.0 * tired, maxf(man.edges - 8.0 * tired, 0.0) if man.edges >= 0.0 else -1.0) - man.vel, goes - man.vel)
+			man.accel = Skating.build_up(man.accel, Skating.change(man.vel, goes, man.facing, man.skate, control, man.quick - 12.0 * tired, maxf(man.edges - 8.0 * tired, 0.0) if man.edges >= 0.0 else -1.0, man.body.skates) - man.vel, goes - man.vel)
 			man.vel += man.accel * STEP
 		man.pos += man.vel * STEP
 		var inside := MatchDirector.outside_nets(MatchDirector.inside_rink(man.pos, 0.4), 1.3) if man.role != "G" else man.pos
@@ -2249,10 +2298,12 @@ func _move_men() -> void:
 				look = net_of(1 - man.side) - man.pos
 			elif man.doing == "pass" and man.do_to:
 				look = man.do_to.pos - man.pos
+			elif man.doing == "dump" and FIX.has("turnfirst"):
+				look = _sends(man, "dump")
 		elif clock < man.follow_until and man.role != "G":
 			look = man.follow
 		if look.length() > 0.2:
-			var turned := Skating.turn(man.facing, man.spin, look, control * (man.grip() / Skating.EDGE))
+			var turned := Skating.turn(man.facing, man.spin, look, control * man.body.spin, agile)
 			man.facing = turned[0]
 			man.spin = turned[1]
 	for i in range(men.size() - 1, -1, -1):
@@ -2263,6 +2314,7 @@ func _move_men() -> void:
 			men.remove_at(i)
 	for man in men:
 		man.vel_in = man.vel
+		man.met.clear()
 	if FIX.has("solid"):
 		_bodies_meet()
 	# Nobody skates through anybody. Speeds are settled once, and then they are moved apart until nobody overlaps.
@@ -2276,7 +2328,9 @@ func _move_men() -> void:
 				if distance >= APART or distance < 0.001:
 					continue
 				var way := gap / distance
-				if turn == 0:
+				var fast := _collide(one, two) and (one.vel - two.vel).length() > HitForce.LEAST
+				var against := _collide(one, two) and minf(one.against_until, two.against_until) > clock
+				if turn == 0 and (not fast or against):
 					var after := Contact.collide(one.vel, two.vel, Contact.weight(one.player) * (3.0 if one.role == "G" else 1.0), Contact.weight(two.player) * (3.0 if two.role == "G" else 1.0), way, 0.0)
 					# A real bump is felt: the view leans them with it.
 					if (after[0] - one.vel).length() > 0.8:
@@ -2286,7 +2340,7 @@ func _move_men() -> void:
 					one.vel = after[0]
 					two.vel = after[1]
 				# A goalie holds his ground, so the other man gives all of it. Otherwise the heavier one gives less.
-				var deep := minf(APART - distance, 0.09)
+				var deep := minf(APART - distance, 0.015 if fast or against else 0.09)
 				var heavy := Contact.weight(two.player) / (Contact.weight(one.player) + Contact.weight(two.player))
 				var gives := 0.0 if one.role == "G" else (1.0 if two.role == "G" else heavy)
 				one.pos -= way * deep * gives
@@ -2295,7 +2349,7 @@ func _move_men() -> void:
 		if men[i].role != "G" and not men[i].leaving:
 			men[i].pos = MatchDirector.inside_rink(men[i].pos, 0.4)
 		for j in range(i + 1, men.size()):
-			if men[i].pos.distance_to(men[j].pos) < APART - 0.15:
+			if men[i].pos.distance_to(men[j].pos) < HitForce.touch(men[i], men[j]) - 0.1:
 				stats["overlap"] = float(stats.get("overlap", 0.0)) + STEP
 
 
@@ -2399,6 +2453,11 @@ func _leave_goalie_room(side: int) -> void:
 var _met := {}
 
 
+## Whether these two can run into each other for real: opponents on their skates, and not a goalie in his crease.
+static func _collide(one: Man, two: Man) -> bool:
+	return one.side != two.side and one.role != "G" and two.role != "G" and not one.leaving and not two.leaving and one.down <= 0.0 and two.down <= 0.0
+
+
 ## Bodies that ran into each other during this step. They meet where they touched, not where they would have been by the end
 ## of it, and a real bump throws both of them off their line: until they have their balance back they go where it sent them.
 func _bodies_meet() -> void:
@@ -2408,15 +2467,19 @@ func _bodies_meet() -> void:
 			var two := men[j]
 			var gap := two.pos - one.pos
 			var over := two.vel - one.vel
-			if gap.length() > APART + over.length() * STEP:
+			var near := APART
+			if _collide(one, two) and over.length() > HitForce.LEAST:
+				# At speed nobody keeps his distance: it is their bodies that stop them.
+				near = HitForce.touch(one, two)
+			if gap.length() > near + over.length() * STEP:
 				continue
 			var was := gap - over * STEP
 			var touch := 0.0
-			if was.length() > APART:
+			if was.length() > near:
 				# When, in the step, the two were just touching.
 				var a := over.length_squared() * STEP * STEP
 				var b := was.dot(over) * STEP
-				var c := was.length_squared() - APART * APART
+				var c := was.length_squared() - near * near
 				if b >= 0.0 or a < 0.000001 or b * b - a * c < 0.0:
 					continue
 				touch = (-b - sqrt(b * b - a * c)) / a
@@ -2426,6 +2489,11 @@ func _bodies_meet() -> void:
 			var closing := -over.dot(way)
 			if closing <= 0.0 or way == Vector2.ZERO:
 				continue
+			one.met[two] = way
+			two.met[one] = -way
+			if near < APART:
+				one.against_until = clock + AGAINST
+				two.against_until = clock + AGAINST
 			var after := Contact.collide(one.vel, two.vel, Contact.weight(one.player) * (3.0 if one.role == "G" else 1.0), Contact.weight(two.player) * (3.0 if two.role == "G" else 1.0), way)
 			for man: Man in [one, two]:
 				var now: Vector2 = after[0] if man == one else after[1]
@@ -2436,9 +2504,9 @@ func _bodies_meet() -> void:
 					continue
 				man.knock += change
 				# He has to find his feet again. Whoever is good on his skates and strong in the body does so sooner.
-				var shaken := change.length() * (1.0 - _braced(man, two if man == one else one))
+				var shaken := change.length() * man.body.tips * (1.0 - _braced(man, two if man == one else one))
 				if shaken > 0.0:
-					man.stagger = maxf(man.stagger, clampf(shaken * 0.14 * (1.35 - (man.skate + man.checking) * 0.0025), 0.0, 0.5))
+					man.stagger = maxf(man.stagger, clampf(shaken * 0.14 * (1.35 - man.body.feet(man.skate, man.checking) * 0.005) * HitForce.stands(man), 0.0, 0.5))
 			if closing >= BUMPS:
 				stats["bumps"] = int(stats.get("bumps", 0)) + 1
 				if AUD:
@@ -2471,6 +2539,7 @@ func _move_sticks() -> void:
 	for man in men:
 		man.stick_was = man.stick
 		var rest := _blade(man)
+		var arm_long := STICK_REACH * man.body.reach
 		if man.bare:
 			man.reach = Vector2.ZERO
 			man.reach_vel = Vector2.ZERO
@@ -2481,20 +2550,20 @@ func _move_sticks() -> void:
 		# As he sees it coming, skating as he is: his blade is there waiting, and still, when it arrives.
 		var meets := Geometry2D.get_closest_point_to_segment(rest, soon, soon + (puck_speed() - man.vel) * 0.6)
 		var waits := false
-		if loose and not man.leaving and man.role != "G" and man.busy_until <= clock and meets.distance_to(rest) < STICK_REACH + 0.5 \
+		if loose and not man.leaving and man.role != "G" and man.busy_until <= clock and meets.distance_to(rest) < arm_long + 0.5 \
 				and PuckTry.goes(self, man, meets, man.reads, man == _target or man.on_puck):
 			# Somebody else's pass is harder to get a stick to than one meant for him.
-			want = (meets - rest).limit_length(STICK_REACH * (clampf(0.5 + 0.1 * man.defends, 0.3, 0.7) if _passer and man.side != _passer.side else 1.0))
+			want = (meets - rest).limit_length(arm_long * (clampf(0.5 + 0.1 * man.defends, 0.3, 0.7) if _passer and man.side != _passer.side else 1.0))
 			waits = true
 		# With the puck on it he brings it back in gently.
 		# A stick has weight: it speeds up and slows down, it doesn't snap.
 		if man == owner and man.role != "G" and phase == Phase.PLAY:
 			# His blade is moved where it meets the puck, see _handle.
 			continue
-		if owner and owner.side != man.side and owner.role != "G" and man.role != "G" and man.busy_until <= clock and clock >= man.poke_at - 0.15 and soon.distance_to(rest) < STICK_REACH + 0.3 \
+		if owner and owner.side != man.side and owner.role != "G" and man.role != "G" and man.busy_until <= clock and clock >= man.poke_at - 0.15 and soon.distance_to(rest) < arm_long + 0.3 \
 				and PuckTry.goes(self, man, soon, man.defends, man.on_puck):
 			# A defender goes for it with his.
-			want = (soon - rest).limit_length(STICK_REACH)
+			want = (soon - rest).limit_length(arm_long)
 		if FIX.has("draw") and phase == Phase.WAIT and man.role == "C" and _wait < 0.6:
 			# Sticks down at the dot for the drop.
 			want = (_spot - man.facing * (BLADE_ROUND + 0.02) - rest).limit_length(STICK_REACH)
@@ -2505,7 +2574,7 @@ func _move_sticks() -> void:
 				waits = true
 		if clock < man.sweep_until:
 			want = man.sweep
-		var fast := STICK_SPEED * (1.1 + man.hands * 0.005) if man == owner else STICK_SPEED
+		var fast := STICK_SPEED * (1.1 + man.hands * 0.005) if man == owner else STICK_SPEED * man.body.stick_speed
 		man.reach_vel = man.reach_vel.move_toward(((want - man.reach) * (10.0 if waits else 14.0)).limit_length(fast), 90.0 * STEP)
 		man.reach += man.reach_vel * STEP
 		man.stick = rest + man.reach
@@ -2619,7 +2688,7 @@ func _move_puck() -> void:
 					_shot = {}
 					return
 			var hit := Geometry2D.get_closest_point_to_segment(man.pos, before, at)
-			if man.role != "G" and man.side != (_shot["by"] as Man).side and hit.distance_to(man.pos) < BODY + 0.42 * man.blocks and speed.length() > 8.0 and puck.pos.y < 0.5 + 0.9 * man.blocks:
+			if man.role != "G" and man.side != (_shot["by"] as Man).side and hit.distance_to(man.pos) < (BLOCKS.x + BLOCKS.y * man.blocks) * man.body.width and speed.length() > 8.0 and puck.pos.y < 0.5 + 0.9 * man.blocks:
 				var way := (hit - man.pos).normalized() if hit.distance_to(man.pos) > 0.01 else -speed.normalized()
 				puck.pos = Vector3(hit.x, minf(puck.pos.y, 0.4), hit.y)
 				puck.vel = Vector3(way.x, 0, way.y) * _rng.randf_range(1.5, 5.0)
@@ -3112,6 +3181,8 @@ func _plan(man: Man, open_ice: bool) -> void:
 	spot.x = maxf(spot.x, -0.15)
 	var side := signf(MatchDirector.BLADE.x)
 	spot.y = maxf(spot.y * side, -absf(MatchDirector.BLADE.x) - MOST_BACKHAND) * side
+	if FIX.has("twohands"):
+		spot = TwoHands.keeps(spot, Vector2(0.95, MatchDirector.BLADE.x), pressed)
 	# Nobody puts it exactly where he means to.
 	var miss := 0.05 * exp((70.0 - man.hands) * 0.03) * (0.5 + pace / 8.0) * (1.0 + 0.7 * pressed)
 	man.plan = spot + Vector2(_rng.randfn(0.0, miss), _rng.randfn(0.0, miss))
@@ -3407,60 +3478,49 @@ func _check() -> void:
 					_note("poke", man.side, man)
 					return
 		# A shoulder into him.
-		var closing := (man.vel_in - carrier.vel_in).dot(man.pos.direction_to(carrier.pos))
-		if apart < APART + 0.15 and closing > 2.6 and clock >= man.hit_at:
+		var closing := (man.vel_in - carrier.vel_in).dot(HitForce.toward(man, carrier))
+		if (man.met.has(carrier) or not FIX.has("solid") and apart < APART + 0.05) and closing > HitForce.LEAST and clock >= man.hit_at and HitForce.full(man, carrier) > HitForce.BRUSH:
 			man.hit_at = clock + 2.5
 			var eager := (0.08 + man.checking * 0.0016 + 0.1 * man.player.tendency("physical")) * 0.5
 			if FIX.has("commit"):
 				# He made up his mind on the way in, see _body_or_stay.
-				eager = 1.0 if man.commits and clock <= man.commits_until else 0.0
+				eager = 1.0 if man.commits and clock <= man.commits_until and (not FIX.has("turnfirst") or TurnFirst.can_check(man, HitForce.toward(man, carrier))) else 0.0
 				man.commits = false
 			if _rng.randf() > eager:
-				if FIX.has("solid") and closing > RUNS_INTO and apart < APART + 0.05 and man.vel_in.dot(man.pos.direction_to(carrier.pos)) > closing * 0.5:
+				if FIX.has("solid") and closing > RUNS_INTO and man.vel_in.dot(HitForce.toward(man, carrier)) > closing * 0.5:
 					# He ran right into him all the same. The bodies have settled that already (see _bodies_meet), and it is a hit.
 					stats["hits"][man.side] += 1
 					stats["ran_into"] = int(stats.get("ran_into", 0)) + 1
 					if AUD:
 						_n("ran_" + ("just_got_it" if clock - carrier.got_at < 0.7 else ("behind" if (man.pos - carrier.pos).dot(carrier.facing) < 0.0 else "front")) + ("_staggered" if man.stagger > 0.0 or carrier.stagger > 0.0 else ""))
 						_h("ran_want", (man.want - carrier.vel_in).dot(man.pos.direction_to(carrier.pos)))
-					_note("hit", man.side, man, {"on": carrier.player.id})
+					var bumped := HitForce.ran_into(man, carrier, closing, _braced(carrier, man))
+					stats["hit_" + bumped.kind] = int(stats.get("hit_" + bumped.kind, 0)) + 1
+					coach.was_hit(carrier, bumped)
+					_note("hit", man.side, man, bumped.note(carrier))
 				continue
-			var way := man.pos.direction_to(carrier.pos)
-			# On top of his speed he drives through with his legs and shoulder. Few checks are at full force.
-			var luck := _rng.randf()
-			var force := lerpf(1.8, 6.5, luck * luck) * (0.65 + man.checking * 0.005)
-			var drive := way * maxf(force - maxf(closing, 0.0) * 0.5, 0.6)
-			var after := Contact.collide(man.vel + drive, carrier.vel, Contact.weight(man.player), Contact.weight(carrier.player), way)
-			var change := after[1] - carrier.vel
-			var skates := carrier.vel.normalized() if carrier.vel.length() > 0.8 else carrier.facing
-			# Ready for it he takes it in his legs. Not having seen it, he takes all of it.
-			var ready := 1.0 - _braced(carrier, man)
-			var tips := Contact.tipping(change, skates, carrier.facing, (man.pos - carrier.pos).dot(carrier.facing) > 0.0) * ready
-			var ahead := carrier.pos + way * Contact.NEAR_BOARDS
-			if not MatchDirector.inside_rink(ahead, 0.3).is_equal_approx(ahead):
-				# Pinned: the boards stop what the check gave him, and that is a second hit.
-				var wall := ahead.direction_to(MatchDirector.inside_rink(ahead, 0.3))
-				var into := maxf(-(after[1]).dot(wall), 0.0)
-				tips = Vector2(tips, into * (1.0 + Contact.BOARDS_BOUNCE) * 0.45 * ready).length()
-				change += wall * into * (1.0 + Contact.BOARDS_BOUNCE)
-				puck.strikes.append({"what": "body", "at": Vector3(carrier.pos.x, 1.2, carrier.pos.y), "speed": change.length()})
-			var balance := (carrier.skate + carrier.checking) * 0.5
-			var how := Contact.result(tips, balance, true)
-			carrier.vel += change
-			carrier.knock += change
-			var back := after[0] - drive - man.vel
-			man.vel += back
-			man.knock += back
-			carrier.stagger = maxf(carrier.stagger, float(how["stagger"]))
+			# How hard, and everything that comes of it: see HitForce. Ready for it he takes it in his legs. Not having seen it, he takes all of it.
+			var braced := _braced(carrier, man)
+			var hit := HitForce.check(man, carrier, closing, _rng.randf(), braced)
+			carrier.vel += hit.change
+			carrier.knock += hit.change
+			man.vel += hit.back
+			man.knock += hit.back
+			if hit.pinned:
+				puck.strikes.append({"what": "body", "at": Vector3(carrier.pos.x, 1.2, carrier.pos.y), "speed": hit.change.length()})
+			carrier.stagger = maxf(carrier.stagger, hit.stagger)
+			man.stagger = maxf(man.stagger, hit.bounce)
 			stats["hits"][man.side] += 1
-			coach.was_hit(carrier, how["falls"])
+			stats["hit_" + hit.kind] = int(stats.get("hit_" + hit.kind, 0)) + 1
+			coach.was_hit(carrier, hit)
 			_stripped_by = man
-			_note("hit", man.side, man, {"on": carrier.player.id})
-			if how["falls"]:
-				var fall := Contact.fall_time(carrier.vel.length(), tips, balance)
+			_note("hit", man.side, man, hit.note(carrier))
+			if hit.falls:
+				stats["down_hits"] = int(stats.get("down_hits", 0)) + 1
+				var fall := Contact.fall_time(carrier.vel.length(), hit.force, carrier.body.feet(carrier.skate, carrier.checking))
 				carrier.falls += 1
-				carrier.fell_force = tips
-				carrier.fell_way = change.normalized()
+				carrier.fell_force = hit.force
+				carrier.fell_way = hit.change.normalized()
 				carrier.fell_from = carrier.vel_in
 				carrier.down = fall["total"]
 				carrier.down_for = fall["total"]
@@ -3469,7 +3529,7 @@ func _check() -> void:
 				_release(carrier, float(fall["total"]))
 				return
 			# Knocked off the puck, or strong enough to keep it.
-			if _rng.randf() < clampf(0.25 + change.length() * ready * 0.09 - (balance - 60.0) * 0.006, 0.08, 0.85):
+			if _rng.randf() < clampf(0.25 + hit.force * 0.09 - (carrier.body.holds(carrier.skate, carrier.checking) - 60.0) * 0.006, 0.08, 0.85):
 				_release(carrier, 0.6)
 				return
 

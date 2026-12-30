@@ -194,6 +194,8 @@ var _battle := 0.0
 var _skeleton: Skeleton3D
 var _footing: Footing
 var _balance: BodyMotion
+## How his age has him skate and stand, see AgeLooks.
+var _carriage := AgeLooks.Carriage.new()
 ## Blows on his body, shown from numbers: see BodyImpact. The game calls impact.strike(), knock() or go_down().
 ## Officials, who build their own skeleton, have none.
 var impact: BodyImpact
@@ -801,6 +803,7 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 	_balance.way = skater.vel / speed if speed > 0.5 else skater.facing
 	_balance.shown = _motion.x * (1.0 - _easy) + _easy_motion.x * 0.5 * _easy
 	_balance.hips = lerpf(_balance.hips, _hips_for(skater, speed), 1.0 - exp(-9.0 * time))
+	_balance.carriage = _carriage.now(_easy, _stride_left / (STRIDE_TIME * _carriage.lasts), clampf(speed - 0.8, 0.0, 1.0)) if skater.down <= 0.0 else Vector2.ZERO
 	_balance.press = Vector2.ZERO
 	if sim.phase == MatchDirector.Phase.PLAY and not _is_goalie:
 		for other in sim.skaters:
@@ -897,10 +900,10 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 	var works: bool = skater == sim.carrier or skater.pos.distance_to(sim.puck) < EASY_DISTANCE or speed > EASY_SPEED or absf(gaining) > 2.0
 	# A stride only when his legs really have to push: to speed up, or to make up for what the ice and the air took.
 	var needed := gaining + ICE_DRAG + AIR_DRAG * speed * speed if speed > 0.8 else 0.0
-	_stride_due += maxf(needed, 0.0) * time / STRIDE_GAIN
+	_stride_due += maxf(needed, 0.0) * time / (STRIDE_GAIN * _carriage.needs)
 	if _stride_left <= 0.0 and _stride_due >= 1.0:
 		_stride_due = minf(_stride_due - 1.0, 1.0)
-		_stride_left = STRIDE_TIME
+		_stride_left = STRIDE_TIME * _carriage.lasts
 	_stride_left -= time
 	if needed < -1.0:
 		_stride_due = 0.0
@@ -1248,6 +1251,7 @@ func _wear(player: Player) -> void:
 	if letter != "":
 		_jersey.set_shader_parameter("letter", _prints.letter_for(letter, _team))
 	_looks.wear(player)
+	_carriage = AgeLooks.carriage(player)
 	_footing.lengthen(_looks.shape.stick)
 	_footing.girth = _looks.shape.girth()
 
@@ -1867,7 +1871,7 @@ class Footing extends SkeletonModifier3D:
 	const COMES_BACK := 6.0
 	const GIVES_WAY := 9.0
 	## The closest together his hands get before he would rather let go.
-	const CLOSEST := 0.24
+	const CLOSEST := Grip.CLOSEST
 	## How quickly his blade comes back to where he wants it once nothing keeps it away any more, in shares a second, and the
 	## furthest another player keeps it away from a puck he is carrying, in metres.
 	const SWINGS_BACK := 8.0
@@ -1888,9 +1892,7 @@ class Footing extends SkeletonModifier3D:
 	const ALONG_SHAFT: Array[float] = [0.10, 0.20, 0.32, 0.48, 0.68]
 	## How far the shaft may lie askew in the fist, in radians, to take more of the bend out of the wrist.
 	const ASKEW := 0.2
-	## Where the top hand is at ease, from its shoulder: out to the side, down and in front, in metres. That is beside his hip.
-	## How much of the way there the stick is turned from where the clip has it.
-	const AT_EASE := Vector3(0.15, 0.50, 0.03)
+	## How much of the way to where his top hand is at ease the stick is turned from where the clip has it. See Grip.
 	const EASED := 0.85
 	## How far apart the poses are that are tried out, in radians.
 	const PROBE := 0.1
@@ -1919,8 +1921,6 @@ class Footing extends SkeletonModifier3D:
 	const TURN_PACE := 18.0
 	## Where the top fist is, from the end of the stick in metres.
 	const TOP_FIST := Vector2(0.05, 0.12)
-	## Where the hand is when he has let go, from its shoulder: a little out to the side, down and in front.
-	const FREE := Vector3(0.16, -0.34, 0.27)
 	## Further out of reach than this, in metres, he lets go and reaches with one hand, as real players do. He takes hold again
 	## once it is back within reach. How quickly the hand comes off and on, in shares a second.
 	## The lower hand is meant to be this much nearer than it can just get to.
@@ -1945,6 +1945,8 @@ class Footing extends SkeletonModifier3D:
 	var _off_since := 0.0
 	## The same through a shot of his own: his sleeve may brush his jersey, a couple of centimetres, and he still holds on.
 	const SHOT_THROUGH := 0.6
+	## The most the stick comes nearer to his lower hand to keep it on through a shot, in metres.
+	const SHOT_NEARER := 0.25
 
 	## How firmly the lower hand holds the stick. Goalies and players who are cheering have that hand free.
 	var grip := 0.0
@@ -1953,6 +1955,10 @@ class Footing extends SkeletonModifier3D:
 	var _grips_speed := 0.0
 	## How far something else has taken that hand off the stick for now, 0 to 1: BodyImpact does when he falls or is hit hard.
 	var loose := 0.0
+	## Whether a blow has him on his way to the ice, also before the game says he is down.
+	var falls := false
+	## How much time has gone by in the game since his arms were last drawn while something had hold of him, in seconds.
+	var went_by := 0.0
 	## Fallen, and not back on his skates yet.
 	var is_down := false
 	## How much he thinks about where his stick is, 0 to 1. Falling he doesn't.
@@ -2610,6 +2616,11 @@ class Footing extends SkeletonModifier3D:
 			_solid.lone = let_go > 0.5
 			stick = _solid.clear_stick(skeleton, self, stick, false, delta)
 			spot = stick * on
+		if not _is_goalie and empty < 1.0 and _still_lies <= 0.0 and not is_down:
+			# Whatever he reaches for: his stick goes through nobody.
+			_solid.lone = let_go > 0.5
+			stick = _solid.clear_stick(skeleton, self, stick, false, delta)
+			spot = stick * on
 		held = spot if spot.y < LIFTED * 2.0 else carry
 		middle = stick * _middle
 		blade_low = blade_height(stick)
@@ -2647,7 +2658,9 @@ class Footing extends SkeletonModifier3D:
 			if delta > 0.0:
 				_reaches_through = _reach_through(shoulder, stick.origin + along * place, most) > (THROUGH * 0.4 if _lets_go else THROUGH)
 			var on_shaft := Transform3D(hand.basis, stick.origin + along * place - hand.basis * Vector3(0, FIST, 0))
-			move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp(shoulder + FREE - hand.origin, smoothstep(0.0, 1.0, let_go)) * firm)
+			move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp(Grip.free_wrist(skeleton, self, _arm) - hand.origin, smoothstep(0.0, 1.0, let_go)) * firm)
+			if let_go > 0.0:
+				Grip.ease_arm(skeleton, self, _arm, smoothstep(0.3, 1.0, let_go) * firm)
 			var hold_on := firm * _minded * (1.0 - smoothstep(0.0, 0.6, let_go))
 			var now_at := skeleton.get_bone_global_pose(_arm[2]) * Vector3(0, FIST, 0)
 			_line_up(skeleton, _arm, now_at.lerp(stick.origin + along * place, hold_on), along, hold_on)
@@ -2684,10 +2697,12 @@ class Footing extends SkeletonModifier3D:
 			_lie_on_ice(skeleton, delta)
 		_was_down = is_down
 		if not _is_goalie:
-			var lies := _still_lies > 0.0
+			var lies := _still_lies > 0.0 or falls
 			picks.run(skeleton, self, delta)
 			_true.top_free = maxf(hangs, empty * loose) * (1.0 - picks.share)
+			TrueJoints.back(skeleton, self)
 			_true.run(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies, _solid if lies and empty < 1.0 else null, delta)
+			TrueJoints.settle(skeleton, self, _true, lies, delta)
 			if empty < 1.0:
 				if _solid.last_out(skeleton, self, firm * (1.0 - let_go) > 0.5):
 					_true.follow(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies)
@@ -2732,6 +2747,8 @@ class Footing extends SkeletonModifier3D:
 			var side_axis := Vector3(cos(turn.x), 0, -sin(turn.x))
 			head.basis = Basis(side_axis, -turn.y) * head.basis
 			skeleton.set_bone_global_pose(_head, head)
+		# However he looks round, it is still his neck. For goalies and officials as well.
+		TrueJoints.neck(skeleton)
 
 	## Where a loose arm has its wrist, from the shoulder: out to the side, down and in front, in metres. How far it swings
 	## for each metre between his feet and at most, and how far a loose hand is turned in from where the thumb points up.
@@ -2809,7 +2826,8 @@ class Footing extends SkeletonModifier3D:
 		var heel := stick * _blade[0]
 		var level_aside := Vector3.UP.cross(level)
 		level_aside *= signf(level_aside.dot(aside))
-		var easy := top_shoulder + level_aside * (AT_EASE.x + habit.x) + Vector3.DOWN * (AT_EASE.y - habit.y) + level * (AT_EASE.z + habit.z)
+		var ease := Grip.at_ease(_hips, blade, level_aside)
+		var easy := top_shoulder + level_aside * (ease.x + habit.x) + Vector3.DOWN * (ease.y - habit.y) + level * (ease.z + habit.z)
 		if raised > 0.0:
 			easy = easy.lerp(_waist(top_shoulder, level, level_aside), smoothstep(0.0, 1.0, raised))
 		# A hand that has the stick to itself keeps more of the swing of his stride.
@@ -2871,7 +2889,17 @@ class Footing extends SkeletonModifier3D:
 			var holds := _arms[0] != null and not _lets_go and let_go == 0.0 and _apart >= 1.0
 			_sore = _sore + _time if holds and not shoots and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
 			_off_for = STAYS_OFF if _sore > SORE_FOR else maxf(_off_for - _time, 0.0)
-			var through := _reach_through(shoulder, stick.origin + shaft * apart.x, most) > (SHOT_THROUGH if shoots else (THROUGH * 0.4 if _lets_go else THROUGH))
+			if shoots and short > 0.0 and not (frees or one_hand or is_down):
+				# The stick comes to that hand as far as it has to, swinging on its blade, and the top hand goes along.
+				var place := stick.origin + shaft * apart.y
+				var from := stick * _middle
+				var fists := skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0)
+				var nearer := place.direction_to(shoulder).slide(shaft) * minf(short + 0.01, SHOT_NEARER) * 1.25
+				stick = _hold_from(skeleton, stick, _clear_hand(from + from.direction_to(fists + nearer) * from.distance_to(fists), top_shoulder, top_most, bones), from)
+				shaft = (stick * _blade[0] - stick.origin).normalized()
+				apart = _hand_at(skeleton, stick, shaft, hand * Vector3(0, FIST, 0) - stick.origin)
+				short = _reach_to(stick.origin + shaft * apart.y, shaft, shoulder) - most
+			var through := minf(_reach_through(shoulder, stick.origin + shaft * apart.x, most), _reach_through(shoulder, stick.origin + shaft * apart.y, most)) > (SHOT_THROUGH if shoots else (THROUGH * 0.4 if _lets_go else THROUGH))
 			_off_since = _off_since + _time if _lets_go else 0.0
 			_crosses = through or _reaches_through
 			_lets_go = not is_down and (frees or one_hand or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and _off_since < OFF_AT_LEAST))

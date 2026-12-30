@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## Height comes from longer or shorter bones, and width from skins that are stretched to fit, one for each figure. That costs
 ## nothing while the game runs, and leaves heads, skates, gloves and pads at a believable size. Taller players also get a
-## longer stick, which keeps every animation in reach of the ice. Only looks change: the sim never sees any of this.
+## longer stick, which keeps every animation in reach of the ice. Only looks change here: what the same height and weight do for him
+## in the game is in BodyPlay.
 
 ## The figures are modelled at this height (cm) and build (kg per square metre).
 const MODEL_HEIGHT := 186.0
@@ -42,8 +43,10 @@ const LOOSER := {"pelvis": 0.025, "spine": 0.045, "upper": 0.050, "forearm": 0.0
 ## pads of 28 cm, and a blocker of 20.3 by 38.1 cm.
 const GEAR_SHARE := 0.6
 const MOST_GEAR := 1.012
-## Players keep filling out until this age.
+## Players keep filling out until this age. Their weight says most of it, see AgeCurve, and this is how much of a heavy softer a boy still
+## looks for each year he is short of it.
 const GROWN := 22
+const BOYISH := 0.08
 ## A skater's arms compared with the model's, which are short for a man of his height: 57.6 cm from shoulder to wrist, where
 ## real ones of 186 cm have about 62. A little more than that reaches round all the padding.
 const LONGER_ARMS := 1.10
@@ -81,8 +84,8 @@ func _init(player: Player) -> void:
 	trunk = bones - (legs - bones) * LEG / BACK
 	arms = bones if player.is_goalie() else bones * LONGER_ARMS
 	stick = STICK * (bones - 1.0)
-	var build := float(looks["weight"]) / pow(float(looks["height"]) / 100.0, 2.0) / MODEL_BUILD - 1.0
-	heavy = clampf(build / HEAVY_BUILD, -MOST_HEAVY, MOST_HEAVY) - 0.22 * clampi(GROWN - player.age, 0, 4)
+	var build := AgeCurve.weight(player) / pow(float(looks["height"]) / 100.0, 2.0) / MODEL_BUILD - 1.0
+	heavy = clampf(build / HEAVY_BUILD, -MOST_HEAVY, MOST_HEAVY) - BOYISH * clampi(GROWN - player.age, 0, 4)
 	shoulders = WIDER * _swing(looks["shoulders"]) + HEAVY_WIDER * heavy
 	fit = FITS[looks["jersey_fit"]]
 
