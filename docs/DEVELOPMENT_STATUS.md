@@ -10,7 +10,7 @@
 
 ## Open
 
-- Hockey: 17 stored fields show no effect in a watched game, among them edge work, balance and a goalie's butterfly and stand-up. Basketball: age, and durability outside of injuries after a game. List in RATINGS_ENGINE_MAPPING.md. **The owner decides** whether they get connected, because games will go differently.
+- Hockey: 16 stored fields show no effect in a watched game, among them balance and a goalie's butterfly and stand-up. Basketball: age, and durability outside of injuries after a game. List in RATINGS_ENGINE_MAPPING.md. **The owner decides** whether they get connected, because games will go differently.
 - The hooks have to go onto hockey's merged build once it is installed, with new recordings next to the old ones.
 - A hockey save is still a chance worked out from reach and time, not the puck meeting the body.
 - The faster basketball bench is only in this copy.

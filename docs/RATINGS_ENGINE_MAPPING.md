@@ -32,7 +32,7 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 | ratings.defensive_stick | yes, after 2.0 s | One fifth of the defensive IQ average (how well he keeps clear of his goalie) | Where the blade is held against the nearest passing lane |
 | ratings.deking | yes, after 2.0 s | A third of the puck handling average | How fast the blade can move the puck across |
 | ratings.durability | **no**, in two whole games | Injuries, after a game | Leave with injuries. It is not in the overall, on purpose |
-| ratings.edge_work | **no**, in two whole games | Unwatched games only | Turning grip and braking. Today skating and acceleration stand in for it: the clearest gap in the 3D game |
+| ratings.edge_work | yes, since 2026-12-30 | Turning grip and braking, `curves/edge_turn.tres` and `edge_stop.tres` | See "Edge work in whole games" below |
 | ratings.faceoffs | yes, after 1267.4 s | The draw (sim/live_game.gd _drop) | Timing and speed of the blade at the drop |
 | ratings.gap_control | yes, after 2.0 s | One fifth of the defensive IQ average | The gap he keeps, and when he steps up |
 | ratings.goalie_iq | yes, after 1693.2 s | Through the goalie's senses | When he comes out, and which threat he covers |
@@ -168,7 +168,7 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 
 ## Kept, and doing nothing in the watched game
 
-- **Pro Hockey Manager** (17): looks_height, balance, butterfly, durability, edge_work, stand_up, toughness, sense.anticipation, sense.decisions, sense.judgment, sense.nerve, sense.posts, skills.net_front_hands, tendencies.fight, tendencies.play_puck, tendencies.smother, tendencies.streaky
+- **Pro Hockey Manager** (16): looks_height, balance, butterfly, durability, stand_up, toughness, sense.anticipation, sense.decisions, sense.judgment, sense.nerve, sense.posts, skills.net_front_hands, tendencies.fight, tendencies.play_puck, tendencies.smother, tendencies.streaky
 - **College Basketball** (2): age, durability
 
 They still work in games that are simmed without watching, in development, contracts and the overall, wherever the inventory says so. Connecting them changes how games go, so each one is a step of its own with its own statistics.
@@ -176,3 +176,19 @@ They still work in games that are simmed without watching, in development, contr
 ## Curves that can be edited
 
 `games/<game>/bse_sport/curves/*.tres` open in Godot as resources: the rating, the unit, and the worth at each knot. A curve only says what a rating is worth in physical units. The rating itself is never touched.
+
+## Edge work in whole games
+
+Watched games run without a picture on the default league, with the same teams and seeds: 32 before, 32 with edge work, and 64 where one team had 20 more of it. Both teams together, with the error of the average.
+
+| Per game | Before | With edge work |
+|---|---|---|
+| Goals | 4.56 ± 0.40 | 4.88 ± 0.32 |
+| Shots | 57.4 ± 1.2 | 58.8 ± 1.5 |
+| Hits | 50.6 ± 0.9 | 55.7 ± 1.1 |
+| Takeaways | 60.0 ± 0.8 | 58.8 ± 1.5 |
+| Offsides | 7.8 ± 0.5 | 6.8 ± 0.5 |
+
+- Over the 640 skaters of the league the average grip in a turn is the same as before (1.000) and in a stop too (1.001). Only who has it changed.
+- **Hits went up by about 5 a game**, more than chance explains. They were already above the 22 a team of the real league. The cause isn't found.
+- A team with 20 more edge work scored 0.45 ± 0.34 more than the other, took 1.2 ± 1.3 more shots and won 34 of 64. That is too little to call an effect on results. In the circle trial the same rating is plain to see: 17.6 s at 45 against 15.3 s at 95.

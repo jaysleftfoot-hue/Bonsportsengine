@@ -7,7 +7,8 @@ from mathutils import Matrix, Vector
 
 import falls
 import posts
-from body import ANKLE, ELBOW, HIP, KNEE, LIE, SHOULDER, STICK_LENGTH, WRIST, proportioned
+import gloves
+from body import ANKLE, ELBOW, HAND_AXES, HIP, KNEE, LIE, SHOULDER, STICK_LENGTH, WRIST, proportioned
 from stick import marks
 
 FPS = 30
@@ -68,6 +69,19 @@ LOOP_TURN, LOOP_MOVE = 0.03, 0.003
 # Below this (the sine of the angle between a limb and where its joint should bend to) that direction says too little,
 # and from HELPED on it is used alone.
 UNSURE, HELPED = 0.08, 0.20
+
+
+# In every clip these stay as modelled, holding the stick, so clips say nothing about them: SkaterFigure.Footing opens them.
+FINGERS = [name for name, *_ in gloves.BONES]
+
+
+def add_fingers():
+    """Puts the finger bones of a skater's gloves on the skeleton. They are modelled holding the stick, and stay so in every clip."""
+    for side, flip in (("_L", np.ones(3)), ("_R", FLIP)):
+        for name, parent, start, end in gloves.BONES:
+            start, end = ((WRIST + at @ HAND_AXES) * flip for at in (start, end))
+            MODEL_BONES[name + side] = (parent + side, start, end)
+            BONES[name + side] = (parent + side, proportioned(start), proportioned(end))
 
 
 def make_armature():
@@ -221,12 +235,17 @@ def pose(p):
             out[name + side] = moved(name + side, start, turned @ frame(rest, rest_pole).transposed())
         rest_hand = v(BONES["hand" + side][2]) - v(BONES["hand" + side][1])
         out["hand" + side] = moved("hand" + side, wrist, frame(across, thumb) @ frame(rest_hand, Vector((0, -1, 0))).transposed())
+        for name, *_ in gloves.BONES:
+            if name + side in BONES:
+                out[name + side] = out["hand" + side]
     return out
 
 
 def key(rig, moves, at):
     rest = {bone.name: bone.matrix_local for bone in rig.data.bones}
     for bone in rig.pose.bones:
+        if bone.name[:-2] in FINGERS:
+            continue
         target = moves[bone.name] @ rest[bone.name]
         if bone.parent:
             parent = moves[bone.parent.name] @ rest[bone.parent.name]

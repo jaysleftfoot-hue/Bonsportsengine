@@ -8,6 +8,7 @@ import math
 import numpy as np
 from mathutils import Vector, noise
 
+import gloves
 import goalie_gear
 from shapes import (blob, capsule, cut, fuse, loft, merge, mirror, perpendicular, ring, shell, smoothstep, tube, unit, vec)
 from skate import skate
@@ -193,6 +194,11 @@ def without_ends(verts, faces):
     return verts, faces
 
 
+# How much closer a skater's sleeves are than a goalie's, and how far down each jersey comes: a skater's and a goalie's.
+SLEEVE_CUT = 0.88
+HEM = (0.890, 0.865)
+
+
 def jersey(bulk):
     """Returns the draped jersey, where each point was before draping (its print belongs there) and the height of the neck hole."""
     b = bulk
@@ -201,13 +207,16 @@ def jersey(bulk):
 
     def shape(torso_size, sleeve_size, pads):
         t, a = b * torso_size, b * sleeve_size
+        # A skater's arms have to come across his chest with both hands on the stick, so his jersey is cut close there. It
+        # ends above the shaft of a stick held across his hips.
+        c, a = (1.0, a) if b > 1 else (0.93, a * SLEEVE_CUT)
         torso = loft([
-            ring((0, 0.0, 0.865), 0.236 * t, 0.186 * t, 2.3),
-            ring((0, 0.0, 0.95), 0.230 * t, 0.178 * t, 2.4),
-            ring((0, 0.0, 1.08), 0.224 * t, 0.166 * t, 2.5),
-            ring((0, -0.005, 1.22), 0.238 * t, 0.168 * t, 2.6),
-            ring((0, -0.005, 1.36), 0.252 * t, 0.170 * t, 2.6),
-            ring((0, 0.0, 1.46), 0.246 * t, 0.158 * t, 2.4),
+            ring((0, 0.0, HEM[b > 1]), 0.236 * t, 0.186 * t, 2.3),
+            ring((0, 0.0, 0.96), 0.230 * t, 0.178 * t, 2.4),
+            ring((0, 0.0, 1.08), 0.224 * t * (1 + c) / 2, 0.166 * t, 2.5),
+            ring((0, -0.005, 1.22), 0.238 * t * c, 0.168 * t * c, 2.6),
+            ring((0, -0.005, 1.36), 0.252 * t * c, 0.170 * t * c, 2.6),
+            ring((0, 0.0, 1.46), 0.246 * t * c, 0.158 * t * c, 2.4),
             ring((0, 0.005, 1.535), 0.200 * t, 0.134 * t, 2.2),
             ring((0, 0.01, 1.585), 0.128 * torso_size, 0.104 * torso_size, 2.1),
             ring((0, 0.010, 1.622), 0.083 * torso_size, 0.086 * torso_size, 2.0),
@@ -222,7 +231,8 @@ def jersey(bulk):
             ring(at(0.90), 0.056 * sleeve_size, 0.056 * sleeve_size, 2, u, v),
         ], 32, 6)
         # Shoulder pads square off the shoulders, sloping up to the neck.
-        cap = blob(SHOULDER + vec(0.006, 0, -0.006), (0.112 * b * pads, 0.118 * b * pads, 0.084 * b * pads), 2.4)
+        o = b if b > 1 else 0.92
+        cap = blob(SHOULDER + vec(0.006, 0, -0.006), (0.112 * o * pads, 0.118 * o * pads, 0.084 * o * pads), 2.4)
         slope = tube([(0.045, 0.012, 1.566), (0.115, 0.012, 1.550), (0.200, 0.012, 1.520)], [0.060 * pads] * 3, 20, 4)
         made = [torso, sleeve, mirror(sleeve), cap, mirror(cap), slope, mirror(slope)]
         if b > 1:
@@ -251,7 +261,7 @@ def jersey(bulk):
         far = along_sleeve(draped)
         side = np.column_stack([np.sign(draped[:, 0]), np.ones(len(draped)), np.ones(len(draped))])
         middle = (SHOULDER + np.outer(far * 0.57, ARM)) * side
-        tight = 0.45 * smoothstep(0.85, 0.96, far) * (np.abs(draped[:, 0]) > 0.3)
+        tight = 0.40 * smoothstep(0.78, 0.90, far) * (np.abs(draped[:, 0]) > 0.3)
         draped = draped + (middle - draped) * tight[:, None]
     return draped, faces, verts, neck
 
@@ -285,10 +295,11 @@ def sock():
         ring((0.125, 0.0192, 0.235), 0.0449, 0.0545, 2.2, v=(0, 0.999, 0.030)),
         ring((0.125, 0.0198, 0.249), 0.0468, 0.0530, 2.2, v=(0, 0.996, 0.088)),
         ring((0.124, 0.013, 0.276), 0.056, 0.064, 2.1),
-        ring((0.122, 0.002, 0.315), 0.074, 0.087, 2.3),
-        ring((0.119, -0.006, 0.38), 0.083, 0.098, 2.4),
-        ring((0.116, -0.012, 0.485), 0.084, 0.098, 2.5),
-        ring((0.115, -0.012, 0.560), 0.092, 0.106, 2.4),
+        ring((0.122, 0.002, 0.315), 0.068, 0.081, 2.5),
+        ring((0.119, -0.006, 0.38), 0.075, 0.092, 2.7),
+        ring((0.116, -0.012, 0.470), 0.076, 0.090, 2.7),
+        ring((0.115, -0.016, 0.505), 0.080, 0.096, 2.6),
+        ring((0.115, -0.016, 0.560), 0.084, 0.100, 2.5),
         ring((0.113, -0.004, 0.64), 0.082, 0.086, 2.2),
     ], 32, 7)
     creased = add_folds(verts, faces, 0.004)[0]
@@ -675,8 +686,11 @@ def build(goalie):
         add("helmet", dome, ["head"])
         add("fitting", fittings, ["head"])
         add("visor", visor, ["head"])
-        add_pair("glove", hand, ["hand"])
-        add_pair("glove_trim", cuff, ["hand", "forearm"])
+        padding, leather, cuff = gloves.pieces()
+        for part, bone in padding:
+            add_pair("glove", from_hand(part), [bone])
+        add_pair("base", from_hand(leather), ["hand"])
+        add_pair("glove_trim", from_hand(cuff), ["forearm"])
     shaft, tape = stick(goalie)
     add("stick", shaft, ["stick"])
     add("tape", tape, ["stick"])

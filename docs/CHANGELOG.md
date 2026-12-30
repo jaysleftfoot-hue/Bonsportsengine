@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Hockey: edge work decides how hard a skater turns and stops in a watched game.
+- Hockey: shots are drawn back and swept through, the backhand has a motion of its own, and there is a shooting range (SHOOTING_MOTION.md).
+- Hockey: new skater gear, built around how the engine moves him: gloves with fingers that close on the stick, a cuff the wrist turns in, a closer jersey and boxier shin pads. The top hand holds the stick from above. The game reads the sizes of the gear from the model.
+
 ## 0.1.0, Foundation (2026-12-30)
 
 - Exact copies of both games under version control, tagged `baseline-2026-12-30`, and a second untouched checkout to compare with.

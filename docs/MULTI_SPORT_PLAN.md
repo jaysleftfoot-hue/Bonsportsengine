@@ -46,6 +46,23 @@ Boxing and MMA are the farthest away. `BseContact` works on speeds seen from abo
 - NHL, MLB, NFL, NCAA, NBA, UFC and their teams, logos and players are other people's names and marks. Being free doesn't change that. The games as shipped use made-up leagues. Real ones need permission first.
 - No connection to a live data service exists. Its price and terms are the owner's decision.
 
+## What each sport's players have to be able to do
+
+From the owner's brief of 2026-12-30. Each sport keeps its own movements, equipment and physics. Shared are only the tools under them: fitting a motion to a body, blending, hands and feet that reach a place, and the moment of contact.
+
+| Sport | Movements |
+|---|---|
+| Hockey | Skating, shooting, checking, stickhandling |
+| Baseball | Pitching, batting, catching, throwing |
+| Football | Passing, tackling, blocking, route running |
+| MMA | Striking, kicking, grappling, takedowns |
+| Basketball | Dribbling, shooting, dunking, defending |
+| Soccer | Passing, kicking, tackling, goalkeeping |
+| Boxing | Punching, slipping, guarding, footwork |
+| Tennis | Serving, returning, groundstrokes, volleys |
+
+A game doesn't have to be two teams. A bout has fighters and rounds and a result without home and away. `shape_tests.gd` runs one against one on the engine; leagues, schedules and results outside it still assume two teams.
+
 ## Order
 
 **Hockey is launched first** (the owner, 2026-12-30). Finish it, then share bodies and replay, then choose the third sport. Soccer or tennis would reuse the most.

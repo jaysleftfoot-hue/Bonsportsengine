@@ -62,6 +62,13 @@ func at(skeleton: Skeleton3D, name: String) -> Vector3:
 	return skeleton.get_bone_global_pose(skeleton.find_bone(bone_of(name))) * local(name)
 
 
+## Half his width and depth in his gear at the "hips" and "ribs", and how thick a "thigh", "shin", "upper_arm" and
+## "forearm" is at the upper and the lower joint, as measured on the model. `otherwise` for a model that doesn't say.
+func worn(part: String, otherwise: Vector2) -> Vector2:
+	var sizes: Dictionary = _data.get("worn", {})
+	return Vector2(sizes[part][0], sizes[part][1]) if sizes.has(part) else otherwise
+
+
 func points() -> PackedStringArray:
 	return PackedStringArray((_data["points"] as Dictionary).keys())
 
