@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hockey: a goalie's butterfly, stand-up, post play, decisions and nerve count in a watched game, as much as in a simmed one (`GoalieMind`). A tough skater shakes a check off sooner. `live_ratings_tests` checks each of them.
+- `tools/install.sh` puts one game of this build into its real project, with a backup.
 - All finished work of both games is in one build: hockey's newest merged build with the gear, shots, edge work, player size and age, hit force and joint limits, and basketball's newest build with the recorded dunks and layups.
 - Basketball: real traveling. The engine keeps the pivot foot and the steps of whoever has the ball, and calls it.
 - Basketball: a game goes the same way whether somebody watches it or not. A bump is now forgotten in the engine, not when a picture is taken.
