@@ -813,6 +813,7 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 		_balance.press = _balance.press.limit_length(1.0)
 	# Between whistles nobody is cutting hard: they stand up and coast to where they are going.
 	var eases := 1.0 if sim.phase == MatchDirector.Phase.PLAY else 0.3
+	_footing.is_seen = _is_headless or _is_goalie or _footing.carrying or skater.down > 0.0 or _is_in_picture()
 	# Also out of the picture: his blade moves with his body, and the puck with his blade, whoever is looking.
 	_balance.advance(time, clampf((speed - 0.8) / 2.0, 0.0, 1.0) * eases if skater.down <= 0.0 else 0.0, true)
 	if impact:
@@ -828,6 +829,10 @@ func _hips_for(skater: MatchDirector.Skater, speed: float) -> float:
 	if absf(off) > PI / 2.0:
 		off -= signf(off) * PI
 	return clampf(off, -BodyMotion.MOST_HIPS, BodyMotion.MOST_HIPS) * smoothstep(1.5, 1.05, absf(off)) * (1.0 - _stop) * smoothstep(0.8, 1.8, speed)
+
+
+## Checks without a picture look at everybody.
+static var _is_headless := DisplayServer.get_name() == "headless"
 
 
 func _is_in_picture() -> bool:
@@ -2060,6 +2065,10 @@ class Footing extends SkeletonModifier3D:
 	var lift := 0.0
 	## With the puck on it his blade stays on the ice, and he gives it all the reach his arms have.
 	var carrying := false
+	## Out of the picture his arms and his stick are worked out only in every so many pictures.
+	var is_seen := true
+	var _unseen_for := 0.0
+	const UNSEEN_EVERY := 3
 	## The same, let go of over a moment: losing the puck doesn't snap his arms back.
 	var _stretches := 0.0
 	## How far the puck is round on the back of his blade: 0 on the forehand, 1 on the backhand.
@@ -2518,6 +2527,13 @@ class Footing extends SkeletonModifier3D:
 	func _process_modification_with_delta(delta: float) -> void:
 		var skeleton := get_skeleton()
 		var again := Engine.get_process_frames() == _shaped_on
+		if not is_seen and not again and Engine.get_process_frames() - _shaped_on < UNSEEN_EVERY and not _shaped.is_empty():
+			# Nobody sees him: he stays as he was for a picture or two, and the time counts next time.
+			if delta > 0.0:
+				_unseen_for += delta
+			for bone: int in _shaped:
+				skeleton.set_bone_pose(bone, _shaped[bone])
+			return
 		if again and _is_as_it_came(skeleton):
 			for bone: int in _shaped:
 				skeleton.set_bone_pose(bone, _shaped[bone])
@@ -2525,7 +2541,8 @@ class Footing extends SkeletonModifier3D:
 		_came.resize(skeleton.get_bone_count())
 		for bone in _came.size():
 			_came[bone] = skeleton.get_bone_pose(bone)
-		_shape(skeleton, 0.0 if again else (delta if delta > 0.0 else skeleton.get_process_delta_time()))
+		_shape(skeleton, 0.0 if again else (delta if delta > 0.0 else skeleton.get_process_delta_time()) + _unseen_for)
+		_unseen_for = 0.0
 		_shaped.clear()
 		for bone in _came.size():
 			var pose := skeleton.get_bone_pose(bone)
