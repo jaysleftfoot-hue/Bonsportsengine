@@ -147,6 +147,9 @@ func step() -> void:
 	if phase == Phase.OVER:
 		return
 	time += STEP
+	for man in men:
+		# A bump counts for one step, whether anybody takes a picture of it or not.
+		man.knock = Vector2.ZERO
 	if phase == Phase.BREAK:
 		wait -= STEP
 		if wait > 0.0 and not quick:
@@ -156,8 +159,6 @@ func step() -> void:
 		return
 	mind.think()
 	for man in men:
-		# A bump counts for one step, whether anybody takes a picture of it or not.
-		man.knock = Vector2.ZERO
 		_act(man)
 	for man in men:
 		if man.called > time and man != holder:

@@ -135,12 +135,12 @@ func guide() -> void:
 		return
 	var off := man.at - feet[rests].at
 	var far := off.length()
-	if man.speed.length() < 1.2 and man.act in [LiveMan.Do.NOTHING, LiveMan.Do.PASS] and not game.dribbling and feet[1 - rests].is_down:
+	if man.speed.length() < 1.0 and man.act == LiveMan.Do.NOTHING and not game.dribbling and feet[1 - rests].is_down:
 		# He turns about the pivot: his body goes round it and not the foot under him.
 		var over := feet[rests].at + (man.at - _home(rests, 0.17))
 		var gap := over - man.at
-		if gap.length() > 0.12:
-			man.want = (gap * 3.5).limit_length(1.3)
+		if gap.length() > 0.18:
+			man.want = (gap * 3.0).limit_length(0.8)
 	if far < 0.05:
 		return
 	var out := off / far
