@@ -19,14 +19,7 @@ func _init(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerator
 	var line: Array[Man] = []
 	var visitors: Array[Man] = []
 	for player in players:
-		# The same night for everybody, whatever dice the lab was opened with.
-		_rng.seed = 1
-		var man := _man(player, "LW", 1 if player.has_meta("visitor") else 0)
-		man.skate = player.rating("skating")
-		man.quick = player.rating("acceleration")
-		if man.edges >= 0.0:
-			man.edges = player.rating("edge_work")
-		man.checking = player.rating("checking")
+		var man := _athlete(player)
 		_all[player.id] = man
 		if man.side == 0:
 			line.append(man)
@@ -42,6 +35,18 @@ func _init(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerator
 	puck.vel = Vector3.ZERO
 	period_length = 3600.0
 	men.clear()
+
+
+func _athlete(player: Player) -> Man:
+	# The same night for everybody, whatever dice the lab was opened with.
+	_rng.seed = 1
+	var man := _man(player, "LW", 1 if player.has_meta("visitor") else 0)
+	man.skate = player.rating("skating")
+	man.quick = player.rating("acceleration")
+	if man.edges >= 0.0:
+		man.edges = player.rating("edge_work")
+	man.checking = player.rating("checking")
+	return man
 
 
 func take(the_trial: BseTrial) -> void:
@@ -97,8 +102,14 @@ func settle(man: Man, spot: Vector2, way: Vector2, pace: float) -> void:
 	man.vel_in = man.vel
 
 
-func man_of(id: int) -> Man:
-	return _all[id]
+## The same player with nothing on his mind, as if he had never been here.
+func fresh(id: int) -> Man:
+	var was: Man = _all[id]
+	var man := _athlete(was.player)
+	# The view counts these.
+	man.falls = was.falls
+	_all[id] = man
+	return man
 
 
 func step() -> void:

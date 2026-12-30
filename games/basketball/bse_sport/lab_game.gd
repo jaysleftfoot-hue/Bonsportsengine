@@ -72,7 +72,10 @@ func settle(man: LiveMan, at: Vector2, way: Vector2) -> void:
 		man.hand_was[k] = man.hands[k]
 
 
-func man_of(id: int) -> LiveMan:
+## The same player with nothing on his mind, as if he had never been here.
+func fresh(id: int) -> LiveMan:
+	var was: LiveMan = _all[id]
+	_all[id] = LiveMan.new(was.player, was.line, 0)
 	return _all[id]
 
 

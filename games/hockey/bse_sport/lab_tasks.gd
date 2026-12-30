@@ -9,6 +9,7 @@ const STEP := LiveGame.STEP
 const SETTLES := 0.6
 ## A try that takes longer than this has come to nothing, in seconds.
 const LASTS := 5.0
+const STARTS := 100.0
 ## From where he shoots, in metres from the middle of the goal line, and where the goalie who isn't there would stand. That
 ## leaves him one side to shoot at, and nobody stops the puck on its way.
 const SHOT_FROM := Vector2(-10.0, 2.0)
@@ -53,9 +54,12 @@ func clear() -> void:
 
 func place() -> void:
 	_waits = false
+	him = game.fresh(series.athletes[series.turn()].id)
+	other = game.fresh(series.helpers[0]) if not series.helpers.is_empty() else null
+	# Every try begins at the same moment with the same dice, so that nothing depends on what was tried before.
 	game._rng.seed = series.dice()
-	# What they were busy with in the last try is long over.
-	game.clock += 10.0
+	game.clock = STARTS
+	game.sticks = LiveSticks.new()
 	game.phase = LiveGame.Phase.PLAY
 	game.owner = null
 	game._shot = {}
@@ -69,8 +73,6 @@ func place() -> void:
 	sent = -1.0
 	found = {}
 	_seen = game.events.size()
-	him = game.man_of(series.athletes[series.turn()].id)
-	other = game.man_of(series.helpers[0]) if not series.helpers.is_empty() else null
 	match series.task:
 		"shot":
 			var net := game.net_of(1)
@@ -91,6 +93,14 @@ func place() -> void:
 			_give_puck(him)
 
 
+## What the camera has to show besides the men.
+func sights() -> Array[Vector2]:
+	var all: Array[Vector2] = []
+	if series.task == "shot":
+		all.append(game.net_of(1))
+	return all
+
+
 func _stand(man: LiveGame.Man, spot: Vector2, way: Vector2, pace: float) -> void:
 	game.settle(man, spot, way.normalized(), pace)
 	game.men.append(man)
@@ -105,6 +115,8 @@ func _give_puck(man: LiveGame.Man) -> void:
 
 func step() -> void:
 	game.clock += STEP
+	if _waits and series.is_over():
+		return
 	if _waits:
 		place()
 		return
