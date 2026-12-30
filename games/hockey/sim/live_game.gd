@@ -2202,6 +2202,9 @@ func _cover(man: Man, marked: Dictionary, presser: Man, jobs := {}) -> void:
 func _mind_net(man: Man) -> void:
 	var net := net_of(man.side)
 	var at := law.goalie_sees(man, puck_at()) # RULES
+	if owner and owner.side != man.side and ShotSweep.draws(owner):
+		# He knows a puck drawn back comes through again, and stays square to where it will leave.
+		at = at.lerp(ShotSweep.leaves_from(owner), clampf(0.6 + (man.rated("positioning") - 70.0) * 0.012, 0.2, 1.0))
 	# Out along the line to the puck, square to it, never off his crease.
 	var out := law.challenge(man, clampf(0.9 + man.player.tendency("challenge") * 0.3, 0.5, 1.4)) # RULES
 	var way := net.direction_to(at) if at.distance_to(net) > 0.5 else Vector2(dir(man.side), 0)
@@ -3302,7 +3305,7 @@ func _follow_shot(at: Vector2, speed: Vector2) -> void:
 			# He sees it late from close in, and through bodies in front of him.
 			var flown := (_shot["from"] as Vector2).distance_to(at)
 			# What counts is time: how long it is on its way, less how long he takes to react. Reading it early helps.
-			var to_react := 0.19 - (goalie.rated("reflexes") - 70.0) * 0.0015 - 0.08 - 0.02 * goalie.reads
+			var to_react := 0.19 - (goalie.rated("reflexes") - 70.0) * 0.0015 - 0.08 - 0.02 * goalie.reads - ShotSweep.tells(by, _shot["kind"])
 			# What kind of shot it is decides which of his ratings stop it: from far out the one who stays on his feet, in
 			# close the one who gets down, and a man carrying it across him the one who doesn't drop too soon.
 			var kind := Goaltending.CLOSE

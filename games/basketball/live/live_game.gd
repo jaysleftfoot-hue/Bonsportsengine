@@ -1422,6 +1422,14 @@ func _restart_when_ready() -> void:
 		restart = {}
 		may_dribble = false
 		return
+	if wait > 5.0:
+		# He can't get through to his place: whoever stands in his way lets him by.
+		for other in men:
+			var beside := other.at - Geometry2D.get_closest_point_to_segment(other.at, man.at, man.at.move_toward(place, 2.0))
+			if other != man and beside.length() < 0.95:
+				var across := (place - man.at).orthogonal().normalized()
+				var out := across * (1.0 if across.dot(other.at - man.at) > 0.0 else -1.0)
+				other.goal = other.at + out * 0.8 - man.at.direction_to(place) * 0.3
 	if wait > 12.0 and holder != man:
 		# It got stuck somewhere: he is handed another ball.
 		ball.at = man.from_him(0.3, 0, man.tall * 0.6)
