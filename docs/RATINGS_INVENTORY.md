@@ -63,13 +63,13 @@ Defined in core/player.gd, core/skills.gd, core/tendencies.gd, core/sense.gd, co
 | scout_error | whole number | -30 | 23 | 15049 | Kept as stored |
 | scout_range | whole number | 0 | 12 | 15049 | Kept as stored |
 | scouted | whole number | 0 | 0 | 15049 | Kept as stored |
-| sense.anticipation | whole number | 32 | 97 | 13728 | A sense from before ratings had parts, kept for old saves (anticipation) |
-| sense.composure | whole number | 34 | 99 | 13728 | A sense from before ratings had parts, kept for old saves (composure) |
-| sense.decisions | whole number | 35 | 99 | 13728 | A sense from before ratings had parts, kept for old saves (decisions) |
-| sense.judgment | whole number | 38 | 93 | 1321 | A sense from before ratings had parts, kept for old saves (judgment) |
-| sense.nerve | whole number | 37 | 97 | 1321 | A sense from before ratings had parts, kept for old saves (nerve) |
-| sense.posts | whole number | 39 | 94 | 1321 | A sense from before ratings had parts, kept for old saves (posts) |
-| sense.reads | whole number | 42 | 93 | 1321 | A sense from before ratings had parts, kept for old saves (reads) |
+| sense.anticipation | whole number | 32 | 97 | 13728 | Reading the play |
+| sense.composure | whole number | 34 | 99 | 13728 | Calm under pressure |
+| sense.decisions | whole number | 35 | 99 | 13728 | Choices with the puck |
+| sense.judgment | whole number | 38 | 93 | 1321 | When to leave his net |
+| sense.nerve | whole number | 37 | 97 | 1321 | Calm in a tight game |
+| sense.posts | whole number | 39 | 94 | 1321 | Holding his post |
+| sense.reads | whole number | 42 | 93 | 1321 | Reading a shot |
 | shoots | String |  |  | 15049 | Kept as stored |
 | side | String |  |  | 4793 | Kept as stored |
 | skills.net_front_hands | String |  |  | 8935 | Stick skill (net_front_hands) |

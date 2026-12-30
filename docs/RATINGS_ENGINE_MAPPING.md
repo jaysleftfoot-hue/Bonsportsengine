@@ -10,7 +10,7 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 |---|---|---|---|
 | age | yes, after 2.0 s |  | Kept with development |
 | form | yes, after 2.0 s | Added to his night in the watched game | Already used |
-| looks_height | **no** | Only the drawn body | Reach with the stick, and how high he can block |
+| looks_height | **no**, in two whole games | Only the drawn body | Reach with the stick, and how high he can block |
 | looks_weight | yes, after 3.3 s | Mass in a collision, with 10 kg of gear | Already physical |
 | others | not measured | What being out of place costs | Already used |
 | personality.ambition | **no** |  | None. It isn't physical |
@@ -23,19 +23,19 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 | position | not measured | Role on the floor or the ice | Already used |
 | potential | **no** |  | Must never be used or shown by the engine |
 | ratings.acceleration | yes, after 2.0 s | Push from standing (sim/skating.gd limits_at); half of how fast he turns | Already physical |
-| ratings.balance | **no** | Unwatched games only | Velocity change he can take before he falls |
-| ratings.butterfly | **no** | Unwatched games only (sim/goaltending.gd) | Time to get down, and cover along the ice |
+| ratings.balance | **no**, in two whole games | Unwatched games only | Velocity change he can take before he falls |
+| ratings.butterfly | **no**, in two whole games | Nothing: the code for it is behind a switch that is off (`craft`, sim/live_game.gd:3124). It counts in unwatched games (sim/goaltending.gd) | Time to get down, and cover along the ice |
 | ratings.checking_accuracy | yes, after 2.0 s | A third of the checking average | How well he lines a hit up, and fouls |
 | ratings.checking_power | yes, after 2.0 s | A third of the checking average | Leg drive into a hit, on top of weight and speed |
 | ratings.defensive_pass_vision | yes, after 2.0 s | Half of the sense 'anticipation' | How far ahead he reads the passer |
 | ratings.defensive_positioning | yes, after 2.0 s | A fifth of the defensive IQ average, a defenseman's sense of place and how well anybody keeps clear of his goalie | Error in the spot he picks on the line from man to net |
 | ratings.defensive_stick | yes, after 2.0 s | One fifth of the defensive IQ average (how well he keeps clear of his goalie) | Where the blade is held against the nearest passing lane |
 | ratings.deking | yes, after 2.0 s | A third of the puck handling average | How fast the blade can move the puck across |
-| ratings.durability | **no** | Injuries, after a game | Leave with injuries. It is not in the overall, on purpose |
-| ratings.edge_work | **no** | Unwatched games only | Turning grip and braking. Today skating and acceleration stand in for it: the clearest gap in the 3D game |
-| ratings.faceoffs | **no** | The draw (sim/live_game.gd _drop) | Timing and speed of the blade at the drop |
+| ratings.durability | **no**, in two whole games | Injuries, after a game | Leave with injuries. It is not in the overall, on purpose |
+| ratings.edge_work | **no**, in two whole games | Unwatched games only | Turning grip and braking. Today skating and acceleration stand in for it: the clearest gap in the 3D game |
+| ratings.faceoffs | yes, after 1267.4 s | The draw (sim/live_game.gd _drop) | Timing and speed of the blade at the drop |
 | ratings.gap_control | yes, after 2.0 s | One fifth of the defensive IQ average | The gap he keeps, and when he steps up |
-| ratings.goalie_iq | **no** | Through the goalie's senses | When he comes out, and which threat he covers |
+| ratings.goalie_iq | yes, after 1693.2 s | Through the goalie's senses | When he comes out, and which threat he covers |
 | ratings.offensive_positioning | yes, after 2.0 s | A fifth of the offensive IQ average, a forward's sense of place (Sense.places) | How early he moves to the open ice, and how well he times it |
 | ratings.offensive_stick | yes, after 2.0 s | A fifth of the offensive IQ average, a forward's sense of place | Blade ready for a one-timer or a rebound; reach of a tip |
 | ratings.pass_accuracy | yes, after 2.0 s | Half of the passing average (angle error) | Angle error alone |
@@ -46,30 +46,30 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 | ratings.puck_protection | yes, after 2.0 s | A third of the puck handling average | Which side he turns to a checker |
 | ratings.quick_release | yes, after 2.0 s | One fifth of the shooting average | Time from the puck on the blade to the release |
 | ratings.rebounds | yes, after 150.4 s | How often he holds the puck | How much speed his pads take out of it |
-| ratings.reflexes | **no** | Reach for a save after the shot is off | Already physical in part: reaction time and limb speed |
+| ratings.reflexes | yes, after 1244.8 s | Reach for a save after the shot is off | Already physical in part: reaction time and limb speed |
 | ratings.shot_blocking | yes, after 2.0 s | Half of the defense average (ShotStyle.blocks) | Already used for who steps into a lane |
 | ratings.shot_decisions | yes, after 2.0 s | Half of the sense 'decisions', and a fifth of the offensive IQ average | The worth he gives a shot through traffic |
 | ratings.shot_vision | yes, after 2.0 s | Only as a fifth of the offensive IQ average, a forward's sense of place. What it says it does, it does in unwatched games (sim/skill_effects.gd SHOT) | Which part of the net the shot is aimed at, from where the goalie really is |
 | ratings.skating | yes, after 2.0 s | Top speed, by the shared curve top_speed.tres | Already physical |
 | ratings.slap_accuracy | yes, after 2.0 s | One fifth of the shooting average (aim error) | Aim error of slap shots alone |
 | ratings.slap_power | yes, after 2.0 s | Speed of a slap shot: 35 m/s at 70, 0.3 m/s for a point | Already physical |
-| ratings.stand_up | **no** | Unwatched games only (sim/goaltending.gd) | Cover up high while he is on his feet |
+| ratings.stand_up | **no**, in two whole games | Nothing: the code for it is behind a switch that is off (`craft`, sim/live_game.gd:3124). It counts in unwatched games (sim/goaltending.gd) | Cover up high while he is on his feet |
 | ratings.stick_checking | yes, after 2.0 s | Half of the defense average, and the stick skill (core/stick_skill.gd) | Speed and precision of the blade at the puck |
 | ratings.strength | yes, after 2.0 s | A third of the checking average; power with one hand on the stick | Force against another body, and holding his place in front of the net |
 | ratings.takeaways | yes, after 2.0 s | Half of the sense 'anticipation' | Reaction time to a pass or a loose puck |
-| ratings.toughness | **no** | Unwatched games only | How long a hit slows him |
+| ratings.toughness | **no**, in two whole games | Only when somebody is hurt (sim/skill_effects.gd:167). It counts in unwatched games | How long a hit slows him |
 | ratings.wrist_accuracy | yes, after 2.0 s | One fifth of the shooting average (aim error) | Aim error of wrist shots alone |
 | ratings.wrist_power | yes, after 2.0 s | Speed of a wrist shot: 25.5 m/s at 70, 0.22 m/s for a point | Already physical |
 | scout_error | not measured |  |  |
 | scout_range | not measured |  |  |
 | scouted | not measured |  |  |
-| sense.anticipation | **no** |  | Keep as a choice, never as strength |
-| sense.composure | yes, after 57.1 s |  | Keep as a choice, never as strength |
-| sense.decisions | **no** |  | Keep as a choice, never as strength |
-| sense.judgment | **no** |  | Keep as a choice, never as strength |
-| sense.nerve | **no** |  | Keep as a choice, never as strength |
-| sense.posts | **no** |  | Keep as a choice, never as strength |
-| sense.reads | **no** |  | Keep as a choice, never as strength |
+| sense.anticipation | **no**, in two whole games | For a skater it is worked out from his IQ ratings, so this stored number has no say (core/sense.gd, HABITS) | Decisions, never strength |
+| sense.composure | yes, after 57.1 s | Used as stored | Decisions, never strength |
+| sense.decisions | **no**, in two whole games | For a skater it is worked out from his IQ ratings, so this stored number has no say (core/sense.gd, HABITS) | Decisions, never strength |
+| sense.judgment | **no**, in two whole games | Nothing. It counts in unwatched games (sim/hockey_sense.gd) | Decisions, never strength |
+| sense.nerve | **no**, in two whole games | Nothing. It counts in unwatched games (sim/hockey_sense.gd) | Decisions, never strength |
+| sense.posts | **no**, in two whole games | Nothing. It counts in unwatched games (sim/hockey_sense.gd) | Decisions, never strength |
+| sense.reads | yes, after 1693.2 s | Half of it counts next to his goalie IQ, and it only moves a chance | Decisions, never strength |
 | shoots | not measured |  |  |
 | side | not measured |  |  |
 | skills.net_front_hands | **no** |  | Keep as a choice, never as strength |
@@ -77,17 +77,17 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 | tendencies.block | yes, after 2.0 s |  | Keep as a choice, never as strength |
 | tendencies.challenge | yes, after 2.0 s |  | Keep as a choice, never as strength |
 | tendencies.discipline | yes, after 2.0 s |  | Keep as a choice, never as strength |
-| tendencies.fight | **no** |  | Keep as a choice, never as strength |
+| tendencies.fight | **no**, in two whole games |  | Keep as a choice, never as strength |
 | tendencies.forecheck | yes, after 2.0 s |  | Keep as a choice, never as strength |
 | tendencies.join | yes, after 2.0 s |  | Keep as a choice, never as strength |
 | tendencies.net | yes, after 2.0 s |  | Keep as a choice, never as strength |
 | tendencies.physical | yes, after 2.0 s |  | Keep as a choice, never as strength |
-| tendencies.play_puck | **no** |  | Keep as a choice, never as strength |
+| tendencies.play_puck | **no**, in two whole games |  | Keep as a choice, never as strength |
 | tendencies.power | yes, after 2.0 s |  | Keep as a choice, never as strength |
 | tendencies.risk | yes, after 2.0 s |  | Keep as a choice, never as strength |
 | tendencies.shoot | yes, after 2.0 s |  | Keep as a choice, never as strength |
-| tendencies.smother | **no** |  | Keep as a choice, never as strength |
-| tendencies.streaky | **no** |  | Keep as a choice, never as strength |
+| tendencies.smother | **no**, in two whole games |  | Keep as a choice, never as strength |
+| tendencies.streaky | **no**, in two whole games |  | Keep as a choice, never as strength |
 | worked_out.agility | not measured |  |  |
 | worked_out.checking | not measured |  |  |
 | worked_out.defending | not measured |  |  |
@@ -147,7 +147,7 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 | ratings.speed | yes, after 2.6 s | Top speed, by the shared curve top_speed.tres | Already physical |
 | ratings.speed_with_ball | yes, after 5.0 s | Share of his top speed that is left while he dribbles | Already physical |
 | ratings.stamina | yes, after 3.5 s | How fast energy goes; tired legs are slower and miss more | Already used |
-| ratings.standing_dunk | yes, after 35.1 s | Unwatched games only | Whether a big man goes straight up. Leap and reach stand in for it today |
+| ratings.standing_dunk | yes, after 35.1 s | Whether he goes up for a dunk from standing (live/live_mind.gd:602) | Whether a big man goes straight up. Leap and reach stand in for it today |
 | ratings.steal | yes, after 2.3 s | Speed of his hands, and when he pokes | Already physical |
 | ratings.strength | yes, after 0.0 s | Push in a bump, by the shared curve strength.tres | Already physical |
 | ratings.three_point | yes, after 2.6 s | Aim error outside the line; where he stands; whether he shoots | Already physical |
@@ -168,7 +168,7 @@ Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes`
 
 ## Kept, and doing nothing in the watched game
 
-- **Pro Hockey Manager** (21): looks_height, balance, butterfly, durability, edge_work, faceoffs, goalie_iq, reflexes, stand_up, toughness, sense.anticipation, sense.decisions, sense.judgment, sense.nerve, sense.posts, sense.reads, skills.net_front_hands, tendencies.fight, tendencies.play_puck, tendencies.smother, tendencies.streaky
+- **Pro Hockey Manager** (17): looks_height, balance, butterfly, durability, edge_work, stand_up, toughness, sense.anticipation, sense.decisions, sense.judgment, sense.nerve, sense.posts, skills.net_front_hands, tendencies.fight, tendencies.play_puck, tendencies.smother, tendencies.streaky
 - **College Basketball** (2): age, durability
 
 They still work in games that are simmed without watching, in development, contracts and the overall, wherever the inventory says so. Connecting them changes how games go, so each one is a step of its own with its own statistics.

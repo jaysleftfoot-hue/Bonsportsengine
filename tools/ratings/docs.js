@@ -38,7 +38,7 @@ const H = {
   acceleration: ["How quickly he gets up to speed", "Push from standing (sim/skating.gd limits_at); half of how fast he turns", "Already physical"],
   edge_work: ["Turns, cuts and stops", "Unwatched games only", "Turning grip and braking. Today skating and acceleration stand in for it: the clearest gap in the 3D game"],
   strength: ["Wins battles, holds his place", "A third of the checking average; power with one hand on the stick", "Force against another body, and holding his place in front of the net"],
-  toughness: ["Plays through hits and small injuries", "Unwatched games only", "How long a hit slows him"],
+  toughness: ["Plays through hits and small injuries", "Only when somebody is hurt (sim/skill_effects.gd:167). It counts in unwatched games", "How long a hit slows him"],
   balance: ["Stays on his feet when he is hit", "Unwatched games only", "Velocity change he can take before he falls"],
   durability: ["How seldom he gets hurt", "Injuries, after a game", "Leave with injuries. It is not in the overall, on purpose"],
   checking_accuracy: ["Hits cleanly", "A third of the checking average", "How well he lines a hit up, and fouls"],
@@ -50,8 +50,8 @@ const H = {
   positioning: ["Where he stands", "How well he covers the angle", "Already used"],
   rebounds: ["What he does with what he stops", "How often he holds the puck", "How much speed his pads take out of it"],
   goalie_iq: ["Reads the play", "Through the goalie's senses", "When he comes out, and which threat he covers"],
-  butterfly: ["Low saves", "Unwatched games only (sim/goaltending.gd)", "Time to get down, and cover along the ice"],
-  stand_up: ["High saves", "Unwatched games only (sim/goaltending.gd)", "Cover up high while he is on his feet"],
+  butterfly: ["Low saves", "Nothing: the code for it is behind a switch that is off (`craft`, sim/live_game.gd:3124). It counts in unwatched games (sim/goaltending.gd)", "Time to get down, and cover along the ice"],
+  stand_up: ["High saves", "Nothing: the code for it is behind a switch that is off (`craft`, sim/live_game.gd:3124). It counts in unwatched games (sim/goaltending.gd)", "Cover up high while he is on his feet"],
 };
 const B = {
   offensive_iq: ["Reads the floor with the ball", "Quality of the choices in live_mind.gd _decide and of dribble moves", "Already used"],
@@ -59,7 +59,7 @@ const B = {
   close_shot: ["Shots from close up", "Aim error at the rim (shot_touch.gd finish)", "Already physical"],
   driving_layup: ["Layups on the move", "Aim error of a moving finish", "Already physical"],
   driving_dunk: ["Dunks on the move", "Whether he goes up for a dunk, with leap and reach", "Already used"],
-  standing_dunk: ["Dunks from standing", "Unwatched games only", "Whether a big man goes straight up. Leap and reach stand in for it today"],
+  standing_dunk: ["Dunks from standing", "Whether he goes up for a dunk from standing (live/live_mind.gd:602)", "Whether a big man goes straight up. Leap and reach stand in for it today"],
   post_control: ["Backing his man down", "Post play, hooks and close finishes", "Hold of a spot against a push, together with strength"],
   mid_range: ["Jump shots inside the line", "Aim error inside the line", "Already physical"],
   three_point: ["Jump shots from outside", "Aim error outside the line; where he stands; whether he shoots", "Already physical"],
@@ -87,6 +87,8 @@ const OTHER = {
   height: ["Inches", "Reach, shot height, stride", "Already physical"], wingspan: ["Inches from hand to hand", "Reach of his arms", "Already physical"], weight: ["Pounds", "Mass in a collision, width of his body", "Already physical"], hand: ["The hand he shoots with", "Which hand dribbles, shoots and finishes", "Already used"],
   position: ["Position", "Role on the floor or the ice", "Already used"], others: ["Other positions he can play", "What being out of place costs", "Already used"], freak: ["A rare body", "In how his body was made", "Already in height, reach and vertical"],
 };
+for (const [k, what] of Object.entries({ decisions: "Choices with the puck", anticipation: "Reading the play", reads: "Reading a shot", judgment: "When to leave his net", posts: "Holding his post", composure: "Calm under pressure", nerve: "Calm in a tight game" }))
+  OTHER["sense." + k] = [what, { composure: "Used as stored", nerve: "Nothing. It counts in unwatched games (sim/hockey_sense.gd)", posts: "Nothing. It counts in unwatched games (sim/hockey_sense.gd)", judgment: "Nothing. It counts in unwatched games (sim/hockey_sense.gd)", decisions: "For a skater it is worked out from his IQ ratings, so this stored number has no say (core/sense.gd, HABITS)", anticipation: "For a skater it is worked out from his IQ ratings, so this stored number has no say (core/sense.gd, HABITS)" }[k] || "Half of it counts next to his goalie IQ, and it only moves a chance", "Decisions, never strength"];
 const GROUP = { tendencies: "A habit: what he likes to do, from 0 to 99", sense: "A sense from before ratings had parts, kept for old saves", personality: "Personality: contracts, mentoring, morale", skills: "Stick skill" };
 const why = (g, key) => {
   const [a, b] = key.split(".");

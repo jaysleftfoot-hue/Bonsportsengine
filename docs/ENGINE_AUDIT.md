@@ -66,8 +66,9 @@ Made on 2026-12-30 on exact copies of the two installed games (git tag `baseline
 7. **One very large file.** `sim/live_game.gd` has 3,369 lines with decisions, sticks, puck and rules together. Splitting it now would collide with the work of other sessions.
 8. **The figure is the largest part of the picture's cost** in both games. Numbers are in PERFORMANCE_REPORT.md.
 9. **Height does nothing in a hockey game** beyond the size of the body that is drawn.
-
 10. **A save in hockey is still drawn by lot.** `sim/live_game.gd:3095` works out how far the goalie can reach in the time he has and turns it into a chance. The puck is real, his body isn't yet. Basketball's blocks and rebounds do need a hand on the ball.
+11. **Hockey suites that fail on the untouched game too**: `engine_tests` (skater minutes 267 to 275 in the play-by-play), `sense_tests` (pads 1.8 cm in the ice at the post), `stick_tests` (lost sticks, twice). They count as the starting point. See TEST_RESULTS.md.
+12. **The basketball bench cost more than the players.** 19 sitting players had their bodies worked out again in every picture, though they move in every fifth. That alone was 6 ms, and a picture took 20 to 23 ms. Fixed in this copy (`live/live_figure.gd`), not yet in the real project.
 
 ## Leave alone
 

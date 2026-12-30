@@ -1,0 +1,37 @@
+{
+	"looks.height": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.balance": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.durability": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.faceoffs": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.goalie_iq": {
+		"after": 1693.15,
+		"reaches": true,
+		"what": "phase"
+	},
+	"ratings.stand_up": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.toughness": {
+		"after": -0.05,
+		"reaches": false,
+		"what": ""
+	}
+}

@@ -15,7 +15,7 @@ var _view: Node
 var _camera: BseSideCamera
 var _since := 0.0
 var _wait := 0.0
-## For "measure": milliseconds of each frame after the first five seconds, from start to start, of the game and drawing
+## For "measure": milliseconds of each frame after the first five seconds: from start to start, of the drawing
 ## orders, and of the graphics card.
 var _times: Array[PackedFloat64Array] = []
 var _drawn := 0.0
@@ -137,7 +137,7 @@ func _process(delta: float) -> void:
 			var sum := 0.0
 			for one in all:
 				sum += one
-			print("BSE MS %s %s: mean %.2f, 95 of 100 under %.2f, worst %.2f" % [["whole frame", "processor", "graphics card"][i], what, sum / all.size(), all[int(all.size() * 0.95)], all[-1]])
+			print("BSE MS %s %s: mean %.2f, 95 of 100 under %.2f, worst %.2f" % [["whole frame", "processor, drawing only", "graphics card"][i], what, sum / all.size(), all[int(all.size() * 0.95)], all[-1]])
 		if not _times.is_empty():
 			print("BSE MS drawing orders %.0f, picture %s, %s, %s" % [_drawn / _times[0].size(), get_viewport().get_visible_rect().size if get_window().content_scale_mode == Window.CONTENT_SCALE_MODE_DISABLED else Vector2(get_window().size), RenderingServer.get_video_adapter_name(), OS.get_processor_name()])
 		get_tree().quit()
@@ -172,6 +172,6 @@ func _measure() -> void:
 		return
 	var screen := get_viewport().get_viewport_rid()
 	_times[0].append(took)
-	_times[1].append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 + RenderingServer.viewport_get_measured_render_time_cpu(screen))
+	_times[1].append(RenderingServer.viewport_get_measured_render_time_cpu(screen))
 	_times[2].append(RenderingServer.viewport_get_measured_render_time_gpu(screen))
 	_drawn += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)

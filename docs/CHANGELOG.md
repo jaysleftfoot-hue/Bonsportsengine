@@ -11,4 +11,4 @@
 - Diagnostics in a game: F3, single steps, the same game again.
 - A launcher.
 
-Changed in the games themselves: hockey `match/live_match_3d.gd`, `sim/skating.gd`, `sim/contact.gd`, `sim/live_director.gd`; basketball `live/live_view.gd`, `live/live_man.gd`, `live/live_game.gd`, `live/live_mind.gd`. No rating, save format, menu or league file.
+Changed in the games themselves: hockey `match/live_match_3d.gd`, `sim/skating.gd`, `sim/contact.gd`, `sim/live_director.gd`; basketball `live/live_view.gd`, `live/live_man.gd`, `live/live_game.gd`, `live/live_mind.gd`, `live/live_figure.gd` (the bench is worked out again only when it moves). No rating, save format, menu or league file.

@@ -147,6 +147,7 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		var from := place
 		var sat := pose != null
 		seat = Vector2.INF
+		_still(false)
 		jump_to(after)
 		if sat:
 			_slide = from - place
@@ -473,8 +474,11 @@ func sit(where: Vector2, passed: float) -> void:
 	_waited += passed
 	_turns = (_turns + 1) % 5
 	if sits >= 1.0 and seat == where and _turns != id % 5:
+		_still(true)
 		return
 	var time := _waited
+	if _still(sits >= 1.0 and seat == where):
+		body.get_skeleton().advance(time)
 	_waited = 0.0
 	if seat != where:
 		if pose == null:
@@ -526,3 +530,12 @@ func sit(where: Vector2, passed: float) -> void:
 		foot.is_down = true
 		foot.step = -1.0
 	_stand()
+
+
+## Someone who sits is worked out again only when he moves. The picture keeps his last pose in between.
+func _still(on: bool) -> bool:
+	var bones := body.get_skeleton()
+	if bones == null:
+		return false
+	bones.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if on else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+	return on

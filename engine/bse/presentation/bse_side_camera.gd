@@ -22,4 +22,4 @@ func follow(points: Array[Vector2], delta: float) -> void:
 	var back := _wide * 0.5 / tan(deg_to_rad(fov * 0.5)) / 1.6 + box.size.y * 0.5
 	position = _middle + Vector3(0, back * 0.42, back * 0.91)
 	# A little over their heads, so that they are in the lower part of the picture, under the table.
-	look_at(_middle + Vector3(0, back * 0.13, 0))
+	look_at(_middle + Vector3(0, back * 0.17, 0))

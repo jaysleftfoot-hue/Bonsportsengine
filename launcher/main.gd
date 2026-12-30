@@ -59,12 +59,18 @@ func _ready() -> void:
 	_note = _words(column, "", 16, DIM)
 	_words(column, "%s %s" % [Bse.NAME, Bse.VERSION], 14, DIM)
 	var page := "main"
+	var press := -1
 	for text in OS.get_cmdline_user_args():
 		if text.begins_with("page="):
 			page = text.trim_prefix("page=")
 		elif text.begins_with("shot="):
 			_shot = text.trim_prefix("shot=")
+		elif text.begins_with("press="):
+			press = int(text.trim_prefix("press="))
 	call("_" + page)
+	if press >= 0:
+		_try_button(press)
+		return
 	if _shot != "":
 		await get_tree().create_timer(0.5).timeout
 		get_viewport().get_texture().get_image().save_png(_shot)
@@ -187,6 +193,18 @@ func _keep() -> void:
 	kept.set_value("video", "size", size_wanted)
 	kept.set_value("engine", "facts", facts)
 	kept.save(KEPT)
+
+
+## For checks: presses a button of the page as a click would, sees whether what it starts is still running after a while,
+## and closes it again.
+func _try_button(number: int) -> void:
+	var button: Button = _page.find_children("*", "Button", true, false)[number]
+	button.pressed.emit()
+	await get_tree().create_timer(14.0).timeout
+	print("BSE LAUNCHER ", button.text, ": ", _note.text, " running: ", not _open.is_empty())
+	for id: int in _open:
+		OS.kill(id)
+	get_tree().quit()
 
 
 # --- Parts ---
