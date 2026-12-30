@@ -1,7 +1,7 @@
 extends BseStage
 ## Exhibitions and trials on the ice.
 
-var view: StageView
+var view: LiveMatch3D
 var _league: League
 
 
@@ -13,15 +13,21 @@ func make_view() -> Node:
 	_league = LeagueLoader.new().load_pack(LeagueLoader.DEFAULT_PACK, 1)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = number
-	view = StageView.new()
 	var home := _league.teams[number % _league.teams.size()]
 	var away := _league.teams[(number + 9) % _league.teams.size()]
+	if what == "game":
+		view = LiveMatch3D.new()
+		view.setup(home, away, _league.rules, dice, _league.sponsors)
+		view.is_test = true
+		return view
 	var players: Array[Player] = []
 	if what == "lab":
 		var made := HockeyTrials.new(_league)
 		trials = made.trials
 		players = made.players
-	view.stage(home, away, _league.rules, dice, players)
+	var staged := StageView.new()
+	staged.stage(home, away, _league.rules, dice, players)
+	view = staged
 	return view
 
 

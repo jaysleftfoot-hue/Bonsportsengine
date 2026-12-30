@@ -1,7 +1,8 @@
 class_name BseStage
 extends Node
 ## Starts what the launcher asked for in one of the games: an exhibition or the trials. Each sport fills in how its own view
-## is made. What comes after "--" on the command line: exhibition|lab [seed=N] [trial=N] [facts] [seconds=N] [measure].
+## is made. `game` is a whole game with full teams, as it is watched from the menus.
+## What comes after "--" on the command line: exhibition|game|lab [seed=N] [trial=N] [facts] [seconds=N] [measure].
 
 var what := "exhibition"
 var number := 1
@@ -71,7 +72,7 @@ func _ready() -> void:
 	for text in OS.get_cmdline_user_args():
 		var parts := text.split("=")
 		match parts[0]:
-			"exhibition", "lab":
+			"exhibition", "lab", "game":
 				what = parts[0]
 			"seed":
 				number = int(parts[1])

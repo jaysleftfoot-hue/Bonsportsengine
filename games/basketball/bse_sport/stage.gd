@@ -28,7 +28,7 @@ func make_view() -> Node:
 		lab.athletes = made.players
 		view.sim = lab
 		view.replays = false
-	else:
+	elif what == "exhibition":
 		view.sim = ThreesGame.new()
 	return view
 
