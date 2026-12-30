@@ -62,6 +62,80 @@ Against the first recordings, from the original games, this build parts at step 
 
 The new trials give the same numbers when everything is loaded and played again. `HockeyFrame` gave back every position of 2 x 6000 steps from bytes alone.
 
+## All suites on the combined build
+
+"First merge" is commit 7afec85, before the changes to shots, goalies and traveling. "Last" is after them. Suites that failed there because of a mistake of the merge, or because the computer was too busy for a time limit, were run again.
+
+| Suite | Result | Code |
+|---|---|---|
+| basketball.test_court | 15 passed | first merge |
+| basketball.test_league | 32 passed | first merge |
+| basketball.test_live joints | 10 passed | before the last change to passing hands |
+| basketball.test_live steps | 36 passed | before the last change to passing hands |
+| basketball.test_live watch | 8 passed | last |
+| basketball.test_menus | 8 passed | first merge |
+| basketball.test_players | 60 passed | first merge |
+| basketball.test_season | 21 passed | first merge |
+| basketball.test_sim | 31 passed | first merge |
+| hockey.blade_tests | 3 passed | first merge |
+| hockey.coach_tests | 10 passed | first merge |
+| hockey.deke_tests | 54 passed | first merge |
+| hockey.difficulty_tests | 0 passed | first merge |
+| hockey.faceoff_tests | 12 passed | first merge |
+| hockey.fall_tests | 30 passed | last |
+| hockey.fit_tests | 35 passed | first merge |
+| hockey.franchise_tests.year | 49 passed | last |
+| hockey.gate_tests | 6 passed | first merge |
+| hockey.gear_tests | 8 passed | first merge |
+| hockey.generational_tests | 16 passed | last |
+| hockey.goalie_room_tests | 4 passed | last |
+| hockey.goalie_tests | 32 passed | last |
+| hockey.grip_tests | 17 passed | last |
+| hockey.handedness_tests | 23 passed | first merge |
+| hockey.hit_force_tests | 25 passed | first merge |
+| hockey.ice_time_tests | 24 passed | first merge |
+| hockey.iq_tests | **1 failed**, 10 passed | first merge |
+| hockey.level_tests | 36 passed | first merge |
+| hockey.line_tests | 5 passed | first merge |
+| hockey.live_iq_tests | 30 passed | last |
+| hockey.live_penalty_tests | 66 passed | first merge |
+| hockey.live_rules_tests | 29 passed | last |
+| hockey.live_tactics_tests | **2 failed**, 12 passed | first merge |
+| hockey.live_tv_tests | 83 passed | first merge |
+| hockey.loan_tests | 126 passed | first merge |
+| hockey.lower_third_tests | 78 passed | first merge |
+| hockey.menu_tests | 133 passed | last |
+| hockey.motion_tests | 5 passed | first merge |
+| hockey.official_tests | 21 passed | first merge |
+| hockey.one_hand_tests | 9 passed | last |
+| hockey.paper_tests | 211 passed | first merge |
+| hockey.period_tests | 8 passed | first merge |
+| hockey.personality_tests | 66 passed | first merge |
+| hockey.replay_tests | 2 passed | first merge |
+| hockey.rig_tests | 65 passed | last |
+| hockey.roster_tests | 57 passed | first merge |
+| hockey.run_tests | 45 passed | first merge |
+| hockey.scorebug_tests | 144 passed | first merge |
+| hockey.scouting_tests | 23 passed | first merge |
+| hockey.sense_tests | **1 failed**, 29 passed | first merge |
+| hockey.shift_tests | 26 passed | first merge |
+| hockey.shot_tests | 12 passed | first merge |
+| hockey.size_age_tests | 30 passed | first merge |
+| hockey.skill_tests.data | 27 passed | last |
+| hockey.sound_tests | 12 passed | first merge |
+| hockey.sponsor_tests | 77 passed | first merge |
+| hockey.staff_tests.save | 3 passed | first merge |
+| hockey.stick_tests | 28 passed | last |
+| hockey.theme_tests | 57 passed | first merge |
+| hockey.tv_replay_tests.goals | 13 passed | first merge |
+| hockey.tv_replay_tests.penalties | 5 passed | first merge |
+| hockey.tv_replay_tests.start | 6 passed | first merge |
+| hockey.upset_tests | **1 failed**, 16 passed | first merge |
+| hockey.world_tests | 63 passed | first merge |
+
+Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6.07 give or take 0.14 (320). Shots 58.0 and 59.0. Before goalies read the drawn-back shot it was 8.00 goals.
+<!-- all -->
+
 ## Not tested
 
 - Another computer or operating system. Nothing is claimed about the same game coming out there.

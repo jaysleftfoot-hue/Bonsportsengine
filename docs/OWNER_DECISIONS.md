@@ -10,5 +10,6 @@ Nothing here has been done. Each one changes how games go, or reaches outside th
 | 4 | Connect a skater's **nerve** and **judgment** and a goalie's **posts** in watched games | Decisions under pressure, wraparounds | Yes, one at a time |
 | 5 | Connect **net-front hands** and the tendencies **fight**, **play the puck**, **smother** and **streaky** in watched games | Rebounds, fights, stoppages, hot and cold nights | Later |
 | 6 | Merge `feature/all-work` into `main` | Only this repository | Yes |
+| 7 | Basketball turnovers went from 14.0 to 15.0 a team a game, 0.9 of them travels. Leave it, or make other turnovers a little rarer | Basketball box scores | Leave it until more games are played |
 
 Until then these ratings are kept as they are, and still work in games that are simmed without watching.

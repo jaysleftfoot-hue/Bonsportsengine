@@ -1,22 +1,26 @@
-# Where it stands: 0.1.0, Foundation, 2026-12-30
+# Where it stands: 2026-12-30, after 0.1.0
 
-**Start:** `Start.cmd`. Branch `feature/bon-sports-engine-foundation`. The real projects were not changed.
+**Start:** `Start.cmd`. Branch `feature/all-work`, both games' finished work in one build. The two real projects and the test copy were not changed.
 
 ## Works
 
 - One shared engine folder, loaded by both games and the launcher: clock, body contact, rating curves, recorder, bounds check, trials, diagnostics.
-- Simulation Lab with four measured trials in each sport, exhibitions 2 on 2 and 3 on 3, launcher.
-- Every stored rating recorded and checked. None was changed.
+- Everything finished in hockey and basketball up to today (CHANGELOG.md).
+- Whole games, exhibitions and the Simulation Lab, with trials that repeat a shot, a pass, a check or a jump many times.
+- Both games go the same way watched and not watched, and at any speed (without a picture, two seeds each).
+- Every stored rating checked again on this build: 0 differences.
 
 ## Open
 
-- Hockey: 16 stored fields show no effect in a watched game, among them balance and a goalie's butterfly and stand-up. Basketball: age, and durability outside of injuries after a game. List in RATINGS_ENGINE_MAPPING.md. **The owner decides** whether they get connected, because games will go differently.
-- The hooks have to go onto hockey's merged build once it is installed, with new recordings next to the old ones.
+- **For the owner:** OWNER_DECISIONS.md.
+- Watched hockey games have 7.0 goals (16 games, give or take 0.4), simmed ones 6.1.
+- Tests that fail are listed in TEST_RESULTS.md.
+- A hockey game takes 13.9 ms a picture on a strong computer, and more than 16.7 in some pictures. A mid-grade computer was not measured.
+- Every skater is drawn left-handed. Snap shot and one-timer have no motion of their own.
+- Passes in the hockey lab trial are taken less often when they are harder. In five whole games better passers did complete more.
 - A hockey save is still a chance worked out from reach and time, not the puck meeting the body.
-- The faster basketball bench is only in this copy.
-- Bodies, joints and replays are still each game's own. ANIMATION_SYSTEM.md and ROADMAP.md say what comes when.
-- Suites that fail on the untouched games fail here too: TEST_RESULTS.md.
+- Replays, bodies and joints are still each game's own.
 
 ## If something looks wrong
 
-`sh tools/godot.sh hockey res://bse_sport/tests/trace.gd "$PWD" check 1` finds the first step where a hockey game differs from the original. The ratings check is `tools/ratings/<game>.gd ... check`. Never write the baseline again to make a check pass.
+`sh tools/godot.sh hockey res://bse_sport/tests/trace.gd "$PWD" check 1 set=combined-2026-12-30` finds the first step where a hockey game differs from this build. The ratings check is `tools/ratings/<game>.gd ... check`. Never write the baseline again to make a check pass.
