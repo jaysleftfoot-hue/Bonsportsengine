@@ -9,6 +9,8 @@ class Form:
 	## Where the ball stops before he pushes it: above his chin, and in front of his face, in metres for a man of 1.95 m.
 	var set_up := 0.20
 	var set_ahead := 0.20
+	## How far to the side of his shooting hand the ball is, so that the elbow is under it.
+	var set_aside := 0.12
 	## How low the ball goes first, from 0 (straight up from the chest) to 1 (to the belt).
 	var dip := 0.5
 	## How far a foot is from the middle in his stance, and in the air.
@@ -29,14 +31,16 @@ class Form:
 
 
 static func _own(player: Player, which: int) -> float:
-	return fmod((player.id + 1) * 0.754877 + which * 0.569840, 1.0)
+	# Every part on its own: with one number for all of them, men a few places apart shot alike.
+	return float(hash(Vector2i(player.id, which)) % 10007) / 10007.0
 
 
 static func form_of(player: Player) -> Form:
 	var form := Form.new()
 	var skill := clampf((maxf(player.rating("three_point"), player.rating("mid_range")) - 40.0) / 50.0, 0.0, 1.0)
-	form.set_up = lerpf(0.10, 0.30, _own(player, 0))
-	form.set_ahead = lerpf(0.15, 0.25, _own(player, 1))
+	form.set_up = lerpf(0.17, 0.34, _own(player, 0))
+	form.set_ahead = lerpf(0.21, 0.30, _own(player, 1))
+	form.set_aside = lerpf(0.09, 0.15, _own(player, 11))
 	form.dip = _own(player, 2)
 	form.stance = lerpf(0.17, 0.30, _own(player, 3))
 	form.legs = lerpf(0.09, 0.19, _own(player, 4))
@@ -49,6 +53,15 @@ static func form_of(player: Player) -> Form:
 	return form
 
 
+## How deep his knees are at this part of the shot, from 0 to 1: down with the ball, and straight again as he leaves the floor.
+static func knees(share: float) -> float:
+	const LOWEST := 0.40
+	const STRAIGHT := 0.90
+	if share < LOWEST:
+		return sin(share / LOWEST * PI * 0.5)
+	return 0.5 + 0.5 * cos(minf((share - LOWEST) / (STRAIGHT - LOWEST), 1.0) * PI)
+
+
 ## How far the ball is on its way up at this part of the shot: where it is ahead of him and up, before he jumps.
 static func ball_place(form: Form, man: LiveMan, share: float, free: bool) -> Vector2:
 	var size := man.tall / 1.95
@@ -58,7 +71,7 @@ static func ball_place(form: Form, man: LiveMan, share: float, free: bool) -> Ve
 	# Far enough in front of him that the hand across has room before his stomach.
 	var gathered := Vector2(lerpf(0.34, 0.42, smoothstep(0.0, 0.25, share)) * size, lerpf(chest, low, smoothstep(0.0, 0.30, share)))
 	# Up past the face, close to the body.
-	var up := smoothstep(0.26, 0.86, share)
+	var up := smoothstep(0.24, 0.82, share)
 	var at := gathered.lerp(set_point, up)
 	at.x += 0.05 * size * sin(PI * up)
 	return at

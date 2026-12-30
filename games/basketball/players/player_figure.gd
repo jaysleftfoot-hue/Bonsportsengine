@@ -35,6 +35,7 @@ var _shorts := ShaderMaterial.new()
 var _worn := {}
 
 static var _moves: AnimationLibrary
+static var _kinds := {}
 
 
 func _init() -> void:
@@ -178,8 +179,13 @@ func wear(new_player: Player, new_team: Team, which := "home") -> void:
 	var shape := BodyShape.new(player)
 	shape.apply(_model, skeleton, _rest)
 	_grip.shape = shape
+	# Parts that hang on the skeleton in the same way share one skin, or every bone would be sent once for each of them.
+	var fitted := {}
 	for name: String in _parts:
-		(_parts[name] as MeshInstance3D).skin = shape.fitted(_skins[name])
+		var kind := _skin_kind(name)
+		if not fitted.has(kind):
+			fitted[kind] = shape.fitted(_skins[name])
+		(_parts[name] as MeshInstance3D).skin = fitted[kind]
 	looks.wear(player, team)
 	var tone := PlayerLooks.TONES[int(player.looks["skin"]) - 1]
 	_skin_material.set_shader_parameter("tone", tone)
@@ -187,6 +193,17 @@ func wear(new_player: Player, new_team: Team, which := "home") -> void:
 	_skin_material.set_shader_parameter("luck", Vector2(fmod(player.id * 0.618, 1.0), fmod(player.id * 0.414, 1.0)))
 	_wear_uniform(Uniforms.kit(team, which))
 	_wear_gear(Uniforms.kit(team, which))
+
+
+## The same for all parts whose skins are the same.
+func _skin_kind(name: String) -> int:
+	if not _kinds.has(name):
+		var skin: Skin = _skins[name]
+		var binds: Array = []
+		for i in skin.get_bind_count():
+			binds.append([skin.get_bind_name(i), skin.get_bind_bone(i), skin.get_bind_pose(i)])
+		_kinds[name] = str(binds).hash()
+	return _kinds[name]
 
 
 ## Players without a team wear a plain grey practice uniform.
@@ -210,6 +227,7 @@ func _wear_uniform(kit: Dictionary) -> void:
 	_show("jersey_vee", kit["neck"] == "vee")
 	for length: String in ["short", "medium", "long"]:
 		_show("shorts_" + length, player.gear["shorts"] == length)
+	_skin_material.set_shader_parameter("hem", {"short": 0.31, "medium": 0.40, "long": 0.515}[player.gear["shorts"]])
 	var brand := Brands.of(team)
 	for cloth: ShaderMaterial in [_jersey, _shorts]:
 		for part: String in ["trim", "accent"]:

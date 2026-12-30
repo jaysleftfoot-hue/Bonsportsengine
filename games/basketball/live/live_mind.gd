@@ -605,21 +605,31 @@ func _go_up(man: LiveMan, far: float, fast: float, steps := 0.0) -> void:
 	var range_now := 0.42 + maxf(fast, 1.0) * (0.22 + sqrt(2.0 * man.leap * share / LiveMan.PULL) * 1.0)
 	var likes := clampf((skill - 34) / 42.0, 0.03, 0.97)
 	if tip > Basket.HEIGHT + 0.10 and far < range_now + 0.2 and game.rng.randf() < likes:
-		var styles: Array[String] = ["one"]
-		if skill >= 60 or not running:
-			styles.append("two")
-		if skill >= 72 and tip > Basket.HEIGHT + 0.20:
-			styles.append("tomahawk")
-		if skill >= 86 and tip > Basket.HEIGHT + 0.28 and room(man, man.side) > 1.6:
-			styles.append("windmill")
-			styles.append("reverse")
-		var style: String = styles[game.rng.randi() % styles.size()]
-		man.begin(LiveMan.Do.DUNK, {"up": 0.22 + steps, "share": share, "running": running, "style": style, "two": style in ["two", "reverse"]})
+		var style := _dunk_style(man, running, skill, tip - Basket.HEIGHT)
+		man.begin(LiveMan.Do.DUNK, {"up": 0.22 + steps, "share": share, "running": running, "style": style, "two": style == "two", "feet": 1 if running and not _off_both(man, fast) else 2})
 		return
 	var way := 0 if running else (2 if man.player.rating("close_shot") >= man.player.rating("post_control") else 3)
 	var out := game.hoop(man.side) - man.at
 	var aside := Vector2(-out.y, out.x).normalized() * 0.25 * float(man.plan.get("bend", 0.0))
 	man.begin(LiveMan.Do.LAYUP, {"up": 0.22 + steps if running else 0.28, "share": 0.72, "running": running, "way": way, "aside": aside})
+
+
+## Whether he goes up off both feet on the run: heavy men like to, and nobody does it at full speed.
+func _off_both(man: LiveMan, fast: float) -> bool:
+	return fast < 4.6 and float(hash(Vector2i(man.player.id, 21)) % 100) < 30.0 + (man.mass - 92.0) * 2.0
+
+
+## What kind of dunk it is. over is how far above the rim his hand gets.
+func _dunk_style(man: LiveMan, running: bool, skill: float, over: float) -> String:
+	var styles: Array[String] = ["one"]
+	if skill >= 60 or not running:
+		styles.append("two")
+	if skill >= 72 and over > 0.20:
+		styles.append("tomahawk")
+	if skill >= 86 and over > 0.28 and room(man, man.side) > 1.6:
+		styles.append("windmill")
+		styles.append("reverse")
+	return styles[game.rng.randi() % styles.size()]
 
 
 func _try_shot(man: LiveMan, _value: float) -> void:

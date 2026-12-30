@@ -71,7 +71,28 @@ var eyes := 0.0
 ## Eyes on the rim, and the back a little arched as he goes up.
 var aims := 0.0
 var arch := 0.0
+## 1 while he shoots: his weight is over the front of his feet, not behind them.
+var drive := 0.0
+## In the air as it is drawn, which ends later than for the engine.
+var aloft := false
 
+## The way he moves over the floor, from recordings of real players. And his body in a shot or a layup, with how much of it counts.
+var motion := LiveMotion.new()
+var shot_body := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var flies := 0.0
+## How far a dribble on the spot bends him forward and to the side, in radians.
+var nods := 0.0
+var tipped := 0.0
+## How far his legs swing out from under his shoulders while he hangs on the rim, and how far his dunk is.
+var dangles := Vector2.ZERO
+var dunk := -1.0
+var _plants: Array = [null, null]
+var _plant_lift: Array = [0.0, 0.0]
+var _plant_from := 0.0
+var _first := 0
+
+var _since_up := 0.0
+var _steps := false
 var _beat := 0.0
 var _sink_speed := 0.0
 var _drag_speed := Vector2.ZERO
@@ -86,6 +107,8 @@ var _slide := Vector2.ZERO
 var _air := 0.0
 var _waited := 0.0
 var _turns := 0
+## Clothes and gear that he doesn't wear, with where they belong. In the game they would only cost time.
+var _spare: Array = []
 
 
 func _init() -> void:
@@ -107,12 +130,31 @@ func _init() -> void:
 	looks.head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
+func wear(new_player: Player, new_team: Team, which := "home") -> void:
+	for one: Array in _spare:
+		(one[1] as Node).add_child(one[0])
+	_spare.clear()
+	super(new_player, new_team, which)
+	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if not part.visible and part.get_child_count() == 0 and part != ball:
+			_spare.append([part, part.get_parent()])
+	for one: Array in _spare:
+		(one[1] as Node).remove_child(one[0])
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for one: Array in _spare:
+			(one[0] as Node).free()
+
+
 func shape() -> BodyShape:
 	return _grip.shape
 
 
 ## Puts him somewhere at once.
 func jump_to(now: LiveFrame.Pose) -> void:
+	motion = LiveMotion.new(id, shape().legs if shape() else 1.0)
 	pose = now
 	place = now.at
 	_was = now.speed
@@ -147,6 +189,7 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		var from := place
 		var sat := pose != null
 		seat = Vector2.INF
+		_still(false)
 		jump_to(after)
 		if sat:
 			_slide = from - place
@@ -162,9 +205,21 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	hand_at[0] = before.left.lerp(after.left, share)
 	hand_at[1] = before.right.lerp(after.right, share)
 	ball_at = ball_now
+	dangles = before.swing.lerp(after.swing, share)
+	dunk = lerpf(before.dunk, after.dunk, share) if before.dunk >= 0.0 and after.dunk >= before.dunk else after.dunk
 	sits = move_toward(sits, 0.0, time * 1.8)
 	var quick := 1.0 - exp(-time * 20.0)
-	bend = lerpf(bend, lerpf(before.crouch, after.crouch, share), quick)
+	# Legs that push are not late.
+	var shoots := after.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK]
+	bend = lerpf(bend, lerpf(before.crouch, after.crouch, share), 1.0 - exp(-time * 45.0) if shoots else quick)
+	drive = move_toward(drive, 1.0 if after.act == LiveMan.Do.SHOOT and (after.has_ball or after.up) else 0.0, time * (6.0 if after.has_ball else 2.5))
+	var was_aloft := aloft
+	aloft = after.up or high > 0.0
+	if was_aloft and not aloft:
+		# Both feet are down where they land. They step from there.
+		for foot in feet:
+			foot.is_down = true
+			foot.step = -1.0
 	toes = lerpf(toes, lerpf(before.toes, after.toes, share), quick)
 	stoop = lerpf(stoop, lerpf(before.stoop, after.stoop, share), quick)
 	var pushing := ((speed - _was) / maxf(time, 0.001)).limit_length(8.0) if time > 0.0 and not after.up else Vector2.ZERO
@@ -181,13 +236,14 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	_handle(before, after, share, time)
 	_loosen(speed, pushing, time, after)
 	_step(speed, time, after)
+	_shoot(after, time)
 	_choose_move(speed, face, after, time)
 	watch = ball_now
 	if eyes > 0.0:
 		var ahead := place + face * 6.0
 		watch = ball_now.lerp(Vector3(ahead.x, high + 1.75, ahead.y), eyes)
 	if aims > 0.0:
-		watch = watch.lerp(Vector3(place.x + face.x * 6.0, 3.0, place.y + face.y * 6.0), aims)
+		watch = watch.lerp(after.rim, aims)
 	_stand()
 
 
@@ -219,6 +275,8 @@ func _handle(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, time: fl
 	var twist_to := 0.0
 	var weight := 0.0
 	var down := 0.0
+	var nod := 0.0
+	var tip := 0.0
 	if on:
 		_beat = lerpf(before.beat, now.beat, share) if now.beat >= before.beat else now.beat
 		var side := 1.0 if now.trick_hand == 0 else -1.0
@@ -244,21 +302,24 @@ func _handle(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, time: fl
 				twist_to = 0.10 * side
 				down = 0.07 * fall - 0.05 * tall
 			_:
-				# The free shoulder is in front.
-				twist_to = (-0.24 + 0.10 * fall) * side
-				weight = 0.035 * side * fall
-				down = 0.045 * fall
+				# The free shoulder is in front, and all of him goes with the ball.
+				var body_now := LiveMotion.bounce(_beat - LiveDribble.HELD, clampf(now.hunch * 0.8 + now.low * 0.5, 0.0, 1.0))
+				twist_to = (-0.19 - body_now[2]) * side
+				weight = -body_now[0] * side
+				down = -body_now[1] * 0.9 + 0.012
+				nod = body_now[3]
+				tip = -body_now[4] * 0.5 * side
 	var still := lerpf(1.0, 0.35, smoothstep(2.0, 4.5, now.speed.length()))
 	var quick := 1.0 - exp(-time * 13.0)
 	coil = lerpf(coil, twist_to * still, quick)
 	shift = lerpf(shift, weight * still, quick)
 	dip = lerpf(dip, down * still, quick)
+	nods = lerpf(nods, nod * still, quick)
+	tipped = lerpf(tipped, tip * still, quick)
 	var shoots := now.act == LiveMan.Do.SHOOT and now.form != null
-	aims = move_toward(aims, 1.0 if (shoots and (now.has_ball or now.up or now.free)) or (now.free and now.has_ball and not now.dribbles) else 0.0, time * 7.0)
+	var finishes := now.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and (now.has_ball or now.up)
+	aims = move_toward(aims, 1.0 if finishes or (shoots and (now.has_ball or now.up or now.free)) or (now.free and now.has_ball and not now.dribbles) else 0.0, time * 7.0)
 	arch = move_toward(arch, 1.0 if shoots and now.up else 0.0, time * 5.0)
-	if shoots:
-		# The shoulder of the shooting hand is in front.
-		twist_to = now.form.turned * (1.0 if now.main_hand == 1 else -1.0)
 	eyes = move_toward(eyes, clampf((now.handles - 30.0) / 45.0, 0.15, 0.95) if on else 0.0, time * 3.0)
 
 
@@ -269,7 +330,7 @@ func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose)
 	alert = move_toward(alert, 1.0 if now.alert else 0.0, time * 1.5)
 	_idle = _idle + time if fast < 0.3 and not now.up and now.act == LiveMan.Do.NOTHING else 0.0
 	# Landing: the legs take the fall. A hard stop or start also goes into the knees.
-	if now.up:
+	if aloft:
 		_fell = high
 		_sink_speed = 0.0
 		sink = move_toward(sink, 0.0, time * 0.8)
@@ -296,14 +357,92 @@ func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose)
 	drag = drag.limit_length(0.45)
 
 
+## His body in a shot, a free throw or a layup.
+func _shoot(now: LiveFrame.Pose, time: float) -> void:
+	_since_up = _since_up + time if aloft else 0.0
+	var off_hand := -1.0 if now.main_hand == 0 else 1.0
+	var finishes := now.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and aloft
+	flies = move_toward(flies, 1.0 if finishes else 0.0, time * (7.0 if finishes else 4.0))
+	var to := PackedFloat32Array()
+	if finishes and dunk >= 0.0:
+		to.append(0.0)
+		to.append_array(LiveDunk.body(now.feet, now.square, dunk))
+	elif finishes:
+		to = LiveMotion.shot("layup", 1.0, _since_up)
+	elif now.act == LiveMan.Do.SHOOT:
+		to = LiveMotion.shot("free" if now.free else "jump", now.shot, _since_up)
+		if now.form:
+			# Some turn into it more than others.
+			to[3] *= 0.6 + now.form.turned * 3.0
+	if to.is_empty():
+		return
+	for k in 6:
+		shot_body[k] = lerpf(shot_body[k], to[k] * (off_hand if k >= 3 else 1.0), 1.0 - exp(-time * 22.0))
+
+
 # --- Feet ---
+
+## A leg in the air in a dunk. It hangs from his hips, and swings with them.
+func _dunk_leg(i: int, now: LiveFrame.Pose, lands_soon: bool, time: float) -> void:
+	var foot := feet[i]
+	var legs := shape().legs * LiveBody.LEG
+	var goal := LiveDunk.leg(now.feet, i == now.main_hand, dunk)
+	var falls := 1.0 - clampf(high * 2.6, 0.0, 1.0) if lands_soon else 0.0
+	var ahead := lerpf(goal[0], 0.05, falls)
+	var up := lerpf(goal[1], 0.02, falls)
+	var out := Vector3(sin(dangles.x), 0, sin(dangles.y))
+	var quick := 1.0 - exp(-time * 18.0)
+	# Knees that come up go apart a little, and he lands on both feet, wide.
+	var place_now := _home(i, lerpf(0.12 + 0.10 * up + 0.02 * (id % 3), 0.20, falls), ahead * legs) + Vector2(out.x, out.z) * 1.35 * legs
+	foot.at = foot.at.lerp(place_now, quick)
+	foot.yaw = rotate_toward(foot.yaw, hips, time * 9.0)
+	foot.tip = lerpf(foot.tip, lerpf(goal[2], 0.20, falls), quick)
+	# Leaning back on the rim the feet come up with the swing.
+	var lift := up + (1.0 - cos(minf(dangles.length(), 1.2))) * 1.35
+	foot.lift = lerpf(foot.lift, lift * legs - (0.10 * sin(foot.tip) * (1.0 - minf(up * 4.0, 1.0))) * clampf(high * 9.0, 0.0, 1.0), quick)
+
+
+## The last two steps before he jumps off both feet: one after the other comes down under where he will be.
+func _plant(speed: Vector2, leaves: float) -> void:
+	if _plants[0] == null:
+		_steps = false
+		_first = 0 if not feet[0].is_down or (feet[1].is_down and feet[0].at.dot(speed) < feet[1].at.dot(speed)) else 1
+		_plants = [feet[0].at, feet[1].at]
+		_plant_lift = [feet[0].lift, feet[1].lift]
+		_plant_from = leaves
+	for i in 2:
+		var foot := feet[i]
+		var starts := _plant_from if i == _first else minf(_plant_from, 0.22)
+		var ends := starts * (0.50 if i == _first else 0.22)
+		var share := clampf((starts - leaves) / maxf(starts - ends, 0.02), 0.0, 1.0)
+		var goal := _home(i, 0.19, 0.06 if i == _first else 0.14) + speed * leaves
+		if share < 1.0:
+			foot.at = (_plants[i] as Vector2).lerp(goal, smoothstep(0.0, 1.0, share))
+		foot.step = -1.0
+		foot.is_down = share >= 1.0 or share <= 0.0
+		foot.lift = lerpf(_plant_lift[i], 0.0, share) + 0.10 * sin(PI * share)
+		foot.yaw = lerp_angle(foot.yaw, hips, 0.2)
+		# Heels first, and up on the toes as he pushes.
+		foot.tip = lerpf(-0.10, 0.0, share) if share < 1.0 else 0.75 * smoothstep(0.09, 0.0, leaves)
+
 
 func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 	var fast := speed.length()
 	_air = move_toward(_air, 1.0 if now.up else 0.0, time * (12.0 if now.up else 9.0))
-	var one_leg := now.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK]
-	knee = move_toward(knee, 1.0 if now.up and one_leg else 0.0, time * 5.0)
-	if now.up:
+	var one_leg := now.one_foot
+	# The knee goes up with the jump and is down again before he lands.
+	var forward := Vector2(sin(hips), cos(hips))
+	var beside := speed.dot(Vector2(forward.y, -forward.x))
+	if aloft or now.act == LiveMan.Do.SHOOT:
+		motion.weight = move_toward(motion.weight, 0.0, time * 4.0)
+	else:
+		motion.choose(speed.dot(forward), beside, maxf(now.low, 0.45 * handling + 0.55 * hunch), time)
+	motion.feel(phase)
+	var lands_soon := high < _most_high - 0.02 and high < 0.38
+	knee = move_toward(knee, 1.0 if aloft and one_leg and not lands_soon and dunk < 0.0 else 0.0, time * (6.0 if lands_soon else 5.0))
+	var stepped := _steps
+	_steps = false
+	if aloft:
 		# They hang under him, the toes down.
 		for i in 2:
 			var foot := feet[i]
@@ -319,40 +458,60 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 				foot.at = foot.at.lerp(_home(i, out, on), 1.0 - exp(-time * 9.0))
 				foot.yaw = rotate_toward(foot.yaw, hips, time * 5.0)
 				foot.tip = move_toward(foot.tip, lerpf(0.85, 0.25, falls), time * 7.0)
-				# Straight legs: the toes reach down as far as the heels come up.
-				foot.lift = move_toward(foot.lift, -0.125 * sin(foot.tip) * clampf(high * 9.0, 0.0, 1.0), time * 2.0)
+				# Straight legs: his hips went up as far as the heels did (see LiveBody).
+				foot.lift = move_toward(foot.lift, -0.03 * sin(foot.tip) * clampf(high * 9.0, 0.0, 1.0), time * 2.0)
 				continue
-			foot.at = foot.at.lerp(_home(i, 0.14 + 0.02 * (id % 3), -0.20 if trails else -0.03), 1.0 - exp(-time * 12.0))
+			if dunk >= 0.0:
+				_dunk_leg(i, now, lands_soon, time)
+				continue
+			foot.at = foot.at.lerp(_home(i, 0.14 + 0.02 * (id % 3), -0.12 if trails else -0.03), 1.0 - exp(-time * 12.0))
 			foot.yaw = rotate_toward(foot.yaw, hips, time * 8.0)
-			foot.tip = move_toward(foot.tip, 0.75, time * 5.0)
-			foot.lift = move_toward(foot.lift, (0.15 if trails else 0.04) * clampf(high * 2.5, 0.0, 1.0), time)
+			foot.tip = move_toward(foot.tip, 0.25 if lands_soon else 0.75, time * 5.0)
+			# The leg he jumped off is long, the toes the last to leave the floor.
+			foot.lift = move_toward(foot.lift, (-0.125 * sin(foot.tip) if trails else -0.04) * clampf(high * 9.0, 0.0, 1.0), time * 2.0)
 		return
+	if now.feet == 2 and now.leaves > 0.0 and (fast > 1.0 or _plants[0] != null):
+		_plant(speed, now.leaves)
+		return
+	_plants = [null, null]
 	var wide := lerpf(0.12, 0.27, now.low) if fast < 3.0 else lerpf(0.08, 0.14, now.low)
-	var planted := now.has_ball and now.dribbles and fast < 1.9
+	# To the side, a dribbler keeps his wide stance for longer than on his way ahead.
+	var planted := now.has_ball and now.dribbles and fast < lerpf(1.1, 1.9, absf(beside) / maxf(fast, 0.1))
+	wide = lerpf(wide, maxf(wide, 0.24), absf(motion.sideways))
 	if fast < 0.45 or planted or (now.act == LiveMan.Do.SHOOT and fast < 1.6):
 		_shuffle(time, wide, now)
 		return
-	var forward := Vector2(sin(hips), cos(hips))
+	_steps = true
 	var ahead := speed.dot(forward) / fast
-	# How many double steps he takes a second, and how much of one each foot is on the floor.
-	var pace := (0.62 + 0.36 * fast if fast < 1.9 else 1.02 + 0.175 * fast) * lerpf(1.35, 1.0, clampf(ahead, 0.0, 1.0))
-	# Sideways he takes short quick steps and never does the splits.
+	var legs := shape().legs
+	# Sideways he never does the splits.
 	var reach_out := lerpf(0.34, 0.66, clampf(absf(ahead), 0.0, 1.0))
-	pace *= lerpf(1.35, 1.0, clampf(absf(ahead), 0.0, 1.0))
-	var stands := lerpf(0.62, 0.36, smoothstep(1.5, 4.8, fast))
+	# How many double steps he takes a second, and how much of one each foot is on the floor: no longer than his legs reach.
+	var pace := motion.pace
+	var stands := minf(motion.stand, reach_out * 1.55 * pace / fast)
+	if not stepped:
+		# The foot that is further behind goes first.
+		var behind := 0 if feet[0].at.dot(speed) < feet[1].at.dot(speed) else 1
+		phase = fposmod(stands * 0.97 + motion.gap * behind, 1.0)
+		motion.feel(phase)
+	if now.leaves > 0.0 and one_leg:
+		# The steps are timed so that he leaves from the foot across from the hand he finishes with.
+		var last := fposmod(stands * 0.80 - (phase + 0.5 * (1 - now.main_hand)), 1.0)
+		if last < pace * now.leaves * 0.55:
+			last += 1.0
+		pace = clampf(last / maxf(now.leaves, 0.02), pace * 0.65, pace * 1.7)
 	phase = fposmod(phase + pace * time, 1.0)
 	for i in 2:
 		var foot := feet[i]
 		foot.step = -1.0
-		var q := fposmod(phase + 0.5 * i, 1.0)
+		var q := fposmod(phase - motion.gap * i, 1.0)
 		if q < stands:
 			if not foot.is_down:
 				foot.is_down = true
 				foot.lift = 0.0
 			foot.lift = move_toward(foot.lift, 0.0, time * 3.0)
 			# The heel comes up as he goes past it.
-			var past := clampf((q / stands - 0.55) / 0.45, 0.0, 1.0)
-			foot.tip = move_toward(foot.tip, past * clampf(fast * 0.16, 0.2, 0.75) * clampf(ahead + 0.3, 0.0, 1.0), time * 9.0)
+			foot.tip = move_toward(foot.tip, clampf(motion.rolls(i, q / stands), -0.15, 0.85), time * 11.0)
 			# He can't leave it behind for ever.
 			var gap := foot.at - _home(i, wide)
 			if gap.length() > reach_out:
@@ -364,12 +523,14 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 				foot.from_yaw = foot.yaw
 			var u := (q - stands) / (1.0 - stands)
 			var left := (1.0 - u) * (1.0 - stands) / pace
-			var lands := _home(i, wide) + speed * (left + stands / pace * 0.44)
-			foot.at = foot.from.lerp(lands, u * u * (3.0 - 2.0 * u))
+			var lands := _home(i, wide) + speed * (left + stands / pace * motion.land)
+			var swings := motion.swing(i, u)
+			foot.at = foot.from.lerp(lands, swings.x)
 			foot.at = _home(i, wide) + (foot.at - _home(i, wide)).limit_length(lerpf(0.36, 0.72, clampf(absf(ahead), 0.0, 1.0)))
 			foot.yaw = lerp_angle(foot.from_yaw, hips + (0.12 if i == 0 else -0.12), minf(u * 1.4, 1.0))
-			foot.lift = sin(PI * minf(u * 1.08, 1.0)) * lerpf(0.05, 0.27, smoothstep(1.2, 5.5, fast)) * lerpf(0.5, 1.0, clampf(absf(ahead), 0.0, 1.0))
-			foot.tip = (sin(PI * minf(u * 1.3, 1.0)) * lerpf(0.3, 1.15, smoothstep(1.2, 5.5, fast)) - 0.2 * smoothstep(0.6, 1.0, u)) * clampf(ahead + 0.2, 0.0, 1.0)
+			# Never lower than a shoe needs, and down again as he lands.
+			foot.lift = maxf(swings.y * LiveBody.LEG * legs * sqrt(clampf(fast / 3.5, 0.5, 1.4)), 0.028 * sin(PI * u)) * smoothstep(1.0, 0.86, u)
+			foot.tip = move_toward(foot.tip, clampf(swings.z, -0.25, 1.15), time * 16.0)
 
 
 ## Standing: a foot only moves when it is no longer where it belongs, one at a time.
@@ -472,9 +633,13 @@ func sit(where: Vector2, passed: float) -> void:
 	# Nobody looks closely at the bench: once he sits, he moves a few times a second.
 	_waited += passed
 	_turns = (_turns + 1) % 5
-	if sits >= 1.0 and seat == where and _turns != id % 5:
+	var stays := sits >= 1.0 and seat == where
+	_still(stays)
+	if stays and _turns != id % 5:
 		return
 	var time := _waited
+	if stays:
+		skeleton.advance(time / body.pace)
 	_waited = 0.0
 	if seat != where:
 		if pose == null:
@@ -509,8 +674,14 @@ func sit(where: Vector2, passed: float) -> void:
 	eyes = 0.0
 	aims = 0.0
 	arch = 0.0
+	drive = 0.0
+	aloft = false
 	drag = Vector2.ZERO
 	knee = 0.0
+	motion.weight = 0.0
+	flies = 0.0
+	nods = 0.0
+	tipped = 0.0
 	walk = 0.0
 	lean = Vector2.ZERO
 	animations.advance(time)
@@ -526,3 +697,10 @@ func sit(where: Vector2, passed: float) -> void:
 		foot.is_down = true
 		foot.step = -1.0
 	_stand()
+
+
+## Somebody who sits is only worked out when he moves. In between the picture keeps his last pose.
+func _still(on: bool) -> void:
+	var how := Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if on else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+	if skeleton.modifier_callback_mode_process != how:
+		skeleton.modifier_callback_mode_process = how

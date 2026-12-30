@@ -6,6 +6,7 @@ extends RefCounted
 ## The least and the most for a player who isn't hurt, with a few degrees to spare for a trained body.
 const RANGES := {
 	"elbow": Vector2(-2, 152), "arm back": Vector2(-180, 62), "arm across": Vector2(-180, 52), "arm roll": Vector2(-100, 100),
+	"arm behind him": Vector2(-180, 12), "raised arm back": Vector2(-180, 46),
 	"wrist bend": Vector2(-80, 80), "wrist side": Vector2(-38, 38), "arm up": Vector2(-91, 91),
 	"collar up": Vector2(-10, 40), "knee": Vector2(-2, 150), "knee to toes": Vector2(-40, 40), "ankle": Vector2(-32, 60),
 	"thigh back": Vector2(-180, 40), "back bend": Vector2(-30, 75),
@@ -50,6 +51,9 @@ func measure() -> Dictionary:
 		found["arm back" + side] = rad_to_deg(asin(clampf(-seen.z, -1, 1)))
 		found["arm up" + side] = rad_to_deg(asin(clampf(seen.y, -1, 1)))
 		found["arm across" + side] = rad_to_deg(asin(clampf(-seen.x * out, -1, 1)))
+		# Behind his back an upper arm hardly comes in towards the spine, and one that is up doesn't go far back.
+		found["arm behind him" + side] = rad_to_deg(asin(clampf(-seen.x * out, -1, 1))) if seen.z < -0.10 else -90.0
+		found["raised arm back" + side] = rad_to_deg(asin(clampf(-seen.z, -1, 1))) if seen.y > -0.35 else -90.0
 		# The way the elbow folds, against the way it would with an arm that just swung there.
 		if upper.angle_to(fore) > 0.2:
 			var hinge := chest.inverse() * upper.cross(fore).normalized()

@@ -55,13 +55,6 @@ func _run() -> void:
 		var figure: LiveFigure = view.figures.get(man.player.id)
 		if man.act == LiveMan.Do.SHOOT and i % 3 == 0 and figure and figure.body.measures:
 			print("%.2f knee %.0f / %.0f" % [man.since, figure.body.measured.get("knee_L", 0.0), figure.body.measured.get("knee_R", 0.0)])
-		if figure and i % 8 == 0:
-			var row := "%.2f e" % (i / 60.0)
-			for h: int in [man.strong_hand, 1 - man.strong_hand]:
-				var e := figure.body.elbows[h]
-				var top := figure.skeleton.global_transform * figure.skeleton.get_bone_global_pose(figure.skeleton.find_bone("upper_arm_L" if h == 0 else "upper_arm_R")).origin
-				row += " | out %5.2f up %5.2f front %5.2f bent %3.0f hand %5.2f above" % [e.x, e.y, e.z, e.w, figure.body.palms[h].y - top.y]
-			print(row)
 		if figure and figure.body.measures == null:
 			figure.body.measures = LiveJoints.new(figure.skeleton)
 		if args[0] != "-" and i % every == 0:

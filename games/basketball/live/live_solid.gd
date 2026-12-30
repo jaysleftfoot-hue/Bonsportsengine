@@ -30,6 +30,16 @@ var _deep: Array[float] = [-1.0, -1.0, -1.0, -1.0, -1.0]
 var _out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var skeleton: Skeleton3D
 var _bones := {}
+## The same as lists: every bone once and where it is now, and per part its name, which two of them it joins and how thick it is.
+var _used := PackedInt32Array()
+var _places := PackedVector3Array()
+var _names: Array[String] = []
+var _from := PackedInt32Array()
+var _to := PackedInt32Array()
+var _thick := PackedFloat32Array()
+var _head := 0
+## Which way each foot points and where its sole is, seen from its bone.
+var _soles: Array = []
 ## Per part: from, to (in the world) and how thick.
 var parts := {}
 
@@ -38,25 +48,45 @@ func _init(of: Skeleton3D) -> void:
 	skeleton = of
 	for name: String in PARTS:
 		_bones[name] = [skeleton.find_bone(PARTS[name][0]), skeleton.find_bone(PARTS[name][1]), PARTS[name][2]]
+		for end in 2:
+			if not _used.has(_bones[name][end]):
+				_used.append(_bones[name][end])
+		_names.append(name)
+		_from.append(_used.find(_bones[name][0]))
+		_to.append(_used.find(_bones[name][1]))
+		_thick.append(PARTS[name][2])
+	_places.resize(_used.size())
+	_head = _names.find("head")
+	for side: String in ["_L", "_R"]:
+		var back := skeleton.get_bone_global_rest(_bones["calf" + side][1]).basis.orthonormalized().inverse()
+		_soles.append([back * Vector3.BACK, back * Vector3.DOWN])
 
 
 func measure() -> void:
 	var out := skeleton.global_transform
 	var size := out.basis.get_scale().y
-	for name: String in _bones:
-		var from := out * skeleton.get_bone_global_pose(_bones[name][0]).origin
-		var to := out * skeleton.get_bone_global_pose(_bones[name][1]).origin
-		if name == "head":
+	for i in _used.size():
+		_places[i] = out * skeleton.get_bone_global_pose(_used[i]).origin
+	for i in _names.size():
+		var from := _places[_from[i]]
+		var to := _places[_to[i]]
+		if i == _head:
 			from.y += 0.09 * size
 			to = from
-		parts[name] = [from, to, float(_bones[name][2]) * size]
-	for side: String in ["_L", "_R"]:
+		_part(_names[i], from, to, _thick[i] * size)
+	for i in 2:
 		# The shoe, from the heel to the toes.
+		var side := "_L" if i == 0 else "_R"
 		var foot := out * skeleton.get_bone_global_pose(_bones["calf" + side][1])
-		var rest := skeleton.get_bone_global_rest(_bones["calf" + side][1])
-		var ahead := foot.basis.orthonormalized() * (rest.basis.orthonormalized().inverse() * Vector3.BACK)
-		var down := foot.basis.orthonormalized() * (rest.basis.orthonormalized().inverse() * Vector3.DOWN)
-		parts["foot" + side] = [foot.origin + down * 0.035 * size - ahead * 0.02 * size, foot.origin + down * 0.045 * size + ahead * 0.15 * size, 0.042 * size]
+		var turned := foot.basis.orthonormalized()
+		var ahead := turned * (_soles[i][0] as Vector3)
+		var down := turned * (_soles[i][1] as Vector3)
+		_part("foot" + side, foot.origin + down * 0.035 * size - ahead * 0.02 * size, foot.origin + down * 0.045 * size + ahead * 0.15 * size, 0.042 * size)
+
+
+## Puts a part where it is now, with its middle and how far it goes from there.
+func _part(name: String, from: Vector3, to: Vector3, thick: float) -> void:
+	parts[name] = [from, to, thick, (from + to) * 0.5, from.distance_to(to) * 0.5 + thick]
 
 
 func _felt(what: int, deep: float, out: Vector3) -> void:
@@ -70,12 +100,12 @@ static func meet(one: LiveSolid, two: LiveSolid) -> void:
 	for name: String in one.parts:
 		var a: Array = one.parts[name]
 		var mine: int = MOVES[name]
-		var half: Vector3 = (a[0] + a[1]) * 0.5
-		var long: float = half.distance_to(a[0]) + a[2] + 0.05
+		var half: Vector3 = a[3]
+		var long: float = a[4] + SKIN
 		for with: String in two.parts:
 			var b: Array = two.parts[with]
-			var there: Vector3 = (b[0] + b[1]) * 0.5
-			var room: float = long + there.distance_to(b[0]) + b[2]
+			var there: Vector3 = b[3]
+			var room: float = long + b[4]
 			if half.distance_squared_to(there) > room * room:
 				continue
 			var near := Geometry3D.get_closest_points_between_segments(a[0], a[1], b[0], b[1])

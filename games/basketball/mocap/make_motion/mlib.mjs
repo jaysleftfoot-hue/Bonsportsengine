@@ -1,0 +1,15 @@
+import fs from 'fs';
+export const B=["hip","abdomen","chest","neck","head","rCollar","rShldr","rForeArm","rHand","lCollar","lShldr","lForeArm","lHand","rThigh","rShin","rFoot","lThigh","lShin","lFoot"];
+export const I=Object.fromEntries(B.map((b,i)=>[b,i]));
+export const load=n=>JSON.parse(fs.readFileSync(new URL('./mo/'+n+'.json',import.meta.url)));
+export const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],len=a=>Math.hypot(...a),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+export const norm=a=>{const l=len(a)||1;return a.map(x=>x/l)};
+export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+export const qrot=(q,v)=>{const u=[q[0],q[1],q[2]],t=cross(u,v).map(x=>2*x),c=cross(u,t);return v.map((x,i)=>x+q[3]*t[i]+c[i])};
+export const qinv=q=>[-q[0],-q[1],-q[2],q[3]];
+export const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+export const P=(f,b)=>f[I[b]].slice(0,3),Q=(f,b)=>f[I[b]].slice(3);
+export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+export const yawOf=q=>{const v=qrot(q,[0,0,1]);return Math.atan2(v[0],v[2])};
+export const yq=a=>[0,Math.sin(a/2),0,Math.cos(a/2)];
+export const ang=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(norm(a),norm(b)))));

@@ -240,9 +240,24 @@ func _rig(dark: Material, trim: Material) -> void:
 	Build.bar(self, Vector3(0.5, HIGH / 2.0 + 1.0, 0), Vector3(0.5, 6.6, 0), 0.07, dark)
 
 
+## Whether whoever watches can see any of it.
+func _is_seen() -> bool:
+	var watching := get_viewport().get_camera_3d()
+	if watching == null:
+		return false
+	var half := Vector3(HALF.x + 0.4, HIGH / 2.0 + 0.3, HALF.y + 0.4)
+	for side: Plane in watching.get_frustum():
+		if side.distance_to(global_position) > half.dot(side.normal.abs()):
+			return false
+	return true
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	_frame += 1
+	# The live picture draws the whole gym once more, so only while somebody sees it.
+	if _frame > 4 and not _is_seen():
+		return
 	var goal := Vector3(sin(_time * 0.12) * 6.0, 1.2, 0)
 	if is_instance_valid(follow):
 		goal = follow.global_position

@@ -1,0 +1,212 @@
+class_name LiveMotion
+extends RefCounted
+## How real players move their bodies: steps, hips, back and arms, worked out from recordings of basketball players (see
+## CREDITS.md and motion.json). The engine says where he is, how fast he goes and which foot is down. This says what the rest of
+## him does meanwhile. Everything is made for a step cycle that starts as the left foot lands, from 0 to 1.
+
+const FILE := "res://live/motion.json"
+const TRUNK := 9
+const ARMS := 12
+const FEET := 4
+const SHOT := 6
+## How many parts a shot has: up to the moment he leaves the floor, and after it, four frames of a 60th apart.
+const SHOT_UP := 10
+const SHOT_PART := 4.0 / 60.0
+
+## One way to get over the floor.
+class Gait:
+	var speed := 1.0
+	## Double steps a second at that speed, how much of one a foot is down, and how much later the second foot lands.
+	var pace := 1.0
+	var stand := 0.5
+	var gap := 0.5
+	## How far in front of him a foot lands, as a share of what he covers while it is down.
+	var land := 0.4
+	## How far a foot is on its way to the next place, in even parts of the time.
+	var path: PackedFloat32Array
+	var trunk: PackedFloat32Array
+	var feet: PackedFloat32Array
+	var arms: PackedFloat32Array
+
+
+const NAMES: Array[String] = ["walk", "back", "run", "drive", "step", "slide"]
+enum {WALK, BACK, RUN, DRIVE, STEP, SLIDE}
+
+static var _gaits: Array[Gait] = []
+static var _loops := {}
+static var _shots := {}
+static var _parts := 32
+
+## How much of each way he moves now, and how much the recordings decide at all.
+var shares := PackedFloat32Array([1, 0, 0, 0, 0, 0])
+var weight := 0.0
+## Above 0 he goes to his left, below to his right.
+var sideways := 0.0
+var pace := 1.0
+var stand := 0.5
+var land := 0.4
+## How much later than the left foot the right one lands.
+var gap := 0.5
+## The hips: aside, up and ahead in legs. Then hips and back: turned, bent forward and to the side, in radians.
+var trunk := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
+## Upper arm and forearm of both sides, seen from the chest.
+var arms := PackedFloat32Array([0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0])
+
+## His own way: how much he swings, and how far he leans.
+var _much := 1.0
+var _leans := 0.0
+var _legs := 1.0
+
+
+static func _load() -> void:
+	if not _gaits.is_empty():
+		return
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	_parts = int(data["samples"])
+	for name in NAMES:
+		var from: Dictionary = data["gaits"][name]
+		var one := Gait.new()
+		one.speed = from["speed"]
+		one.pace = from["pace"]
+		one.stand = from["stand"]
+		one.gap = from["gap"]
+		one.land = from["land"]
+		one.path = PackedFloat32Array(from["path"])
+		one.trunk = PackedFloat32Array(from["trunk"])
+		one.feet = PackedFloat32Array(from["feet"])
+		one.arms = PackedFloat32Array(from["arms"])
+		_gaits.append(one)
+	for name: String in data["dribble"]:
+		_loops[name] = PackedFloat32Array(data["dribble"][name])
+	for name: String in data["shots"]:
+		_shots[name] = PackedFloat32Array(data["shots"][name])
+
+
+func _init(id := 0, legs := 1.0) -> void:
+	_load()
+	_much = lerpf(0.85, 1.20, fmod(id * 0.618, 1.0))
+	_leans = lerpf(-0.05, 0.05, fmod(id * 0.381, 1.0))
+	_legs = legs
+
+
+## Which way of moving fits: ahead and aside are his speed seen from his hips, low is how deep his stance is, from 0 to 1.
+func choose(ahead: float, aside: float, low: float, time: float) -> void:
+	var fast := Vector2(ahead, aside).length()
+	weight = move_toward(weight, smoothstep(0.35, 1.15, fast), time * 5.0)
+	if fast > 0.05:
+		var front := ahead * absf(ahead) / (fast * fast)
+		var side := aside * aside / (fast * fast)
+		var quick := smoothstep(1.7, 3.5, fast)
+		var deep := clampf(low * 1.2, 0.0, 0.85) * (1.0 - 0.6 * smoothstep(5.2, 7.0, fast))
+		var glide := maxf(smoothstep(0.10, 0.50, low), smoothstep(1.6, 2.6, fast))
+		var to := PackedFloat32Array([maxf(front, 0.0) * (1.0 - quick), maxf(-front, 0.0), maxf(front, 0.0) * quick * (1.0 - deep), maxf(front, 0.0) * quick * deep, side * (1.0 - glide), side * glide])
+		var share := 1.0 - exp(-time * 9.0)
+		for i in 6:
+			shares[i] = lerpf(shares[i], to[i], share)
+		sideways = lerpf(sideways, signf(aside) * smoothstep(0.15, 0.7, side), share)
+	pace = 0.0
+	stand = 0.0
+	land = 0.0
+	var late := 0.0
+	for i in 6:
+		var gait := _gaits[i]
+		pace += shares[i] * gait.pace * clampf(sqrt(fast / gait.speed), 0.65, 1.45)
+		stand += shares[i] * gait.stand
+		land += shares[i] * gait.land
+		late += shares[i] * (gait.gap - 0.5)
+	# Long legs take longer steps, and fewer of them.
+	pace /= sqrt(_legs)
+	gap = 0.5 + late * sideways
+
+
+## The body at this point of the cycle.
+func feel(phase: float) -> void:
+	for k in TRUNK:
+		trunk[k] = 0.0
+	for k in ARMS:
+		arms[k] = 0.0
+	for i in 6:
+		if shares[i] < 0.02:
+			continue
+		var gait := _gaits[i]
+		# Recorded to the left: to the right it is the other way round, and the right foot is the first one.
+		var other := i >= STEP and sideways < 0.0
+		var at := fposmod(phase - gap if other else phase, 1.0) * _parts
+		var from := int(at) % _parts
+		var to := (from + 1) % _parts
+		var on := at - int(at)
+		var most := shares[i] * (1.0 if i < STEP else absf(sideways))
+		for k in TRUNK:
+			var value := lerpf(gait.trunk[from * TRUNK + k], gait.trunk[to * TRUNK + k], on)
+			trunk[k] += value * most * (-1.0 if other and k in [0, 3, 5, 6, 8] else 1.0)
+		for k in ARMS:
+			var here := (k + 6) % ARMS if other else k
+			var value := lerpf(gait.arms[from * ARMS + here], gait.arms[to * ARMS + here], on)
+			arms[k] += value * most * (-1.0 if other and k % 3 == 0 else 1.0)
+	for k: int in [0, 3, 5, 6, 8]:
+		trunk[k] *= _much
+	trunk[7] += _leans
+
+
+## How far a foot is on its way, how high it is (legs) and how far the toes point down, for a part of its step in the air.
+func swing(foot: int, share: float) -> Vector3:
+	var out := Vector3.ZERO
+	for i in 6:
+		if shares[i] < 0.02:
+			continue
+		var gait := _gaits[i]
+		var second := 2 if (foot == 1) != (i >= STEP and sideways < 0.0) else 0
+		var on := share * (gait.path.size() - 1)
+		var part := mini(int(on), gait.path.size() - 2)
+		var found := _foot(gait, second, gait.stand + share * (1.0 - gait.stand))
+		out += Vector3(lerpf(gait.path[part], gait.path[part + 1], on - part), found.x, found.y) * shares[i]
+	var all := 0.0
+	for one in shares:
+		all += one if one >= 0.02 else 0.0
+	return out / maxf(all, 0.01)
+
+
+## How far the heel is up, for a part of the time a foot is down.
+func rolls(foot: int, share: float) -> float:
+	var out := 0.0
+	for i in 6:
+		if shares[i] >= 0.02:
+			out += shares[i] * _foot(_gaits[i], 2 if (foot == 1) != (i >= STEP and sideways < 0.0) else 0, share * _gaits[i].stand).y
+	return out
+
+
+static func _foot(gait: Gait, second: int, when: float) -> Vector2:
+	var at := fposmod(when, 1.0) * _parts
+	var from := int(at) % _parts
+	var to := (from + 1) % _parts
+	var on := at - int(at)
+	return Vector2(lerpf(gait.feet[from * FEET + second], gait.feet[to * FEET + second], on), lerpf(gait.feet[from * FEET + second + 1], gait.feet[to * FEET + second + 1], on))
+
+
+## What one bounce does to a body that dribbles on the spot with the right hand: hips aside and up (legs), then chest turned, bent
+## and to the side. on goes from 0, as he pushes the ball down, to 1.
+static func bounce(on: float, low: float) -> PackedFloat32Array:
+	_load()
+	var out := PackedFloat32Array([0, 0, 0, 0, 0])
+	var at := fposmod(on, 1.0) * 16.0
+	var from := int(at) % 16
+	var to := (from + 1) % 16
+	for k in 5:
+		var calm: PackedFloat32Array = _loops["calm"]
+		var deep: PackedFloat32Array = _loops["low"]
+		out[k] = lerpf(lerpf(calm[from * 5 + k], calm[to * 5 + k], at - int(at)), lerpf(deep[from * 5 + k], deep[to * 5 + k], at - int(at)), low)
+	return out
+
+
+## The body of a right-handed shooter: hips ahead of his feet (legs), hips and back bent, hips and back turned, and to the side.
+## share goes from 0 to 1 as he leaves the floor, after is the time since.
+static func shot(kind: String, share: float, after: float) -> PackedFloat32Array:
+	_load()
+	var rows: PackedFloat32Array = _shots[kind]
+	var last := rows.size() / SHOT - 1
+	var at := minf(share * SHOT_UP + after / SHOT_PART, float(last))
+	var from := mini(int(at), last - 1)
+	var out := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+	for k in SHOT:
+		out[k] = lerpf(rows[from * SHOT + k], rows[(from + 1) * SHOT + k], at - from)
+	return out

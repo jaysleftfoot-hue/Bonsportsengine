@@ -312,7 +312,7 @@ func _shooting(man: LiveMan) -> void:
 		var strong := man.strong_hand
 		var beside := 0.15 if strong == 1 else -0.15
 		var down := smoothstep(shape.holds, shape.holds + 0.38, after)
-		var over := man.from_him(lerpf(0.42, 0.40, down), beside * (1.0 + down), lerpf(man.reach - 0.06 + 0.08 * man.toes, man.tall * 0.70, down))
+		var over := man.from_him(lerpf(0.42, 0.40, down), beside * (1.0 + down), lerpf(man.reach - 0.03 + 0.05 * man.toes, man.tall * 0.70, down))
 		# The other hand only steadied the ball: it comes off to the side and stays lower.
 		var off := smoothstep(0.0, 0.22, after)
 		var guide := man.from_him(lerpf(0.34, 0.40, down), -beside * lerpf(lerpf(1.25, 1.6, off), 1.9, down), lerpf(man.reach - lerpf(0.18, 0.24, off) + 0.08 * man.toes, man.tall * 0.70, down))
@@ -323,7 +323,7 @@ func _shooting(man: LiveMan) -> void:
 			if not man.plan.has("landed"):
 				man.plan["landed"] = man.since
 			var soft: float = man.since - float(man.plan["landed"])
-			man.crouch = 0.42 * sin(PI * clampf(soft / 0.34, 0.0, 1.0))
+			man.crouch = 0.25 * sin(PI * clampf(soft / 0.34, 0.0, 1.0))
 		if man.plan.get("free", false):
 			# He stays up on his toes and watches it, then his heels come down.
 			man.crouch = 0.0
@@ -340,15 +340,21 @@ func _shooting(man: LiveMan) -> void:
 	var aim := hoop(man.side)
 	man.look = aim - man.at
 	man.want = Vector2.ZERO
+	# Whatever hand he dribbled with: this is the one that goes under the ball.
+	man.ball_hand = man.strong_hand
 	if not man.plan.has("form"):
 		man.plan["form"] = LiveShot.form_of(man.player)
 	var shape: LiveShot.Form = man.plan["form"]
 	var share := clampf(man.since / up, 0.0, 1.0)
-	var overhead := man.reach - 0.13 - (0.08 if free else 0.0)
+	var overhead := man.reach - (0.21 if free else 0.04)
 	var place := LiveShot.ball_place(shape, man, share, free)
 	# From the set point it goes on up with the jump.
-	var push := smoothstep(0.86, 1.18, man.since / up)
-	place = place.lerp(Vector2(0.27, overhead), push)
+	# It is as far up as his arm is long just as he lets go, so that he never waits with a bent arm.
+	var leaves := up * 1.12
+	if not free:
+		leaves = maxf(leaves, up * 0.90 + (man.rise_of(man.plan["share"]) - shape.early) / LiveMan.PULL)
+	var push := smoothstep(up * 0.80, leaves - 0.05, man.since)
+	place = place.lerp(Vector2(0.27 if free else 0.36, overhead), push)
 	man.low = 0.0
 	# The legs push first and are straight when the arms are.
 	if free:
@@ -356,9 +362,9 @@ func _shooting(man: LiveMan) -> void:
 		man.crouch = 0.10 + 0.34 * smoothstep(0.0, 0.40, gone) - 0.44 * smoothstep(0.52, 1.02, gone)
 		man.toes = smoothstep(0.72, 1.12, gone)
 	else:
-		man.crouch = sin(pow(minf(share / 0.90, 1.0), 0.65) * PI)
+		man.crouch = LiveShot.knees(share)
 	# It comes up on the side of the hand that shoots, so that the elbow is under it and not across his chest.
-	var beside := lerpf(0.05, 0.11, smoothstep(0.35, 0.75, share))
+	var beside := lerpf(0.05, shape.set_aside * man.tall / 1.95, smoothstep(0.24, 0.70, share))
 	_both_hands(man, man.from_him(place.x, beside * (1.0 if man.strong_hand == 1 else -1.0), place.y))
 	if share >= 0.90 and not man.plan.get("jumped", false):
 		man.plan["jumped"] = true
@@ -377,7 +383,7 @@ func _let_fly(man: LiveMan, _from: Vector3) -> void:
 	if not free:
 		var press := pressure(man)
 		man.plan["press"] = press
-		error *= 1.0 + 0.36 * press
+		error *= (1.0 + 0.36 * press) * ShotTouch.HIGH
 		error *= 1.0 + 0.05 * man.speed.length()
 	error *= _form(man, free)
 	man.plan["left"] = man.since
@@ -430,7 +436,7 @@ func pressure(man: LiveMan) -> float:
 		var top := foe.shoulder(1).y + foe.arm * 0.95
 		if foe.act != LiveMan.Do.CONTEST:
 			top -= 0.55
-		var cover := clampf((top - (ball.at.y - 0.45)) / 0.65, 0.0, 1.0)
+		var cover := clampf((top - (ball.at.y - 0.58)) / 0.65, 0.0, 1.0)
 		var close := clampf((2.2 - far) / 1.4, 0.0, 1.0)
 		var front := 0.55 + 0.45 * clampf(gap.normalized().dot(home_way) + 0.3, 0.0, 1.0)
 		var skill := 0.85 + (foe.player.rating("interior_defense" if man.at.distance_to(hoop(man.side)) < 3.2 else "perimeter_defense") - 58) * 0.007
@@ -441,6 +447,9 @@ func pressure(man: LiveMan) -> float:
 ## Layups and dunks: off one foot near the basket, up, and out of the hand where he really got to.
 func _finishing(man: LiveMan) -> void:
 	if man != holder:
+		if man.act == LiveMan.Do.DUNK and man.plan.has("slammed") and man.is_up():
+			_after_dunk(man)
+			return
 		man.goes[0] = null
 		man.goes[1] = null
 		if man.since > 0.5 and not man.is_up():
@@ -456,34 +465,59 @@ func _finishing(man: LiveMan) -> void:
 	if not man.plan.get("jumped", false):
 		man.want = gap.normalized() * minf(man.speed.length() + 0.4, man.top) if man.plan.get("running", true) else gap.normalized() * 1.2
 		var share := clampf(man.since / up, 0.0, 1.0)
-		man.crouch = sin(share * PI)
-		_both_hands(man, man.from_him(0.36, 0.10 * (1 if hand == 1 else -1), lerpf(man.tall * 0.55, man.tall * 0.72, share)))
+		var left := up - man.since
+		var strong := 1.0 if hand == 1 else -1.0
+		# He comes up out of the dribble. On the run his legs only give a little, in the last step; from a stand they load like for a shot.
+		man.low = move_toward(man.low, 0.0, 5.0 * STEP)
+		if man.plan.get("running", true):
+			man.crouch = (0.34 if man.plan.get("feet", 1) == 1 else 0.52) * smoothstep(0.26, 0.10, left) - 0.16 * smoothstep(0.08, 0.0, left)
+		else:
+			man.crouch = 0.62 * sin(share * PI)
+		# Strong with both hands in front of his chest, on the side he finishes with, and up with the last push.
+		var chest := man.shoulder(hand).y - man.high
+		_both_hands(man, man.from_him(0.39, 0.05 * strong, chest - 0.38 + 0.08 * smoothstep(0.12, 0.0, left)))
 		if man.since >= up:
 			man.plan["jumped"] = true
 			man.jump(man.plan["share"])
+			if dunk:
+				_take_off(man, gap)
+				return
 			# The jump carries him to the rim, no further than his legs can take him.
 			var air := man.rise / LiveMan.PULL
-			var need := maxf(far - (0.42 if dunk else 1.05), 0.0) / maxf(air * (1.05 if dunk else 1.15), 0.1)
+			var need := maxf(far - 1.05, 0.0) / maxf(air * 1.15, 0.1)
 			var fast := man.speed.length()
 			var line: Vector2 = gap.normalized() if not man.plan.has("aside") else (gap + man.plan["aside"]).normalized()
 			man.speed = line * clampf(need, 0.0, maxf(fast * 1.05, 1.6))
 		return
 	var rim := Vector3(goal.x, Basket.HEIGHT, 0)
 	if dunk:
-		var over := rim + Vector3(-gap.normalized().x * 0.05, 0.25, -gap.normalized().y * 0.05)
-		man.goes[hand] = over
-		man.goes[1 - hand] = over + Vector3(0, 0, 0.05) if man.plan.get("two", false) else null
+		# Up along the path of his kind of dunk, over the front of the rim, and down through it.
+		var line: Vector2 = man.plan["line"]
+		var on: float = (man.since - float(man.plan["left_at"]) + STEP) / float(man.plan["slams"])
+		man.plan["on"] = minf(on, 1.0)
+		var turned: float = man.plan["turns"] * smoothstep(0.10, 0.85, on)
+		man.face = line.rotated(turned)
+		man.look = man.face
+		var where := LiveDunk.ball_place(man, man.plan["style"], minf(on, 1.0)) + Vector3(man.speed.x, man.rise, man.speed.y) * STEP
+		var over := rim + Vector3(-line.x * 0.10, 0.27, -line.y * 0.10)
+		where = where.lerp(over, smoothstep(0.66, 0.92, on)).lerp(rim + Vector3(-line.x * 0.03, 0.15, -line.y * 0.03), smoothstep(0.90, 1.0, on))
+		if man.plan["two"]:
+			_both_hands(man, where)
+		else:
+			man.goes[hand] = where
+			man.goes[1 - hand] = LiveDunk.free_hand(man, on)
 		var off := Vector2(ball.at.x - rim.x, ball.at.z).length()
-		if ball.at.y > Basket.HEIGHT + 0.09 and off < 0.30:
+		if on >= 1.0 and ball.at.y > Basket.HEIGHT + 0.09 and off < 0.30:
 			var power := 4.0 + man.player.rating("driving_dunk") * 0.045
 			var clean := 0.055 * exp(-(man.player.rating("driving_dunk") - 60) * 0.022) * (1.0 + 0.9 * pressure(man)) * _form(man, false)
 			var to := rim + Vector3(rng.randfn(0, clean), -0.15, rng.randfn(0, clean))
-			var line := (to - ball.at).normalized()
-			_release(man, line * power, "shot", 2)
+			var down := (to - ball.at).normalized()
+			_release(man, down * power, "shot", 2)
 			flight["kind_of"] = 1
 			flight["dunk"] = true
 			flight["way"] = 1 if man.plan.get("running", true) else 4
-			man.plan["hang"] = true
+			man.plan["slammed"] = man.since
+			_grab_rim(man)
 			happened.emit("dunk", ball.at)
 			return
 		# Not high enough after all: he lays it up.
@@ -506,6 +540,57 @@ func _finishing(man: LiveMan) -> void:
 		flight["kind_of"] = 1
 		flight["press"] = press
 		flight["way"] = man.plan.get("way", 0)
+
+
+## He leaves the floor for a dunk. The moment the ball goes in is when his hand is high enough, at the top or just after it.
+func _take_off(man: LiveMan, gap: Vector2) -> void:
+	var line := gap.normalized()
+	var style: String = man.plan["style"]
+	var top := man.rise / LiveMan.PULL
+	var highest := man.tall * 0.835 + 0.08 + man.rise * man.rise / (2.0 * LiveMan.PULL)
+	var over := highest + sqrt(maxf(man.arm * man.arm - 0.12, 0.0)) - (Basket.HEIGHT + 0.18)
+	var slams := top + minf(sqrt(2.0 * maxf(over, 0.0) / LiveMan.PULL) * (0.60 if style in ["windmill", "tomahawk"] else 0.35), 0.14)
+	man.plan["left_at"] = man.since
+	man.plan["slams"] = slams
+	man.plan["line"] = line
+	man.plan["over"] = over
+	man.plan["on"] = 0.0
+	man.plan["turns"] = LiveDunk.AWAY * (-1.0 if man.ball_hand == 1 else 1.0) if style == "reverse" else 0.0
+	# The jump carries him to the rim, no further than his legs can take him. Who only just gets there has to be closer.
+	var need := maxf(gap.length() - lerpf(0.36, 0.47, clampf(over / 0.15, 0.0, 1.0)), 0.0) / slams
+	man.speed = line * clampf(need, 0.0, maxf(man.speed.length() * 1.05, 1.6))
+
+
+## The hand follows the ball down onto the front of the rim. How long he holds on depends on how fast he came and how high he got.
+func _grab_rim(man: LiveMan) -> void:
+	var over: float = man.plan["over"]
+	var fast := man.speed.length()
+	man.plan["out"] = -(man.plan["line"] as Vector2)
+	if over < 0.03:
+		return
+	var goal := hoop(man.side)
+	var places: Array = [null, null]
+	for i in 2:
+		if i != man.ball_hand and not man.plan["two"]:
+			continue
+		var side := 0.45 if i == 1 else -0.45
+		var out: Vector2 = -(man.plan["line"] as Vector2).rotated(side if man.plan["two"] else 0.0)
+		places[i] = Vector3(goal.x, BallFlight.RIM_Y + 0.012, 0) + Vector3(out.x, 0, out.y) * (BallFlight.RING + 0.02)
+	man.grab(places, clampf(0.10 + fast * 0.055 + minf(over, 0.3) * 0.5 + (0.12 if man.plan["two"] else 0.0) + rng.randf() * 0.10, 0.12, 0.62) * (0.4 if man.plan["style"] == "reverse" else 1.0))
+
+
+func _after_dunk(man: LiveMan) -> void:
+	man.look = man.face
+	var on := 1.0 + (man.since - float(man.plan["slammed"])) / LiveDunk.AFTER
+	man.plan["on"] = minf(on, 2.0)
+	for i in 2:
+		if man.grips[i] != null:
+			man.goes[i] = man.grips[i]
+		elif man.plan["two"] or i == man.ball_hand:
+			# It comes down in front of him, not through the rim.
+			man.goes[i] = man.from_him(0.34, 0.26 if i == 1 else -0.26, man.tall * lerpf(0.98, 0.66, smoothstep(1.2, 2.0, on)))
+		else:
+			man.goes[i] = LiveDunk.free_hand(man, on)
 
 
 ## The ball comes back a little, then out of both hands at the place where the other man will be.
@@ -728,7 +813,7 @@ func _carry() -> void:
 		var side := -handle.palm if dribbling else Vector3(0, 0.02, 0)
 		var goal := man.hands[hand] + side
 		ball.speed = Vector3(man.speed.x, 0, man.speed.y)
-		ball.at = ball.at.move_toward(goal, 9.0 * STEP) + Vector3(man.speed.x, man.rise, man.speed.y) * STEP * 0.0
+		ball.at = ball.at.move_toward(goal, (18.0 if man.act == LiveMan.Do.DUNK else 9.0) * STEP) + Vector3(man.speed.x, man.rise, man.speed.y) * STEP * 0.0
 	else:
 		var middle := (man.hands[0] + man.hands[1]) / 2.0
 		ball.speed = Vector3(man.speed.x, man.rise, man.speed.y)

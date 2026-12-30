@@ -16,6 +16,8 @@ class Pose:
 	var on_left := false
 	var on_right := false
 	var crouch := 0.0
+	## How long until he takes off from one foot, 0 if he doesn't.
+	var leaves := 0.0
 	var toes := 0.0
 	## He is at the line for a free throw.
 	var free := false
@@ -37,6 +39,18 @@ class Pose:
 	## A jump shot: his form, and how far he is, from 0 to 1 as he leaves the floor.
 	var form: LiveShot.Form
 	var shot := 0.0
+	## The middle of the rim he shoots at, and whether he goes up off one foot.
+	var rim := Vector3.ZERO
+	var one_foot := false
+	## A dunk: how far it is (see LiveDunk, below 0 when he is in none), how many feet he goes up from, and which hands hold the rim.
+	var dunk := -1.0
+	var feet := 1
+	## He keeps his shoulders square instead of throwing one of them at the rim.
+	var square := false
+	var hooks_left := false
+	var hooks_right := false
+	## How far his legs swing out from under his shoulders.
+	var swing := Vector2.ZERO
 	## The game is on, and he is in it.
 	var alert := false
 
@@ -72,6 +86,15 @@ static func take(game: LiveGame) -> LiveFrame:
 		if man.act == LiveMan.Do.SHOOT:
 			pose.form = man.plan.get("form")
 			pose.shot = clampf(man.since / float(man.plan["up"]), 0.0, 1.0)
+		pose.rim = Vector3(game.hoop(man.side).x, Basket.HEIGHT, 0)
+		pose.one_foot = man.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and man.plan.get("running", true) and man.plan.get("feet", 1) == 1
+		pose.feet = man.plan.get("feet", 1) if man.act == LiveMan.Do.DUNK else 1
+		pose.dunk = man.plan.get("on", -1.0) if man.act == LiveMan.Do.DUNK else -1.0
+		pose.square = man.act == LiveMan.Do.DUNK and man.plan.get("style", "") in ["reverse", "two"]
+		pose.hooks_left = man.grips[0] != null
+		pose.hooks_right = man.grips[1] != null
+		pose.swing = man.swing
+		pose.leaves = float(man.plan["up"]) - man.since if (pose.one_foot or pose.feet == 2) and not man.is_up() and not man.plan.get("jumped", false) else 0.0
 		pose.up = man.is_up()
 		pose.alert = man in game.men and (game.phase in [LiveGame.Phase.LIVE, LiveGame.Phase.TIP] or (game.phase == LiveGame.Phase.FREE and man.low > 0.5))
 		pose.act = man.act

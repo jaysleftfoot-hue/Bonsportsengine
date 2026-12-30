@@ -26,6 +26,9 @@ uniform vec2 right_leg = vec2(2.0);
 uniform vec3 arm_color : source_color = vec3(0.9);
 uniform vec3 leg_color : source_color = vec3(0.9);
 
+// Where the shorts end, as far down the leg as 1 is the ankle.
+uniform float hem = 0.0;
+
 varying float covered;
 
 // Muscles of the upper arm in metres: the cap of the shoulder with the groove below it, biceps in front, triceps behind.
@@ -78,8 +81,10 @@ void vertex() {
 		float tip = (UV.x - 0.5) / 0.05;
 		VERTEX += NORMAL * (muscle(UV.x, UV2) + 0.0040 * much.y - 0.0022 * much.z + 0.0045 * COLOR.b * exp(-tip * tip));
 	} else if (!trunk) {
-		// Kneecap and calf.
 		float down = 1.0 - UV.y;
+		// The cloth lies on the leg: a thigh that comes up never goes through it.
+		VERTEX -= NORMAL * (0.024 * smoothstep(hem - 0.015, hem - 0.055, down) + 0.030 * smoothstep(hem - 0.040, hem - 0.110, down));
+		// Kneecap and calf.
 		float calf = (down - 0.66) / 0.08;
 		float cap = (down - 0.5) / 0.06;
 		VERTEX += NORMAL * (0.0045 * COLOR.b * exp(-cap * cap) + 0.0040 * exp(-calf * calf));

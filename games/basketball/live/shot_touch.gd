@@ -3,9 +3,12 @@ extends RefCounted
 ## How cleanly a player lets go of the ball: how far off, as a share, his aim and his strength usually are. The ball and the rim do
 ## the rest. Smaller is better. About 0.015 is a decent college shooter without anyone near him.
 
+## A ball let go at the full reach of the arm meets the rim better than one from the forehead, so the hands may be this much worse.
+const HIGH := 1.13
+
 
 static func free_throw(player: Player) -> float:
-	return 0.0196 * exp(-(player.rating("free_throw") - 65) * 0.0135)
+	return 0.0176 * exp(-(player.rating("free_throw") - 65) * 0.0135)
 
 
 static func jumper(player: Player, far: float) -> float:

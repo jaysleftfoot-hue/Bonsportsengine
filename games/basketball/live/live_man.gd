@@ -67,6 +67,13 @@ var stagger := 0.0
 var knock := Vector2.ZERO
 var set_for := 0.0
 
+## Hanging on the rim: where each hand has it (nothing for a hand that hasn't), for how much longer, and how far and how fast his legs
+## swing out from under his shoulders, in radians.
+var grips: Array = [null, null]
+var hangs := 0.0
+var swing := Vector2.ZERO
+var swing_speed := Vector2.ZERO
+
 # What he does.
 var act := Do.NOTHING
 var since := 0.0
@@ -127,6 +134,11 @@ func place() -> Vector3:
 func shoulder(hand: int) -> Vector3:
 	var out := Vector2(face.y, -face.x) if hand == 0 else Vector2(-face.y, face.x)
 	var y := tall * 0.835 * (1.0 - 0.10 * low - 0.12 * crouch - 0.55 * stoop - 0.11 * hunch) + high
+	if act == Do.SHOOT and is_up():
+		# Long legs with the toes down, and the shoulder blade up.
+		y += 0.11
+	elif act == Do.DUNK and is_up():
+		y += 0.08
 	return Vector3(at.x + out.x * SHOULDER + face.x * 0.20 * hunch, y, at.y + out.y * SHOULDER + face.y * 0.20 * hunch)
 
 
@@ -170,6 +182,8 @@ func begin(what: Do, how := {}) -> void:
 
 
 func stop() -> void:
+	hangs = 0.0
+	grips = [null, null]
 	act = Do.NOTHING
 	plan = {}
 	crouch = 0.0
@@ -178,10 +192,15 @@ func stop() -> void:
 	goes[1] = null
 
 
+## How fast he leaves the floor for this much of his best jump.
+func rise_of(share: float) -> float:
+	return sqrt(2.0 * PULL * leap * share * fresh())
+
+
 func jump(share := 1.0) -> void:
 	if is_up():
 		return
-	rise = sqrt(2.0 * PULL * leap * share * fresh())
+	rise = rise_of(share)
 	crouch = 0.0
 	toes = 0.0
 
@@ -197,7 +216,11 @@ func move(time: float, with_ball: bool) -> void:
 	stagger = maxf(stagger - time, 0.0)
 	if not with_ball:
 		hunch = move_toward(hunch, 0.0, 2.6 * time)
-	if is_up():
+	if hangs > 0.0:
+		_hang(time)
+	elif is_up():
+		swing_speed = swing_speed.move_toward(-swing * 9.0, 14.0 * time)
+		swing += swing_speed * time
 		high += rise * time - 0.5 * PULL * time * time
 		rise -= PULL * time
 		if high <= 0.0 and rise < 0.0:
@@ -207,6 +230,8 @@ func move(time: float, with_ball: bool) -> void:
 			speed *= 0.72
 		at += speed * time
 	else:
+		swing = swing.move_toward(Vector2.ZERO, 3.0 * time)
+		swing_speed = Vector2.ZERO
 		var most := top * fresh()
 		if with_ball:
 			most *= 0.76 + (player.rating("speed_with_ball") - 25) * 0.0028
@@ -234,6 +259,49 @@ func move(time: float, with_ball: bool) -> void:
 	_move_hands(time, turned)
 
 
+## Takes hold of the rim. What speed he has left goes into the swing.
+func grab(places: Array, how_long: float) -> void:
+	grips = places
+	hangs = how_long
+	swing_speed = (speed * 0.95).limit_length(3.4)
+
+
+## He hangs on his arms: they are as long as they are, and everything below swings like a pendulum.
+func _hang(time: float) -> void:
+	var middle := Vector3.ZERO
+	var held := 0
+	for i in 2:
+		if grips[i] != null:
+			middle += grips[i]
+			held += 1
+	middle /= held
+	hangs -= time
+	rise -= PULL * time
+	var up := tall * 0.835 + 0.08
+	var next := high + rise * time
+	# His shoulders stay on the outside of the rim, a little below his hands.
+	var gap := at - Vector2(middle.x, middle.z)
+	var out: Vector2 = plan.get("out", gap.normalized())
+	speed = (speed + ((out * 0.17 - gap) * 70.0 - speed * 13.0) * time).limit_length(4.0)
+	at += speed * time
+	gap = at - Vector2(middle.x, middle.z)
+	var long := arm * 0.97
+	var lowest := middle.y - sqrt(maxf(long * long - gap.length_squared(), 0.04)) - up
+	if next < lowest:
+		# The arms give a little, and stop him.
+		next = lerpf(next, lowest, 0.75)
+		rise = maxf(rise, -0.6)
+	high = maxf(next, 0.02)
+	for part in 2:
+		swing_speed += (-swing * 9.0 - swing_speed * 0.7) * time * 0.5
+		swing += swing_speed * time * 0.5
+	if hangs <= 0.0 or high <= 0.03:
+		hangs = 0.0
+		grips = [null, null]
+		rise = minf(rise, 0.0)
+		speed *= 0.5
+
+
 ## Nothing that he holds goes through him: a place inside his trunk comes out at the side where it is nearest.
 func beside(where: Vector3, room: float) -> Vector3:
 	var top := tall * 0.80 * (1.0 - 0.10 * low - 0.12 * crouch) + high
@@ -251,6 +319,8 @@ func beside(where: Vector3, room: float) -> Vector3:
 ## The hands turn along with the body and then go where they are wanted.
 func _move_hands(time: float, turned: float) -> void:
 	var carried := Vector3(speed.x, rise, speed.y) * time
+	# A shot goes up faster than hands that look for something.
+	var fast := hand_speed * (1.6 if act in [Do.SHOOT, Do.LAYUP] else (2.3 if act == Do.DUNK and is_up() else (1.6 if act == Do.DUNK else 1.0)))
 	for i in 2:
 		hand_was[i] = hands[i]
 		if turned != 0.0:
@@ -262,7 +332,7 @@ func _move_hands(time: float, turned: float) -> void:
 			hands[i] = hands[i] + carried
 			hands[i] = hands[i].move_toward(from_him(0.12 + 0.30 * low, right * (1.0 + 0.6 * low), tall * (0.48 + 0.12 * low)), 3.0 * time)
 		else:
-			hands[i] = beside((hands[i] + carried).move_toward(goes[i], hand_speed * time), 0.17)
+			hands[i] = beside((hands[i] + carried).move_toward(goes[i], fast * time), 0.17)
 		var from := shoulder(i)
 		var gap := hands[i] - from
 		if gap.length_squared() > arm * arm:
