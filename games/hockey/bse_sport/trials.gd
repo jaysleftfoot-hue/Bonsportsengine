@@ -32,6 +32,7 @@ func _init(league: League) -> void:
 	_add("Three real players, one sprint", "Every rating is the player's own", BseTrial.Kind.SPRINT, [_copy(fast), _copy(strong), _copy(mind)], shows, 36.0, 8.0)
 	_add("The same player twice: only his speed differs", "* changed on a copy, everything else is his own", BseTrial.Kind.SPRINT, [_copy(mind), _copy(mind, {"skating": 95})], ["skating", "acceleration", "weight"], 36.0, 8.0)
 	_add("The same player twice: only his acceleration differs", "* changed on a copy, everything else is his own", BseTrial.Kind.SHUTTLE, [_copy(mind, {"acceleration": 45}), _copy(mind, {"acceleration": 95})], ["acceleration", "skating", "weight"], 12.0, 26.0)
+	_add("The same player twice: only his edge work differs", "* changed on a copy, everything else is his own", BseTrial.Kind.CIRCLE, [_copy(mind, {"edge_work": 45}), _copy(mind, {"edge_work": 95})], ["edge_work", "skating", "acceleration"], 4.6, 25.0)
 	var light := strong
 	var heavy := strong
 	for player in all:

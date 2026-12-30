@@ -14,6 +14,8 @@ func new_game(number: int) -> Object:
 	var league := LeagueLoader.new().load_pack(LeagueLoader.DEFAULT_PACK, number)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = number
+	# As it was before edge work counted here, to compare with the recordings of the original game.
+	LiveGame.FIX.erase("edges")
 	return LiveGame.new(league.teams[number], league.teams[number + 9], league.rules, dice)
 
 

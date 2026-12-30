@@ -14,6 +14,8 @@ func _init(home: Team, away: Team, rules: Dictionary, rng: RandomNumberGenerator
 		var man := _man(player, "LW", 0)
 		man.skate = player.rating("skating")
 		man.quick = player.rating("acceleration")
+		if man.edges >= 0.0:
+			man.edges = player.rating("edge_work")
 		man.checking = player.rating("checking")
 		_all[player.id] = man
 		line.append(man)
@@ -63,6 +65,9 @@ func step() -> void:
 			man.want = gap.normalized() * minf(man.top(), sqrt(2.0 * 5.0 * gap.length()))
 			if trial.kind != BseTrial.Kind.SPRINT and gap.length() > 0.5:
 				man.want = gap.normalized() * man.top()
+		if trial.kind == BseTrial.Kind.CIRCLE and trial.time >= BseTrial.READY:
+			# He picks his own way round, as in a game.
+			man.want = Skating.curve(man.vel, gap, man.top(), 1.0, man.grip()) if float(trial.notes[i]["done"]) < 0.0 else Vector2.ZERO
 		man.look = man.want if man.want.length() > 0.5 else man.facing
 	_move_men()
 	_move_sticks()
