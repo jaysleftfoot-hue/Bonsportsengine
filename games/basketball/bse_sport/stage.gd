@@ -53,6 +53,8 @@ func places() -> Array[Vector2]:
 	var all: Array[Vector2] = []
 	for man in view.sim.men:
 		all.append(man.at)
+	if view.sim is LabGame and (view.sim as LabGame).tasks:
+		all.append_array((view.sim as LabGame).tasks.sights())
 	return all
 
 
@@ -66,4 +68,9 @@ func clear_picture() -> void:
 		var here := false
 		for man in view.sim.men:
 			here = here or man.player.id == id
-		(view.figures[id] as Node3D).visible = here
+		var figure: LiveFigure = view.figures[id]
+		figure.visible = here
+		if here:
+			# He is there at once, and doesn't come over from the bench first.
+			figure._slide = Vector2.ZERO
+			figure.sits = 0.0

@@ -51,6 +51,8 @@ func places() -> Array[Vector2]:
 	var all: Array[Vector2] = []
 	for man in (view.sim.live as LiveGame).men:
 		all.append(man.pos)
+	if view.sim.live is LabGame and (view.sim.live as LabGame).tasks:
+		all.append_array((view.sim.live as LabGame).tasks.sights())
 	return all
 
 
