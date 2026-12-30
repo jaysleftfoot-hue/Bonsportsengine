@@ -63,6 +63,8 @@ var result: GameResult
 ## The biggest moments, for replays: [time, what, side].
 var highlights: Array = []
 var counts := {}
+## How often a travel was called.
+var travels := 0
 var trace := false
 var _before: Array[int] = [0, 0]
 var _second := 0.0
@@ -154,6 +156,8 @@ func step() -> void:
 		return
 	mind.think()
 	for man in men:
+		# A bump counts for one step, whether anybody takes a picture of it or not.
+		man.knock = Vector2.ZERO
 		_act(man)
 	for man in men:
 		if man.called > time and man != holder:
@@ -161,10 +165,13 @@ func step() -> void:
 			man.turn_to(ball.at)
 			if man.act == LiveMan.Do.NOTHING and man.goes[0] == null and man.want.length() < 2.5:
 				mind.ready_hands(man)
+		if man.steps and man.steps.on:
+			man.steps.guide()
 		man.move(STEP, holder == man and dribbling)
 		man.watch(ball.at, STEP)
 		_keep_in(man)
 	_bodies_meet()
+	_keep_feet()
 	_move_ball()
 	_rules()
 	_run_clock()
@@ -194,6 +201,24 @@ func _stroll() -> void:
 	else:
 		ball.move(STEP)
 		_walls()
+
+
+## Whose feet the engine has to know: those of the man with the ball, and of everybody who may have it soon.
+func _keep_feet() -> void:
+	for man in men:
+		var near := false
+		if phase == Phase.LIVE and man != inbound:
+			near = man == holder or (holder == null and (man == flight.get("to") or man.at.distance_squared_to(Vector2(ball.at.x, ball.at.z)) < 25.0)) or man.called > time
+		if near:
+			if man.steps == null:
+				man.steps = LiveSteps.new(self, man)
+			if not man.steps.on:
+				man.steps.start()
+			man.steps.step()
+			if phase != Phase.LIVE:
+				return
+		elif man.steps and man.steps.on:
+			man.steps.stop()
 
 
 func _keep_in(man: LiveMan) -> void:
@@ -288,7 +313,7 @@ func pick_up() -> bool:
 
 
 func start_dribble() -> void:
-	if holder and not dribbling and may_dribble and holder != inbound and (quick and phase != Phase.LIVE or _ball_is_down(holder)):
+	if holder and not dribbling and may_dribble and holder != inbound and (holder.steps == null or holder.steps.may_start()) and (quick and phase != Phase.LIVE or _ball_is_down(holder)):
 		dribbling = true
 		bouncing = false
 		hand_time = 0.0
@@ -1303,6 +1328,13 @@ func _side_spot(at: Vector2) -> Vector2:
 	if absf(at.x) > HALF_LONG - 4.0 and absf(at.y) < 6.0 and HALF_LONG - absf(at.x) < HALF_WIDE - absf(at.y):
 		return Vector2(signf(at.x) * (HALF_LONG + 0.35), signf(at.y + 0.01) * maxf(absf(at.y), 2.6))
 	return Vector2(x, (1.0 if at.y >= 0.0 else -1.0) * (HALF_WIDE + 0.35))
+
+
+## Called by the referee: steps with the ball that the rule doesn't give him.
+func travel(man: LiveMan, how: String) -> void:
+	travels += 1
+	count("travel " + how)
+	turnover(man, "Traveling on %s")
 
 
 func turnover(man: LiveMan, text: String) -> void:

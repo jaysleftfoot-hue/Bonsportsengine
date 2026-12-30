@@ -103,6 +103,8 @@ var sight := 0.0
 var called := -9.0
 var strong_hand := 1
 var ball_hand := 1
+## His two feet while he has the ball or is about to get it.
+var steps: LiveSteps
 ## The dribble move he is in, and how many he made so far.
 var trick := LiveDribble.Move.POUND
 var tricks := 0
