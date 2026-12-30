@@ -3327,7 +3327,7 @@ func _follow_shot(at: Vector2, speed: Vector2) -> void:
 			var covers := 0.42 + (places - 50.0) * 0.004
 			var gets := covers + (REACHES + 0.18 + (quick - 70.0) * 0.007) * seen
 			# Even square to it there are holes: between the pads, over the shoulder, under the arm.
-			var hole := clampf(HOLES + (1.0 - seen) * 0.09 + ((by.shooting - 70.0) - (tight - 70.0)) * 0.0015, 0.01, 0.4)
+			var hole := clampf(HOLES + (1.0 - seen) * 0.09 * ShotSweep.opens(by, _shot["kind"], goalie, law.in_shootout()) + ((by.shooting - 70.0) - (tight - 70.0)) * 0.0015, 0.01, 0.4)
 			var stops := (1.0 - smoothstep(covers * 0.95, gets + 0.1, off) * 0.95) * (1.0 - hole)
 			# How many should have gone in, for checks: steadier over a few games than those that did.
 			stats["likely"] = float(stats.get("likely", 0.0)) + 1.0 - stops

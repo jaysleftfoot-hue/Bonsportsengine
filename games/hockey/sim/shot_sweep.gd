@@ -44,6 +44,12 @@ static func tells(by: LiveGame.Man, kind: String, alone := false) -> float:
 	return float(TELLS.get(kind, 0.0)) if is_on() and not by.back_move and not alone else 0.0
 
 
+## How much of the holes a shot too quick for him leaves are still there. He saw this one drawn back, so he is set with his
+## stick down and his arms in: a goalie who reads the game well more than one who does not.
+static func opens(by: LiveGame.Man, kind: String, goalie: LiveGame.Man, alone := false) -> float:
+	return 1.0 if tells(by, kind, alone) <= 0.0 else clampf(0.45 - 0.2 * goalie.reads, 0.2, 0.9)
+
+
 ## Both hands stay on the stick until he has followed through, whatever happens to the puck.
 static func finishes(man: LiveGame.Man, clock: float) -> bool:
 	return is_on() and clock < man.follow_until
