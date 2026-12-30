@@ -11,6 +11,19 @@ Measured on 2026-12-30 with `stage.tscn -- exhibition seed=3 seconds=35 measure`
 
 60 pictures a second need 16.7 ms. Both exhibitions reach that, apart from single slow pictures.
 
+## Whole games, combined build, 2026-12-30 12:39
+
+Five a side with benches, officials and crowd: `stage.tscn -- game seed=3 seconds=25 measure`, same computer and window. Seven other Godot programs were running.
+
+| Milliseconds a picture | Mean | 95 of 100 under | Worst | Graphics card, mean |
+|---|---|---|---|---|
+| Hockey | 13.9 | 19.1 | 30.0 | 2.3 |
+| Basketball | 8.4 | 10.1 | 17.2 | 2.6 |
+
+Hockey is over 16.7 ms in some pictures. The processor is what holds it up, most of it the skaters' arms, sticks and joints (about 7 ms when measured with the computer fully loaded).
+
+Skaters out of the picture work out their arms in every third picture: 14.3 and 14.4 ms against 15.2 and 15.1 without it, two runs each, taken in turns.
+
 ## What was slow
 
 Basketball, milliseconds a picture, measured inside the game:
@@ -28,6 +41,6 @@ A man on the bench moves in every fifth picture, but his body was worked out in 
 
 ## Not measured
 
-- Full games, five a side in both sports.
+- Either game on a quiet computer.
 - A mid-grade computer. The numbers above are from a strong graphics card, and the processor does most of the work here.
 - Memory over a long game.
