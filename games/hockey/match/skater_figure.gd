@@ -141,6 +141,8 @@ var _hop_time := HOP_TIME
 ## The gate he is going through, or nothing, and how far open it is. See LiveMatch3D.
 var gate := Vector2.INF
 var gate_open := 0.0
+## The hinge of a door that is swinging next to him while he walks behind the boards: he lets it swing first.
+var door_swings := Vector2.INF
 ## Whoever comes off no further than this from a gate, along the boards, goes through it. The others climb over the boards.
 const TAKES_GATE := 2.4
 ## How fast he glides along the boards to it, where he waits for the door, and how long it takes to climb over.
@@ -182,6 +184,7 @@ var _turns_in := TURN_DELAY
 var _stretch := Vector2.ZERO
 ## How fast the blade is moving, from where the animation has it. The stick has weight: arms speed it up and slow it down.
 var _stretch_vel := Vector2.ZERO
+var _stretch_to := Vector2.ZERO
 ## Strides are pushes: each one gives him about STRIDE_GAIN m/s. They build up as his legs have to make up for what he's gaining and for what
 ## the ice and the air take, and a stride lasts STRIDE_TIME once it has begun.
 var _stride_due := 0.0
@@ -200,6 +203,9 @@ var _fall_way := Vector2.ZERO
 var _is_rising := false
 ## How far he is drawn from where the game has him, to keep all of him on the ice side of the boards.
 var _kept_in := Vector2.ZERO
+## The same to keep him out of other bodies, the boards and the nets, and whether the boards are in his way. See SolidBodies.
+var _shoved := Vector2.ZERO
+var stays_inside := false
 var _fall_clip: AnimationNodeAnimation
 ## The clips that are swapped to vary shots, saves and celebrations.
 var _shot_clip: AnimationNodeAnimation
@@ -351,6 +357,7 @@ func rest(spot: Vector3, standing: bool, gesture: String, delta: float, rate: fl
 	var wall := MatchDirector.HALF_WIDTH
 	if not _resting:
 		_resting = true
+		_shoved = Vector2.ZERO
 		_balance.still()
 		if impact:
 			impact.still()
@@ -414,7 +421,10 @@ func rest(spot: Vector3, standing: bool, gesture: String, delta: float, rate: fl
 		position = _over_from.lerp(target, smoothstep(0.1, 0.9, done))
 		position.y += sin(done * PI) * HOP_HEIGHT
 	else:
-		position = position.move_toward(target, speed * time)
+		var next := position.move_toward(target, speed * time)
+		var gap := Vector2(position.x, position.z).distance_to(door_swings) if door_swings != Vector2.INF else 0.0
+		if is_outside or gate != Vector2.INF or gap == 0.0 or Vector2(next.x, next.z).distance_to(door_swings) >= minf(gap, Benches.GATE_WIDTH + 0.35):
+			position = next
 	_is_walking = position != target or not has_arrived
 	var wants_seat := has_arrived and not standing and gesture == ""
 	_sit = move_toward(_sit, 1.0 if wants_seat else 0.0, time * 2.2)
@@ -457,23 +467,35 @@ var _put_by := {}
 
 
 ## Lets each of these know where the bodies next to him are, so that he keeps his stick out of them.
-static func tell_apart(figures: Array) -> void:
+static func tell_apart(figures: Array, time := 0.0, officials: Array = []) -> void:
 	var there: Array = figures.filter(func(figure: SkaterFigure) -> bool: return figure.visible and not figure.is_resting())
+	if time > 0.0:
+		SolidBodies.apart(there, time)
+	# A stick stays out of the officials too, who mind their own way.
+	var everybody := there + officials.filter(func(figure: SkaterFigure) -> bool: return figure.visible)
+	for figure: SkaterFigure in figures:
+		# There are no boards in an open door.
+		figure._footing.goes_through = figure.gate != Vector2.INF or figure.is_resting()
 	for figure: SkaterFigure in there:
 		figure._footing.others.clear()
-		for other: SkaterFigure in there:
+		for other: SkaterFigure in everybody:
 			var off := other.global_position - figure.global_position
-			if other == figure or off.length_squared() > CLOSE_BY * CLOSE_BY or figure._is_goalie:
+			if other == figure or off.length_squared() > CLOSE_BY * CLOSE_BY:
 				continue
 			var into := figure._skeleton.global_transform.affine_inverse() * other._skeleton.global_transform
 			for part: Array in other._outline:
 				# Where they are by the time this frame is drawn, going on the way they went.
 				figure._footing.others.append([into * (part[0] + part[3]), into * (part[1] + part[4]), part[2]])
+			for boot in other._boots:
+				figure._footing.others.append([into * (boot[0] as Vector3), into * (boot[1] as Vector3), boot[2]])
 
 
 ## Takes down where his body and legs are now, and how far they came since the last frame.
 func _draw_outline() -> void:
+	if _footing.empty < 1.0:
+		stick_drawn = stick_place()
 	var now := _footing.outline(_skeleton)
+	_boots = _footing.boots(_skeleton)
 	# A pose can be worked out more than once for the same frame.
 	var frame := Engine.get_process_frames()
 	if frame != _outlined:
@@ -493,6 +515,8 @@ const MOST_AHEAD := 0.12
 const CLOSE_BY := 2.6
 ## His body and legs as they were last drawn, see Footing.outline().
 var _outline: Array[Array] = []
+## And his boots, which only sticks mind.
+var _boots: Array[Array] = []
 
 
 func skeleton() -> Skeleton3D:
@@ -512,7 +536,11 @@ func empty_handed(is_bare: bool, holds_half: bool, time: float) -> void:
 		_footing.plays = false
 	# Celebrations and falls have something else for his arms to do.
 	var busy := maxf(_cheer, _mood_share if not _mood in ["", "battle"] else 0.0)
-	_footing.empty = move_toward(_footing.empty, 1.0 - busy if free else 0.0, time / 0.3)
+	# The stick is gone at once, and his arms take a moment.
+	_footing.empty = 1.0 if free else 0.0
+	_footing.hangs = move_toward(_footing.hangs, 1.0 - busy if free else 0.0, time / 0.3)
+	if not is_bare:
+		_footing.picks.share = 0.0
 
 
 func show_stick(shown: bool) -> void:
@@ -553,7 +581,12 @@ func stick_mesh(part: String, cut: float) -> ArrayMesh:
 	return ArrayMesh.new()
 
 
-## Where his stick is drawn, or would be.
+## Where his stick was in the last picture that he had it.
+var stick_drawn := Transform3D()
+
+
+## Where his stick is drawn, or would be. Only while his pose is made: at any other time it is without what the ice, the
+## boards and other people do to it.
 func stick_place() -> Transform3D:
 	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone("stick"))
 
@@ -561,6 +594,19 @@ func stick_place() -> Transform3D:
 ## His left fist, with y along the hand and z towards the thumb.
 func hand_place() -> Transform3D:
 	return _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone("hand_L")) * Transform3D(Basis(), Vector3(0, Footing.FIST, 0))
+
+
+## Where the hand is that holds the end of his stick.
+func top_fist() -> Vector3:
+	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(_footing._top_arm[2]) * Vector3(0, Footing.FIST, 0))
+
+
+## He bends down for his stick, which lies there. See StickReach.
+func reaches_down(stick: Transform3D, share: float) -> void:
+	var here := _skeleton.global_transform.affine_inverse()
+	_footing.picks.share = share
+	_footing.picks.at = here * (stick * Vector3(0, 0.08, 0))
+	_footing.picks.along = (here.basis * stick.basis.y).normalized()
 
 
 func _show_shadow(shown: bool) -> void:
@@ -575,6 +621,7 @@ func is_goalie() -> bool:
 ## ahead is how far past the sim's last step to draw, in seconds. rate is the playback speed.
 func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float, delta: float, rate: float) -> void:
 	var time := delta * rate
+	_footing.rate = rate
 	if _resting:
 		_come_on(skater)
 	var spot := skater.seen(ahead)
@@ -643,6 +690,8 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 		if skater.down <= 0.0 and _kept_in != Vector2.ZERO:
 			_kept_in = _kept_in.move_toward(Vector2.ZERO, time * 2.0)
 			position += Vector3(_kept_in.x, 0, _kept_in.y)
+	stays_inside = _hop_left <= 0.0 and _off <= 0.0 and not skater.leaving
+	position += Vector3(_shoved.x, 0, _shoved.y)
 	if _faceoff:
 		_faceoff.advance(skater, sim.from_faceoff(ahead), sim.last_draw(), time)
 		_faceoff.active = _faceoff.active and _is_in_picture()
@@ -971,6 +1020,10 @@ func _start_move(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 	if skater.move == "shoot":
 		var net := Vector2(sim.attack_direction(skater.side) * MatchDirector.GOAL_LINE, 0)
 		play("shoot" if skater.pos.distance_to(net) > SLAP_RANGE else "wrist")
+	elif skater.move in ["slap", "wrist"]:
+		# A quick one is already part of the way through its motion.
+		_shot_clip.start_offset = clampf(float(MOMENTS["wrist"]) - skater.strikes_in, 0.0, 0.2)
+		play("shoot" if skater.move == "slap" else "wrist")
 	else:
 		play(skater.move)
 
@@ -1022,7 +1075,15 @@ func _mind_legs(time: float) -> void:
 	_leg_clear = _leg_clear.limit_length(0.6)
 
 
-func stretch(by: Vector2, lift: float, time: float, speed := PuckHandling.STRETCH_SPEED) -> void:
+## How far his blade was from where he carries the puck, on him, and how much of that he makes up for in a second.
+var _missed := Vector3.ZERO
+var _carried := false
+const MAKES_UP := 6.0
+
+
+## With `at_once` it is where a puck on his blade is, which moves smoothly already.
+func stretch(by: Vector2, lift: float, time: float, speed := PuckHandling.STRETCH_SPEED, at_once := false) -> void:
+	_carried = false
 	# In a faceoff stance, or with his stick resting on his thighs, the stick is where the pose has it: near his legs on purpose.
 	var is_posed := _mood in FaceoffMotion.EASED or (_faceoff != null and _faceoff.is_easing())
 	if is_posed:
@@ -1039,14 +1100,19 @@ func stretch(by: Vector2, lift: float, time: float, speed := PuckHandling.STRETC
 	# A spring for his arms and a damper for the stick's weight, as fast as `speed` allows at most.
 	var firm := clampf(speed * 4.0, 10.0, 60.0)
 	var before := _stretch
-	var left := time
+	var left := 0.0 if at_once else time
+	if at_once:
+		var goes := Footing.follow(Vector3(_stretch.x, 0, _stretch.y), Vector3(_stretch_vel.x, 0, _stretch_vel.y), Vector3(by.x, 0, by.y), Vector3(_stretch_to.x, 0, _stretch_to.y), Footing.BLADE_PULL * (4.0 if _footing.soon or _footing.sends else 1.0), time)
+		_stretch = Vector2(goes[0].x, goes[0].z)
+		_stretch_vel = Vector2(goes[1].x, goes[1].z)
+	_stretch_to = by
 	while left > 0.0:
 		var part := minf(left, 0.008)
 		left -= part
 		_stretch_vel += ((by - _stretch) * firm * firm - _stretch_vel * 2.0 * firm) * part
 		_stretch_vel = _stretch_vel.limit_length(maxf(speed, 3.0) * 1.3)
 		_stretch += _stretch_vel * part
-	if _stretch.distance_to(by) < 0.002 and _stretch_vel.length() < 0.05:
+	if not at_once and _stretch.distance_to(by) < 0.002 and _stretch_vel.length() < 0.05:
 		_stretch = by
 		_stretch_vel = Vector2.ZERO
 	if not _is_goalie and not is_posed and LiveGame.FIX.has("vself"):
@@ -1071,6 +1137,25 @@ func stretch(by: Vector2, lift: float, time: float, speed := PuckHandling.STRETC
 	var local := _skeleton.global_basis.orthonormalized().inverse() * Vector3(_stretch.x, 0, _stretch.y)
 	_footing.reach = Vector3(local.x, 0, local.z)
 	_footing.lift = lift
+
+
+## The carrier's blade goes to `spot` on the ice. How far that is from where his stick is without any reach is known, so he
+## reaches just that far. Correcting where it was drawn last, picture after picture, his arms would swing to and fro round it.
+func carry_to(spot: Vector2, time: float) -> void:
+	if time <= 0.0:
+		return
+	var into := _skeleton.global_transform.affine_inverse()
+	var to := into * Vector3(spot.x, 0, spot.y)
+	var off := to - _footing.own
+	off.y = 0.0
+	if not _carried:
+		_missed = Vector3.ZERO
+	_carried = true
+	# What his arms leave of it, and the way his body is in between, he makes up for more slowly.
+	_missed = (_missed + off * minf(time * MAKES_UP, 0.5)).limit_length(0.25)
+	var by := _skeleton.global_basis.orthonormalized() * (to - _footing.rests + _missed)
+	stretch(Vector2(by.x, by.z).limit_length(PuckHandling.STRETCH * 1.5), 0.0, time, 14.0, true)
+	_carried = true
 
 
 ## The game has one of his hands off the stick, so it is off here too.
@@ -1345,6 +1430,9 @@ func _build_animation(model: Node3D) -> void:
 		_mood_layer = graph.get_node("mood")
 		last = _add_off_ice(graph, last)
 		_shot_clip = _clip("wrist")
+		_shot_clip.use_custom_timeline = true
+		_shot_clip.stretch_time_scale = false
+		_shot_clip.timeline_length = maxf(animations.get_animation("wrist").length, animations.get_animation("shoot").length)
 		last = _add_move(graph, animations, "pass", _clip("pass"), last, true)
 		last = _add_move(graph, animations, "shoot", _shot_clip, last, false)
 		last = _add_move(graph, animations, "check", _clip("check"), last, false)
@@ -1691,13 +1779,10 @@ class Footing extends SkeletonModifier3D:
 	const ON_BLADE := Vector3(-PUCK_RADIUS - 0.023, -0.995, 1.088)
 	## The same against the back of the blade, which bulges out where the forehand is hollow.
 	const ON_BACK := Vector3(PUCK_RADIUS + 0.012, -0.995, 1.088)
-	## How far along his blade from its middle a puck still lies well on it, how far off it is none of his blade's business, and
-	## how fast the blade gets to where it must be, in metres a second.
+	## How far along his blade from its middle a puck still lies well on it, how far off it is none of his blade's business.
 	const ALONG_BLADE := 0.1
 	const NEAR_BLADE := 0.45
 	const SOON_NEAR := 0.9
-	const KEEPS_UP := 15.0
-	const SENDS_UP := 60.0
 	## How high it hops over the puck to get to its other side.
 	const HOPS := 0.06
 	const ON_GOALIE_BLADE := Vector3(-PUCK_RADIUS - 0.021, -0.950, 1.070)
@@ -1709,7 +1794,7 @@ class Footing extends SkeletonModifier3D:
 	const MOST_ALONG := 0.4
 	const DIP := 0.22
 	const MOST_DIP := 0.13
-	const BODY_PACE := 10.0
+	const BODY_PACE := 15.0
 	## From the wrist to the middle of the fist, as in rig.py.
 	const FIST := 0.10
 	## The furthest the lower hand slides along the shaft to stay on it, in metres, where the pose decides how he holds it.
@@ -1781,6 +1866,12 @@ class Footing extends SkeletonModifier3D:
 	const PUCK_GIVES := 0.35
 	const MOST_SWUNG := 1.2
 	const STILL_IN := 0.06
+	## Once he has brought it round another way he stays with that for so long, in seconds.
+	const GOES_ROUND := 0.4
+	var _round_for := 0.0
+	## Whether he may in this picture, and where he starts looking in it: the same if it is drawn again with no time passed.
+	var _may_go_round := true
+	var _swung_from := Vector3.ZERO
 	## The furthest his top hand gives way to somebody he is up against, in metres.
 	const HAND_GIVES := 0.18
 	## The nearest his top fist comes to its shoulder, in metres.
@@ -1804,6 +1895,8 @@ class Footing extends SkeletonModifier3D:
 	const WORTH_IT := 2.5
 	## How much more it has to be worth for each radian he has to roll his hand over to get there.
 	const ROLL := 25.0
+	## How long he stays with a new one, in seconds, so that he doesn't go back and forth between two that are about as good.
+	const STAYS_WITH := 0.5
 	## How much of the rest of the way a hand that rolls over goes each frame, on top of its pace.
 	const CATCH := 0.3
 	## A hand is never further behind where it should be round the shaft than this, in radians.
@@ -1833,10 +1926,21 @@ class Footing extends SkeletonModifier3D:
 	const STAYS_OFF := 0.6
 	## The same for an arm that has to go through his body to get there: how far inside.
 	const THROUGH := 0.12
-	const LET_GO_PACE := 7.0
+	const LET_GO_IN := 0.09
+	## And off a stick that would take his arm through him.
+	const LET_GO_NOW := 0.045
+	var _crosses := false
+	const CLOSES_IN := 0.045
+	var _let_go_speed := 0.0
+	## How long a hand stays off at least, in seconds.
+	const OFF_AT_LEAST := 0.2
+	var _off_since := 0.0
 
 	## How firmly the lower hand holds the stick. Goalies and players who are cheering have that hand free.
 	var grip := 0.0
+	## How far his lower hand has closed on it by now, and how fast it does.
+	var _grips := 0.0
+	var _grips_speed := 0.0
 	## How far something else has taken that hand off the stick for now, 0 to 1: BodyImpact does when he falls or is hit hard.
 	var loose := 0.0
 	## Fallen, and not back on his skates yet.
@@ -1845,6 +1949,8 @@ class Footing extends SkeletonModifier3D:
 	var _minds_stick := 1.0
 	## 1 when he has no stick: his arms hang loose and swing with his legs.
 	var empty := 0.0
+	## How far his arms have got used to that.
+	var hangs := 0.0
 	## Whether he plays the stick with both hands, so that they stay apart. Off in poses that hold it in a way of their own.
 	var plays := false
 	## How far the lower hand is off the stick because it can't get there, 0 to 1.
@@ -1873,6 +1979,7 @@ class Footing extends SkeletonModifier3D:
 	## Where they are on their way to: for each arm how far the hand (x) and the elbow (y) are turned.
 	var _best: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 	var _thought := randi() % 60
+	var _stays := PackedFloat32Array([0.0, 0.0])
 	var _waited := PackedFloat32Array([randf() * THINKS, randf() * THINKS])
 	var _holds: Array[bool] = [false, false]
 	## How far each elbow is swung from where the clip has it, in radians. Kept so that it goes on the way it was going.
@@ -1892,6 +1999,8 @@ class Footing extends SkeletonModifier3D:
 	var raised := 0.0
 	## How far his chest is turned to help his lower hand reach, in radians, how fast it comes and the most it does.
 	var _turned_to := 0.0
+	## The same as this picture is drawn with: drawn again with no time passed it must come out the same.
+	var _turns_now := 0.0
 	const TURNS_TO := 20.0
 	const MOST_TURNED := 0.6
 	## He has one hand on his stick because he wants to.
@@ -1911,6 +2020,15 @@ class Footing extends SkeletonModifier3D:
 	var _collar := Vector3.ZERO
 	var _body := Basis.IDENTITY
 	var _time := 0.0
+	## The pose he came with last, what was made of it, by bone, and in which picture that was.
+	var _came: Array[Transform3D] = []
+	var _shaped := {}
+	var _shaped_on := -1
+	## Where the puck was from his blade, off its face and along it, and for how long the blade is still over it.
+	var _puck_was := Vector2.INF
+	var _hopping := 0.0
+	const HOPS_FOR := 0.15
+	const HALF_BLADE := 0.2
 	## How firmly the blade is held to the height the clips meant for it: 0 leaves it wherever the mix has it.
 	var hold := 1.0
 	## How far to turn the head from where the animation has it: across and up, in radians.
@@ -1944,6 +2062,322 @@ class Footing extends SkeletonModifier3D:
 	var soon := false
 	## How far that moves his blade.
 	var kept := Vector3.ZERO
+	var _kept_run := Vector3.ZERO
+	## How long the blade takes to its own side of the puck, and to a puck he sends, in seconds.
+	const KEEPS_IN := 0.035
+	const SENDS_IN := 0.012
+	## Where the middle of a puck on his blade is without any reach, and where his arms have it before it minds the puck.
+	var rests := Vector3.ZERO
+	var own := Vector3.ZERO
+	## How fast the game is played.
+	var rate := 1.0
+	## How much what these arms do on top of the clips speeds up or slows down at most, in m/s²: the blade, the hands and, in
+	## rad/s², an elbow round its arm. What moves evenly is followed exactly, however fast it is.
+	const BLADE_PULL := 200.0
+	const HAND_PULL := 105.0
+	const ELBOW_PULL := 250.0
+	## The fastest an elbow swings round its arm, in radians a second.
+	const ELBOW_PACE := 14.0
+	## How far top fist, blade and lower hand are from where the clips have them, and how far down the shaft the lower one is.
+	## Where that should be, and how fast it changes.
+	var _drawn := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	var _meant := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	var _runs := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	## Which way each elbow was drawn, on his body, which way it should have been, and how fast it goes round.
+	var _elbow_drawn: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var _elbow_meant: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var _elbow_runs := PackedFloat32Array([0.0, 0.0])
+	## How far his lower elbow sticks out from the line between shoulder and hand, in metres, where it should, and how fast that changes.
+	var _bent := Vector3.ZERO
+	var _bent_meant := Vector3.ZERO
+	var _bent_runs := Vector3.ZERO
+	## The most his hand gives way for that, in metres.
+	const BENDS_BY := 0.05
+	## The lower hand as eased, before the stick it holds has its say.
+	var _hand_eased := Vector3.ZERO
+	var _follows := false
+	## The stick was drawn where his lower arm only gets to right through himself.
+	var _reaches_through := false
+	## Where his body is has been worked out in this picture. His arms don't move it.
+	var _found := false
+	var _axis_low := Vector3.ZERO
+	var _axis_high := Vector3.ZERO
+	var _widest := 1.0
+	## How far these are eased as seen from the clip and not from his body, now and for each when it was drawn, and where the clip
+	## had each of them and how fast that went.
+	var _by_clip := 1.0
+	var _by_for := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
+	var _clip_at := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	var _clip_runs := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	## How far a fall has taken over from all this, and in what time it does. Arms that were on their way don't jump there.
+	var _falls := 0.0
+	const FALLS_IN := 0.15
+	## How many pictures it takes until he is in his stance once he is made. Nothing is eased from those.
+	var _new := 3
+	## His lower hand was on the stick in the last picture.
+	var _held_on := false
+
+	## Goes after something without a jerk: just as it moves while it moves evenly, and with no more than so much of a pull where
+	## that jumps. `was` is where it was in the last picture. Returns the place and its speed.
+	static func follow(from: Vector3, speed: Vector3, to: Vector3, was: Vector3, pull: float, delta: float) -> Array[Vector3]:
+		var lags := was - from
+		var far := lags.length()
+		var wants := (to - was) / delta
+		if far > 0.00001:
+			wants += lags * minf(minf(30.0, 0.5 / delta), sqrt(1.3 * pull / far))
+		speed = speed.move_toward(wants, pull * delta)
+		return [from + speed * delta, speed]
+
+	## An arm that gets to the end of its reach is straight within a picture or two, with its elbow snapping in: the last
+	## centimetres of reach take most of the bend. The hand stops short by those, and the elbow comes in as fast as elbows do.
+	func _ease_bend(skeleton: Skeleton3D, free: float) -> void:
+		var shoulder := skeleton.get_bone_global_pose(_arm[0]).origin
+		var elbow := skeleton.get_bone_global_pose(_arm[1]).origin
+		var hand := skeleton.get_bone_global_pose(_arm[2])
+		var line := (hand.origin - shoulder).normalized()
+		var to := Vector3((elbow - shoulder).slide(line).length(), 0, 0)
+		if not _follows:
+			_bent = to
+			_bent_runs = Vector3.ZERO
+		elif _time > 0.0:
+			var eased := follow(_bent, _bent_runs, to, _bent_meant, HAND_PULL * maxf(rate * rate, 1.0), _time)
+			_bent = eased[0].lerp(to, maxf(1.0 - free, _falls))
+			_bent_runs = eased[1].lerp((to - _bent_meant) / _time, _falls)
+		if _time > 0.0 or not _follows:
+			_bent_meant = to
+		var upper := shoulder.distance_to(elbow)
+		var lower := elbow.distance_to(hand.origin)
+		# Not a hand that holds the stick: that is where the stick is.
+		var out := clampf(lerpf(to.x, _bent.x, free), 0.0, minf(upper, lower) * 0.98)
+		if absf(out - to.x) < 0.002 or (elbow - shoulder).dot(line) < 0.05 or (hand.origin - elbow).dot(line) < 0.05:
+			return
+		var reach := sqrt(upper * upper - out * out) + sqrt(lower * lower - out * out)
+		move_end(skeleton, _arm, hand, line * clampf(reach - shoulder.distance_to(hand.origin), -BENDS_BY, BENDS_BY))
+
+	## The stick goes from one way of holding it to another as arms with a weight in them do.
+	func _ease_stick(skeleton: Skeleton3D, stick: Transform3D, top_was: Vector3, blade_was: Vector3) -> Transform3D:
+		var fist := skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0)
+		var blade := stick * _middle
+		var hand_to := _after(0, fist - top_was, HAND_PULL)
+		var blade_to := _after(1, blade - blade_was, BLADE_PULL * (4.0 if sends else 1.0))
+		# A blade on the ice stays on it.
+		blade_to.y = lerpf(blade.y - blade_was.y, blade_to.y, smoothstep(0.02, 0.12, blade_height(stick)))
+		var hops := puck.is_finite() and blade_height(stick) < 0.12
+		if hops:
+			# And one that hops over the puck is over it.
+			blade_to.y = maxf(blade_to.y, blade.y - blade_was.y)
+		if hand_to.distance_squared_to(fist - top_was) < 0.000004 and blade_to.distance_squared_to(blade - blade_was) < 0.000004:
+			return stick
+		if sends and puck.is_finite():
+			blade_to = _behind_puck(stick, blade_was, blade_to)
+		# Never through him on the way.
+		var tip := stick * _blade[0]
+		var bones: Array[Vector3] = []
+		for leg in legs:
+			for bone in leg:
+				bones.append(skeleton.get_bone_global_pose(bone).origin)
+		var long := fist.distance_to(tip)
+		var deep := _pierces(bones, top_was + hand_to, blade_was + blade_to + tip - blade, long)
+		if deep > 0.0:
+			# Only as far back as it takes, so that it slides along him.
+			var clear := _pierces(bones, fist, tip, long) + 0.002
+			var back_to := 1.0
+			var too_far := 0.0
+			for i in 5:
+				var half := (back_to + too_far) * 0.5
+				if _pierces(bones, top_was + hand_to.lerp(fist - top_was, half), (blade_was + blade_to).lerp(blade, half) + tip - blade, long) > clear:
+					too_far = half
+				else:
+					back_to = half
+			# As fast as a stick can be pulled out of there, and not from one side of him to the other at once.
+			back_to = minf(back_to, PULLED_OUT * (1.0 + minf(deep / ROOM_KEPT, 1.0)) * rate * _time / maxf(blade_to.distance_to(blade - blade_was), 0.01))
+			hand_to = hand_to.lerp(fist - top_was, back_to)
+			blade_to = blade_to.lerp(blade - blade_was, back_to)
+			_drawn[0] = hand_to
+			_drawn[1] = blade_to
+		# The stick keeps its length: the blade is where it goes, and the fist as far from it as it was.
+		var low := blade_was + blade_to
+		var height := blade_height(stick)
+		stick = _hold_from(skeleton, stick, low + low.direction_to(top_was + hand_to) * fist.distance_to(blade), low)
+		for i in 2:
+			var up := blade_height(stick) - height
+			if absf(up) < 0.003 or up < 0.0 and not hops or up > 0.0 and height > 0.02:
+				break
+			# Tipped over it stands on another corner, and that arm may be at its end: down to the ice from where the fist is.
+			fist = skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0)
+			stick = _hold_from(skeleton, stick, fist, stick * _middle - Vector3(0, up, 0))
+		return stick
+
+	## A blade that is late doesn't let the puck he sends through it: that takes it along.
+	func _behind_puck(stick: Transform3D, blade_was: Vector3, to: Vector3) -> Vector3:
+		if back > 0.0 and back < 1.0:
+			return to
+		var at := stick * _middle
+		var out := stick * (_on_blade if back <= 0.0 else _on_back) - at
+		out.y = 0.0
+		var lies := out.length()
+		out = out.normalized()
+		var late := blade_was + to - at
+		var off := puck - at - late
+		off.y = 0.0
+		var ahead := late.dot(out)
+		var deep := lies - off.dot(out)
+		if ahead <= 0.0 or deep <= 0.0 or deep > SOON_NEAR or absf(off.dot(Vector3.UP.cross(out))) > ALONG_BLADE * 2.0:
+			return to
+		to -= out * minf(ahead, deep)
+		_drawn[1] = to
+		return to
+
+	## How deep the shaft is in his body or his legs, in metres. As thick as they are, without the room he likes to keep.
+	const ROOM_KEPT := 0.035
+	## The middle of his forearm stays this far off his body.
+	const ARM_ROOM := -0.02
+	## And his elbow and upper arm, which lie against it: his body as it is, without the room a stick keeps.
+	const ELBOW_ROOM := -0.01
+	## How fast it comes out of there at most, in m/s at the blade.
+	const PULLED_OUT := 25.0
+	func _pierces(bones: Array[Vector3], fist: Vector3, tip: Vector3, far: float) -> float:
+		var most := 0.0
+		var along := tip.direction_to(fist)
+		# The stick is as long as it is, however near that hand is.
+		fist = tip + along * far
+		if _near_body(fist.lerp(tip, -0.06), fist.lerp(tip, 0.1), -0.02):
+			for look: float in [-0.06, 0.02, 0.1]:
+				most = maxf(most, _off_body(fist.lerp(tip, look), -0.02, along).length())
+		if _near_body(fist.lerp(tip, 0.25), fist.lerp(tip, 0.85), -0.02):
+			for look: float in [0.25, 0.4, 0.55, 0.7, 0.85]:
+				most = maxf(most, _off_body(fist.lerp(tip, look), -0.02, along).length())
+		for first: int in [0, 1, 3, 4]:
+			var thick := (THIGH if first % 3 == 0 else SHIN) * girth.z - Vector2(ROOM_KEPT, ROOM_KEPT)
+			most = maxf(most, _off_leg(tip, fist, far, bones[first], bones[first + 1], thick).length())
+		# Nor in anybody else.
+		for other in others:
+			most = maxf(most, _off_limb(fist, -along, far, other[0], other[1], other[2] - Vector2(OTHERS_ROOM, OTHERS_ROOM), false).length())
+		return most
+
+	## Where one of these is seen from, with the clip having it at `at`. As that changes, what is known of it is counted from there.
+	func _seen(which: int, at: Vector3) -> Vector3:
+		if _time <= 0.0:
+			return at * _by_for[which]
+		var less := _by_for[which] - _by_clip
+		if less != 0.0:
+			_drawn[which] += _clip_at[which] * less
+			_meant[which] += _clip_at[which] * less
+			_runs[which] += _clip_runs[which] * less
+			_by_for[which] = _by_clip
+		_clip_runs[which] = (at - _clip_at[which]) / _time
+		_clip_at[which] = at
+		return at * _by_clip
+
+	## The same for one of these: how far it is drawn from where the clip has it.
+	func _after(which: int, to: Vector3, pull: float) -> Vector3:
+		if _follows and _time <= 0.0:
+			# Asked for again within the same picture.
+			return _drawn[which]
+		if _follows:
+			var eased := follow(_drawn[which], _runs[which], to, _meant[which], pull * maxf(rate * rate, 1.0), _time)
+			_drawn[which] = eased[0].lerp(to, _falls)
+			_runs[which] = eased[1].lerp((to - _meant[which]) / _time, _falls)
+		else:
+			_drawn[which] = to
+			_runs[which] = Vector3.ZERO
+		_meant[which] = to
+		return _drawn[which]
+
+	## How far a late elbow may be from where it belongs, as a share of that turn, without the arm being any deeper in his own body.
+	func _outside(shoulder: Vector3, elbow: Vector3, wrist: Vector3, line: Vector3, turn: float) -> float:
+		var upper := elbow - shoulder
+		if _arm_in(shoulder, shoulder + upper.rotated(line, turn), wrist) <= 0.0:
+			return 1.0
+		var least := _arm_in(shoulder, elbow, wrist) + 0.005
+		var fits := 0.0
+		var over := 1.0
+		for i in 5:
+			var half := (fits + over) * 0.5
+			if _arm_in(shoulder, shoulder + upper.rotated(line, turn * half), wrist) > least:
+				over = half
+			else:
+				fits = half
+		return fits
+
+	func _arm_in(shoulder: Vector3, elbow: Vector3, wrist: Vector3) -> float:
+		if not _near_body(elbow, elbow.lerp(wrist, 0.7), ARM_ROOM):
+			return _elbow_in(shoulder, elbow)
+		return maxf(_elbow_in(shoulder, elbow), maxf(_off_body(elbow.lerp(wrist, 0.35), ARM_ROOM, _body.y).length(), _off_body(elbow.lerp(wrist, 0.7), ARM_ROOM, _body.y).length()))
+
+	func _elbow_in(shoulder: Vector3, elbow: Vector3) -> float:
+		if not _near_body(shoulder.lerp(elbow, 0.75), elbow, ELBOW_ROOM):
+			return 0.0
+		return maxf(_off_body(elbow, ELBOW_ROOM, _body.y).length(), _off_body(shoulder.lerp(elbow, 0.75), ELBOW_ROOM, _body.y).length())
+
+	## How far round his arm an elbow that is in his ribs has to go to be out of them, the way that is nearer.
+	func _out_of_ribs(shoulder: Vector3, elbow: Vector3, line: Vector3) -> float:
+		var upper := elbow - shoulder
+		var wide := maxf(upper.slide(line).length(), 0.08)
+		var turn := 0.0
+		var deep := _elbow_in(shoulder, elbow)
+		for i in 4:
+			if deep < 0.003:
+				break
+			var one := _elbow_in(shoulder, shoulder + upper.rotated(line, turn + deep / wide))
+			var other := _elbow_in(shoulder, shoulder + upper.rotated(line, turn - deep / wide))
+			if minf(one, other) >= deep:
+				break
+			turn += deep / wide * (1.0 if one < other else -1.0)
+			deep = minf(one, other)
+		return turn
+
+	## His lower hand and both elbows in the same way.
+	func _ease_arms(skeleton: Skeleton3D, hand_was: Vector3, free: float) -> void:
+		var hand := skeleton.get_bone_global_pose(_arm[2])
+		# A hand that holds the stick is on it, and that moves smoothly already.
+		if _time > 0.0 or not _follows:
+			_hand_eased = _after(2, hand.origin - hand_was, HAND_PULL)
+		var to := _hand_eased.lerp(hand.origin - hand_was, 1.0 - free)
+		_drawn[2] = to
+		var by := hand_was + to - hand.origin
+		if by.length_squared() > 0.000004 and free > 0.0:
+			# Round himself, not through himself.
+			var push := _off_body(hand.origin + by, ARM_ROOM, _body.y)
+			var deep := push.length()
+			if deep > 0.0:
+				by += push * maxf(1.0 - _off_body(hand.origin, ARM_ROOM, _body.y).length() / deep, 0.0) * free
+				_drawn[2] = hand.origin + by - hand_was
+		if by.length_squared() > 0.000004:
+			move_end(skeleton, _arm, hand, by)
+		_ease_bend(skeleton, free)
+		for which in 2:
+			var limb := _arm if which == 0 else _top_arm
+			var shoulder := skeleton.get_bone_global_pose(limb[0]).origin
+			var line := (skeleton.get_bone_global_pose(limb[2]).origin - shoulder).normalized()
+			var out := (skeleton.get_bone_global_pose(limb[1]).origin - shoulder).slide(line)
+			if out.length_squared() < 0.0001:
+				continue
+			out = out.normalized()
+			var drawn := (_body * _elbow_drawn[which]).slide(line)
+			var meant := (_body * _elbow_meant[which]).slide(line)
+			if _follows and _time <= 0.0 and drawn.length_squared() > 0.04:
+				turn_joint(skeleton, limb, out.signed_angle_to(drawn, line))
+				continue
+			if _follows and drawn.length_squared() > 0.04 and meant.length_squared() > 0.04:
+				var lags := drawn.signed_angle_to(meant, line)
+				var pull := ELBOW_PULL * maxf(rate * rate, 1.0)
+				var wants := meant.signed_angle_to(out, line) / _time
+				wants += signf(lags) * minf(absf(lags) * minf(25.0, 0.5 / _time), sqrt(1.3 * pull * absf(lags)))
+				_elbow_runs[which] = move_toward(_elbow_runs[which], clampf(wants, -ELBOW_PACE * maxf(rate, 1.0), ELBOW_PACE * maxf(rate, 1.0)), pull * _time)
+				var round_by := angle_difference(0.0, drawn.signed_angle_to(out, line) - _elbow_runs[which] * _time) * (1.0 - _falls)
+				if absf(round_by) > 0.005:
+					round_by *= _outside(shoulder, skeleton.get_bone_global_pose(limb[1]).origin, skeleton.get_bone_global_pose(limb[2]).origin, line, -round_by)
+					turn_joint(skeleton, limb, -round_by)
+				# An elbow lies against his ribs, and not in them.
+				var clear := _out_of_ribs(shoulder, skeleton.get_bone_global_pose(limb[1]).origin, line)
+				if clear != 0.0:
+					turn_joint(skeleton, limb, clear)
+				_elbow_drawn[which] = _body.inverse() * out.rotated(line, clear - (round_by if absf(round_by) > 0.005 else 0.0))
+			else:
+				_elbow_drawn[which] = _body.inverse() * out
+				_elbow_runs[which] = 0.0
+			_elbow_meant[which] = _body.inverse() * out
 
 	## The thigh, shin and foot on each side.
 	var legs: Array[PackedInt32Array] = []
@@ -1978,6 +2412,11 @@ class Footing extends SkeletonModifier3D:
 	## From the stick as it was modelled to its bone.
 	var _bind: Transform3D
 
+	var _true := TrueArms.new()
+	var _solid := SolidBodies.new()
+	## He is off the ice, or on his way there through a door.
+	var goes_through := false
+	var picks := StickReach.new()
 	var _is_goalie := false
 	var _rig: RigData
 
@@ -2009,9 +2448,37 @@ class Footing extends SkeletonModifier3D:
 		_middle = longer * Vector3(0, ON_BLADE.y, ON_BLADE.z)
 		_lengthwise = longer.basis
 
+	## The engine asks for every picture twice: first with no time gone by, then with the time. The pose he comes with is the same,
+	## so it is worked out once, with the time, and both get that.
 	func _process_modification_with_delta(delta: float) -> void:
 		var skeleton := get_skeleton()
+		var again := Engine.get_process_frames() == _shaped_on
+		if again and _is_as_it_came(skeleton):
+			for bone: int in _shaped:
+				skeleton.set_bone_pose(bone, _shaped[bone])
+			return
+		_came.resize(skeleton.get_bone_count())
+		for bone in _came.size():
+			_came[bone] = skeleton.get_bone_pose(bone)
+		_shape(skeleton, 0.0 if again else (delta if delta > 0.0 else skeleton.get_process_delta_time()))
+		_shaped.clear()
+		for bone in _came.size():
+			var pose := skeleton.get_bone_pose(bone)
+			if pose != _came[bone]:
+				_shaped[bone] = pose
+		_shaped_on = Engine.get_process_frames()
+
+	func _is_as_it_came(skeleton: Skeleton3D) -> bool:
+		for bone in _came.size():
+			if skeleton.get_bone_pose(bone) != _came[bone]:
+				return false
+		return true
+
+	func _shape(skeleton: Skeleton3D, delta: float) -> void:
 		_time = delta
+		_found = false
+		if delta > 0.0:
+			_turns_now = _turned_to
 		_stand(skeleton)
 		var stick := skeleton.get_bone_global_pose(_stick)
 		var height := blade_height(stick)
@@ -2033,12 +2500,18 @@ class Footing extends SkeletonModifier3D:
 		# Going from one side of the puck to the other his blade hops over it.
 		var high := sin(back * PI) * 0.05 if carrying else maxf(blade_height(stick), lift)
 		_followed = _followed.lerp(further, 1.0 - exp(-BODY_PACE * delta))
-		if _followed.length_squared() > 0.0001 or _turned_to > 0.005:
+		rests = spot
+		if _followed.length_squared() > 0.0001 or _turns_now > 0.005:
 			_go_along(skeleton, spot)
 			stick = skeleton.get_bone_global_pose(_stick)
 			# His body has done part of it, and the arms do the rest.
 			further += spot - stick * on
 			further.y = 0.0
+		# What his arms do is eased as seen from the clip. A stick that is carried high has nothing to do with the clip, which may be
+		# changing to another one: that is eased as seen from his body.
+		_by_clip = 1.0 - smoothstep(0.0, 1.0, raised)
+		var top_was := _seen(0, skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0))
+		var blade_was := _seen(1, stick * _middle)
 		if further.length_squared() > 0.00001:
 			stick = _reach_out(skeleton, stick, further, high, lift, true)
 			spot = stick * on
@@ -2047,7 +2520,10 @@ class Footing extends SkeletonModifier3D:
 			spot = stick * on
 		_apart = move_toward(_apart, 1.0 if plays and not is_down else 0.0, delta * (FALL_CHANGE if is_down else 5.0))
 		var hand := skeleton.get_bone_global_pose(_arm[2])
-		var firm := grip * (1.0 - loose)
+		var closes := Broadcast._ease(_grips, _grips_speed, grip, CLOSES_IN, delta)
+		_grips = grip if _new > 0 or absf(closes[0] - grip) < 0.05 else clampf(closes[0], 0.0, 1.0)
+		_grips_speed = closes[1]
+		var firm := _grips * (1.0 - loose)
 		_minds_stick = move_toward(_minds_stick, 0.0 if is_down else 1.0, delta * (FALL_CHANGE if is_down else 3.0))
 		if not _is_goalie and empty < 1.0 and _minds_stick > 0.0:
 			# With one hand on it or two.
@@ -2057,10 +2533,23 @@ class Footing extends SkeletonModifier3D:
 			_lets_go = false
 			_kept = Vector3.ZERO
 			_kept_speed = Vector3.ZERO
-		let_go = move_toward(let_go, 1.0 if _lets_go else 0.0, delta * LET_GO_PACE)
+		var lets := Broadcast._ease(let_go, _let_go_speed, 1.0 if _lets_go else 0.0, LET_GO_NOW if _lets_go and _crosses else LET_GO_IN, delta)
+		let_go = clampf(lets[0], 0.0, 1.0) if absf(lets[0] - roundf(lets[0])) > 0.02 else roundf(lets[0])
+		_let_go_speed = lets[1]
+		own = spot
 		if puck.is_finite() or kept != Vector3.ZERO:
 			_keep_side(skeleton, stick, delta, high)
 			stick = skeleton.get_bone_global_pose(_stick)
+		if not _is_goalie and empty < 1.0:
+			if not _found:
+				_find_body(skeleton)
+			_falls = move_toward(_falls, 1.0 if is_down or _calm > 0.0 else 0.0, delta / FALLS_IN)
+			stick = _ease_stick(skeleton, stick, top_was, blade_was)
+		spot = stick * on
+		if not _is_goalie and empty < 1.0 and _still_lies <= 0.0 and not is_down:
+			# Whatever he reaches for: his stick goes through nobody.
+			_solid.lone = let_go > 0.5
+			stick = _solid.clear_stick(skeleton, self, stick, false, delta)
 			spot = stick * on
 		held = spot if spot.y < LIFTED * 2.0 else carry
 		middle = stick * _middle
@@ -2074,6 +2563,7 @@ class Footing extends SkeletonModifier3D:
 			_line_up(skeleton, _top_arm, top.lerp(on_top, _minded), shaft, _minded)
 			# The stick hangs on that hand, but is where it should be already.
 			skeleton.set_bone_global_pose(_stick, stick)
+		_held_on = _held_on and firm > 0.0
 		if firm > 0.0:
 			var fist := hand * Vector3(0, FIST, 0) - stick.origin
 			var along := (stick * _blade[0] - stick.origin).normalized()
@@ -2085,6 +2575,18 @@ class Footing extends SkeletonModifier3D:
 			var span := _within_reach(stick.origin, along, shoulder, most)
 			var place := clampf(apart.x, span.x, span.y)
 			place = clampf(place, apart.x - lerpf(HAND_SLIDE, maxf(apart.x - apart.y, 0.0), _minded), apart.x + HAND_SLIDE)
+			# On the shaft, and not further along it than that arm is long.
+			var in_clip := _seen(3, Vector3(fist.dot(along), 0, 0)).x
+			if not _held_on:
+				# Taking hold, it does so where it belongs.
+				_drawn[3] = Vector3(place - in_clip, 0, 0)
+				_meant[3] = _drawn[3]
+				_runs[3] = Vector3.ZERO
+			place = clampf(in_clip + _after(3, Vector3(place - in_clip, 0, 0), HAND_PULL).x, minf(span.x, place), maxf(span.y, place))
+			_drawn[3].x = place - in_clip
+			_held_on = true
+			if delta > 0.0:
+				_reaches_through = _reach_through(shoulder, stick.origin + along * place, most) > (THROUGH * 0.4 if _lets_go else THROUGH)
 			var on_shaft := Transform3D(hand.basis, stick.origin + along * place - hand.basis * Vector3(0, FIST, 0))
 			move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp(shoulder + FREE - hand.origin, smoothstep(0.0, 1.0, let_go)) * firm)
 			var hold_on := firm * _minded * (1.0 - smoothstep(0.0, 0.6, let_go))
@@ -2092,8 +2594,18 @@ class Footing extends SkeletonModifier3D:
 			_line_up(skeleton, _arm, now_at.lerp(stick.origin + along * place, hold_on), along, hold_on)
 		if empty < 1.0 and not _is_goalie and firm * (1.0 - let_go) < 0.9:
 			_off_shaft(skeleton, stick, 1.0 - firm * (1.0 - let_go))
-		if empty > 0.0:
-			_let_hang(skeleton, smoothstep(0.0, 1.0, empty) * (1.0 - loose))
+		if let_go > 0.0:
+			# Its elbow hangs where elbows do, and not the way the clip bends an arm that holds a stick.
+			_point_elbow(skeleton, _arm)
+		if hangs > 0.0:
+			_let_hang(skeleton, smoothstep(0.0, 1.0, hangs) * (1.0 - loose))
+		if not _is_goalie:
+			if not _found:
+				_find_body(skeleton)
+			_ease_arms(skeleton, _seen(2, hand.origin), smoothstep(0.0, 0.1, 1.0 - firm * (1.0 - let_go)))
+			if delta > 0.0 and _new > 0:
+				_new -= 1
+			_follows = empty < 1.0 and _new == 0
 		# Last, so that nothing puts an elbow or a hand back into the ice.
 		if is_down or loose > 0.0 or strained:
 			_true_legs(skeleton, delta)
@@ -2106,14 +2618,39 @@ class Footing extends SkeletonModifier3D:
 				_point_elbow(skeleton, _arm)
 			_calm_arm(skeleton, 1, delta)
 			_calm_arm(skeleton, 0, delta)
-		else:
-			_hand_was.fill(Vector3.INF)
 		_still_lies = LIES_ON if is_down else maxf(_still_lies - delta, 0.0)
 		if _still_lies > 0.0:
 			if is_down and not _was_down:
 				_bends.fill(Vector3.ZERO)
 			_lie_on_ice(skeleton, delta)
 		_was_down = is_down
+		if not _is_goalie:
+			var lies := _still_lies > 0.0
+			picks.run(skeleton, self, delta)
+			_true.top_free = maxf(hangs, empty * loose) * (1.0 - picks.share)
+			_true.run(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies, _solid if lies and empty < 1.0 else null, delta)
+			if empty < 1.0:
+				if _solid.last_out(skeleton, self, firm * (1.0 - let_go) > 0.5):
+					_true.follow(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies)
+		elif empty < 1.0 and not others.is_empty():
+			_solid.last_out(skeleton, self, false)
+		if empty < 1.0:
+			# The puck stays on the blade, wherever that had to go.
+			var moved := skeleton.get_bone_global_pose(_stick)
+			if moved != stick:
+				held = moved * stick.affine_inverse() * held
+				middle = moved * _middle
+				blade_low = blade_height(moved)
+				face = moved * _on_blade - middle
+		if not _is_goalie:
+			_hop_over(skeleton, delta, firm * (1.0 - let_go) > 0.5)
+		if _calm <= 0.0 and not _is_goalie:
+			# Where a fall takes his arms from.
+			for i in 2:
+				var limb := _arm if i == 0 else _top_arm
+				var shoulder := skeleton.get_bone_global_pose(limb[0]).origin
+				_hand_was[i] = skeleton.get_bone_global_pose(limb[2]).origin - shoulder
+				_elbow_was[i] = skeleton.get_bone_global_pose(limb[1]).origin - shoulder
 		_look_round(skeleton)
 
 	## Keeps the skates out of the ice.
@@ -2179,6 +2716,11 @@ class Footing extends SkeletonModifier3D:
 		var top := (skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0) - stick.origin).dot(along)
 		var wide := lerpf(clip, clampf(clip + WIDER, top + LEAST_APART + 0.04, top + MOST_APART), _apart)
 		return Vector2(lerpf(wide, top + spread.x, spread.y), top + CLOSEST)
+
+	## Which way an elbow points when that arm is at ease: down his side, out and back. See TrueArms.
+	func easy_elbow(skeleton: Skeleton3D, limb: PackedInt32Array) -> Vector3:
+		var chest := skeleton.get_bone_global_pose(_chest).basis.orthonormalized() * skeleton.get_bone_global_rest(_chest).basis.orthonormalized().inverse()
+		return (chest * (TrueArms.EASY * Vector3(signf(skeleton.get_bone_global_rest(limb[0]).origin.x), 1, 1))).normalized()
 
 	## Which way his chest faces.
 	func _front(skeleton: Skeleton3D) -> Vector3:
@@ -2268,7 +2810,9 @@ class Footing extends SkeletonModifier3D:
 			_sore = _sore + _time if holds and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
 			_off_for = STAYS_OFF if _sore > SORE_FOR else maxf(_off_for - _time, 0.0)
 			var through := _reach_through(shoulder, stick.origin + shaft * apart.x, most) > (THROUGH * 0.4 if _lets_go else THROUGH)
-			_lets_go = not is_down and (frees or one_hand or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or through)
+			_off_since = _off_since + _time if _lets_go else 0.0
+			_crosses = through or _reaches_through
+			_lets_go = not is_down and (frees or one_hand or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and _off_since < OFF_AT_LEAST))
 			# His chest comes round to bring that shoulder nearer before he lets go of anything.
 			_turned_to = clampf(_turned_to + (0.0 if frees or one_hand else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
 		else:
@@ -2277,6 +2821,7 @@ class Footing extends SkeletonModifier3D:
 
 	## Where his body is, which his arms and his stick stay out of, also when he has only one hand on it.
 	func _find_body(skeleton: Skeleton3D) -> void:
+		_found = true
 		var ahead := _front(skeleton)
 		var top_shoulder := skeleton.get_bone_global_pose(_top_arm[0]).origin
 		_hips = skeleton.get_bone_global_pose(_pelvis).origin
@@ -2286,6 +2831,16 @@ class Footing extends SkeletonModifier3D:
 		var aside := up.cross(ahead).normalized()
 		aside *= signf(aside.dot(top_shoulder - _ribs))
 		_body = Basis(aside, up, (ahead - up * ahead.dot(up)).normalized())
+		_axis_low = _hips - (_ribs - _hips) * 0.56
+		_axis_high = _collar + (_collar - _ribs) * 0.11
+		var bends := _ribs.distance_to(Geometry3D.get_closest_point_to_segment(_ribs, _axis_low, _axis_high)) + _hips.distance_to(Geometry3D.get_closest_point_to_segment(_hips, _axis_low, _axis_high))
+		_widest = HIPS.x * maxf(girth.x, girth.y) + bends + 0.001
+
+	## Whether anything between two places can be in his body, with that much room round it. One quick look saves many slow ones.
+	func _near_body(a: Vector3, b: Vector3, room: float) -> bool:
+		var near := Geometry3D.get_closest_points_between_segments(a, b, _axis_low, _axis_high)
+		var most := _widest + room
+		return near[0].distance_squared_to(near[1]) < most * most
 
 	## Where his top hand is with the stick across his waist.
 	func _waist(shoulder: Vector3, level: Vector3, aside: Vector3) -> Vector3:
@@ -2319,10 +2874,13 @@ class Footing extends SkeletonModifier3D:
 			# Over the top of it, which is the side his shoulder is on.
 			var out := (way / 0.05 + _body.z + _body.y * 0.5).normalized()
 			var down := elbow.distance_to(near[0]) / elbow.distance_to(end)
-			if down < 0.5:
-				_swing_elbow(skeleton, _arm, elbow + out * deep * 1.5, share)
-			if down > 0.2:
-				move_end(skeleton, _arm, hand, out * deep * share / maxf(down, 0.4))
+			# The nearer his elbow it touches, the more of it the elbow does.
+			var by_elbow := 1.0 - smoothstep(0.3, 0.7, down)
+			if by_elbow > 0.0:
+				_swing_elbow(skeleton, _arm, elbow + out * deep * 1.5 * by_elbow, share)
+			var by_hand := smoothstep(0.05, 0.35, down)
+			if by_hand > 0.0:
+				move_end(skeleton, _arm, hand, out * deep * by_hand * share / maxf(down, 0.4))
 
 	## A hand is never inside his own body, however quickly that moved.
 	func _clear_hand(at: Vector3, shoulder: Vector3, most: float, bones: Array[Vector3]) -> Vector3:
@@ -2354,9 +2912,12 @@ class Footing extends SkeletonModifier3D:
 	## body and legs and of everybody else's.
 	## The shaft runs to the heel of the blade, which is `heel` from the hand as he had it, with the middle of the blade at `was`.
 	func _from_hand(fist: Vector3, blade: Vector3, far: float, bones: Array[Vector3], was: Vector3, heel: Vector3) -> Vector3:
-		_swung *= exp(-SWINGS_BACK * _time)
-		var to := _clear_blade(fist, blade + _swung, blade.y, far, bones, was, heel)
-		if _over > STILL_IN:
+		if _time > 0.0:
+			_swung_from = _swung * exp(-SWINGS_BACK * _time)
+			_round_for = maxf(_round_for - _time, 0.0)
+			_may_go_round = _round_for <= 0.0
+		var to := _clear_blade(fist, blade + _swung_from, blade.y, far, bones, was, heel)
+		if _over > STILL_IN and _may_go_round:
 			# No way out from there, so he brings it round from where he had it, or from in front of him.
 			var least := _over
 			for start: Vector3 in [blade, fist + (_body.z * Vector3(1, 0, 1)).normalized() * far]:
@@ -2364,7 +2925,9 @@ class Footing extends SkeletonModifier3D:
 				if _over < least - 0.01:
 					least = _over
 					to = other
-		_swung = (to - blade).limit_length(MOST_SWUNG)
+					_round_for = GOES_ROUND
+		if _time > 0.0:
+			_swung = (to - blade).limit_length(MOST_SWUNG)
 		return to
 
 	## The same from one place to begin with. How far the shaft is still in something is in `_over` afterwards.
@@ -2378,8 +2941,9 @@ class Footing extends SkeletonModifier3D:
 			for part in 4:
 				var first := part / 2 * 3 + part % 2
 				by += _off_limb(fist, along, long, bones[first], bones[first + 1], (THIGH if part % 2 == 0 else SHIN) * girth.z, true)
-			for look in ALONG_SHAFT:
-				by += _off_body(fist + along * look, SHAFT_ROOM, along) * minf(far / look, 3.0) * 0.5
+			if _near_body(fist, fist + along * ALONG_SHAFT[-1], SHAFT_ROOM):
+				for look in ALONG_SHAFT:
+					by += _off_body(fist + along * look, SHAFT_ROOM, along) * minf(far / look, 3.0) * 0.5
 			var off := Vector3.ZERO
 			for other in others:
 				off += _off_limb(fist, along, long, other[0], other[1], other[2], false)
@@ -2440,7 +3004,20 @@ class Footing extends SkeletonModifier3D:
 		for limb: PackedInt32Array in [_arm, _top_arm]:
 			all.append([at.call(limb[0]), at.call(limb[1]), Vector2(0.10, 0.10) * girth.z])
 			all.append([at.call(limb[1]), at.call(limb[2]), Vector2(0.095, 0.075) * girth.z])
+		var head := skeleton.get_bone_global_pose(_head)
+		all.append([head * Vector3(0, 0.04, 0.01), head * Vector3(0, 0.13, 0.01), Vector2(0.13, 0.13)])
 		return all
+
+	## His boots, from the heel to the toe, the same way.
+	func boots(skeleton: Skeleton3D) -> Array[Array]:
+		var all: Array[Array] = []
+		for leg in legs:
+			var foot := skeleton.get_bone_global_pose(leg[2])
+			var turned := foot.basis.orthonormalized() * skeleton.get_bone_global_rest(leg[2]).basis.orthonormalized().inverse()
+			all.append([foot.origin + turned * Vector3(0, -0.05, -0.05), foot.origin + turned * Vector3(0, -0.07, 0.15), BOOT * girth.z])
+		return all
+
+	const BOOT := Vector2(0.055, 0.045)
 
 	## How far inside his body a stretched arm to that fist would be. An arm that is still bent goes round.
 	func _reach_through(shoulder: Vector3, fist: Vector3, most: float) -> float:
@@ -2573,6 +3150,7 @@ class Footing extends SkeletonModifier3D:
 				_best[which].y = wrapf(_best[which].y + pointed - _elbows[which], -PI, PI)
 				_elbows[which] = pointed
 		_waited[which] += _time
+		_stays[which] = maxf(_stays[which] - _time, 0.0)
 		var stuck := arm.through(_turned[which], _elbows[which]) > IN_THE_WAY
 		if stuck:
 			# His elbow has to get out of his own ribs at once, the shortest way round.
@@ -2587,8 +3165,12 @@ class Footing extends SkeletonModifier3D:
 		elif _waited[which] >= THINKS:
 			_waited[which] = fmod(_waited[which], THINKS)
 			_thought += 1
-			_best[which] = _think(arm, _best[which])
-		var most := TURN_PACE * _time
+			var before := _best[which]
+			_best[which] = _think(arm, before, _stays[which] <= 0.0)
+			if absf(angle_difference(before.x, _best[which].x)) > 0.5 or absf(angle_difference(before.y, _best[which].y)) > 0.5:
+				_stays[which] = STAYS_WITH
+		var most := TURN_PACE * maxf(rate, 1.0) * _time
+		var from := _turned[which]
 		# His hand follows his forearm where his wrist would have to bend too far.
 		var goes := arm.within(_best[which].x, _elbows[which], Arm.FURTHEST)
 		var behind := absf(angle_difference(_turned[which], goes))
@@ -2598,6 +3180,8 @@ class Footing extends SkeletonModifier3D:
 		var late := absf(angle_difference(_turned[which], goes)) - FURTHEST_BEHIND
 		if late > 0.0:
 			_turned[which] = rotate_toward(_turned[which], goes, minf(late, most))
+		# Both together no faster than a hand turns.
+		_turned[which] = wrapf(from + clampf(angle_difference(from, _turned[which]), -most, most), -PI, PI)
 		# The elbow waits for a hand that is still rolling over.
 		var goes_round := _way_round(arm, _turned[which], _elbows[which], _best[which].y) * (1.0 if stuck else 1.0 - smoothstep(0.3, 1.0, behind))
 		var swings := Broadcast._ease(0.0, _elbow_speed[which], goes_round, ELBOW_OUT_IN if stuck else ELBOW_IN, _time)
@@ -2637,12 +3221,12 @@ class Footing extends SkeletonModifier3D:
 
 	## Looks for a more comfortable way to bend an arm, starting from the one it has: a little to either side of it, and two
 	## other places for the elbow.
-	func _think(arm: Arm, now: Vector2) -> Vector2:
+	func _think(arm: Arm, now: Vector2, may_change := true) -> Vector2:
 		var here := arm.cost(now.x, now.y)
 		var to := now
 		to.x += clampf(_downhill(arm.cost(now.x - PROBE, now.y), here, arm.cost(now.x + PROBE, now.y)), -0.3, 0.3)
 		to.y += clampf(_downhill(arm.cost(now.x, now.y - PROBE), here, arm.cost(now.x, now.y + PROBE)), -0.3, 0.3)
-		for i in 2:
+		for i in 2 if may_change else 0:
 			var swing := wrapf(TAU * ((_thought * 2 + i) % ELBOW_PLACES) / ELBOW_PLACES, -PI, PI)
 			var turned := arm.within(now.x, swing, 0.0)
 			var there := arm.cost(turned, swing)
@@ -2690,11 +3274,14 @@ class Footing extends SkeletonModifier3D:
 	func _keep_side(skeleton: Skeleton3D, stick: Transform3D, delta: float, high: float) -> void:
 		var wants := _off_puck(stick)
 		if puck.is_finite() and not is_down:
-			kept = kept.move_toward(wants, (SENDS_UP if sends and kept.distance_to(wants) < 0.25 else KEEPS_UP) * delta)
+			var goes := Broadcast._ease(kept, _kept_run, wants, SENDS_IN if sends and kept.distance_to(wants) < 0.25 else KEEPS_IN, delta)
+			kept = goes[0]
+			_kept_run = goes[1]
 			# Still on the wrong side of it: over it, not through it.
 			high = maxf(high, HOPS * smoothstep(0.02, 0.06, kept.distance_to(wants)))
 		else:
 			kept = Vector3.ZERO if kept.length() < 0.003 else kept * exp(-9.0 * delta)
+			_kept_run = Vector3.ZERO
 		if kept.length_squared() < 0.000001:
 			return
 		var from := stick * _middle
@@ -2703,6 +3290,31 @@ class Footing extends SkeletonModifier3D:
 			left.y = 0.0
 			if left.length_squared() > 0.000004:
 				stick = _reach_out(skeleton, stick, left, high, 0.0)
+
+	## Whatever he moved his stick for, and however quickly: if the puck would go through the blade, the blade goes over it.
+	func _hop_over(skeleton: Skeleton3D, delta: float, holds: bool) -> void:
+		_hopping = maxf(_hopping - delta, 0.0)
+		if empty >= 1.0 or is_down or not puck.is_finite():
+			_puck_was = Vector2.INF
+			return
+		var out := (face * Vector3(1, 0, 1)).normalized()
+		var off := puck - middle
+		var now := Vector2(off.dot(out), off.dot(Vector3.UP.cross(out)))
+		var crossed := absf(now.x) + absf(_puck_was.x)
+		if _puck_was.is_finite() and signf(now.x) != signf(_puck_was.x) and crossed > 0.03 and absf(lerpf(_puck_was.y, now.y, absf(_puck_was.x) / crossed)) < HALF_BLADE:
+			_hopping = HOPS_FOR
+		_puck_was = now
+		var over := HOPS * smoothstep(0.0, HOPS_FOR * 0.6, _hopping)
+		if blade_low >= over:
+			return
+		var was := skeleton.get_bone_global_pose(_stick)
+		var stick := lay_stick(skeleton, over)
+		if holds:
+			var hand := skeleton.get_bone_global_pose(_arm[2])
+			var grip := hand * Vector3(0, FIST, 0)
+			move_end(skeleton, _arm, hand, stick * (was.affine_inverse() * grip) - grip)
+		middle = stick * _middle
+		blade_low = blade_height(stick)
 
 	## How far the blade has to go to be where it should be against the puck.
 	func _off_puck(stick: Transform3D) -> Vector3:
@@ -2730,7 +3342,8 @@ class Footing extends SkeletonModifier3D:
 				gap = maxf(gap, 0.0)
 			if gap == 0.0:
 				past = 0.0
-		return out * gap + along * past
+		# Further off it is less and less of his business.
+		return (out * gap + along * past) * smoothstep(near, near * 0.7, maxf(absf(gap), absf(past)))
 
 	## How high the blade should be. Clips are mixed joint by joint, which lifts or sinks a blade that is on the ice in both of
 	## them. The height the clips meant is mixed in a straight line (the bone "stick_target"), so it is still right.
@@ -2754,7 +3367,7 @@ class Footing extends SkeletonModifier3D:
 		if _followed.length_squared() > 0.0001:
 			dip = Basis(Vector3.UP.cross(_followed).normalized(), minf(_followed.length() * DIP, MOST_DIP) * 0.5)
 		var across := skeleton.get_bone_global_pose(_arm[0]).origin - skeleton.get_bone_global_pose(_top_arm[0]).origin
-		twist = clampf(twist + _turned_to * across.cross(_front(skeleton)).normalized().y, -0.7, 0.7)
+		twist = clampf(twist + _turns_now * across.cross(_front(skeleton)).normalized().y, -0.7, 0.7)
 		for bone: int in [_spine, _chest]:
 			var pose := skeleton.get_bone_global_pose(bone)
 			pose.basis = dip * Basis(Vector3.UP, twist * 0.5) * pose.basis
@@ -2777,7 +3390,9 @@ class Footing extends SkeletonModifier3D:
 		var most := lerpf(0.9, 1.4, _stretches)
 		var round_by := from.signed_angle_to(to, Vector3.UP)
 		if reaches:
-			var eased := Broadcast._ease(_swings_by, _swings_speed, clampf(_same_way(round_by, _swings_by), -most, most), REACH_IN, _time)
+			var goes := clampf(_same_way(round_by, _swings_by), -most, most)
+			# With the puck on it his blade is not late: where that goes is smooth already.
+			var eased := [goes, 0.0] if carrying else Broadcast._ease(_swings_by, _swings_speed, goes, REACH_IN, _time)
 			_swings_by = eased[0]
 			_swings_speed = eased[1]
 			round_by = _swings_by
@@ -2868,8 +3483,40 @@ class Footing extends SkeletonModifier3D:
 		_hand_was[which] = skeleton.get_bone_global_pose(limb[2]).origin - shoulder
 		_elbow_was[which] = skeleton.get_bone_global_pose(limb[1]).origin - shoulder
 
+	## How high the joint of a shoulder is that he lies on, in metres, and how far his back bends up for it at most, in radians.
+	const SHOULDER_LIES := 0.14
+	const BENDS_UP := 0.45
+
+	## He lies on a shoulder, not with it in the ice: his back bends up as far as that takes. His hands and stick stay.
+	func _on_shoulder(skeleton: Skeleton3D) -> void:
+		var ends: Array[Transform3D] = [skeleton.get_bone_global_pose(_arm[2]), skeleton.get_bone_global_pose(_top_arm[2]), skeleton.get_bone_global_pose(_stick)]
+		var left := BENDS_UP
+		for again in 3:
+			var low := skeleton.get_bone_global_pose(_arm[0]).origin
+			var other := skeleton.get_bone_global_pose(_top_arm[0]).origin
+			if other.y < low.y:
+				low = other
+			var to := low - skeleton.get_bone_global_pose(_spine).origin
+			var axis := to.cross(Vector3.UP)
+			if low.y > SHOULDER_LIES - 0.002 or axis.length_squared() < 0.0001 or left <= 0.0:
+				break
+			var by := minf(asin(clampf((to.y + SHOULDER_LIES - low.y) / to.length(), -1.0, 1.0)) - asin(to.y / to.length()), left)
+			left -= by
+			for bone: int in [_spine, _chest]:
+				var pose := skeleton.get_bone_global_pose(bone)
+				pose.basis = Basis(axis.normalized(), by * 0.5) * pose.basis
+				skeleton.set_bone_global_pose(bone, pose)
+		if left == BENDS_UP:
+			return
+		for i in 2:
+			var limb := _arm if i == 0 else _top_arm
+			var at := skeleton.get_bone_global_pose(limb[2]).origin
+			move_end(skeleton, limb, Transform3D(ends[i].basis, at), ends[i].origin - at)
+		skeleton.set_bone_global_pose(_stick, ends[2])
+
 	## Down on the ice his hands and elbows lie on it, not in it.
 	func _lie_on_ice(skeleton: Skeleton3D, delta: float) -> void:
+		_on_shoulder(skeleton)
 		for i in 2:
 			var limb := _arm if i == 0 else _top_arm
 			var end := skeleton.get_bone_global_pose(limb[2])

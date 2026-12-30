@@ -492,13 +492,15 @@ func _draw() -> void:
 		if top + _row >= HEADER:
 			_draw_row(i, top)
 	_draw_header()
+	if not bare:
+		UiKit.look.frame(self, Rect2(Vector2.ZERO, size), "table")
 
 
 func _draw_header() -> void:
 	# A solid plate with a line in the team's color under it.
 	var plate := UiKit.head_plate()
 	var ink := Palette.ink_on(plate)
-	draw_rect(Rect2(0, 0, size.x, HEADER - 2), plate)
+	UiKit.plate(self, Rect2(0, 0, size.x, HEADER - 2), plate, "header")
 	draw_rect(Rect2(0, HEADER - 2, size.x, 2), UiKit.TEAM_SECOND)
 	var x := 0.0
 	var tabs_end := 0.0
@@ -649,7 +651,7 @@ func _draw_cell(entry: Row, index: int, column: int, area: Rect2) -> void:
 	var letters := _letters + (3 if named != null else 2)
 	# On the light bar plain writing is dark and colors are deepened.
 	if _ink != null:
-		color = _ink if color == UiKit.TEXT else color.darkened(0.5)
+		color = _ink if color == UiKit.TEXT else UiKit.on_chosen(color)
 	var is_name: bool = named != null or cell is Team or _link_of(cell) is Team
 	var plain: bool = _link_of(cell) == null and not (cell is Dictionary and (cell.has("press") or cell.has("note")))
 	if is_name:
@@ -697,7 +699,7 @@ func _draw_figure(text: String, column: int, area: Rect2, color: Color) -> void:
 	var letters := UiKit.figure_fit(FIGURE)
 	if column == _key and _ink == null:
 		color = Palette.ink_on(UiKit.block_plate())
-	elif color == UiKit.TEXT:
+	elif color == UiKit.TEXT and not UiKit.is_light:
 		color = Color.WHITE
 	# A figure too wide for its column gets smaller before it is cut.
 	while letters > 12 and _width(text, letters, font) > area.size.x + 6:
@@ -721,7 +723,7 @@ static func _has_digit(text: String) -> bool:
 func _draw_chip(value: int, area: Rect2, left: bool) -> void:
 	var color := UiKit.rating_color(value)
 	if not _chips.has(color):
-		_chips[color] = UiKit.slab(UiKit.PANEL.lerp(color, 0.26))
+		_chips[color] = UiKit.slab(UiKit.behind_value(color, 0.26))
 	var box := Vector2(minf(CHIP * 2.3, area.size.x + 8), minf(_row - 10, CHIP + 10.0))
 	var place := Rect2(area.position.x if left else area.position.x + (area.size.x - box.x) / 2, area.position.y + (_row - box.y) / 2, box.x, box.y)
 	draw_style_box(_chips[color], place)
@@ -744,7 +746,7 @@ func _draw_form(results: Array, area: Rect2, left: bool) -> void:
 ## One result as a small colored square with its letter.
 static func draw_mark(on: CanvasItem, at: Vector2, result: String) -> void:
 	var color := result_color(result)
-	on.draw_rect(Rect2(at, Vector2(FORM_MARK, FORM_MARK)), UiKit.PANEL.lerp(color, 0.28))
+	on.draw_rect(Rect2(at, Vector2(FORM_MARK, FORM_MARK)), UiKit.behind_value(color, 0.28))
 	var wide := UiKit.bold_font.get_string_size(result, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	on.draw_string(UiKit.bold_font, at + Vector2((FORM_MARK - wide) / 2, 11), result, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 
@@ -763,6 +765,10 @@ static func _width(text: String, font_size: int, font: Font) -> float:
 
 ## Writes text in an area, ending in dots when it is too long. Returns where it ended up.
 func _write(text: String, area: Rect2, color: Color, left: bool, font_size: int, font: Font) -> Rect2:
+	# In a theme with wider letters they get a little smaller before the end of the text is left out.
+	var least := font_size if UiKit.look.id == MenuLook.DEFAULT else maxi(font_size - 3, 11)
+	while font_size > least and _width(text, font_size, font) > area.size.x + 0.5:
+		font_size -= 1
 	var shown := _shorten(text, area.size.x, font_size, font)
 	var wide := _width(shown, font_size, font)
 	var x := area.position.x if left else area.end.x - wide

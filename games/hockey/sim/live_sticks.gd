@@ -31,6 +31,9 @@ const LONG := 1.45
 const FRICTION := 1.6
 const SPIN_STOPS := 1.8
 const BOARDS_KEEP := 0.35
+## One that comes down faster than this, in m/s, bounces, and keeps this much of that.
+const BOUNCES_FROM := 1.2
+const BOUNCES := 0.28
 ## How near its middle line a skate or a puck touches it, in metres.
 const ROUND := 0.10
 
@@ -61,6 +64,9 @@ class Piece:
 	var carried := false
 	var carried_by := 0
 	var kicked_at := -9.0
+	## It fell out of the hands of somebody who was knocked down, and he is coming back for it. See DroppedSticks.
+	var fell := false
+	var wanted := false
 
 	func length() -> float:
 		return LONG if part == "whole" else (cut if part == "shaft" else LONG - cut)
@@ -78,6 +84,8 @@ class Piece:
 var pieces: Array[Piece] = []
 ## 1 in a real game. Tests turn it up to see many of them.
 var often := 1.0
+## Those of players who are knocked down.
+var dropped := DroppedSticks.new()
 
 var _made := 0
 
@@ -174,13 +182,14 @@ func _goes_with(piece: Piece, man: LiveGame.Man) -> void:
 # --- Every step ---
 
 func step(game: LiveGame) -> void:
+	dropped.step(game, self)
 	if _made == 0:
 		return
 	for man in game.men:
 		if man.bare and not man.leaving:
 			_is_handed(game, man)
 	for piece in pieces:
-		if piece.carried:
+		if piece.carried or dropped.minds(piece):
 			continue
 		if piece.held > 0.0:
 			_hold(game, piece)
@@ -239,8 +248,16 @@ func _slide(piece: Piece) -> void:
 		piece.up += piece.rise * time
 		piece.rise -= PuckMotion.GRAVITY * time
 		piece.air = maxf(piece.air - time, 0.0)
-		if piece.up <= 0.0:
+		if piece.up <= 0.0 and piece.rise < -BOUNCES_FROM:
+			# It bounces, a little.
+			piece.up = 0.001
+			piece.rise *= -BOUNCES
+			piece.air = 2.0 * piece.rise / PuckMotion.GRAVITY
+			piece.vel *= 0.85
+			piece.spin *= 0.75
+		elif piece.up <= 0.0:
 			piece.up = 0.0
+			piece.rise = 0.0
 			piece.air = 0.0
 			piece.vel *= 0.75
 			piece.spin *= 0.6
@@ -270,7 +287,7 @@ func _kick(game: LiveGame, piece: Piece) -> void:
 		return
 	var ends := piece.ends()
 	for man in game.men:
-		if man.vel.length() < 1.5 or man.pos.distance_squared_to(piece.pos) > 2.0:
+		if man.vel.length() < 1.5 or man.pos.distance_squared_to(piece.pos) > 2.0 or piece.wanted and man.player == piece.player:
 			continue
 		var near := Geometry2D.get_closest_point_to_segment(man.pos, ends[0], ends[1])
 		if near.distance_to(man.pos) > ROUND + 0.14:
@@ -328,6 +345,11 @@ func directs(game: LiveGame, man: LiveGame.Man, attacking: bool) -> bool:
 	if not man.bare or man.leaving:
 		return false
 	var at := game.puck_at().x * game.dir(man.side)
+	var own := dropped.place(man, bench_place(man))
+	if own != Vector2.INF and (attacking or at >= -LiveGame.BLUE + 3.0 or dropped.right_there(man)):
+		game._go(man, own, man.top())
+		man.look = dropped.looks(man)
+		return true
 	if not attacking and at < -LiveGame.BLUE + 3.0:
 		return false
 	game._go(man, bench_place(man), man.top())
@@ -339,16 +361,18 @@ func directs(game: LiveGame, man: LiveGame.Man, attacking: bool) -> bool:
 func fetches(game: LiveGame, man: LiveGame.Man) -> bool:
 	if not man.bare:
 		return false
-	game._go(man, bench_place(man), 6.5)
-	man.look = Vector2.ZERO
+	var own := dropped.place(man, bench_place(man))
+	game._go(man, bench_place(man) if own == Vector2.INF else own, 6.5)
+	man.look = Vector2.ZERO if own == Vector2.INF else dropped.looks(man)
 	return true
 
 
 ## How long a linesman needs to pick up everything that lies on the ice and bring it to the bench.
 func clearing() -> float:
-	if pieces.is_empty():
+	var there := pieces.filter(func(piece: Piece) -> bool: return not piece.wanted)
+	if there.is_empty():
 		return 0.0
-	var left := pieces.map(func(piece: Piece) -> Vector2: return piece.pos + piece.vel)
+	var left := there.map(func(piece: Piece) -> Vector2: return piece.pos + piece.vel)
 	var at := Vector2.ZERO
 	var way := 0.0
 	while not left.is_empty():
@@ -360,7 +384,7 @@ func clearing() -> float:
 		at = next
 		left.erase(next)
 	way += at.distance_to(Vector2(0, -Benches.HALF_WIDTH))
-	return minf(6.0 + way / CLEARS + pieces.size() * 1.5, MOST_CLEARING)
+	return minf(6.0 + way / CLEARS + there.size() * 1.5, MOST_CLEARING)
 
 
 ## The puck is about to be dropped: the ice is clear, and everybody has a stick.

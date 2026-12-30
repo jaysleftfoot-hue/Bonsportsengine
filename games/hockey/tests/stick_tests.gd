@@ -57,9 +57,15 @@ func _test_games() -> void:
 		var phase := game.phase
 		while not game.is_over():
 			var bare_were := {}
+			# Those who are on their way up with their own one, from where it lies.
+			var picks_up := {}
 			for man in game.men:
 				if man.bare:
 					bare_were[man] = true
+					var own: DroppedSticks.Lost = game.sticks.dropped._lost.get(man)
+					if own and own.lifts > 0.0 and man.pos.distance_to(own.piece.pos) < 1.2:
+						picks_up[man] = true
+			var dropped := int(game.stats.get("dropped", 0))
 			slaps = int(game.stats.get("slaps", 0))
 			game.step()
 			for man in game.men:
@@ -68,9 +74,11 @@ func _test_games() -> void:
 				if man.bare and not bare_were.has(man):
 					lost += 1
 					by_goalie += int(man.role == "G")
-					shot_first = shot_first and int(game.stats.get("slaps", 0)) > slaps
+					# Or he was knocked over or off balance, and dropped it whole.
+					var knocked := int(game.stats.get("dropped", 0)) > dropped and (man.down > 0.0 or man.stagger > 0.0)
+					shot_first = shot_first and (int(game.stats.get("slaps", 0)) > slaps or knocked)
 				elif bare_were.has(man) and not man.bare and phase == LiveGame.Phase.PLAY and game.phase == LiveGame.Phase.PLAY:
-					at_bench = at_bench and man.pos.distance_to(game.sticks.bench_place(man)) < 1.6
+					at_bench = at_bench and (picks_up.has(man) or man.pos.distance_to(game.sticks.bench_place(man)) < 1.6)
 					handed += 1
 					plays_on += int(not man.leaving and man in game.sides[man.side].on)
 				if man.bare:
@@ -90,10 +98,10 @@ func _test_games() -> void:
 				spread[0 if owner.along < -0.04 else (1 if owner.along < 0.04 else 2)] += 1
 	print("lost %d, steps without one %d, along the blade heel/middle/toe %s" % [lost, away, spread])
 	_check(lost > 5, "sticks are lost when slap shots go wrong or go very hard")
-	_check(shot_first, "nobody loses one without taking a slap shot")
+	_check(shot_first, "nobody loses one without taking a slap shot or being knocked over or off balance")
 	_check(by_goalie == 0, "goalies keep theirs")
 	_check(owned == 0, "nobody carries the puck without a stick")
-	_check(at_bench, "during play a new one only comes from the bench")
+	_check(at_bench, "during play a new one only comes from the bench, and his own from where it lies")
 	_check(handed > 3 and plays_on >= handed * 0.8, "and with it he plays on, unless his shift is up (%d of %d)" % [plays_on, handed])
 	_check(early == 0, "nobody is called off for a new stick before his shift is up")
 	_check(clear and all_back, "at every faceoff the ice is clear and everybody has a stick")
@@ -184,6 +192,7 @@ func _test_view() -> void:
 	view.set_process(false)
 	await process_frame
 	var bent := 0.0
+	var grabs := 0.0
 	var straight := 0.0
 	var frames := 0
 	var low := INF
@@ -218,12 +227,18 @@ func _test_view() -> void:
 				low = minf(low, (one.node.transform * one.node.mesh.custom_aabb).position.y)
 		for skater in view.sim.skaters:
 			var figure: SkaterFigure = view._figures[skater.player.id]
-			if figure._footing.empty < 1.0 or skater.down > 0.0 or not view.sim.is_bare(skater) or not limbs.has(figure):
+			# His arms take a moment to come down to his sides.
+			if figure._footing.empty < 1.0 or figure._footing.hangs < 1.0 or skater.down > 0.0 or not view.sim.is_bare(skater) or not limbs.has(figure):
 				continue
 			frames += 1
 			for poses: Array in limbs[figure]:
 				var fore: Vector3 = poses[1].origin.direction_to(poses[2].origin)
-				bent = maxf(bent, rad_to_deg(fore.angle_to(poses[2].basis.y)))
+				var wrist := rad_to_deg(fore.angle_to((poses[2].basis.y as Vector3)))
+				if figure._footing.picks.share > 0.0:
+					# He is closing his hand round his stick on the ice, which is as far as a wrist goes and no further.
+					grabs = maxf(grabs, wrist)
+				else:
+					bent = maxf(bent, wrist)
 				straight = maxf(straight, rad_to_deg((poses[0].origin.direction_to(poses[1].origin) as Vector3).angle_to(fore)))
 		var kept := view._replays.recorder.frames
 		if not recorded and kept.size() > 3 and not kept[-1].sticks.is_empty() and not kept[-1].bare.is_empty():
@@ -232,6 +247,7 @@ func _test_view() -> void:
 	print("frames without a stick %d, wrist bent %.0f, elbow from %.0f, lying %d, lowest %.3f, cleared away %d" % [frames, bent, straight, lying, low, taken])
 	_check(frames > 30, "players skate without a stick in the 3D view")
 	_check(bent < 25.0, "with their hands in line with their forearms")
+	_check(grabs < 75.0, "and no wrist past what a wrist does as one picks his own up (%.0f)" % grabs)
 	_check(straight < 135.0, "and elbows bent no further than a person's")
 	_check(lying > 10 and low > -0.03, "sticks lie on the ice and not in it")
 	_check(taken > 0, "a linesman clears them away")

@@ -161,6 +161,8 @@ func _build_chemistry(box: VBoxContainer, players: Array) -> void:
 		var is_good: bool = reason["value"] > 0.0
 		var text := UiKit.short_label(row, "%s %s" % ["+" if is_good else "-", reason["text"]], UiKit.TINY, UiKit.GOOD if is_good else UiKit.WARNING)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if UiKit.look.id != MenuLook.DEFAULT:
+			UiKit.fit_text(text, UiKit.TINY - 2)
 		text.tooltip_text = word.tooltip_text
 		text.mouse_filter = Control.MOUSE_FILTER_PASS
 
@@ -285,6 +287,8 @@ func _card(parent: Node, player: Player, role: String, note: String) -> Button:
 			UiKit.as_name(line, UiKit.BODY + 2)
 		else:
 			UiKit.as_detail(line, UiKit.SMALL)
+			if UiKit.look.id != MenuLook.DEFAULT:
+				UiKit.fit_text(line, UiKit.TINY - 2)
 	return card
 
 ## Such as "14 GP, 2 G, 8 A".

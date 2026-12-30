@@ -208,7 +208,7 @@ func lets_go_in() -> float:
 ## A slap shot: the only time his blade leaves the puck before it strikes it.
 func slaps() -> bool:
 	var man := live.owner
-	return man != null and man.doing == "shoot" and man.swings and live.puck_at().distance_to(live.net_of(1 - man.side)) > SkaterFigure.SLAP_RANGE
+	return man != null and man.doing == "shoot" and man.swings and not man.back_move and man.kind == "slap"
 
 
 ## How soon he shoots or passes the puck he has, and which way that is.
@@ -403,6 +403,7 @@ func _sync(from: Vector3, jumped: bool) -> void:
 		match event["what"]:
 			"winds":
 				if skater:
+					skater.strikes_in = event.get("in", 0.35)
 					skater.start_move(event["move"])
 			"hit":
 				if skater:

@@ -99,13 +99,13 @@ func _build_top() -> void:
 		"Catches" if player.is_goalie() else "Shoots", "left" if player.hand() == "L" else "right", home], UiKit.BODY + 1, Color.WHITE)
 	var letter := Captains.letter(player, _team)
 	if _team:
-		_team_link(names, _team, _team.full_name() + (", " + (Captains.TITLES[letter] as String).to_lower() if letter != "" else "") + ("" if player in _team.roster else (" (on loan)" if Loans.is_away(player) else " (reserves)")))
+		_on_picture(_team_link(names, _team, _team.full_name() + (", " + (Captains.TITLES[letter] as String).to_lower() if letter != "" else "") + ("" if player in _team.roster else (" (on loan)" if Loans.is_away(player) else " (reserves)"))))
 	elif _standing() != "":
 		UiKit.label(names, _standing(), UiKit.BODY, Color.WHITE)
 	if _club:
-		_team_link(names, _club, "%s, %s" % [_club.full_name(), league.world.league_of(_club).name])
+		_on_picture(_team_link(names, _club, "%s, %s" % [_club.full_name(), league.world.league_of(_club).name]))
 	if not player.is_healthy():
-		_note(row, "Injured", player.injury.capitalize(), "back in %s" % UiKit.plural(player.injury_days, "day"), UiKit.BAD)
+		_note(row, "Injured", player.injury.capitalize(), "back in %s" % UiKit.plural(player.injury_days, "day"), UiKit.on_night(UiKit.BAD))
 	if not player.drafted.is_empty():
 		var pick := int(player.drafted["number"])
 		_note(row, "Drafted", str(int(player.drafted["year"])), "round %d%s" % [int(player.drafted["round"]), ", pick %d" % pick if pick > 0 else ""])
@@ -452,3 +452,11 @@ func _career_row(season: String, team: Team, overall: Variant, stats: Dictionary
 		cells.append_array([goals, assists, goals + assists, int(stats.get("pm", 0)), int(stats.get("pim", 0)), int(stats.get("s", 0)), played,
 			int(playoffs.get("g", 0)) + int(playoffs.get("a", 0)) if played > 0 else null])
 	return StatTable.row(cells)
+
+
+## A link on the picture at the top, which is dark in every theme.
+static func _on_picture(link: Button) -> void:
+	if UiKit.is_light:
+		link.add_theme_color_override("font_color", Color.WHITE)
+		link.add_theme_color_override("font_hover_color", Color.WHITE)
+		link.add_theme_color_override("font_focus_color", Color.WHITE)

@@ -13,6 +13,7 @@ func _ready() -> void:
 	_match_size = get_window().content_scale_size
 	get_window().min_size = Vector2i(960, 540)
 	UiKit.load_options()
+	get_window().title = ": ".join(MainMenu.GAME).to_upper()
 	get_window().size_changed.connect(_fit)
 	add_child(Portraits.new())
 	show_menu()
@@ -123,6 +124,7 @@ func show_settings(pack: String, back: Callable, only_mods := false) -> void:
 ## A game of the schedule, played while it is watched. How it ends is what counts.
 func show_match(fixture: Fixture) -> void:
 	Portraits.rest()
+	_dress_for_tv()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = _league.luck.randi()
 	var view := LiveMatch3D.new()
@@ -140,6 +142,7 @@ func show_match(fixture: Fixture) -> void:
 ## A friendly between the same two teams: it has its own luck and nothing in the league is touched.
 func show_test_game(home: Team, away: Team) -> void:
 	Portraits.rest()
+	_dress_for_tv()
 	var luck := RandomNumberGenerator.new()
 	luck.randomize()
 	var view := LiveMatch3D.new()
@@ -148,6 +151,11 @@ func show_test_game(home: Team, away: Team) -> void:
 	view.setup(home, away, _league.rules, luck, Sponsors.for_arena(_league.sponsors, home, _league.teams))
 	view.left.connect(func() -> void: show_hub())
 	_show(view)
+
+
+## A match on TV has the graphics of the network, so it never takes the theme of the menus.
+func _dress_for_tv() -> void:
+	theme = UiKit.make_theme(_league.user_team, MenuLook.DEFAULT)
 
 
 func _on_league_ready(league: League) -> void:

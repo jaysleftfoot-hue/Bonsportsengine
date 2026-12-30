@@ -1,0 +1,38 @@
+{
+	"_help": "The colors of this menu theme. The names mean the same as in ui/theme.json.",
+	"_look": {
+		"id": "vintage", "title": "Old Time Hockey",
+		"about": "An old game program: cream paper, ticket corners, red ink and a painted scoreboard.", "roblox": true,
+		"fonts": {
+			"text": {"file":"ZillaSlab-Medium.ttf"},
+			"bold": {"file":"BonPress-Bold.ttf","air":0},
+			"label": {"file":"BonPress-Bold.ttf"},
+			"heading": {"file":"BonProgram.ttf","air":1},
+			"title": {"file":"BonPoster.ttf"},
+			"number": {"file":"BonPress-Bold.ttf"},
+			"caption": {"file":"BonPress-Bold.ttf"},
+			"figure": {"file":"BonProgram.ttf"}
+		}
+	},
+	"background": "#e6d5b0",
+	"panel": "#f5e9cd",
+	"stripe": "#ecdcb8",
+	"raised": "#dcc594",
+	"line": "#b89b68",
+	"text": "#2a1a12",
+	"muted": "#46301f",
+	"accent": "#7d1813",
+	"go": "#a8201a",
+	"good": "#275b2b",
+	"warning": "#7d3e00",
+	"bad": "#981c1c",
+	"night": "#2a1a12",
+	"ratings": [
+		{ "from": 85, "color": "#1d4f8a" },
+		{ "from": 77, "color": "#275b2b" },
+		{ "from": 69, "color": "#4b520d" },
+		{ "from": 61, "color": "#6a4b00" },
+		{ "from": 52, "color": "#813c0b" },
+		{ "from": 0, "color": "#981e1e" }
+	]
+}

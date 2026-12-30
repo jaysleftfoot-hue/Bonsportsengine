@@ -43,11 +43,13 @@ func _draw() -> void:
 	var middle := size / 2
 	var radius := minf(size.x, size.y) / 2 - 4
 	var color := UiKit.rating_color(value)
-	draw_circle(middle, radius + 3, Color(UiKit.BACKGROUND, 0.72), true, -1, true)
-	draw_arc(middle, radius, FROM, FROM + TURN, 48, UiKit.RAISED, 5.0, true)
 	# Nobody rated under 40 plays here, so the gauge starts there and small differences show.
 	var share := clampf((_shown - 40.0) / 59.0, 0.02, 1.0)
-	draw_arc(middle, radius, FROM, FROM + TURN * share, 48, color, 5.0, true)
+	var themed := UiKit.look.dial(self, middle, radius, share, color)
+	if not themed:
+		draw_circle(middle, radius + 3, Color(UiKit.BACKGROUND, 0.72), true, -1, true)
+		draw_arc(middle, radius, FROM, FROM + TURN, 48, UiKit.RAISED, 5.0, true)
+		draw_arc(middle, radius, FROM, FROM + TURN * share, 48, color, 5.0, true)
 	# As big as fits inside the ring: "92", "100" and "69-79" all do.
 	var font := UiKit.figure_font
 	var letters := UiKit.figure_fit(radius * 0.9)
@@ -58,4 +60,7 @@ func _draw() -> void:
 	var small := UiKit.TINY - 1
 	var words := title.to_upper()
 	wide = UiKit.label_font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+	if themed:
+		# On its own label, because the face of the gauge and the picture behind it can be light and dark.
+		draw_rect(Rect2(middle.x - wide / 2 - 4, size.y - 5 - small, wide + 8, small + 5), UiKit.PANEL)
 	draw_string(UiKit.label_font, Vector2(middle.x - wide / 2, size.y - 5), words, HORIZONTAL_ALIGNMENT_LEFT, -1, small, UiKit.TEXT)

@@ -121,7 +121,7 @@ static func _playoff_points(player: Player) -> int:
 func _build_open_place(parent: Node, round_number: int) -> void:
 	var box := UiKit.panel(parent)
 	var outside: Control = box.get_parent()
-	outside.modulate.a = 0.7
+	outside.modulate.a = 0.7 if UiKit.look.id == MenuLook.DEFAULT else 0.92
 	outside.custom_minimum_size.y = 76
 	outside.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	box.alignment = BoxContainer.ALIGNMENT_CENTER

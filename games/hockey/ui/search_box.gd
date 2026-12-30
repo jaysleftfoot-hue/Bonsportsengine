@@ -20,7 +20,7 @@ var _list: VBoxContainer
 func _ready() -> void:
 	placeholder_text = "Search players and teams"
 	tooltip_text = "Find a player, team or screen (Ctrl+F)"
-	right_icon = Icons.of("search", 16)
+	right_icon = Icons.of("search", 16, UiKit.TEXT if UiKit.is_light else Color.WHITE)
 	add_theme_color_override("right_icon_color", UiKit.MUTED)
 	_results = PanelContainer.new()
 	_results.visible = false

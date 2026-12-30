@@ -637,6 +637,10 @@ func _count_men(game: LiveGame, man: LiveGame.Man) -> void:
 func _fall(game: LiveGame, man: LiveGame.Man, by: LiveGame.Man) -> void:
 	var fall := Contact.fall_time(man.vel.length(), 3.0, (man.skate + man.checking) * 0.5)
 	man.falls += 1
+	# A trip, not a blow.
+	man.fell_force = 3.0
+	man.fell_way = man.vel.normalized()
+	man.fell_from = man.vel
 	man.down = fall["total"]
 	man.down_for = fall["total"]
 	man.up_for = fall["up"]

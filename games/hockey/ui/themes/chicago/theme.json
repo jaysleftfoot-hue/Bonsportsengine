@@ -1,0 +1,38 @@
+{
+	"_help": "The colors of this menu theme. The names mean the same as in ui/theme.json.",
+	"_look": {
+		"id": "chicago", "title": "Windy City",
+		"about": "For Chicago fans: red, black and white slabs, theater lights and the city at night.", "roblox": false,
+		"primary": "#c8102e", "secondary": "#ffffff",
+		"fonts": {
+			"text": {"file":"Archivo-Variable.ttf","axes":{"wdth":88,"wght":500}},
+			"bold": {"file":"Archivo-Variable.ttf","axes":{"wdth":88,"wght":750}},
+			"label": {"file":"Archivo-Variable.ttf","axes":{"wdth":75,"wght":650}},
+			"heading": {"file":"Archivo-Variable.ttf","axes":{"wdth":66,"wght":800}},
+			"title": {"file":"BigShouldersDisplay-Variable.ttf","axes":{"wght":900}},
+			"number": {"file":"Archivo-Variable.ttf","axes":{"wdth":72,"wght":700}},
+			"caption": {"file":"Archivo-Variable.ttf","axes":{"wdth":70,"wght":700}},
+			"figure": {"file":"BigShouldersDisplay-Variable.ttf","axes":{"wght":900}}
+		}
+	},
+	"background": "#0b0a0a",
+	"panel": "#171414",
+	"stripe": "#211d1c",
+	"raised": "#3a3230",
+	"line": "#4f4542",
+	"text": "#f7f2ea",
+	"muted": "#d6cbc0",
+	"accent": "#ff8172",
+	"go": "#c8102e",
+	"good": "#8fd694",
+	"warning": "#ffb454",
+	"bad": "#ff8a80",
+	"ratings": [
+		{ "from": 85, "color": "#ffffff" },
+		{ "from": 77, "color": "#ffd98a" },
+		{ "from": 69, "color": "#a5dc9a" },
+		{ "from": 61, "color": "#d6cabd" },
+		{ "from": 52, "color": "#ffb06b" },
+		{ "from": 0, "color": "#ff8a80" }
+	]
+}

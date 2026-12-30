@@ -13,6 +13,9 @@ signal settings_pressed
 signal quit_pressed
 
 const SIDE := 430.0
+## The name of the game, on two lines. The name in project.godot stays "BonHockey", because the folder with
+## everybody's saved leagues is called after it.
+const GAME: Array[String] = ["Bon Sports", "Pro Hockey Manager"]
 
 ## The card of the league saved last, or {}, see Saves.
 var card := {}
@@ -21,6 +24,8 @@ var guest: Team
 
 var plates: Array[MenuPlate] = []
 var _message: Label
+## The picture of the theme behind the lines, or null in the usual look.
+var _backdrop: Texture2D
 
 
 ## The team whose colors and arena the menu has, or null.
@@ -38,6 +43,8 @@ func _ready() -> void:
 	var star: Player = card.get("star") if not card.is_empty() else (HomeTab.star_of(guest) if guest else null)
 	if star:
 		_build_star(star, shown)
+	if UiKit.look.id != MenuLook.DEFAULT and ResourceLoader.exists(UiKit.look.file("backdrop.webp")):
+		_backdrop = load(UiKit.look.file("backdrop.webp"))
 	# A dark plate behind the menu that leans like everything else, so that the picture never gets in the way.
 	var shade := Control.new()
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,8 +95,11 @@ func _link_ends() -> void:
 
 func _build_title(side: Node) -> void:
 	var title := UiKit.column(side, -22)
-	for line: Array in [["Bon Hockey", 82, UiKit.TEXT], ["General manager", 45, UiKit.TEAM_SECOND]]:
-		var words := UiKit.headline(title, str(line[0]).to_upper(), line[1], line[2])
+	for line: Array in [[GAME[0], 82, UiKit.TEXT], [GAME[1], 45, UiKit.TEAM_SECOND if UiKit.look.id == MenuLook.DEFAULT else UiKit.ACCENT]]:
+		var letters: int = line[1]
+		while UiKit.title_font.get_string_size(str(line[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > SIDE:
+			letters -= 1
+		var words := UiKit.headline(title, str(line[0]).to_upper(), letters, line[2])
 		words.add_theme_font_override("font", UiKit.title_font)
 
 
@@ -162,7 +172,14 @@ func _draw_name(plate: Control, star: Player, of: Team) -> void:
 func _draw_shade(shade: Control) -> void:
 	var wide := SIDE + 34 + 40
 	var lean := shade.size.y * UiKit.SLANT
-	shade.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(wide + lean, 0), Vector2(wide, shade.size.y), Vector2(0, shade.size.y)]), Color(UiKit.BACKGROUND, 0.94))
+	var place := PackedVector2Array([Vector2.ZERO, Vector2(wide + lean, 0), Vector2(wide, shade.size.y), Vector2(0, shade.size.y)])
+	if _backdrop:
+		# The picture of the theme, faint, so that the menu lies on something of its own.
+		var spots := PackedVector2Array()
+		for corner in place:
+			spots.append(corner / Vector2(maxf(shade.size.x, 1.0), maxf(shade.size.y, 1.0)))
+		shade.draw_colored_polygon(place, Color.WHITE, spots, _backdrop)
+	shade.draw_colored_polygon(place, Color(UiKit.BACKGROUND, 0.7 if _backdrop else 0.94))
 	for stripe: Array in [[0.0, 10.0, UiKit.TEAM_MARK], [16.0, 5.0, UiKit.TEAM_SECOND]]:
 		var from: float = wide + stripe[0]
 		shade.draw_colored_polygon(PackedVector2Array([Vector2(from + lean, 0), Vector2(from + lean + stripe[1], 0), Vector2(from + stripe[1], shade.size.y), Vector2(from, shade.size.y)]), stripe[2])

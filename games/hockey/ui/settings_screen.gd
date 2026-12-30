@@ -20,6 +20,8 @@ var pack := LeagueLoader.DEFAULT_PACK
 ## The page behind "Mods and rosters" on the main menu: only what brings other leagues, players and pictures into the game.
 var only_mods := false
 
+static var _theme_changed := false
+
 var _body: VBoxContainer
 var _message: Label
 
@@ -97,6 +99,15 @@ func _show_mods() -> void:
 
 ## Text size and the player's own colors.
 func _build_look(box: VBoxContainer) -> void:
+	var themes := MenuLook.ids()
+	var picker := OptionRow.choice(box, "Theme", themes.map(func(id: String) -> String: return str(MenuLook.about(id)["title"])), themes.find(UiKit.look_id), func(index: int) -> void:
+		_theme_changed = true
+		UiKit.choose_look(themes[index])
+		look_changed.emit.call_deferred(), str(MenuLook.about(UiKit.look_id)["about"]))
+	# The screen was made again for the new theme: the keyboard stays where it was.
+	if _theme_changed:
+		_theme_changed = false
+		picker.grab_focus.call_deferred()
 	OptionRow.choice(box, "Text size", UiKit.TEXT_SIZES.keys(), UiKit.TEXT_SIZES.keys().find(UiKit.text_size), func(index: int) -> void:
 		UiKit.text_size = UiKit.TEXT_SIZES.keys()[index]
 		UiKit.save_options()
@@ -104,8 +115,10 @@ func _build_look(box: VBoxContainer) -> void:
 	_switch(box, "Reduce motion", not UiKit.motion, func(on: bool) -> void:
 		UiKit.motion = not on
 		UiKit.save_options(), "Pages, bars and pictures appear at once instead of sliding and fading.")
-	_entry(box, "Open theme folder", func() -> void: OS.shell_open(Palette.prepare_folder()), "Your own colors and fonts for the menus. Change theme.json in a text editor. Delete it to get the usual colors back.")
+	_entry(box, "Open theme folder", func() -> void: OS.shell_open(Palette.prepare_folder(MenuLook.colors_path(UiKit.look_id))), "Your own colors and fonts for the menus, on top of the chosen theme. Change theme.json in a text editor. Delete it to get the usual colors back.")
 	_entry(box, "Read the theme again", func() -> void: look_changed.emit.call_deferred(), "Shows what you changed without leaving the game.")
+	if UiKit.palette.own_lines > 0:
+		UiKit.paragraph(box, "Your own theme.json changes %s of this theme." % UiKit.plural(UiKit.palette.own_lines, "thing"), UiKit.SMALL, UiKit.MUTED)
 	for problem in UiKit.palette.problems:
 		UiKit.paragraph(box, problem, UiKit.SMALL, UiKit.WARNING)
 

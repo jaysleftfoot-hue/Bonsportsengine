@@ -5,7 +5,7 @@ extends PanelContainer
 static func make(parent: Node, text: String, value: int, title := "", font_size := UiKit.BIG) -> RatingBadge:
 	var badge := RatingBadge.new()
 	var color := UiKit.rating_color(value)
-	badge.add_theme_stylebox_override("panel", UiKit.slab(UiKit.PANEL.lerp(color, 0.2), 8, 0))
+	badge.add_theme_stylebox_override("panel", UiKit.slab(UiKit.behind_value(color, 0.2), 8, 0))
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(badge)

@@ -367,7 +367,7 @@ func _build_workouts(parent: Node) -> void:
 		var problem := AmateurScouts.workout_problem(league, player)
 		var cell: Variant = {"text": "Done" if player.id in league.workouts else "", "color": UiKit.MUTED}
 		if problem == "":
-			cell = {"text": "Bring him in", "color": UiKit.GO, "press": func() -> void:
+			cell = {"text": "Bring him in", "color": UiKit.go_ink(), "press": func() -> void:
 				AmateurScouts.work_out(league, player)
 				changed.emit.call_deferred("%s came for a workout. Your scouts are surer about him now." % player.full_name())}
 		rows.append(StatTable.row([StatTable.name_cell(player), Positions.text(player), StatTable.overall(player), StatTable.potential(player),
@@ -403,7 +403,7 @@ func _build_skills() -> void:
 		var free := SkillTree.points(scout)
 		var specialty := SkillTree.specialty(scout)
 		SkillBoard.card(people, scout, "In " + str(AmateurScouts.REGIONS[scout.region][0]), "%d, best with %s, %s" % [scout.age, AmateurScouts.GROUPS[scout.knack], str(SkillTree.branches("scout")[specialty]["title"]).to_lower()],
-			[[UiKit.plural(free, "skill point") + " to spend", UiKit.GO if free > 0 else UiKit.MUTED]], scout == _scout, false, func() -> void:
+			[[UiKit.plural(free, "skill point") + " to spend", UiKit.go_ink() if free > 0 else UiKit.MUTED]], scout == _scout, false, func() -> void:
 				_scout = scout
 				refresh.call_deferred())
 	UiKit.paragraph(people, "Scouts learn from every week on the road, full reports, the gems and busts they call, and the players you draft because of them.", UiKit.SMALL, UiKit.MUTED)

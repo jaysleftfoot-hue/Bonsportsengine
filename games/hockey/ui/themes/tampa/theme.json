@@ -1,0 +1,38 @@
+{
+	"_help": "The colors of this menu theme. The names mean the same as in ui/theme.json.",
+	"_look": {
+		"id": "tampa", "title": "Thunder Bay",
+		"about": "For Tampa Bay fans: deep blue, white and a storm over the water.", "roblox": false,
+		"primary": "#00308f", "secondary": "#ffffff",
+		"fonts": {
+			"text": {"file":"SofiaSansSemiCondensed-Variable.ttf","axes":{"wght":500}},
+			"bold": {"file":"SofiaSansSemiCondensed-Variable.ttf","axes":{"wght":750}},
+			"label": {"file":"SofiaSansCondensed-Variable.ttf","axes":{"wght":700}},
+			"heading": {"file":"SofiaSansCondensed-Variable.ttf","axes":{"wght":850}},
+			"title": {"file":"SofiaSansExtraCondensed-Italic-Variable.ttf","axes":{"wght":900},"air":1},
+			"number": {"file":"SofiaSansCondensed-Variable.ttf","axes":{"wght":700}},
+			"caption": {"file":"SofiaSansCondensed-Variable.ttf","axes":{"wght":750}},
+			"figure": {"file":"SofiaSansCondensed-Variable.ttf","axes":{"wght":900}}
+		}
+	},
+	"background": "#001a4d",
+	"panel": "#0a2f7c",
+	"stripe": "#0d378c",
+	"raised": "#1c4fb0",
+	"line": "#4a78cf",
+	"text": "#ffffff",
+	"muted": "#d6e3fb",
+	"accent": "#9fdcff",
+	"go": "#ffffff",
+	"good": "#7df0a8",
+	"warning": "#ffc27a",
+	"bad": "#ffb0ad",
+	"ratings": [
+		{ "from": 85, "color": "#ffffff" },
+		{ "from": 77, "color": "#8fe6ff" },
+		{ "from": 69, "color": "#8df0b4" },
+		{ "from": 61, "color": "#ffe28a" },
+		{ "from": 52, "color": "#ffc08a" },
+		{ "from": 0, "color": "#ffb0ad" }
+	]
+}

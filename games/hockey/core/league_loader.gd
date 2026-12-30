@@ -102,8 +102,8 @@ static func prepare_mods_folder() -> String:
 	return ProjectSettings.globalize_path(MODS_FOLDER)
 
 
-const MODS_HELP := """BON HOCKEY MODS
-===============
+const MODS_HELP := """BON SPORTS: PRO HOCKEY MANAGER, MODS
+===================================
 
 Put a mod in this folder, then pick it from the list under "New league" on the start screen.
 

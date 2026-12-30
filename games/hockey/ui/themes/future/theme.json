@@ -1,0 +1,23 @@
+{
+	"_help": "The colors of the futuristic broadcast theme. The names mean the same as in ui/theme.json.",
+	"_look": {
+		"id": "future", "title": "Next Gen", "about": "A sports broadcast from the future: black glass, cut corners and volt light.", "roblox": true,
+		"fonts": {
+			"text": {"file":"BonAir-Medium.ttf"},
+			"bold": {"file":"BonAir-Bold.ttf"},
+			"label": {"file":"BonGrid-SemiBold.ttf"},
+			"heading": {"file":"BonGrid-Bold.ttf"},
+			"title": {"file":"BonOrbit.ttf"},
+			"number": {"file":"BonGrid-Bold.ttf"},
+			"caption": {"file":"BonGrid-Bold.ttf"},
+			"figure": {"file":"BonOrbit.ttf"}
+		}
+	},
+	"background": "#050708", "panel": "#0c1113", "stripe": "#141b1e", "raised": "#253036", "line": "#3b4a51",
+	"text": "#f1f8f5", "muted": "#bccbcc", "accent": "#d0ff3c", "go": "#d0ff3c",
+	"good": "#5ff2b0", "warning": "#ffb054", "bad": "#ff7f8d",
+	"ratings": [
+		{ "from": 85, "color": "#d6ff4d" }, { "from": 77, "color": "#52f0b4" }, { "from": 69, "color": "#63d0ff" },
+		{ "from": 61, "color": "#c3cfd4" }, { "from": 52, "color": "#ffb469" }, { "from": 0, "color": "#ff7f8d" }
+	]
+}

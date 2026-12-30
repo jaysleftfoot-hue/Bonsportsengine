@@ -136,7 +136,7 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var lit := _over or has_focus()
 	var plate := Rect2(Vector2.ZERO, size)
-	draw_rect(plate, UiKit.row_plate(0.62) if lit else Color(UiKit.STRIPE.lightened(0.04), 0.95))
+	UiKit.plate(self, plate, UiKit.row_plate(0.62) if lit else Color(UiKit.STRIPE.lightened(0.04), 0.95), "lit" if lit else "row")
 	if lit:
 		draw_rect(Rect2(0, 0, 5, size.y), UiKit.TEAM_SECOND)
 	if has_focus():
@@ -157,7 +157,7 @@ func _draw() -> void:
 func _draw_choice(zone: Rect2, lit: bool) -> void:
 	for side in 2:
 		var left := zone.position.x if side == 0 else zone.end.x - ARROW
-		draw_rect(Rect2(left, 6, ARROW, size.y - 12), Color(UiKit.BACKGROUND, 0.55))
+		UiKit.plate(self, Rect2(left, 6, ARROW, size.y - 12), Color(UiKit.BACKGROUND, 0.55), "arrow")
 		_arrow("back" if side == 0 else "forward", left, UiKit.TEXT if lit else UiKit.MUTED)
 	var middle := Rect2(zone.position.x + ARROW, -3, zone.size.x - ARROW * 2, size.y)
 	_write(str(items[chosen]), middle, UiKit.head_font, UiKit.TITLE, UiKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
@@ -170,10 +170,10 @@ func _draw_choice(zone: Rect2, lit: bool) -> void:
 func _draw_switch(zone: Rect2) -> void:
 	var is_on := chosen == 1
 	var track := Rect2(zone.end.x - 104, 8, 104, size.y - 16)
-	draw_rect(track, Color(UiKit.BACKGROUND, 0.7))
+	UiKit.plate(self, track, Color(UiKit.BACKGROUND, 0.7), "track")
 	var knob := Rect2(track.position.x + (52 if is_on else 0), track.position.y, 52, track.size.y)
 	var color := UiKit.GOOD if is_on else UiKit.RAISED.lightened(0.18)
-	draw_rect(knob, color)
+	UiKit.plate(self, knob, color, "knob")
 	_write("ON" if is_on else "OFF", knob, UiKit.head_font, UiKit.BODY, Palette.ink_on(color), HORIZONTAL_ALIGNMENT_CENTER)
 
 

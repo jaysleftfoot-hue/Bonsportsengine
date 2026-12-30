@@ -64,13 +64,25 @@ func _draw() -> void:
 	elif button_pressed or is_pressed():
 		face = face.darkened(0.15)
 	var ink := Palette.ink_on(face) if lit or is_main else UiKit.TEXT
+	var themed := UiKit.look.id != MenuLook.DEFAULT
 	var points := PackedVector2Array([Vector2(left + lean, 0), Vector2(right, 0), Vector2(right - lean, size.y), Vector2(left, size.y)])
-	draw_colored_polygon(points, face)
+	if themed:
+		# The same shape and colors as the buttons of the theme.
+		var kind := "GoButton" if is_main else ("MainButton" if lit else "Button")
+		# Asked of the column it stands in, because this button itself has empty boxes.
+		var among := get_parent() as Control
+		draw_style_box(among.get_theme_stylebox("hover" if lit and is_main else "normal", kind), Rect2(left, 0, right - left, size.y))
+		ink = among.get_theme_color("font_color", kind)
+		lean = 6.0
+	else:
+		draw_colored_polygon(points, face)
 	# A stripe in the team's second color down the leading edge.
 	var stripe := UiKit.TEAM_SECOND if not is_main else Color.WHITE
-	draw_colored_polygon(PackedVector2Array([Vector2(left + lean, 0), Vector2(left + lean + 7, 0), Vector2(left + 7, size.y), Vector2(left, size.y)]), stripe)
+	if not themed:
+		draw_colored_polygon(PackedVector2Array([Vector2(left + lean, 0), Vector2(left + lean + 7, 0), Vector2(left + 7, size.y), Vector2(left, size.y)]), stripe)
 	points.append(points[0])
-	draw_polyline(points, Color.WHITE if lit else Color(1, 1, 1, 0.14), 2.0 if lit else 1.0, true)
+	if not themed:
+		draw_polyline(points, Color.WHITE if lit else Color(1, 1, 1, 0.14), 2.0 if lit else 1.0, true)
 	var across := size.y * 0.72 if crest else 26.0
 	var at := left + lean + 18.0
 	if crest:

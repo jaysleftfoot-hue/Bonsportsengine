@@ -52,10 +52,10 @@ const GREAT := "<path d='M1.500 5.500 7 10 12 2 17 10 22.500 5.500 20.500 21.500
 static var _made := {}
 
 
-static func of(name: String, size := 18) -> Texture2D:
-	var key := "%s/%d" % [name, size]
+static func of(name: String, size := 18, color := Color.WHITE) -> Texture2D:
+	var key := "%s/%d/%s" % [name, size, color.to_html(false)]
 	if not _made.has(key):
-		_made[key] = _picture("<path d='%s' fill='none' stroke='#fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>" % PATHS[name], 24, size)
+		_made[key] = _picture("<path d='%s' fill='none' stroke='#%s' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>" % [PATHS[name], color.to_html(false)], 24, size)
 	return _made[key]
 
 

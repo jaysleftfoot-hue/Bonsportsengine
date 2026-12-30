@@ -90,7 +90,7 @@ static func text() -> String:
 	var lines: Array[String] = [
 		"SOUND CREDITS",
 		"",
-		"Recordings from freesound.org, used in Bon Hockey. All were changed: cut, mixed, and made louder, softer, higher or lower.",
+		"Recordings from freesound.org, used in Bon Sports: Pro Hockey Manager. All were changed: cut, mixed, and made louder, softer, higher or lower.",
 		"The people who made them have nothing to do with this game and do not endorse it.",
 	]
 	for license: Array in [[BY, BY_LINK, "Must be credited"], [ZERO, ZERO_LINK, "No credit needed, with thanks"]]:

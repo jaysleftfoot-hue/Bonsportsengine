@@ -26,7 +26,7 @@ static func make_team(parent: Node, team: Team, title: String, value: String, ac
 
 static func _card(parent: Node, team: Team, title: String, value: String, who: String, action: Callable) -> StarCard:
 	var card := StarCard.new()
-	card._color = Palette.deep_color(team.primary, team.secondary) if team else UiKit.RAISED
+	card._color = Palette.deep_color(team.primary, team.secondary) if team else UiKit.NIGHT.lightened(0.15)
 	card.custom_minimum_size = Vector2(150, TALL)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -55,7 +55,8 @@ static func _card(parent: Node, team: Team, title: String, value: String, who: S
 func _draw() -> void:
 	var lighter := 1.22 if is_hovered() else 1.0
 	var from := Color(_color.r * lighter, _color.g * lighter, _color.b * lighter)
-	var to := UiKit.PANEL.lerp(_color, 0.5 if is_hovered() else 0.35)
+	var to := UiKit.NIGHT.lerp(_color, 0.5 if is_hovered() else 0.35)
 	draw_primitive(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), PackedColorArray([from, to, to, from]), PackedVector2Array())
 	Slashes.stroke(self, Rect2(size.y * 0.72, 0, size.y * 0.5, size.y), Color(1, 1, 1, 0.07))
 	draw_rect(Rect2(0, 0, size.x, 1), Color(1, 1, 1, 0.22))
+	UiKit.look.frame(self, Rect2(Vector2.ZERO, size), "card")

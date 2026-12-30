@@ -1,0 +1,38 @@
+{
+	"_help": "The colors of this menu theme. The names mean the same as in ui/theme.json.",
+	"_look": {
+		"id": "cartoon", "title": "Saturday Cartoon",
+		"about": "Thick ink, bright flat colors and big bouncy letters.", "roblox": true,
+		"fonts": {
+			"text": {"file":"Fredoka-Variable.ttf","axes":{"wdth":92,"wght":500}},
+			"bold": {"file":"Fredoka-Variable.ttf","axes":{"wdth":92,"wght":650}},
+			"label": {"file":"Fredoka-Variable.ttf","axes":{"wdth":80,"wght":600}},
+			"heading": {"file":"BonBubble.ttf"},
+			"title": {"file":"Bangers-Regular.ttf","air":1},
+			"number": {"file":"BonRound.ttf"},
+			"caption": {"file":"Fredoka-Variable.ttf","axes":{"wdth":75,"wght":650}},
+			"figure": {"file":"BonBubble.ttf"}
+		}
+	},
+	"background": "#8fd9ff",
+	"panel": "#fffdf3",
+	"stripe": "#e9f6ff",
+	"raised": "#ffe169",
+	"line": "#b9cfe6",
+	"text": "#14213d",
+	"muted": "#2b3859",
+	"accent": "#97104a",
+	"go": "#ffcc00",
+	"good": "#0f6935",
+	"warning": "#934b00",
+	"bad": "#b32424",
+	"night": "#14213d",
+	"ratings": [
+		{ "from": 85, "color": "#0a5eac" },
+		{ "from": 77, "color": "#0f6935" },
+		{ "from": 69, "color": "#526500" },
+		{ "from": 61, "color": "#7f5700" },
+		{ "from": 52, "color": "#984600" },
+		{ "from": 0, "color": "#b32424" }
+	]
+}

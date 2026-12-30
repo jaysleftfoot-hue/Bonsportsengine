@@ -73,8 +73,8 @@ func _draw() -> void:
 	else:
 		var tall := face.size.y
 		var middle := Vector2(face.get_center().x - tall * UiKit.SLANT * 0.1, face.position.y)
-		draw_circle(middle + Vector2(0, tall * 0.42), tall * 0.2, Color(UiKit.TEXT, 0.08), true, -1, true)
-		draw_circle(middle + Vector2(0, tall * 1.05), tall * 0.42, Color(UiKit.TEXT, 0.08), true, -1, true)
+		draw_circle(middle + Vector2(0, tall * 0.42), tall * 0.2, Color(Color.WHITE if UiKit.is_light else UiKit.TEXT, 0.08), true, -1, true)
+		draw_circle(middle + Vector2(0, tall * 1.05), tall * 0.42, Color(Color.WHITE if UiKit.is_light else UiKit.TEXT, 0.08), true, -1, true)
 	# A captain's or an alternate's patch in the corner above the plate.
 	var letter := Captains.letter(player, team)
 	if letter != "":
@@ -85,18 +85,24 @@ func _draw() -> void:
 	var lean := plate * UiKit.SLANT
 	var shift := face.size.y * UiKit.SLANT
 	var bar := PackedVector2Array([Vector2(under.position.x + lean, under.position.y), Vector2(under.end.x - shift, under.position.y), Vector2(under.end.x - shift - lean, under.end.y), Vector2(under.position.x, under.end.y)])
-	draw_colored_polygon(bar, Color(UiKit.BACKGROUND, 0.92))
+	draw_colored_polygon(bar, Color(UiKit.NIGHT if UiKit.is_light else UiKit.BACKGROUND, 0.92))
 	draw_rect(Rect2(under.position.x + lean, under.position.y, under.size.x - shift - lean, 3), second)
 	var letters := roundi(plate * 0.6)
 	var number := "%d" % player.number
 	var digits := UiKit.figure_fit(letters)
 	var at := Vector2(under.position.x + lean + 8, under.position.y + 3 + (plate - 3 + UiKit.figure_font.get_ascent(letters) - UiKit.figure_font.get_descent(letters)) / 2)
-	UiKit.draw_figure(self, at, number, digits, second if Palette.contrast(second, UiKit.BACKGROUND) >= 3.0 else Color.WHITE, true)
+	UiKit.draw_figure(self, at, number, digits, second if Palette.contrast(second, UiKit.NIGHT if UiKit.is_light else UiKit.BACKGROUND) >= 3.0 else Color.WHITE, true)
 	var left := at.x + UiKit.figure_font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, digits).x + 8
 	var room := under.end.x - shift - lean - 8 - left
 	var text := shown_name()
+	# A theme with wider letters leaves out the initial before the name gets too small.
+	if UiKit.look.id != MenuLook.DEFAULT and UiKit.head_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, mini(letters, 14)).x > room:
+		text = player.last_name.to_upper()
 	while letters > 11 and UiKit.head_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > room:
 		letters -= 1
+	# A long name on a small plate: his number alone, not one letter and dots.
+	if UiKit.look.id != MenuLook.DEFAULT and UiKit.head_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > room * 1.3:
+		return
 	draw_string(UiKit.head_font, Vector2(left, at.y), TeamTile._fitted(text, UiKit.head_font, letters, room), HORIZONTAL_ALIGNMENT_LEFT, -1, letters, Color.WHITE)
 
 

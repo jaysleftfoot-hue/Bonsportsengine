@@ -64,7 +64,7 @@ static func build(parent: Node, league: League, player: Player, on_tactics := Ca
 	if club and club.everyone().any(func(other: Player) -> bool: return other.is_goalie()):
 		var plan: Dictionary = _read(league)["plan"]
 		var word := SystemFit.player_word(SystemFit.in_plan(player, plan))
-		var mark := UiKit.label(heading, "%s fit in your systems" % word, UiKit.SMALL, _color(word))
+		var mark := UiKit.label(heading, ("%s fit in your systems" if UiKit.look.id == MenuLook.DEFAULT else "%s fit") % word, UiKit.SMALL, _color(word))
 		mark.add_theme_font_override("font", UiKit.bold_font)
 		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mark.tooltip_text = "How his style suits the tactics you play now. A player who suits them does more than his ratings say, and one who doesn't does less, and drags his line down with him."

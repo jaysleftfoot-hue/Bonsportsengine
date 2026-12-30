@@ -157,6 +157,7 @@ func refresh() -> void:
 func _refresh_date() -> void:
 	var dated := league.phase in [League.SEASON, League.PLAYOFFS]
 	_date.text = "%s   %s" % [UiKit.date(league, league.day, true) if dated else league.season_text(), PHASE_NAMES[league.phase]]
+	_date.resized.emit()
 	var fixture := league.next_fixture(league.user_team) if dated else null
 	if fixture:
 		var at_home := fixture.home == league.user_team
@@ -194,7 +195,8 @@ func _show_place() -> void:
 	UiKit.enter(tab)
 	if UiKit.motion:
 		var place := Vector2(UiKit.EDGE, UiKit.SPACE)
-		tab.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC).tween_property(tab, "position", place, UiKit.QUICK).from(place + Vector2(0, 12))
+		var way := UiKit.look.entrance()
+		tab.create_tween().set_ease(Tween.EASE_OUT).set_trans(way["trans"]).tween_property(tab, "position", place, way["time"]).from(place + (way["from"] as Vector2))
 
 
 func _make_tab(title: String) -> HubTab:
@@ -240,6 +242,8 @@ func _build_bar(parent: Node) -> void:
 
 ## A plate in the team's color as far as its name goes, and the dark rest of the bar.
 func _draw_bar(bar: Control, end: float) -> void:
+	if UiKit.look.top_bar(bar, end):
+		return
 	bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(UiKit.BACKGROUND, 0.9))
 	var lean := bar.size.y * UiKit.SLANT
 	bar.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(end, 0), Vector2(end - lean, bar.size.y), Vector2(0, bar.size.y)]), UiKit.TEAM_BAR)
@@ -300,6 +304,8 @@ func _build_go(parent: Node) -> void:
 	_date = UiKit.short_label(when, "", UiKit.BODY + 1)
 	_date.add_theme_font_override("font", UiKit.label_font)
 	_date.uppercase = true
+	if UiKit.look.id != MenuLook.DEFAULT:
+		UiKit.fit_text(_date, UiKit.TINY)
 	_next = UiKit.short_label(when, "", UiKit.SMALL, UiKit.MUTED)
 	_next.uppercase = true
 	var buttons := UiKit.row(row, 4)
@@ -345,7 +351,8 @@ func _build_nav(parent: Node) -> void:
 	var look := UiKit.box(Color(UiKit.PANEL, 0.9), 8, 0, 0)
 	look.border_color = UiKit.LINE
 	look.border_width_bottom = 1
-	strip.add_theme_stylebox_override("panel", look)
+	var themed := UiKit.look.nav_strip()
+	strip.add_theme_stylebox_override("panel", themed if themed else look)
 	strip.custom_minimum_size.y = NAV_HEIGHT
 	parent.add_child(strip)
 	var row := UiKit.row(strip, 8)

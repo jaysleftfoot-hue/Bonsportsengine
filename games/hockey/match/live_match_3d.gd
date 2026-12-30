@@ -196,6 +196,10 @@ func _process(delta: float) -> void:
 		_show_end()
 
 
+## A gate of the bench stays shut while somebody behind the boards walks by this close, in metres along them.
+const WALKS_PAST := 1.7
+
+
 ## The gate somebody on his way off is about to go through, or nothing: the door is opened for him as he gets there.
 func _gate_for(skater: MatchDirector.Skater) -> Vector2:
 	var in_box: bool = sim.resting_place(skater.player, skater.side).get("in_box", false)
@@ -289,8 +293,6 @@ const STRIKES := 0.06
 const MINDS := 0.35
 ## How long he has had it on that side of his blade, in seconds of the game.
 var _side_for := 0.0
-var _led_from := Vector2.ZERO
-var _led_at := Vector2.ZERO
 
 
 func _settle_puck() -> void:
@@ -359,14 +361,42 @@ func _keep_sides(holder: MatchDirector.Skater, at: Vector3, ahead: float, time: 
 	(_figures[by] as SkaterFigure).keep(Vector3.INF if away else at, left < ON_IT, false, left < 0.35)
 
 
+## Where the puck he has was in the last picture, how fast it went, and how much that changes at most, in m/s².
+var _puck_was := Vector2.ZERO
+var _puck_run := Vector2.INF
+const PUCK_PULL := 150.0
+
+
+## The game puts a puck that a blade has got into back beside it at once, some centimetres off. Drawn, it is there a moment
+## later: what it jumped by is left over and eases away, and his blade and his hands, which go with it, don't jump either.
+func _calm_puck(at: Vector3, time: float) -> void:
+	if time <= 0.0:
+		return
+	var now := Vector2(at.x, at.z)
+	var run := (now - _puck_was) / time
+	_on_blade = _on_blade.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * time))
+	if _puck_run.is_finite():
+		var goes := _puck_run.move_toward(run, PUCK_PULL * time)
+		_on_blade = (_on_blade + (goes - run) * time).limit_length(0.3)
+		_puck_run = goes
+	else:
+		_puck_run = run if now.distance_to(_puck_was) < 1.0 else Vector2.ZERO
+	_puck_was = now
+
+
 func _draw_state(delta: float) -> void:
 	var ahead := _time
 	var rate := 0.0 if _paused else float(_speed)
 	var time := delta * rate
 	_settle_time = time
 	var at := sim.puck_seen(ahead)
-	var spot := Vector2(at.x, at.z)
 	var holder := sim.puck_holder()
+	if holder and holder.role != "G":
+		_calm_puck(at, time)
+	else:
+		_puck_run = Vector2.INF
+		_puck_was = Vector2(at.x, at.z)
+	var spot := Vector2(at.x, at.z) + (_on_blade if _puck_run.is_finite() else Vector2.ZERO)
 	var on_ice := {}
 	var held_at := Vector2.INF
 	for skater in sim.skaters:
@@ -398,7 +428,9 @@ func _draw_state(delta: float) -> void:
 		if winds:
 			# Winding up: the pass or shot motion has his stick. As it comes through, his arms bring the blade onto the puck.
 			var strikes := 1.0 - smoothstep(0.03, 0.13, sim.lets_go_in() - ahead)
-			var short := Vector2(_puck.position.x - figure.blade_spot().x, _puck.position.z - figure.blade_spot().z)
+			# From where his arms alone have it: keep() moves it too, and the two would push against each other.
+			var from := figure.own_spot()
+			var short := Vector2(_puck.position.x - from.x, _puck.position.z - from.z)
 			figure.stretch(((figure.stretched() + short) * strikes).limit_length(PuckHandling.STRETCH * 1.3), 0.0, time, 6.0 + 10.0 * strikes)
 		elif skater == holder and skater.role != "G":
 			# His blade is exactly where the game has it: it is what moves the puck.
@@ -429,7 +461,6 @@ func _draw_state(delta: float) -> void:
 				_backs = false
 			elif faces < -0.45:
 				_backs = true
-			var now := figure.own_spot()
 			# The figure's blade point is the middle of a puck lying against it, so with the puck on his stick that is the puck.
 			var goal := blade.lerp(spot, smoothstep(0.30, 0.16, spot.distance_to(blade)))
 			if LiveGame.FIX.has("vface"):
@@ -438,15 +469,8 @@ func _draw_state(delta: float) -> void:
 				var inside := (spot - goal).dot(face)
 				if inside < 0.0 and inside > -0.2 and absf((spot - goal).dot(face.orthogonal())) < 0.16:
 					goal += face * inside
-			# Where his blade was drawn is a frame old, and he has moved since. So has what it is going to.
-			var stands := Vector2(figure.position.x, figure.position.z)
-			var from_him := goal - stands
-			var moved := stands - _led_at if _led == skater.player.id else Vector2.ZERO
-			var lead := ((from_him - _led_from) / maxf(time, 0.001) * float(LiveGame.FIX.get("vlead", 0.03))).limit_length(0.35 if LiveGame.FIX.has("vlead") else 0.2) if _led == skater.player.id else Vector2.ZERO
 			_led = skater.player.id
-			_led_from = from_him
-			_led_at = stands
-			figure.stretch((figure.stretched() + (goal + lead - Vector2(now.x, now.z)) * 1.0).limit_length(PuckHandling.STRETCH * 1.5), 0.0, time, 14.0)
+			figure.carry_to(goal, time)
 		elif blade.is_finite() and (skater == holder or sim.reaches(skater)):
 			# His stick goes as far from where he holds it as the game's blade has gone: out to a puck, and back in with it.
 			if LiveGame.FIX.has("vreach"):
@@ -455,17 +479,20 @@ func _draw_state(delta: float) -> void:
 				figure.stretch((figure.stretched() + blade + clear - Vector2(drawn.x, drawn.z)).limit_length(PuckHandling.STRETCH * 1.3), 0.0, time, maxf(float(LiveGame.FIX["vreach"]), 9.0))
 			else:
 				figure.stretch(sim.reach_seen(skater, ahead).limit_length(PuckHandling.STRETCH * 1.3), 0.0, time, 7.0)
-		elif holder and skater.side != holder.side and at.y < 0.5 and gap.length() < PuckHandling.STRETCH * 1.6 and skater.role != "G":
-			# Close enough to get a stick on it.
-			figure.stretch((gap + clear).limit_length(PuckHandling.STRETCH), 0.0, time, 8.0)
 		else:
 			figure.stretch(clear, 0.0, time, 3.0 if clear == Vector2.ZERO else 12.0)
 	var gates: Array[Vector2] = []
 	var by_the_boards: Array[Vector2] = []
+	# The gates that can wait until nobody walks past them, and who does.
+	var late: Array[Vector2] = []
+	var passing: Array[float] = []
 	for skater in sim.skaters:
 		var figure: SkaterFigure = _figures[skater.player.id]
 		if skater.leaving:
-			gates.append(_gate_for(skater))
+			late.append(_gate_for(skater))
+			if late[-1] == Vector2.INF and skater.pos.y < 3.0 - MatchDirector.HALF_WIDTH:
+				# He climbs over in a moment and walks from there.
+				passing.append(skater.pos.x)
 		if figure.gate != Vector2.INF:
 			gates.append(figure.gate)
 			by_the_boards.append(Vector2(figure.position.x, figure.position.z))
@@ -479,20 +506,30 @@ func _draw_state(delta: float) -> void:
 			figure.empty_handed(false, false, time)
 			if not place.is_empty():
 				figure.gate_open = _rink.gate_open(figure.gate) if figure.gate != Vector2.INF else 0.0
+				figure.door_swings = _rink.swings_near(Vector2(figure.position.x, figure.position.z))
 				figure.rest(place["spot"], place["standing"], "cheer" if sim.celebrating == side else "", delta, rate)
-				gates.append(figure.gate)
+				if place.get("in_box", false):
+					gates.append(figure.gate)
+				else:
+					late.append(figure.gate)
+					if figure.gate == Vector2.INF and figure.is_walking():
+						passing.append(figure.position.x)
 				if place.get("goes_out", false):
 					gates.append(Benches.box_gate(side))
 				by_the_boards.append(Vector2(figure.position.x, figure.position.z))
+	for gate in late:
+		if gate != Vector2.INF and (gate.y > 0.0 or _rink.gate_open(gate) > 0.0 or not passing.any(func(x: float) -> bool: return absf(x - gate.x) < WALKS_PAST)):
+			gates.append(gate)
 	_rink.swing_gates(gates, by_the_boards, time)
-	SkaterFigure.tell_apart(_figures.values())
+	SkaterFigure.tell_apart(_figures.values(), time, _crew.along_with({}).values())
 	_loose.draw(sim, ahead, time)
 	_crew.show_crew(sim, ahead, delta, rate)
 	_nets.advance(time)
 	_spray.speed_scale = rate
 	# A carried puck is drawn on his blade, which is going to where the game has the puck. Let go, it eases back onto its own way.
 	if holder == null or holder.role != "G":
-		_on_blade = _on_blade.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * maxf(time, 0.0)))
+		if not _puck_run.is_finite():
+			_on_blade = _on_blade.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * maxf(time, 0.0)))
 	at += Vector3(_on_blade.x, 0, _on_blade.y)
 	_puck.place(at + _nets.give(at), sim.puck_vel, holder != null, time)
 	_keep_sides(holder, at + _nets.give(at), ahead, time)

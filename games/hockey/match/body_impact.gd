@@ -535,11 +535,11 @@ func _reach_for_ice(skeleton: Skeleton3D) -> void:
 		# The arm on the side he falls to does most of it. Forwards and backwards both do.
 		var uses := clampf(1.0 - absf(_down_way.x) + _down_way.x * side, 0.25, 1.0)
 		var long := shoulder.distance_to(skeleton.get_bone_global_pose(arm[1]).origin) + skeleton.get_bone_global_pose(arm[1]).origin.distance_to(hand.origin)
-		var out := (_down_way * 0.6 + Vector3.DOWN + Vector3(side * 0.22, 0, 0)).normalized()
+		var out := (_down_way * 0.66 + Vector3.DOWN + Vector3(side * 0.34, 0, 0)).normalized()
 		var palm := shoulder + out * long * ARM_OUT
 		if palm.y < PALM:
 			# The ice is nearer than his arm is long: the hand stays on it, out in front, and the elbow folds.
-			palm = shoulder + (_down_way * 0.45 + Vector3(side * 0.16, 0, 0)) * long
+			palm = shoulder + (_down_way * 0.45 + Vector3(side * 0.34, 0, 0)) * long
 			palm.y = PALM
 		var to := hand.origin.lerp(palm, share * uses)
 		# The other hand lies where it falls, on the ice and not in it.

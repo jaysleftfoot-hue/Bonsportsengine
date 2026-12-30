@@ -50,7 +50,9 @@ static func card(parent: Node, who: Learner, job: String, about: String, lines: 
 	level_row(box, who)
 	made.tooltip_text = level_tip(who)
 	for line: Array in lines:
-		UiKit.short_label(box, line[0], line[2] if line.size() > 2 else UiKit.SMALL, line[1])
+		var said := UiKit.short_label(box, line[0], line[2] if line.size() > 2 else UiKit.SMALL, line[1])
+		if UiKit.look.id != MenuLook.DEFAULT:
+			UiKit.fit_text(said, UiKit.TINY - 1)
 	_let_through(inside)
 	return made
 

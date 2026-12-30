@@ -71,7 +71,7 @@ func _build_person(coach: Coach, place: int) -> void:
 	var lines: Array = [["Chooses himself. Half of it reaches the team.", UiKit.MUTED, UiKit.TINY]]
 	if place == 0:
 		var free := SkillTree.points(coach)
-		lines = [["%s, %s" % [Staff.title(coach), Coach.PRAISE[coach.best_skill()]], UiKit.MUTED], [UiKit.plural(free, "skill point") + " to spend", UiKit.GO if free > 0 else UiKit.MUTED, UiKit.BODY]]
+		lines = [["%s, %s" % [Staff.title(coach), Coach.PRAISE[coach.best_skill()]], UiKit.MUTED], [UiKit.plural(free, "skill point") + " to spend", UiKit.go_ink() if free > 0 else UiKit.MUTED, UiKit.BODY]]
 	SkillBoard.card(_people, coach, JOBS[mini(place, 2)], "%d years old, %s" % [coach.age, str(SkillTree.branches()[SkillTree.specialty(coach)]["title"]).to_lower()], lines,
 		place == _place, place == 0, func() -> void:
 			_place = place

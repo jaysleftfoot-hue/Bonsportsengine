@@ -15,14 +15,14 @@ const GAP := 4
 const SPACE := 8
 const EDGE := 14
 ## The forward slant of chosen tabs, bars and plates: sideways per unit of height.
-const SLANT := 0.24
+static var SLANT := 0.24
 ## How long things take to appear, in seconds.
 const QUICK := 0.13
 ## The fonts by what they are for: the game's own file in FONT_FOLDER, and the name a player's own file
 ## has in the "fonts" folder next to his theme.json. Without either, the font Godot brings is used.
 const FONT_FOLDER := "res://ui/fonts/"
 ## How big the figures' face is set against the size asked for: it is taller than the names' face.
-const FIGURE_SCALE := 0.84
+static var FIGURE_SCALE := 0.84
 ## The dark edge round a light figure that sits on a colour or a picture: the panels' own dark blue, not
 ## black, and thin enough to lift the figure without being seen as an outline. Figures on the dark rows and
 ## panels have none, where it could not be seen, so each of them is drawn once.
@@ -73,6 +73,14 @@ static var TEAM_SECOND := Color("7fd0f5")
 ## The same for the frame round what the keyboard is on.
 static var TEAM_FOCUS := Color("7fd0f5")
 
+## Dark, under white writing and pictures. The same as PANEL unless the panels are light.
+static var NIGHT := Color("0f151e")
+## Whether the panels are light and the writing dark.
+static var is_light := false
+## The chosen theme: its shapes, fonts and movements. See MenuLook.
+static var look := MenuLook.new()
+static var look_id := MenuLook.DEFAULT
+
 static var palette := Palette.read()
 static var plain_font: Font
 static var bold_font: Font
@@ -97,9 +105,13 @@ static var is_opening := false
 static var _pictures := {}
 
 
-## Reads theme.json again and rebuilds the look, in the colors of the user's team if there is one.
-static func make_theme(team: Team = null) -> Theme:
-	palette = Palette.read()
+## Reads theme.json again and rebuilds the look, in the colors of the user's team if there is one. `wanted` is
+## another theme than the chosen one, such as for matches on TV, which always have the usual look.
+static func make_theme(team: Team = null, wanted := look_id) -> Theme:
+	look = MenuLook.of(wanted)
+	SLANT = look.slant
+	FIGURE_SCALE = look.figure_scale
+	palette = Palette.read(Palette.OWN_PATH, MenuLook.colors_path(look.id))
 	_pictures.clear()
 	_take_colors(team)
 	_make_fonts()
@@ -111,6 +123,8 @@ static func make_theme(team: Team = null) -> Theme:
 	_style_boxes(theme)
 	_style_lists(theme)
 	_style_windows(theme)
+	look.dress(theme)
+	look.ink_buttons(theme)
 	return theme
 
 
@@ -128,20 +142,26 @@ static func _take_colors(team: Team) -> void:
 	GOOD = colors["good"]
 	WARNING = colors["warning"]
 	BAD = colors["bad"]
-	TEAM_BAR = Palette.bar_color(team.primary) if team and palette.team_bar else RAISED
+	is_light = Palette.luminance(PANEL) > 0.3
+	NIGHT = colors["night"] if is_light else PANEL
+	var fan := look.fan_colors()
+	var known := team != null or not fan.is_empty()
+	var first := fan[0] if not fan.is_empty() else (team.primary if team else RAISED)
+	var second := fan[1] if not fan.is_empty() else (team.secondary if team else ACCENT)
+	TEAM_BAR = Palette.bar_color(first) if known and palette.team_bar else RAISED
 	ON_TEAM = Palette.ink_on(TEAM_BAR)
 	ON_TEAM_MUTED = Palette.softer(ON_TEAM, TEAM_BAR, 0.25)
-	TEAM_LINE = team.secondary if team else ACCENT
-	TEAM_MARK = Palette.mark_color(team.primary, team.secondary, STRIPE) if team else ACCENT
-	TEAM_FILL = TEAM_BAR if team and palette.team_bar else ACCENT.darkened(0.12)
+	TEAM_LINE = second
+	TEAM_MARK = Palette.mark_color(first, second, STRIPE) if known else ACCENT
+	TEAM_FILL = TEAM_BAR if known and palette.team_bar else ACCENT.darkened(0.12)
 	if Palette.contrast(TEAM_FILL, PANEL) < 1.7:
 		TEAM_FILL = TEAM_MARK
-	TEAM_PLATE = TEAM_BAR if team and palette.team_bar else PANEL.lerp(RAISED, 0.85)
+	TEAM_PLATE = TEAM_BAR if known and palette.team_bar else PANEL.lerp(RAISED, 0.85)
 	# A black team gets charcoal, so that its plate still stands out from the page.
 	while Palette.contrast(TEAM_PLATE, PANEL) < 1.3:
-		TEAM_PLATE = TEAM_PLATE.lightened(0.04)
-	TEAM_SECOND = _seen_on(Color(team.secondary, 1.0), TEAM_PLATE, PANEL, 1.9) if team else TEAM_MARK
-	TEAM_FOCUS = Palette.readable(Color(team.secondary, 1.0), PANEL, 4.5) if team else ACCENT
+		TEAM_PLATE = TEAM_PLATE.darkened(0.04) if is_light else TEAM_PLATE.lightened(0.04)
+	TEAM_SECOND = _seen_on(Color(second, 1.0), TEAM_PLATE, PANEL, 1.9) if known else TEAM_MARK
+	TEAM_FOCUS = Palette.readable(Color(second, 1.0), PANEL, 4.5 if look.id == MenuLook.DEFAULT else 6.5) if known else ACCENT
 
 
 ## The color, or the nearest lighter or darker one that stands out from both backgrounds.
@@ -177,6 +197,14 @@ static func _font(use: String, weight: float, width: float, air := 0) -> Font:
 		if FileAccess.file_exists(own) and file.load_dynamic_font(own) == OK and file.has_char("A".unicode_at(0)):
 			font.base_font = file
 			break
+	var themed := look.font(use)
+	if font.base_font == null and not themed.is_empty():
+		font.base_font = load(look.file("fonts/" + str(themed["file"])))
+		font.spacing_glyph = int(themed.get("air", 0))
+		var axes := {}
+		for axis: String in themed.get("axes", {}):
+			axes[TextServerManager.get_primary_interface().name_to_tag(axis)] = int(themed["axes"][axis])
+		font.variation_opentype = axes
 	var wanted := str(FONTS[use])
 	var file_name := wanted.get_slice("@", 0)
 	if font.base_font == null and ResourceLoader.exists(FONT_FOLDER + file_name):
@@ -195,7 +223,7 @@ static func _font(use: String, weight: float, width: float, air := 0) -> Font:
 static func box(color: Color, side := 0.0, top := side, corners := 2) -> StyleBoxFlat:
 	var result := StyleBoxFlat.new()
 	result.bg_color = color
-	result.set_corner_radius_all(corners)
+	result.set_corner_radius_all(corners if corners != 2 else look.corner)
 	result.content_margin_left = side
 	result.content_margin_right = side
 	result.content_margin_top = top
@@ -266,7 +294,12 @@ static func _lipped(color: Color, lip: Color, side: float, top: float, thick := 
 static func row_plate(strength: float) -> Color:
 	var plate := PANEL.lerp(TEAM_PLATE, strength)
 	while Palette.contrast(TEXT, plate) < 5.5 or [45, 60, 70, 80, 95].any(func(rating: int) -> bool: return Palette.contrast(rating_color(rating), plate) < 3.2):
-		plate = plate.darkened(0.06)
+		if is_light:
+			plate = plate.lerp(Color.WHITE, 0.08)
+			if plate.get_luminance() > 0.97:
+				break
+		else:
+			plate = plate.darkened(0.06)
 	return plate
 
 
@@ -277,8 +310,34 @@ static func block_plate() -> Color:
 	for step in 12:
 		if Palette.contrast(color, STRIPE) >= 1.5:
 			break
-		color = color.lightened(0.06)
+		color = color.darkened(0.06) if is_light else color.lightened(0.06)
 	return color
+
+
+## A color for writing on the pictures in a team's color and on NIGHT, which are dark in every theme.
+static func on_night(color: Color) -> Color:
+	return Palette.readable(color, NIGHT, 10.0) if is_light else color
+
+
+## The color of the main buttons, as it can be read in writing on a panel.
+static func go_ink() -> Color:
+	return Palette.readable(GO, PANEL) if look.id == MenuLook.DEFAULT else Palette.readable(GO, STRIPE, 6.5)
+
+
+## What lies behind a value in a color of its own, such as a rating. Fainter where the panels are light, so that it can be read.
+static func behind_value(color: Color, strength: float) -> Color:
+	return PANEL.lerp(color, strength * 0.4 if is_light else strength)
+
+
+## A color as it is written on the light bar of a chosen row, which is the dark one where the panels are light.
+static func on_chosen(color: Color) -> Color:
+	return Palette.readable(color, TEXT) if is_light else color.darkened(0.5)
+
+
+## A solid rectangle, in the shape the theme gives to things of its kind. See MenuLook.plate().
+static func plate(on: CanvasItem, area: Rect2, color: Color, kind: String) -> void:
+	if not look.plate(on, area, color, kind):
+		on.draw_rect(area, color)
 
 
 ## The plate behind the headings of a table.
@@ -372,7 +431,11 @@ static func _button_kind(theme: Theme, type: String, base: String, color: Color,
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color",
 			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
 		theme.set_color(state, type, ink)
-	theme.set_color("font_disabled_color", type, MUTED.lerp(PANEL, 0.35))
+	if is_light and type == "OptionButton":
+		# The icons are crests, which keep their own colors. (White ones would vanish, but there are none.)
+		for state: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+			theme.set_color("icon_%s_color" % state, type, Color.WHITE)
+	theme.set_color("font_disabled_color", type, MUTED.lerp(PANEL, 0.35 if look.id == MenuLook.DEFAULT else 0.15))
 	theme.set_color("icon_disabled_color", type, MUTED.lerp(PANEL, 0.5))
 	theme.set_constant("h_separation", type, 6)
 
@@ -531,17 +594,26 @@ static func fit_window(window: Window) -> void:
 		window.content_scale_size = fitted
 
 
+## Another theme, which is remembered. The screen has to be made again to show it.
+static func choose_look(id: String) -> void:
+	look_id = id
+	save_options()
+
+
 static func load_options() -> void:
 	var file := ConfigFile.new()
 	if file.load(OPTIONS_PATH) == OK and TEXT_SIZES.has(file.get_value("interface", "text_size", "")):
 		text_size = file.get_value("interface", "text_size")
 	motion = not bool(file.get_value("interface", "reduce_motion", false))
+	var chosen := str(file.get_value("interface", "theme", MenuLook.DEFAULT))
+	look_id = chosen if chosen in MenuLook.ids() else MenuLook.DEFAULT
 
 
 static func save_options() -> void:
 	var file := ConfigFile.new()
 	file.set_value("interface", "text_size", text_size)
 	file.set_value("interface", "reduce_motion", not motion)
+	file.set_value("interface", "theme", look_id)
 	file.save(OPTIONS_PATH)
 
 
@@ -678,7 +750,7 @@ static func as_name(words: Control, size := TITLE) -> void:
 		(words as Button).text = (words as Button).text.to_upper()
 	if words.get("clip_text") == true and not words.has_meta("fitted"):
 		words.set_meta("fitted", true)
-		fit_text(words, TINY)
+		fit_text(words, TINY if look.id == MenuLook.DEFAULT else TINY - 1)
 
 
 ## A player's name that opens something, written like the names in the tables.
@@ -910,6 +982,7 @@ static func panel_title(parent: Node, title: String) -> HBoxContainer:
 	bar.add_child(Slashes.new())
 	var text := short_label(bar, title.to_upper(), TITLE + 1, TEXT)
 	text.add_theme_font_override("font", head_font)
+	look.title(bar, text)
 	return bar
 
 

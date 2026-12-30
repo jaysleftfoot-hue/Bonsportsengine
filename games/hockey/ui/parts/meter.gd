@@ -32,8 +32,10 @@ static func make(parent: Node, new_value: float, new_most: float, new_color: Col
 
 ## The same bar for things that draw themselves, such as tables. `share` is from 0 to 1.
 static func draw_bar(on: CanvasItem, area: Rect2, share: float, tint: Color) -> void:
-	_fill(on, area, UiKit.RAISED)
 	share = clampf(share, 0.0, 1.0)
+	if UiKit.look.bar(on, area, share, tint):
+		return
+	_fill(on, area, UiKit.RAISED)
 	if share > 0.0:
 		# Never shorter than it is tall, so that a little still shows.
 		_fill(on, Rect2(area.position, Vector2(maxf(area.size.x * share, minf(area.size.y, area.size.x)), area.size.y)), tint)

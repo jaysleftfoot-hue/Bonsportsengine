@@ -126,7 +126,7 @@ func _show_opinion(closed: String) -> void:
 	_bar.show_reply(reply, Difficulty.trade_bar(league))
 	var blocked: bool = problem != "" and reply.get("accepted", false)
 	_verdict.text = "Yes, but not allowed" if blocked else _bar.word
-	_verdict.add_theme_color_override("font_color", UiKit.WARNING if blocked else _bar.color)
+	_verdict.add_theme_color_override("font_color", UiKit.WARNING if blocked else (_bar.color if UiKit.look.id == MenuLook.DEFAULT else Palette.readable(_bar.color, UiKit.PANEL, 5.5)))
 	if closed != "":
 		_say(closed, UiKit.WARNING)
 	elif reply.is_empty():

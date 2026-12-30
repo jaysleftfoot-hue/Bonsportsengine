@@ -72,6 +72,9 @@ class Skater:
 	## Where a goalie thinks the puck is, or infinite when he just looks at it.
 	var sees := Vector2.INF
 
+	## How soon a shot he starts leaves his stick, in seconds.
+	var strikes_in := 0.35
+
 	func start_move(name: String) -> void:
 		move = name
 		move_count += 1

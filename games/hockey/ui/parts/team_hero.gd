@@ -28,7 +28,10 @@ void fragment() {
 	vec3 plate = team * (0.62 + 0.38 * light);
 	COLOR = vec4(mix(dim, plate, amount * 0.9) * (1.0 - 0.28 * UV.y), 1.0);
 	if (split <= 1.0) { COLOR.rgb = mix(COLOR.rgb, vec3(1.0), 0.75 * (1.0 - smoothstep(1.2, 2.2, abs(x - mid)))); }
+	//LOOK
 }"
+## The theme whose code is in the shader.
+static var _shader_of := ""
 
 static var _shader: Shader
 
@@ -53,9 +56,10 @@ static func make(parent: Node, tall: float, side := 18, top := 10) -> TeamHero:
 
 
 func _init() -> void:
-	if _shader == null:
+	if _shader == null or _shader_of != UiKit.look.id:
 		_shader = Shader.new()
-		_shader.code = SHADER
+		_shader.code = SHADER.replace("//LOOK", UiKit.look.hero_code() + ("\n	COLOR.rgb *= 0.8;" if UiKit.look.id != MenuLook.DEFAULT else ""))
+		_shader_of = UiKit.look.id
 	_material.shader = _shader
 	clip_contents = true
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -76,14 +80,14 @@ func show_teams(teams: Array, host: Team) -> void:
 	for team in _teams:
 		colors.append(Palette.deep_color(team.primary, team.secondary))
 	if colors.is_empty():
-		colors.append(UiKit.RAISED)
+		colors.append(Palette.deep_color(UiKit.RAISED, UiKit.RAISED) if UiKit.is_light else UiKit.RAISED)
 	# Two teams in nearly the same color would run into each other.
 	if colors.size() > 1 and Vector3(colors[0].r - colors[1].r, colors[0].g - colors[1].g, colors[0].b - colors[1].b).length() < 0.16:
 		colors[1] = colors[1].lerp(UiKit.BACKGROUND, 0.55)
 	_material.set_shader_parameter("arena", Backdrop.arena_picture(host))
 	_material.set_shader_parameter("left", colors[0])
 	_material.set_shader_parameter("right", colors[-1])
-	_material.set_shader_parameter("base", UiKit.BACKGROUND)
+	_material.set_shader_parameter("base", UiKit.NIGHT if UiKit.is_light else UiKit.BACKGROUND)
 	_material.set_shader_parameter("split", 0.5 if colors.size() > 1 else 2.0)
 	_material.set_shader_parameter("slant", UiKit.SLANT)
 	_crests.queue_redraw()
@@ -94,3 +98,4 @@ func _draw_crests() -> void:
 	for i in mini(_teams.size(), crest_spots.size()):
 		var place := Rect2(size.x * crest_spots[i] - across / 2, size.y * 0.52 - across / 2, across, across)
 		_crests.draw_texture_rect(UiKit.team_picture(_teams[i], 256), place, false, Color(1, 1, 1, crest_strength))
+	UiKit.look.frame(_crests, Rect2(Vector2.ZERO, size), "hero")

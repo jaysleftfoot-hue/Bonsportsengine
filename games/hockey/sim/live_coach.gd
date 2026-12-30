@@ -331,7 +331,9 @@ func _is_forward(man: LiveGame.Man) -> bool:
 ## Without the puck. True when the plan has told him where to go.
 func directs(man: LiveGame.Man, attacking: bool, presser: LiveGame.Man, helper: LiveGame.Man) -> bool:
 	var of := game
-	if attacking or of.owner == null or of.owner.side == man.side or man == helper or not _is_forward(man) or not is_even(man.side):
+	# A pass on its way is still theirs: nobody forgets the plan while it is in the air.
+	var carrier := of.owner if of.owner else of._passer
+	if attacking or carrier == null or carrier.side == man.side or man == helper or not _is_forward(man) or not is_even(man.side):
 		return false
 	var plan := now(man.side)
 	var out := of.dir(man.side)
@@ -352,21 +354,43 @@ func directs(man: LiveGame.Man, attacking: bool, presser: LiveGame.Man, helper: 
 			var outlet: LiveGame.Man
 			var nearest := 16.0
 			for other in of.sides[1 - man.side].on:
-				if other != of.owner and other.role != "G" and other.pos.distance_to(of.owner.pos) < nearest:
-					nearest = other.pos.distance_to(of.owner.pos)
+				if other != carrier and other.role != "G" and other.pos.distance_to(carrier.pos) < nearest:
+					nearest = other.pos.distance_to(carrier.pos)
 					outlet = other
-			var spot := outlet.pos + outlet.vel * 0.3 + outlet.pos.direction_to(of.puck_at()) * 1.6 if outlet else of.owner.pos + of.owner.pos.direction_to(net) * 3.0
+			var spot := outlet.pos + outlet.vel * 0.3 + outlet.pos.direction_to(of.puck_at()) * 1.6 if outlet else carrier.pos + carrier.pos.direction_to(net) * 3.0
 			of._go(man, MatchDirector.inside_rink(spot, 0.8), man.top())
 			man.look = of.puck_at() - man.pos
 			return true
 		if plan["forecheck"] == "trap":
 			return _in_the_wall(man, net, out)
+		if plan["forecheck"] == "balanced" and deep > LiveGame.GOAL_LINE + LiveGame.BLUE + 3.0:
+			return _waits_behind(man, presser, net, out)
+	if plan["backcheck"] == "hard" and deep > 20.0 and deep <= LiveGame.GOAL_LINE + LiveGame.BLUE - 1.0 and (man.pos.x - net.x) * out > deep - 5.0:
+		# All of them race back, until they are well on the right side of the puck.
+		of._go(man, Vector2(net.x + out * maxf(deep - 10.0, 8.0), man.pos.y * 0.7), man.top(), false)
+		man.look = of.puck_at() - man.pos
+		return true
 	if plan["backcheck"] == "high" and deep <= LiveGame.GOAL_LINE + 2.0 and _is_highest(man, presser):
 		# He stays up the ice, ready for a long pass.
 		of._go(man, Vector2(net.x + out * (LiveGame.GOAL_LINE - 1.5), -signf(of.puck_at().y + 0.01) * 4.0), man.top() * 0.8)
 		man.look = of.puck_at() - man.pos
 		return true
 	return false
+
+
+## One is in after the puck. The other two wait at their blue line, one on each side, and can still get back.
+func _waits_behind(man: LiveGame.Man, presser: LiveGame.Man, net: Vector2, out: float) -> bool:
+	var of := game
+	var side := signf(man.pos.y + 0.001)
+	for mate in of.sides[man.side].on:
+		if mate != man and mate != presser and _is_forward(mate):
+			side = 1.0 if man.pos.y > mate.pos.y or man.pos.y == mate.pos.y and man.role == "LW" else -1.0
+	# With a hard backcheck they don't even go that far.
+	var far := LiveGame.GOAL_LINE + LiveGame.BLUE + (-3.0 if now(man.side)["backcheck"] == "hard" else 0.5)
+	var spot := Vector2(net.x + out * far, side * 5.0 + of.puck_at().y * 0.3) + of._misplaced(man)
+	of._go(man, MatchDirector.inside_rink(spot, 1.0), man.top() * 0.9)
+	man.look = of.puck_at() - man.pos
+	return true
 
 
 ## A line across the middle, shifted to the side the puck is on.

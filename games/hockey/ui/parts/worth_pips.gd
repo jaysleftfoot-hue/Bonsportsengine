@@ -24,7 +24,7 @@ static func make(parent: Node, league: League, team: Team, asset: Variant, givin
 
 func _draw() -> void:
 	for i in Trades.PIECE_STEPS.size():
-		var tint := UiKit.RAISED.lightened(0.08)
+		var tint := UiKit.PANEL.lerp(UiKit.TEXT, 0.1) if UiKit.is_light else UiKit.RAISED.lightened(0.08)
 		if step < 0:
 			tint = UiKit.BAD if i == 0 else tint
 		elif i < step:

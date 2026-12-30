@@ -14,6 +14,8 @@ const COLORS := {
 	"text": "#eef3f9", "muted": "#a3b2c4", "accent": "#7fd0f5", "go": "#ffb52e",
 	"good": "#74dd98", "warning": "#ffa264", "bad": "#ff8d86",
 	"replay_tag": "#e2f04a", "replay_panel": "#0f151e", "replay_wipe": "#f4f7fb",
+	# Under white writing and pictures. Only looks with light panels use it.
+	"night": "#0f151e",
 }
 const RATINGS: Array[Dictionary] = [
 	{"from": 85, "color": "#7ddcff"}, {"from": 77, "color": "#63db94"}, {"from": 69, "color": "#c5dd62"},
@@ -27,33 +29,40 @@ var ratings: Array[Dictionary] = []
 var team_bar := true
 ## What is wrong with the player's file, in plain words.
 var problems: Array[String] = []
+## How many lines of the player's file change the look.
+var own_lines := 0
 
 
-static func read(own_path := OWN_PATH) -> Palette:
+## `theme_path` is the file of the chosen theme, between the game's own and the player's.
+static func read(own_path := OWN_PATH, theme_path := "") -> Palette:
 	var palette := Palette.new()
 	for key: String in COLORS:
 		palette.colors[key] = Color(COLORS[key])
 	for step in RATINGS:
 		palette.ratings.append({"from": step["from"], "color": Color(step["color"])})
 	palette._add_file(DEFAULT_PATH)
+	if theme_path != "" and theme_path != DEFAULT_PATH:
+		palette._add_file(theme_path)
 	palette.problems.clear()
 	if FileAccess.file_exists(own_path):
-		palette._add_file(own_path)
+		palette._add_file(own_path, theme_path if theme_path != "" else DEFAULT_PATH)
 		palette._check_contrast()
 	return palette
 
 
-## Puts a copy of the game's file in the player's folder, unless there is one already. Returns the folder.
-static func prepare_folder() -> String:
+## Puts a copy of the chosen theme's file in the player's folder, unless there is one already. Returns the folder.
+static func prepare_folder(theme_path := DEFAULT_PATH) -> String:
 	DirAccess.make_dir_recursive_absolute(OWN_FOLDER)
 	if not FileAccess.file_exists(OWN_PATH):
 		var file := FileAccess.open(OWN_PATH, FileAccess.WRITE)
 		if file:
-			file.store_string(FileAccess.get_file_as_string(DEFAULT_PATH))
+			file.store_string(FileAccess.get_file_as_string(theme_path))
 	return ProjectSettings.globalize_path(OWN_FOLDER)
 
 
-func _add_file(path: String) -> void:
+## In the player's file, lines that are still as in the theme it was copied from don't count when another theme,
+## `chosen`, is on: he never changed them. Files without "_look" are copies of the game's own.
+func _add_file(path: String, chosen := "") -> void:
 	var json := JSON.new()
 	if json.parse(FileAccess.get_file_as_string(path)) != OK:
 		problems.append("theme.json has a typing mistake on line %d (%s), so the game's own colors are used." % [json.get_error_line() + 1, json.get_error_message()])
@@ -62,9 +71,12 @@ func _add_file(path: String) -> void:
 		problems.append("theme.json should start with { and end with }, so the game's own colors are used.")
 		return
 	var data: Dictionary = json.data
+	var copied := _untouched(data, chosen) if chosen != "" else {}
 	for key: Variant in data:
-		if str(key).begins_with("_"):
+		if str(key).begins_with("_") or copied.has(key):
 			continue
+		if chosen != "":
+			own_lines += 1
 		if colors.has(key):
 			if _is_color(data[key]):
 				colors[key] = Color.html(data[key])
@@ -79,6 +91,20 @@ func _add_file(path: String) -> void:
 			_add_ratings(data[key])
 		else:
 			problems.append("theme.json: \"%s\" isn't something the game knows, so it is skipped." % key)
+
+
+## The lines of the player's file that say the same as the theme it was copied from, if that isn't the one chosen.
+static func _untouched(data: Dictionary, chosen: String) -> Dictionary:
+	var from: Variant = data.get("_look", {})
+	var source := MenuLook.colors_path(str(from.get("id", MenuLook.DEFAULT)) if from is Dictionary else MenuLook.DEFAULT)
+	if source == chosen or not FileAccess.file_exists(source):
+		return {}
+	var usual: Variant = JSON.parse_string(FileAccess.get_file_as_string(source))
+	var same := {}
+	for key: Variant in data:
+		if usual is Dictionary and usual.has(key) and JSON.stringify(usual[key]).to_lower() == JSON.stringify(data[key]).to_lower():
+			same[key] = true
+	return same
 
 
 func _add_ratings(steps: Variant) -> void:

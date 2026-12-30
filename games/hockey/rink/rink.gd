@@ -229,6 +229,15 @@ func _is_in_the_way(gate: int, place: Vector2, bodies: Array[Vector2]) -> bool:
 	return false
 
 
+## The hinge of a gate that is swinging near this place, or nothing.
+func swings_near(at: Vector2) -> Vector2:
+	for i in _gates.size():
+		var hinge := Vector2(_gates[i].position.x, _gates[i].position.z)
+		if _open[i] > 0.0 and _open[i] < 1.0 and at.distance_to(hinge) < Benches.GATE_WIDTH + 1.0:
+			return hinge
+	return Vector2.INF
+
+
 ## How far open a gate is, from 0 to 1.
 func gate_open(place: Vector2) -> float:
 	return _open[Benches.gates().find(place)]

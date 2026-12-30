@@ -86,9 +86,10 @@ func _draw() -> void:
 	var bar := Rect2(0, top, size.x, TALL)
 	# Behind the line the bar is a little green: from there on it is a yes.
 	var at := roundf(size.x * place(1.0))
-	_fill(bar, UiKit.RAISED.lerp(UiKit.GOOD, 0.16))
-	_fill(Rect2(0, top, at, TALL), UiKit.RAISED)
-	draw_rect(Rect2(at - TALL / 2, top, TALL / 2, TALL), UiKit.RAISED)
+	var empty := UiKit.PANEL.lerp(UiKit.TEXT, 0.14) if UiKit.is_light else UiKit.RAISED
+	_fill(bar, empty.lerp(UiKit.GOOD, 0.16))
+	_fill(Rect2(0, top, at, TALL), empty)
+	draw_rect(Rect2(at - TALL / 2, top, TALL / 2, TALL), empty)
 	if _shown.y > 0.0:
 		_fill(Rect2(0, top, maxf(size.x * place(_shown.y), TALL), TALL), Color(color, 0.38))
 		if _shown.x > 0.0:
@@ -107,6 +108,7 @@ func _draw() -> void:
 
 
 func _fill(area: Rect2, tint: Color) -> void:
-	_box.set_corner_radius_all(int(TALL / 2))
+	# As round or as square as the plain boxes of the theme.
+	_box.set_corner_radius_all(int(TALL / 2) if UiKit.look.id == MenuLook.DEFAULT else mini(UiKit.look.corner, int(TALL / 2)))
 	_box.bg_color = tint
 	draw_style_box(_box, area)

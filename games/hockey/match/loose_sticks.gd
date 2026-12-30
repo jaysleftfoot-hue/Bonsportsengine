@@ -6,7 +6,9 @@ extends Node3D
 ## How long a piece takes from where it was in his hands to where the game has it, in seconds.
 const COMES_LOOSE := 0.3
 ## How many are kept once they are off the ice, for replays.
-const KEPT := 8
+const KEPT := 12
+## How far the blade curves away from the shaft, in metres.
+const BLADE := 0.07
 
 
 class Drawn:
@@ -18,10 +20,17 @@ class Drawn:
 	var left := COMES_LOOSE
 	## Whose hand it is in: his own, or that of the official who picked it up.
 	var hand: SkaterFigure
+	## One that fell with its player, how far he is down to it and how far up with it again.
+	var drop := StickDrop.new()
+	var down := 0.0
+	var up := 0.0
+	var since := 0.0
 
 
 var _view: Node3D
 var _all := {}
+## Whole ones by whose they are, made before they are needed.
+var _whole := {}
 
 
 func setup(view: Node3D) -> void:
@@ -55,7 +64,19 @@ func _get_ready() -> void:
 			await get_tree().process_frame
 		first.queue_free()
 		second.queue_free()
-		return
+		break
+	for figure: SkaterFigure in _view._figures.values():
+		if not figure.is_goalie():
+			_mesh_of(figure, "whole", 0.0)
+			await get_tree().process_frame
+
+
+func _mesh_of(figure: SkaterFigure, part: String, cut: float) -> ArrayMesh:
+	if part != "whole":
+		return figure.stick_mesh(part, cut)
+	if not _whole.has(figure):
+		_whole[figure] = figure.stick_mesh(part, cut)
+	return _whole[figure]
 
 
 func draw(sim: LiveDirector, ahead: float, time: float) -> void:
@@ -74,6 +95,9 @@ func draw(sim: LiveDirector, ahead: float, time: float) -> void:
 				one.node.queue_free()
 				_all.erase(number)
 			continue
+		if one.piece.fell and not one.piece.carried:
+			_draw_fallen(one, sim, ahead, time)
+			continue
 		var was := one.hand
 		one.hand = one.owner if one.piece.held > 0.0 else (_view._crew.along_with({})[-1 - one.piece.carried_by] if one.piece.carried else null)
 		if one.hand != was:
@@ -84,16 +108,37 @@ func draw(sim: LiveDirector, ahead: float, time: float) -> void:
 			one.node.transform = _eased(one, _lying(one, ahead))
 
 
+## One that its player let go of when he was knocked down. See StickDrop.
+func _draw_fallen(one: Drawn, sim: LiveDirector, ahead: float, time: float) -> void:
+	var piece := one.piece
+	var half := piece.length() * 0.5
+	var reaches := sim.live.sticks.dropped.reaches(piece.player)
+	var takes := reaches.y > 0.0
+	one.down = move_toward(one.down, 0.0 if takes else reaches.x, time / (reaches.x if takes else DroppedSticks.BENDS * 0.8))
+	one.since += time
+	one.up = move_toward(one.up, 1.0, time / reaches.x) if takes else 0.0
+	if piece.held > 0.0:
+		one.hand = one.owner
+	else:
+		var to := _lying(one, ahead)
+		if one.hand:
+			one.drop.lets_go(one.node.transform, to, half, piece.air)
+		one.hand = null
+		one.node.transform = one.drop.falls(to, half, BLADE, _view._figures.values(), Vector3(piece.vel.x, 0, piece.vel.y), time)
+	one.owner.reaches_down(one.node.transform, one.down)
+
+
 func _make(piece: LiveSticks.Piece) -> void:
 	var one := Drawn.new()
 	one.piece = piece
 	one.owner = _view._figures[piece.player.id]
 	one.node = MeshInstance3D.new()
-	one.node.mesh = one.owner.stick_mesh(piece.part, piece.cut)
+	one.node.mesh = _mesh_of(one.owner, piece.part, piece.cut)
 	add_child(one.node)
-	one.node.transform = one.owner.stick_place()
+	one.node.transform = one.owner.stick_drawn if piece.fell and one.owner.stick_drawn != Transform3D() else one.owner.stick_place()
 	one.size = one.node.transform.basis.get_scale().y
 	one.from = one.node.transform
+	one.hand = one.owner if piece.fell else null
 	_all[piece.number] = one
 
 
@@ -130,7 +175,8 @@ func _go_along(figure: SkaterFigure) -> void:
 		if one.hand != figure or not one.node.visible:
 			continue
 		if figure == one.owner:
-			one.node.transform = figure.stick_place()
+			one.node.transform = figure.stick_place() if one.up <= 0.0 else one.drop.comes_up(figure.stick_place(), figure.top_fist(), one.up, figure, _view._figures.values(), one.since)
+			one.since = 0.0
 		else:
 			var hand := figure.hand_place()
 			var basis := Basis(hand.basis.y, hand.basis.z, hand.basis.y.cross(hand.basis.z)).orthonormalized().scaled(Vector3.ONE * one.size)

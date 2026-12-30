@@ -226,7 +226,7 @@ func _choose(team: Team) -> void:
 		UiKit.as_detail(UiKit.paragraph(words, "Coach: " + team.coach.about(), UiKit.SMALL, Color(1, 1, 1, 0.92)))
 	RatingDial.make(row, str(team.overall()), team.overall(), "Overall", 96)
 	var plate := PanelContainer.new()
-	plate.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.BACKGROUND, 0.6), 13, 10, 0))
+	plate.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.NIGHT, 0.75) if UiKit.is_light else Color(UiKit.BACKGROUND, 0.6), 13, 10, 0))
 	plate.custom_minimum_size.x = 216
 	row.add_child(plate)
 	var best := UiKit.column(plate, 2)
@@ -234,11 +234,11 @@ func _choose(team: Team) -> void:
 	UiKit.caption(best, "Best players", Color(1, 1, 1, 0.85))
 	for player: Player in players.slice(0, 5):
 		var line := UiKit.row(best, 6)
-		UiKit.headline(line, str(player.overall()), UiKit.TITLE + 1, UiKit.rating_color(player.overall())).custom_minimum_size.x = 24
-		var name := UiKit.short_label(line, player.full_name(), UiKit.BODY)
+		UiKit.headline(line, str(player.overall()), UiKit.TITLE + 1, UiKit.on_night(UiKit.rating_color(player.overall()))).custom_minimum_size.x = 24
+		var name := UiKit.short_label(line, player.full_name(), UiKit.BODY, Color.WHITE if UiKit.is_light else UiKit.TEXT)
 		UiKit.as_name(name, UiKit.BODY + 2)
 		UiKit.shorten_label(name, "%s. %s" % [player.first_name.left(1), player.last_name], player.full_name().to_upper())
-		UiKit.as_detail(UiKit.label(line, "%s, %d" % [Positions.natural(player), player.age], UiKit.SMALL, UiKit.MUTED))
+		UiKit.as_detail(UiKit.label(line, "%s, %d" % [Positions.natural(player), player.age], UiKit.SMALL, UiKit.on_night(UiKit.MUTED)))
 
 func _on_start() -> void:
 	if _league == null or _team == null:

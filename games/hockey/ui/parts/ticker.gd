@@ -71,7 +71,7 @@ func refresh() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(UiKit.BACKGROUND, 0.93))
+	UiKit.plate(self, Rect2(Vector2.ZERO, size), Color(UiKit.BACKGROUND, 0.93), "strip")
 	draw_rect(Rect2(0, 0, size.x, 1), UiKit.LINE)
 	_places.clear()
 	if _message != "":

@@ -1,4 +1,4 @@
-# Bon Hockey GM
+# Bon Sports: Pro Hockey Manager
 
 An unlicensed, easily customizable hockey general manager sim with a 3D match engine. Built with Godot 4.8.
 
@@ -380,9 +380,32 @@ Goals are shown at every speed, penalties at 1x and 2x. **Highlights**, next to 
 
 The colors are `replay_wipe`, `replay_tag` and `replay_panel` in `theme.json`. The wipe shows the network's logo. For your own picture, such as a league logo, put `replay.png` in the theme folder. The length, the speed and the cameras are at the top of `match/replay_angles.gd`.
 
+## Menu themes
+
+**Settings**, **Look**, **Theme** changes the whole look of the menus at once: panels, buttons, bars, fonts, backdrop and movement. Matches always have the graphics of the TV network.
+
+| Theme | Folder in `ui/themes` | In a Roblox version |
+| --- | --- | --- |
+| Bon Sports, the usual look | none, it is in `ui/theme.json` | yes |
+| Next Gen, a futuristic broadcast | `future` | yes |
+| Old Time Hockey, an old game program | `vintage` | yes |
+| Saturday Cartoon | `cartoon` | yes |
+| Thunder Bay, for Tampa Bay fans | `tampa` | no |
+| Windy City, for Chicago fans | `chicago` | no |
+
+- A theme is a folder with `theme.json` (colors, fonts and the name), `look.gd` (the shapes), `backdrop.webp` and `fonts`. `ui/themes/menu_look.gd` explains what `look.gd` can change.
+- For a new theme, copy a folder and add its name to `ORDER` in `menu_look.gd`. To leave a theme out, delete its folder.
+- `"roblox": false` in `theme.json` marks the fan themes. `MenuLook.for_roblox()` lists the ones a Roblox version may have.
+- The backdrops are drawn by `tools/theme_art`. Make them again with `godot --path . --script res://tools/make_theme_art.gd`.
+- `tools/theme_shots.gd` takes pictures of the screens in every theme, looks for words that are cut off or hard to read, and measures how long a frame takes.
+- In the themes, ordinary words must have a contrast of at least 7 against what they lie on, and colored words 5.5. `tests/theme_tests.gd` checks it.
+- The fonts and who made them are in `ui/themes/CREDITS.md`.
+
 ## Change the colors of the menus
 
 **Settings** has **Open theme folder**. It makes a `theme.json` there, which you can change in a text editor. Then press **Read the theme again**. Delete the file to get the usual colors back. To change the colors for everyone who gets your version of the game, edit `ui/theme.json` instead.
+
+The file is a copy of the theme that is chosen when it is made. Your colors win over every theme. In a full copy, only the lines you changed count for the other themes.
 
 | Name | What it colors |
 | --- | --- |
@@ -391,6 +414,7 @@ The colors are `replay_wipe`, `replay_tag` and `replay_panel` in `theme.json`. T
 | `accent` | Chosen and main buttons, links and the keyboard outline |
 | `go` | The button that goes on to the next step |
 | `good`, `warning`, `bad` | Wins and room under the cap, things to look at, losses and injuries |
+| `night` | Dark plates in a theme with light panels, such as the tiles of the teams |
 | `team_bar` | true fills the bar at the top with your team's color, false keeps it plain |
 | `ratings` | The color of a rating, starting from the number in `from` |
 
@@ -478,7 +502,7 @@ Hockey sense is how that shows on the ice. For skaters it comes from the parts o
 
 `defense` is how well a skater checks the man in front of him; his IQ decides where he is before there is a man to check. A goalie's `positioning` is his angle on a shooter he can see; his sense is being set in time and choosing well.
 
-Who gets how much is under `sense` in `players.json`, and how it grows is at the top of `core/sense.gd`. What it does in a game is in `sim/hockey_sense.gd`, where `STRENGTH` turns all of it up or down. How it looks in the 3D match is in `sim/live_game.gd`.
+Who gets how much is under `sense` in `players.json`, and how it grows is at the top of `core/sense.gd`. What it does in a game is in `sim/hockey_sense.gd`, where `STRENGTH` turns all of it up or down. How it looks in the 3D match is in `sim/live_sense.gd`, with all its numbers at the top: which pass or shot a skater picks, where he goes without the puck and which man he takes. It only chooses, and makes nobody faster or stronger. What he does alone against the goalie or two against one (go in, deke, shoot or pass across) is in `sim/live_rush.gd`.
 
 ## Ratings
 
@@ -555,7 +579,7 @@ The bar on the Trades screen shows what the other team gets against what it want
 | --- | --- |
 | `core/world/` | The other leagues. `world.gd` keeps track of who plays where, `world_year.gd` moves everyone between two seasons and makes the draft class, `world_league.gd` plays the games, `people.gd` picks countries, hometowns and names, and `world_loader.gd` reads the files |
 | `core/` | League data and the GM side. `season_cycle.gd` runs the year; rosters, contracts, trades, draft, playoffs, development, injuries, awards, the owner and roster files each have their own file |
-| `sim/` | `game_sim.gd` decides games, play by play; `lines.gd` is who plays with whom: chemistry, line jobs and special teams units; `tactics.gd` is what a coach can choose, what it does and how computer coaches choose; `live_game.gd` plays the watched games, moment by moment, within what `puck_motion.gd`, `skating.gd` and `contact.gd` say a puck, a skater and two colliding bodies can do; `live_director.gd` shows it to the 3D match, and `match_director.gd` is what the 3D match can ask for; `systems.gd` holds the places of the special teams; `hockey_sense.gd` is what hockey sense does to a play; `sim_math.gd` holds shared formulas and `handedness.gd` is what the shooting hand does |
+| `sim/` | `game_sim.gd` decides games, play by play; `lines.gd` is who plays with whom: chemistry, line jobs and special teams units; `tactics.gd` is what a coach can choose, what it does and how computer coaches choose; `live_game.gd` plays the watched games, moment by moment, within what `puck_motion.gd`, `skating.gd` and `contact.gd` say a puck, a skater and two colliding bodies can do; `live_director.gd` shows it to the 3D match, and `match_director.gd` is what the 3D match can ask for; `systems.gd` holds the places of the special teams; `hockey_sense.gd` is what hockey sense does to a play, and `live_sense.gd` what it does in a watched game, with `live_rush.gd` for breakaways and two on ones; `sim_math.gd` holds shared formulas and `handedness.gd` is what the shooting hand does |
 | `match/` | Draws a match in 3D, with the scoreboard and speed controls. `body_motion.gd` adds lean and balance to the animations; `net_motion.gd`, `ice_spray.gd` and `puck_view.gd` are the goal nets, the snow and the puck, and `post_hug.gd` puts a goalie against his post. The TV score graphics are in `match/scorebugs/`: `scorebug.gd` is what they share, and each design has its own file. The graphics with goals, penalties and players are in `match/lower_thirds/` in the same way: `tv_facts.gd` is what they say and `tv_desk.gd` when they come up |
 | `rink/` | The 3D arena: ice, boards, team benches, penalty boxes, stands, crowd and lights, with one file per arena in `arenas/` |
 | `outside/` | The opening shot: arena exteriors, cities, climates and weather |

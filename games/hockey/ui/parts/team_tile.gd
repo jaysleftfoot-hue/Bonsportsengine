@@ -28,8 +28,8 @@ static func make(parent: Node, new_team: Team, action: Callable) -> TeamTile:
 
 func _draw() -> void:
 	var color := Palette.deep_color(team.primary, team.secondary)
-	var far := UiKit.PANEL.lerp(color, 0.75 if is_chosen else (0.35 if is_hovered() else 0.08))
-	var near := color if is_chosen else UiKit.PANEL.lerp(color, 0.7 if is_hovered() else 0.42)
+	var far := UiKit.NIGHT.lerp(color, 0.75 if is_chosen else (0.35 if is_hovered() else 0.08))
+	var near := color if is_chosen else UiKit.NIGHT.lerp(color, 0.7 if is_hovered() else 0.42)
 	draw_primitive(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), PackedColorArray([Color(near, 0.95), Color(far, 0.92), Color(far, 0.92), Color(near, 0.95)]), PackedVector2Array())
 	draw_rect(Rect2(0, 0, size.x, 1), Color(1, 1, 1, 0.2))
 	# A smaller crest and number on narrow tiles, so the names keep their room.
@@ -39,18 +39,20 @@ func _draw() -> void:
 	var left := across + 18
 	var room := name_room()
 	var middle := size.y / 2
+	var quiet := 0.8 if UiKit.look.id == MenuLook.DEFAULT else 0.95
 	if team.level != "":
 		middle -= 9
-		var level_colors := {"contender": UiKit.GOOD, "middle": Color(1, 1, 1, 0.8), "needs_help": UiKit.WARNING, "dumpster_fire": UiKit.BAD}
-		draw_string(UiKit.label_font, Vector2(left, middle + 32), _fitted(level_text(), UiKit.label_font, UiKit.TINY, room + 30), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TINY, level_colors[team.level])
-	draw_string(UiKit.label_font, Vector2(left, middle - 6), _fitted(team.city.to_upper(), UiKit.label_font, UiKit.TINY, room), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.TINY, Color(1, 1, 1, 0.8))
+		var level_colors := {"contender": UiKit.on_night(UiKit.GOOD), "middle": Color(1, 1, 1, quiet), "needs_help": UiKit.on_night(UiKit.WARNING), "dumpster_fire": UiKit.on_night(UiKit.BAD)}
+		draw_string(UiKit.label_font, Vector2(left, middle + 32), _fitted(level_text(), UiKit.label_font, _small(level_text(), room + 30), room + 30), HORIZONTAL_ALIGNMENT_LEFT, -1, _small(level_text(), room + 30), level_colors[team.level])
+	draw_string(UiKit.label_font, Vector2(left, middle - 6), _fitted(team.city.to_upper(), UiKit.label_font, _small(team.city.to_upper(), room), room), HORIZONTAL_ALIGNMENT_LEFT, -1, _small(team.city.to_upper(), room), Color(1, 1, 1, quiet))
 	var letters := _name_size(room)
 	draw_string(UiKit.head_font, Vector2(left, middle + 16), _fitted(shown_name(), UiKit.head_font, letters, room), HORIZONTAL_ALIGNMENT_LEFT, -1, letters, Color.WHITE)
 	var overall := team.overall()
 	var digits := UiKit.figure_fit(UiKit.HEADING - 3 if narrow else UiKit.HEADING - 1)
-	UiKit.draw_figure(self, Vector2(size.x - 10 - UiKit.figure_font.get_string_size(str(overall), HORIZONTAL_ALIGNMENT_LEFT, -1, digits).x, middle + 8), str(overall), digits, UiKit.rating_color(overall), true)
+	UiKit.draw_figure(self, Vector2(size.x - 10 - UiKit.figure_font.get_string_size(str(overall), HORIZONTAL_ALIGNMENT_LEFT, -1, digits).x, middle + 8), str(overall), digits, UiKit.on_night(UiKit.rating_color(overall)), true)
+	UiKit.look.frame(self, Rect2(Vector2.ZERO, size), "tile")
 	if is_chosen:
-		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), UiKit.TEXT, false, 2.0)
+		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color.WHITE if UiKit.is_light else UiKit.TEXT, false, 2.0)
 
 
 ## The team's name as the tile writes it: in capitals, like the names in the tables.
@@ -75,11 +77,19 @@ func _name_size(room: float) -> int:
 	if not sizes.has(room):
 		var letters := UiKit.HEADING
 		for tile in get_parent().get_children():
-			while tile is TeamTile and letters > UiKit.SMALL and UiKit.head_font.get_string_size((tile as TeamTile).shown_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > room:
+			while tile is TeamTile and letters > (UiKit.SMALL if UiKit.look.id == MenuLook.DEFAULT else UiKit.TINY - 1) and UiKit.head_font.get_string_size((tile as TeamTile).shown_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > room:
 				letters -= 1
 		sizes[room] = letters
 		get_parent().set_meta("name_sizes", sizes)
 	return sizes[room]
+
+
+## The size for a small line. A theme with wider letters may take it a little down, so that the words stay whole.
+static func _small(text: String, room: float) -> int:
+	var letters := UiKit.TINY
+	while UiKit.look.id != MenuLook.DEFAULT and letters > UiKit.TINY - 2 and UiKit.label_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > room:
+		letters -= 1
+	return letters
 
 
 ## The text, or as much of it as fits with dots at the end.

@@ -29,7 +29,7 @@ func _clears_ice(official: Official, sim: MatchDirector) -> bool:
 		return false
 	var next: LiveSticks.Piece
 	for piece in sticks.pieces:
-		if piece.lies() and (next == null or official.pos.distance_squared_to(piece.pos) < official.pos.distance_squared_to(next.pos)):
+		if piece.lies() and not piece.wanted and (next == null or official.pos.distance_squared_to(piece.pos) < official.pos.distance_squared_to(next.pos)):
 			next = piece
 	official.mood = ""
 	if next:

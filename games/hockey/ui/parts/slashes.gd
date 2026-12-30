@@ -13,6 +13,8 @@ func _init(height := 13.0) -> void:
 
 
 func _draw() -> void:
+	if UiKit.look.mark(self, tall):
+		return
 	stroke(self, Rect2(0, 0, tall * 0.55, tall), UiKit.TEAM_MARK)
 	stroke(self, Rect2(tall * 0.48, 0, tall * 0.42, tall), UiKit.TEAM_SECOND)
 

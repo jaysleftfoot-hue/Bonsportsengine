@@ -18,6 +18,8 @@ var accent_end := Color.TRANSPARENT
 
 
 func _draw(canvas: RID, area: Rect2) -> void:
+	if UiKit.look.sheet(canvas, area, self):
+		return
 	var corner := minf(cut, minf(area.size.x, area.size.y))
 	var points := PackedVector2Array([
 		area.position, Vector2(area.end.x, area.position.y), Vector2(area.end.x, area.end.y - corner),

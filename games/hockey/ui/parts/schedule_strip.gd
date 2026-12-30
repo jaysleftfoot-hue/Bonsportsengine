@@ -55,12 +55,12 @@ func _draw() -> void:
 func _draw_game(fixture: Fixture, area: Rect2, is_next: bool, pointed: bool) -> void:
 	var us := 0 if fixture.home == league.user_team else 1
 	var other := fixture.away if us == 0 else fixture.home
-	draw_rect(area, Color(UiKit.PANEL.lightened(0.14 if pointed else 0.05), 0.93))
+	UiKit.plate(self, area, Color(UiKit.PANEL.lightened(0.14 if pointed else 0.05), 0.93), "game")
 	draw_rect(Rect2(area.position, Vector2(area.size.x, 1)), Color(UiKit.TEXT, 0.13))
 	var ink := UiKit.TEXT
 	var quiet := UiKit.MUTED
 	if is_next:
-		draw_rect(area, UiKit.TEXT.darkened(0.08) if pointed else UiKit.TEXT)
+		UiKit.plate(self, area, UiKit.TEXT.darkened(0.08) if pointed else UiKit.TEXT, "game")
 		ink = Palette.ink_on(UiKit.TEXT)
 		quiet = ink.lerp(UiKit.TEXT, 0.25)
 	var day := UiKit.date(league, fixture.day).get_slice(", ", 1).to_upper()

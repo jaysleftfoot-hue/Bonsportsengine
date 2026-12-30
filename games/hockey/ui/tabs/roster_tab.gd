@@ -139,7 +139,7 @@ func _build_facts(team: Team) -> void:
 	var space := league.cap_space(team)
 	UiKit.short_label(money, "Payroll %s of %s. %s %s." % [UiKit.money(league.payroll(team)), UiKit.money(league.salary_cap()), UiKit.money(absi(space)), "left" if space >= 0 else "over the cap"],
 		UiKit.SMALL, Color.WHITE)
-	Meter.make(money, league.payroll(team), league.salary_cap(), Color.WHITE if space >= 0 else UiKit.WARNING)
+	Meter.make(money, league.payroll(team), league.salary_cap(), Color.WHITE if space >= 0 else UiKit.on_night(UiKit.WARNING))
 
 
 func _fact(title: String, value: String) -> void:
