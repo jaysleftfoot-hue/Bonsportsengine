@@ -69,14 +69,16 @@ The new trials give the same numbers when everything is loaded and played again.
 | Suite | Result | Code |
 |---|---|---|
 | basketball.test_court | 15 passed | first merge |
-| basketball.test_league | 32 passed | first merge |
+| basketball.test_league | 32 passed | last |
 | basketball.test_live joints | 10 passed | before the last change to passing hands |
+| basketball.test_live play | 28 passed | last |
 | basketball.test_live steps | 36 passed | before the last change to passing hands |
+| basketball.test_live throws | 4 passed | last |
 | basketball.test_live watch | 8 passed | last |
 | basketball.test_menus | 8 passed | first merge |
 | basketball.test_players | 60 passed | first merge |
-| basketball.test_season | 21 passed | first merge |
-| basketball.test_sim | 31 passed | first merge |
+| basketball.test_season | 21 passed | last |
+| basketball.test_sim | 31 passed | last |
 | hockey.blade_tests | 3 passed | first merge |
 | hockey.coach_tests | 10 passed | first merge |
 | hockey.deke_tests | 54 passed | first merge |
@@ -100,7 +102,7 @@ The new trials give the same numbers when everything is loaded and played again.
 | hockey.live_iq_tests | 30 passed | last |
 | hockey.live_penalty_tests | 66 passed | first merge |
 | hockey.live_rules_tests | 29 passed | last |
-| hockey.live_tactics_tests | **2 failed**, 12 passed | first merge |
+| hockey.live_tactics_tests | 14 passed | last |
 | hockey.live_tv_tests | 83 passed | first merge |
 | hockey.loan_tests | 126 passed | first merge |
 | hockey.lower_third_tests | 78 passed | first merge |
@@ -132,6 +134,8 @@ The new trials give the same numbers when everything is loaded and played again.
 | hockey.tv_replay_tests.start | 6 passed | first merge |
 | hockey.upset_tests | **1 failed**, 16 passed | first merge |
 | hockey.world_tests | 63 passed | first merge |
+
+Not finished at 13:07: hockey.player_tests (69 passed so far, none failed), hockey.strategy_tests (30, none failed). Not started: hockey.engine_tests, hockey.skill_tests.four and .league.
 
 Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6.07 give or take 0.14 (320). Shots 58.0 and 59.0. Before goalies read the drawn-back shot it was 8.00 goals.
 <!-- all -->
