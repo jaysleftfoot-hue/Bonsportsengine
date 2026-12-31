@@ -185,6 +185,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
 		mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / (0.085 if move == "swing" else 0.35), 2.0))
 	mover.bats_left = bats_left
+	figure.bats(bats_left)
 	mover.advance(dt)
 
 
