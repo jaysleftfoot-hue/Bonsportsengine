@@ -12,6 +12,7 @@ const WRIST_TURN := 1.45
 ## As far as an ankle bends with the foot flat and to the side, a thigh goes back behind the hips, and an upper arm behind the chest.
 const ANKLE := 0.66
 const ANKLE_ROLL := 0.36
+const ANKLE_DOWN := 0.88
 const HIP_BACK := 0.50
 const ARM_BACK := 0.80
 const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
@@ -91,6 +92,8 @@ var _last_going := Vector3.ZERO
 var _lean := Vector3.ZERO
 var _time := 0.0
 var _now := BodyPose.make({})
+var _batted := false
+var _eases := 0.0
 # How far he bends for a ball, and how far he did a moment ago.
 var _bends := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var _bent := PackedFloat32Array([0, 0, 0, 0, 0, 0])
@@ -205,7 +208,7 @@ func advance(delta: float) -> void:
 
 
 ## Everything that goes on from one picture to the next, to look at another pose in between and come back.
-const LASTING: Array[StringName] = [&"_bends", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean"]
+const LASTING: Array[StringName] = [&"_bends", &"_batted", &"_eases", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean"]
 
 
 func keep() -> Array:
@@ -254,7 +257,7 @@ func _leans(delta: float) -> void:
 ## What of him gets the glove nearer to a ball that his arm alone doesn't reach: the part of the pose, how gladly he uses it, and
 ## as far as it goes.
 const REACHES := [
-	[BodyPose.HIPS + 1, 0.95, -0.56, 0.02], [BodyPose.PELVIS + 1, 0.9, -0.15, 0.85], [BodyPose.TRUNK + 1, 0.6, -0.15, 0.50], [BodyPose.PELVIS + 2, 0.35, -0.30, 0.30],
+	[BodyPose.HIPS + 1, 0.95, -0.56, 0.02], [BodyPose.PELVIS + 1, 0.9, -0.15, 0.75], [BodyPose.TRUNK + 1, 0.6, -0.15, 0.60], [BodyPose.PELVIS + 2, 0.35, -0.30, 0.30],
 	[BodyPose.TRUNK + 2, 0.7, -0.35, 0.35], [BodyPose.TRUNK, 1.0, -0.70, 0.70],
 ]
 
@@ -524,6 +527,8 @@ func _build() -> void:
 			var over := atan2(shin.x, maxf(shin.y, 0.01))
 			if ahead > 0.0:
 				v[at + 4] = minf(v[at + 4] + ahead, 1.2)
+			elif ahead < -ANKLE - ANKLE_DOWN:
+				v[at + 4] = maxf(v[at + 4] + ahead + ANKLE + ANKLE_DOWN, minf(v[at + 4], -0.2))
 			if absf(over) > ANKLE_ROLL:
 				tilt = clampf(tilt - (over - signf(over) * ANKLE_ROLL), -0.45, 0.45)
 		ankles.append(ankle)
@@ -668,12 +673,19 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			var aim := Vector3(x * 0.15, up, 0.25 * (1.0 - absf(up)) + 0.10)
 			var f := _frame(aim - from * aim.dot(from), from)
 			palm = palm.lerp(f.z, glove).normalized()
+			if fingers.length_squared() < 0.01:
+				# Nothing said: from where the hand points now.
+				fingers = (_turned[_bone["hand" + side]] * _hand_frame[i]).y
 			fingers = fingers.lerp(f.y, glove).normalized()
 			target = target.lerp(spot - f.y * 0.140 - f.z * 0.058 + f.x * x * 0.028, glove)
 		if not batting:
 			# The way out may change from one side to the other: the hand goes there, it doesn't jump.
 			var push := _clear(target, (fingers.normalized() if fingers.length_squared() > 0.01 else Vector3.DOWN), catches) - target
-			_pushes[i] = _pushes[i].lerp(push, 1.0 - exp(-20.0 * _time)) if _time > 0.0 else push
+			if _batted and _time > 0.0:
+				# The bat is gone: the hands go on from where they held it.
+				_pushes[i] = (_at[_bone["hand" + side]] - target).limit_length(0.6)
+				_eases = 1.0
+			_pushes[i] = _pushes[i].lerp(push, 1.0 - exp(-20.0 * (1.0 - _eases) * _time)) if _time > 0.0 else push
 			target += _pushes[i]
 		if batting:
 			if turn == 0:
@@ -721,6 +733,8 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			in_glove = _at[hand] + f.y * 0.140 + f.z * 0.050 - f.x * x * 0.028
 		elif not batting:
 			in_hand = _at[hand] + f.y * 0.105 + f.z * 0.048
+	_batted = batting
+	_eases = move_toward(_eases, 0.0, _time * 1.6)
 	if batting:
 		var fist := _fist(first)
 		var above := _fist(1 - first)

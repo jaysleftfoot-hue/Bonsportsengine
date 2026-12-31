@@ -13,6 +13,7 @@ var yaw := 0.0
 var job := ""
 ## How long ago, in his time, the bat was let go. -1 while he has it.
 var _still := PackedFloat32Array()
+var _stands := BodyPose.make({})
 var _goal := PackedFloat32Array()
 var _old := PackedFloat32Array()
 var _shown := PackedFloat32Array()
@@ -206,9 +207,12 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	# The pose he is in, and what he does from it.
 	var still := BallMoves.still(track.still(time), side, style)
 	if snap:
+		BodyPose.mix(_stands, still, 1.0)
 		BodyPose.mix(_still, still, 1.0)
 	else:
-		BodyPose.mix(_still, still, 1.0 - exp(-7.0 * dt))
+		# Twice, so that it starts softly too.
+		BodyPose.mix(_stands, still, 1.0 - exp(-11.0 * dt))
+		BodyPose.mix(_still, _stands, 1.0 - exp(-11.0 * dt))
 	var travel: Vector3 = BallMoves.TRAVEL.get(move, Vector3.ZERO)
 	var hopped := travel != Vector3.ZERO and tau >= PlayPlan.HOP
 	if move != "":
@@ -255,8 +259,11 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	if act.has("glove") and job == "field":
 		# For a low ball he starts to go down earlier and takes longer to come up.
 		var low := 1.0 if (act["glove"] as Vector3).y - place.y < 0.8 else 0.0
-		mover.glove = smoothstep(-0.30 - low * 0.14, -0.05, tau) * (1.0 - smoothstep(0.07, 0.32 + low * 0.14, tau))
+		mover.glove = smoothstep(maxf(-0.30 - low * 0.14, BallMoves.starts(move) if move != "" else -0.32), -0.05, tau) * (1.0 - smoothstep(0.07, 0.32 + low * 0.14, tau))
 		mover.glove_at = act["glove"]
+		if tau > 0.0:
+			# What he has caught goes on with him.
+			mover.glove_at += (track.place(time) - track.place(act["at"])) * Vector3(1, 0, 1)
 		mover.glove_from = (act["from"] as Vector3).normalized()
 		if act.has("touch") and tau > 0.0 and (act["touch"][0] as Vector3).is_finite():
 			# The ball goes on the runner: down to him, on him for a moment, and away.
