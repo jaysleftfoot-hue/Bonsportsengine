@@ -41,6 +41,8 @@ var _loose_since := -1.0
 var recovered := -1
 var _broke := {}
 var _lane := 0.0
+## How good each of the thirteen ways looks to him beyond what it is.
+var _seen := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _run_to := Vector3.ZERO
 var _hand_off := -1.0
 var _wind := -1.0
@@ -443,7 +445,10 @@ func _offense(man: Man, qb: Man, hb: Man) -> void:
 		man.low = 0.92
 		if _hand_off < 0.0:
 			if time > 0.28:
-				_go(man, qb.middle + Vector3(0.45, 0, -0.10), 4.6, man.middle + Vector3(4, 0, 0.8))
+				# He comes to the quarterback's side early and takes the ball already running downfield, not across.
+				var aside := qb.middle.z - 0.72 - man.middle.z
+				man.want = Vector3(lerpf(4.6, 1.2, clampf(absf(aside) - 0.15, 0.0, 1.0)), 0, clampf(aside * 5.0, -3.0, 3.0))
+				man.face = atan2(4.0, 0.8)
 				if man.middle.distance_to(qb.middle) < 1.4:
 					man.hand_to[0] = man.chest() + man.facing.z * 0.28 + Vector3(0, -0.12, 0) + man.facing.x * 0.10
 					man.hand_to[1] = man.chest() + man.facing.z * 0.28 + Vector3(0, -0.34, 0) - man.facing.x * 0.10
@@ -721,38 +726,58 @@ func _get_ball(man: Man) -> void:
 
 
 ## A runner looks for the way with the most room, and sees it as well as his vision allows.
+## How hard a runner cuts, in m/s2, and how he looks ahead: so many looks, so many seconds apart.
+const CUTS_BY := 9.0
+const LOOKS := 10
+const LOOK := 0.12
+
+
 func _run_with(man: Man) -> void:
 	man.pose = "carry"
 	man.lean = 0.32
 	man.low = 0.90
 	ball.how = 0
+	var fast := man.top if man.middle.x > 0.0 else 6.2
+	if _run_to == Vector3.ZERO:
+		_run_to = _flat(man.speed)
 	if tick % 6 == 0:
 		var best := -999.0
 		var sees := (100.0 - man.rating("Vision", man.rating("Offensive IQ"))) * 0.03
 		for k in range(-6, 7):
 			var angle := k * 0.19
 			var way := Vector3(cos(angle), 0, sin(angle))
-			var worth := cos(angle) * 5.0 - absf(angle_difference(angle, _lane)) * 1.1 + dice.of("vision").randfn(0, sees)
+			# How he sees a hole changes slowly: he doesn't guess anew with every look.
+			_seen[k + 6] = lerpf(_seen[k + 6], dice.of("vision").randfn(0, sees), 0.25)
+			var worth := cos(angle) * 5.0 - absf(angle_difference(angle, _lane)) * 1.1 + _seen[k + 6] * 1.6
+			# The way his feet can really take from the speed he has now, and how close it leads past everybody.
+			var moves := _run_to
+			var at := man.middle
+			var near := PackedFloat32Array()
+			near.resize(crowd.men.size())
+			near.fill(99.0)
+			var after := PackedFloat32Array()
+			after.resize(crowd.men.size())
+			for i in LOOKS:
+				moves = moves.move_toward(way * fast, CUTS_BY * LOOK)
+				at += moves * LOOK
+				for other in crowd.men:
+					if other == man:
+						continue
+					var gap := _flat(other.middle + other.speed * minf((i + 1) * LOOK, 0.4) - at).length_squared()
+					if gap < near[other.id]:
+						near[other.id] = gap
+						after[other.id] = float(i) / LOOKS
 			for other in crowd.men:
-				if other == man:
-					continue
-				var to := _flat(other.middle + other.speed * 0.25 - man.middle)
-				var along := to.dot(way)
-				if along < -0.3 or along > 9.0:
-					continue
-				var aside := (to - way * along).length()
-				var weighs := (3.4 if other.team == 1 else 1.5) * (0.35 if other.limp else 1.0)
-				worth -= weighs * exp(-aside * aside / 1.1) * (1.25 - along / 9.0)
+				if other != man:
+					var weighs := (3.4 if other.team == 1 else 1.5) * (0.35 if other.limp else 1.0)
+					worth -= weighs * exp(-near[other.id] / 1.1) * (1.25 - after[other.id])
 			var edge_z := man.middle.z + way.z * 6.0
 			worth -= maxf(absf(edge_z) - 22.5, 0.0) * 1.5
 			if worth > best:
 				best = worth
 				_lane = angle
-	var fast := man.top if man.middle.x > 0.0 else 6.2
 	# One step after the other: a cut is a push of the feet, not a new direction at once.
-	if _run_to == Vector3.ZERO:
-		_run_to = _flat(man.speed)
-	_run_to = _run_to.move_toward(Vector3(cos(_lane), 0, sin(_lane)) * fast, 9.0 * STEP)
+	_run_to = _run_to.move_toward(Vector3(cos(_lane), 0, sin(_lane)) * fast, CUTS_BY * STEP)
 	man.want = _run_to
 	man.face = atan2(man.want.x, man.want.z)
 	if crowd.held(man) > 0:
@@ -996,7 +1021,8 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 	# The runner comes at him: he shortens his steps, sinks and stays in front, so that a cut doesn't leave him standing. How early and
 	# how well depends on how he knows the game. Whoever doesn't, runs at full speed and flies past.
 	var closing := _flat(man.speed - has.speed).dot(gap) / maxf(far, 0.1)
-	if far > 1.6 and far < 2.5 + 4.0 * knows and closing > 5.0 and has.speed.dot(gap) < 0.0:
+	# By time, not by distance: feet need most of a second to slow down, however fast the two come together.
+	if far > 1.6 and far < 1.5 + closing * (0.15 + 0.60 * knows) and closing > 5.0 and has.speed.dot(gap) < 0.0:
 		var calm := smoothstep(0.35, 0.90, knows)
 		var aside := _flat(has.speed) - gap / far * _flat(has.speed).dot(gap / far)
 		var steady := (aside * 1.05).limit_length(5.5) + gap / far * 1.6
