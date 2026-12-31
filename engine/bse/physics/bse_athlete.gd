@@ -715,16 +715,6 @@ func land(rough: float) -> void:
 		var far := slid.length()
 		if far > 0.0001:
 			x[i] -= slid * minf(holds / far, 1.0)
-		if not limp and i >= 13 and plant[i - 13].is_finite():
-			# Cleats, soles and skates hold: the foot is brought back to where it stands.
-			var back := plant[i - 13] - x[i]
-			back.y = 0.0
-			back = back.limit_length(0.02) * 0.6
-			x[i] += back
-			# His leg does that, not the ground: his middle stays where it is.
-			back *= SHARE[i]
-			for k in POINTS:
-				x[k] -= back
 		if not limp and i in [0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12] and not hand_down:
 			knee_down = true
 

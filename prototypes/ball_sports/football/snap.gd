@@ -258,6 +258,9 @@ func _think() -> void:
 	for man in crowd.men:
 		if man.limp:
 			man.want = Vector3.ZERO
+			# Nobody stays down who can get up; whoever still holds on to the runner or lies under somebody can't yet.
+			if man != ball.holder and time > man.down_at + 0.45 and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
+				man.get_up()
 			continue
 		man.drives = false
 		man.hand_to[0] = Vector3.INF
@@ -586,7 +589,11 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 		if man.place in ["CB", "FS", "SS", "MLB", "LOLB", "ROLB"]:
 			var left := maxf(arrives - time, 0.05)
 			if man.middle.distance_to(aims) < left * man.top + 3.0:
-				_go(man, aims - Vector3(0, 0, 0), 99.0)
+				_go(man, aims, 99.0)
+			else:
+				# Too far for the ball: he goes where the receiver would run after the catch, and saw the ball leave.
+				var after := aims + Vector3(clampf((man.middle.distance_to(aims) - left * man.top) * 0.9, 3.0, 14.0), 0, 0)
+				_go(man, after, 99.0, aims)
 		return
 	if has and has != qb or has == qb and line and time > 0.12:
 		if has != qb and time < _hand_off + read * 0.5 and not line and result != "caught":
@@ -604,31 +611,33 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 	# Coverage: a step behind and to the inside of his man.
 	var mine: Man = {"CB": crowd.men[8] if man.id == 18 else crowd.men[10], "SS": crowd.men[9], "LOLB": man_at("TE"), "MLB": hb}.get(man.place)
 	if mine == null:
-		_go(man, Vector3(maxf(15.0, _deepest() + 4.0), 0, ball.at.z * 0.3 + _deep_side() * 0.4), 9.0, qb.middle)
+		# The last man: nobody gets behind him. He drops back as fast as the deepest receiver comes and watches the quarterback.
+		var deepest := _deepest_man()
+		var back := maxf(13.0, deepest.middle.x + 5.0 + maxf(deepest.speed.x, 0.0) * 0.6)
+		_go(man, Vector3(back, 0, clampf(deepest.middle.z * 0.35, -7.0, 7.0)), clampf(deepest.speed.x + 0.5, 3.0, 9.0), qb.middle)
 		return
 	var late := 0.30 - man.rating("Man coverage", 60.0) * 0.002
 	var to := mine.middle - mine.speed * late + Vector3(0.9 if mine.speed.length() < 3 else 0.35, 0, -signf(mine.middle.z) * 0.9)
 	var cushion := man.middle.x - mine.middle.x
-	if cushion > 0.5 and mine.speed.x > 4.0 and cushion < 1.2 + mine.speed.x * 0.55:
+	# He needs about a second to get to that speed himself, and who reads the route well turns early.
+	var needs := 1.6 + maxf(mine.speed.x - man.speed.x, 0.0) * (0.55 + man.rating("Man coverage", 60.0) * 0.0045)
+	if cushion > 0.5 and mine.speed.x > 3.0 and cushion < needs:
 		# He is coming fast: turn round and run with him before he is past.
 		_go(man, Vector3(man.middle.x + 6.0, 0, mine.middle.z - signf(mine.middle.z) * 0.8))
 	elif cushion > 2.5:
-		to = Vector3(minf(man.middle.x + 0.8, mine.middle.x + 5.0), 0, to.z)
-		_go(man, to, 5.0, mine.middle)
+		# Keeps his cushion: backwards as the receiver comes, his eyes on him, and closer when he stops.
+		to = Vector3(mine.middle.x + 5.5 + mine.speed.x * 0.35, 0, to.z)
+		_go(man, to, clampf(mine.speed.x + 0.5, 3.0, 5.5), mine.middle)
 	else:
 		_go(man, to)
 
 
-func _deepest() -> float:
-	var far := 0.0
+func _deepest_man() -> Man:
+	var far: Man = crowd.men[8]
 	for man in crowd.men:
-		if man.team == 0:
-			far = maxf(far, man.middle.x)
+		if man.team == 0 and man.middle.x > far.middle.x:
+			far = man
 	return far
-
-
-func _deep_side() -> float:
-	return crowd.men[8].middle.z
 
 
 ## The seconds until somebody this fast can be where a man will be who is `gap` away and moves this fast; 4 if he never catches him.
@@ -700,6 +709,17 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 			if hold.on == man and hold.man.team == 0 and tick % 12 == 0 and dice.of("shed").randf() < sheds * (0.0055 if far < 3.5 else 0.0016):
 				hold.most = 0.0
 		return
+	# The runner comes at him: he shortens his steps, sinks and stays in front, so that a cut doesn't leave him standing. How early and
+	# how well depends on how he knows the game. Whoever doesn't, runs at full speed and flies past.
+	var closing := _flat(man.speed - has.speed).dot(gap) / maxf(far, 0.1)
+	if far > 1.6 and far < 2.5 + 4.0 * knows and closing > 5.0 and has.speed.dot(gap) < 0.0:
+		var calm := smoothstep(0.35, 0.90, knows)
+		var aside := _flat(has.speed) - gap / far * _flat(has.speed).dot(gap / far)
+		var steady := (aside * 1.05).limit_length(5.5) + gap / far * 1.6
+		man.want = man.want.lerp(steady, calm)
+		man.face = atan2(gap.x, gap.z)
+		man.lean = 0.35
+		man.low = 0.82
 	if far < 2.6:
 		man.lean = 0.55
 		man.low = 0.84

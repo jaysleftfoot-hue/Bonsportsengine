@@ -1,6 +1,6 @@
 class_name PlayShow
 extends Node3D
-## Plays a football play of the physics with the real models, live. After "--": play run|pass [seed=N] [slow=N] [side|wide|close|behind] [seconds=N] [measure]
+## Plays a football play of the physics with the real models, live. After "--": play run|pass [seed=N] [slow=N] [side|wide|close|behind|low|game] [seconds=N] [measure]
 
 var _snap: Snap
 var _crew: PlayCrew
@@ -11,6 +11,7 @@ var _ends := 1e9
 var _since := 0.0
 var _look := Vector3(1, 1, 0)
 var _camera := Camera3D.new()
+var _near := 0.0
 var _physics := PackedFloat64Array()
 var _picture := PackedFloat64Array()
 var _frames := PackedFloat64Array()
@@ -23,7 +24,7 @@ func _init(words: PackedStringArray) -> void:
 	var number := 1
 	for text in words:
 		if text in ["run", "pass"]: kind = text
-		elif text in ["side", "wide", "close", "behind", "low"]: _view = text
+		elif text in ["side", "wide", "close", "behind", "low", "game"]: _view = text
 		elif text.begins_with("seed="): number = int(text.trim_prefix("seed="))
 		elif text.begins_with("slow="): _slow = float(text.trim_prefix("slow="))
 		elif text.begins_with("seconds="): _ends = float(text.trim_prefix("seconds="))
@@ -62,10 +63,15 @@ func _process(delta: float) -> void:
 	var to := _crew.ball.position
 	to.y = 0.9 + maxf(to.y - 3.0, 0.0) * 0.5
 	_look = _look.lerp(to, 1.0 - exp(-delta * 4.5 / minf(_slow, 2.0)))
-	var from: Array = {"side": [38.0, Vector3(-2.0, 4.2, 14.0)], "wide": [42.0, Vector3(-16, 13, 20)], "close": [34.0, Vector3(3.5, 1.4, 7.0)], "behind": [45.0, Vector3(-13, 5, 0.01)], "low": [30.0, Vector3(6.5, 0.7, 4.0)]}[_view]
+	var from: Array = {"side": [38.0, Vector3(-2.0, 4.2, 14.0)], "wide": [42.0, Vector3(-16, 13, 20)], "close": [34.0, Vector3(3.5, 1.4, 7.0)], "behind": [45.0, Vector3(-13, 5, 0.01)], "low": [30.0, Vector3(6.5, 0.7, 4.0)],
+		"game": [38.0, Vector3(-15, 6.6, 0.01)]}[_view]
+	if _view == "game":
+		# The way a football game is watched: from behind the offense, closing in and coming down as the play develops.
+		_near = lerpf(_near, 1.0 if _snap.ball.holder and _snap.time > 1.0 or _snap.over >= 0.0 else 0.0, 1.0 - exp(-delta * 1.1 / _slow))
+		from[1] = Vector3(lerpf(-16.0, -8.5, _near), lerpf(7.0, 3.6, _near), 0.01)
 	_camera.fov = from[0]
 	_camera.position = _look + (from[1] as Vector3)
-	_camera.look_at(_look)
+	_camera.look_at(_look + (Vector3(7.0, 1.2, 0) if _view == "game" else Vector3.ZERO))
 	if _since >= _ends:
 		for one: Array in [["physics step", _physics], ["models", _picture], ["whole frame", _frames]]:
 			var all: PackedFloat64Array = one[1]

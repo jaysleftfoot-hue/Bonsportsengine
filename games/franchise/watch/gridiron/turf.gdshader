@@ -9,8 +9,8 @@ uniform float corner;
 
 varying vec3 world;
 
-const vec3 GRASS_LIGHT = vec3(0.070, 0.148, 0.030);
-const vec3 GRASS_DARK = vec3(0.034, 0.092, 0.020);
+const vec3 GRASS_LIGHT = vec3(0.046, 0.100, 0.024);
+const vec3 GRASS_DARK = vec3(0.027, 0.068, 0.017);
 const vec3 WHITE = vec3(0.84);
 
 void vertex() {
@@ -47,7 +47,7 @@ void fragment() {
 	color *= mix(0.62, 1.38, mix(n_tiny, 0.5, clamp(soft * 0.9, 0.0, 1.0)) * 0.6 + n_fine * 0.4);
 	// Worn between the hashes.
 	float worn = smoothstep(26.0, 6.0, a.y) * smoothstep(150.0, 90.0, a.x) * smoothstep(0.50, 0.80, n_mid) * 0.30;
-	color = mix(color, vec3(0.17, 0.14, 0.06), worn);
+	color = mix(color, vec3(0.085, 0.085, 0.036), worn);
 
 	// Lines: every five yards, one-yard marks at the hashes and the sidelines, goal lines, and the mark for two points.
 	float five = abs(fract(p.x / 15.0 + 0.5) - 0.5) * 15.0;

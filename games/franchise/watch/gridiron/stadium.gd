@@ -362,8 +362,9 @@ func _shirt() -> Color:
 func _show_fans() -> void:
 	var seats: SurfaceTool = _people["seats"]
 	Build.mesh(self, seats.commit(), Vector3.ZERO, _seats)
-	var near := _fan(6, 4)
-	var far := _fan(4, 3)
+	var near := _fan(5, 3, 5)
+	# Up there nobody sees more than a coat and a head.
+	var far := _fan(4, 2, 2)
 	for key: String in _people:
 		if key == "seats" or (_people[key] as PackedFloat32Array).is_empty():
 			continue
@@ -383,10 +384,12 @@ func _show_fans() -> void:
 	_people.clear()
 
 
-func _fan(sides: int, rings: int) -> ArrayMesh:
+func _fan(sides: int, rings: int, parts: int) -> ArrayMesh:
 	var made := SurfaceTool.new()
 	made.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for part: Array in [[Vector3(0, 0.68, 0), Vector3(0.22, 0.34, 0.15), 0.0], [Vector3(0, 0.38, 0.20), Vector3(0.19, 0.10, 0.27), 0.0], [Vector3(-0.23, 0.68, 0.07), Vector3(0.065, 0.23, 0.10), 0.0], [Vector3(0.23, 0.68, 0.07), Vector3(0.065, 0.23, 0.10), 0.0], [Vector3(0, 1.10, 0.02), Vector3(0.095, 0.135, 0.115), 1.0]]:
+	# Coat, head, legs, arms: the first ones matter most.
+	var all := [[Vector3(0, 0.68, 0), Vector3(0.22, 0.34, 0.15), 0.0], [Vector3(0, 1.10, 0.02), Vector3(0.095, 0.135, 0.115), 1.0], [Vector3(0, 0.38, 0.20), Vector3(0.19, 0.10, 0.27), 0.0], [Vector3(-0.23, 0.68, 0.07), Vector3(0.065, 0.23, 0.10), 0.0], [Vector3(0.23, 0.68, 0.07), Vector3(0.065, 0.23, 0.10), 0.0]]
+	for part: Array in all.slice(0, parts):
 		for ring in rings:
 			for side in sides:
 				for k: Vector2i in [Vector2i(ring, side), Vector2i(ring + 1, side), Vector2i(ring + 1, side + 1), Vector2i(ring, side), Vector2i(ring + 1, side + 1), Vector2i(ring, side + 1)]:
