@@ -171,9 +171,10 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 			now = i
 			most = act["at"]
 	var batting := job == "bat"
-	var side := bats_left if batting else lefty
 	var act: Dictionary = track.acts[now] if now >= 0 else {}
 	var move: String = act.get("move", "")
+	# A swing stays on the side where it began, also after he has let go of the bat.
+	var side := bats_left if batting or move in ["swing", "bunt", "take"] else lefty
 	var tau: float = time - float(act.get("at", 0.0))
 	# Which way he faces.
 	var look := track.looks(time)
