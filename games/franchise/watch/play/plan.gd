@@ -1,0 +1,899 @@
+class_name PlayPlan
+extends RefCounted
+## One pitch and all that comes of it. The game engine has decided what happens; this looks for a real ball flight, real chases
+## by these fielders and real throws that end that way, and writes down where everybody is at every moment. The ball crosses
+## the plate at 0.
+
+const BASES: Array[Vector3] = [Vector3(0, 0, 0), Vector3(19.4, 0, -19.4), Vector3(0, 0, -38.79), Vector3(-19.4, 0, -19.4), Vector3(0, 0, 0)]
+## Where they play, in feet.
+const SPOTS := {"P": Vector2(0, 60.5), "C": Vector2(0, -5.4), "1B": Vector2(72, 94), "2B": Vector2(38, 138), "SS": Vector2(-38, 140), "3B": Vector2(-72, 100), "LF": Vector2(-135, 265), "CF": Vector2(0, 318), "RF": Vector2(135, 265)}
+const FAR := ["LF", "CF", "RF"]
+const NEAR := ["1B", "2B", "SS", "3B"]
+const RUBBER := Vector3(0, 0.254, -18.44)
+## Pitches: how fast next to his best, spin, its lean, how often.
+const PITCHES := {"Fastball": [0.985, 2300.0, 0.35, 0.50], "Sinker": [0.96, 2000.0, 1.15, 0.14], "Slider": [0.89, 1500.0, -1.75, 0.18], "Curveball": [0.82, -2400.0, 0.35, 0.09], "Changeup": [0.88, 1500.0, 0.95, 0.09]}
+
+## This long after the release a thrower stands where his step took him.
+const HOP := 0.34
+
+var rng := RandomNumberGenerator.new()
+## Tracks and the men they belong to: positions, "B", "R1" to "R3", "U0" to "U3".
+var men := {}
+var who := {}
+## The ball: { at, points } in the air, { at, by, how } in somebody's glove or hand.
+var ball: Array[Dictionary] = []
+var starts := -3.2
+var ends := 2.2
+var step := {}
+var pitch := {}
+## "take", "swing", "foul", "contact", "bunt".
+var does := "take"
+var left := false
+var kind := ""
+## What the camera needs: when it is decided and where.
+## From here on the runner is what matters, not the ball.
+var runner_from := INF
+var moment := 0.0
+var spot := Vector3.ZERO
+var gone := false
+var tries := 0
+var close_call := false
+## Where the ball meets the bat, as the batter's body has it.
+var meets := Vector3(0, 0.80, -0.45)
+var bat_at := Vector3(-0.8, 0, 0.12)
+
+
+static func rate(man: Man, name: String) -> float:
+	return float(man.ratings.get(name, 50.0)) if man else 50.0
+
+
+static func legs(man: Man) -> float:
+	return 6.95 + rate(man, "Speed") / 99.0 * 2.0
+
+
+func _throws(key: String) -> float:
+	var man: Man = who.get(key)
+	if key == "P":
+		return 34.0
+	return (34.0 if key in FAR else (35.0 if key == "C" else 31.0)) + rate(man, "Arm strength") / 99.0 * (9.0 if key in FAR else 8.0)
+
+
+static func flat(spot: Vector3) -> Vector3:
+	return Vector3(spot.x, 0, spot.z)
+
+
+## Everybody at his place. fielders by position; on as the engine has it.
+func set_up(new_step: Dictionary, fielders: Dictionary, batter: Man, on: Array, seed_value: int) -> void:
+	step = new_step
+	rng.seed = seed_value
+	kind = step.get("kind", "")
+	left = step.get("stands", "R") == "L"
+	var middle := Vector3(0, 0, -12)
+	for key: String in SPOTS:
+		var at := SPOTS[key] as Vector2
+		if key in FAR or key in NEAR:
+			at += Vector2(rng.randf_range(-6, 6), rng.randf_range(-5, 5)) + Vector2(5 if left else -5, 0)
+		if key == "1B" and on[0] != null and on[1] == null:
+			at = Vector2(60.5, 67)
+		elif key in ["2B", "SS"] and on[0] != null and int(step.get("outs", 0)) < 2:
+			at = Vector2(at.x * 0.86, at.y - 6)
+		who[key] = fielders.get(key)
+		men[key] = ManTrack.new(RUBBER if key == "P" else FieldPlan.at(at), {"P": "set", "C": "crouch"}.get(key, "deep" if key in FAR else "field"), Vector3.ZERO)
+	who["B"] = batter
+	men["B"] = ManTrack.new(bat_at, "bat", Vector3(0, 0, bat_at.z))
+	for k in 3:
+		if on[k] == null:
+			continue
+		var key := "R%d" % (k + 1)
+		who[key] = on[k]
+		var way := (BASES[k + 2] - BASES[k + 1]).normalized()
+		men[key] = ManTrack.new(BASES[k + 1] + way * [3.4, 4.0, 2.8][k], "lead", RUBBER)
+	men["U0"] = ManTrack.new(Vector3(-0.35 if not left else 0.35, 0, 2.55), "mask", Vector3(0, 0, -5))
+	men["U1"] = ManTrack.new(BASES[1] + Vector3(4.2, 0, -3.4), "knees", Vector3(0, 0, -6))
+	men["U2"] = ManTrack.new(Vector3(-5.0, 0, -43.0), "knees", Vector3(0, 0, -6))
+	men["U3"] = ManTrack.new(BASES[3] + Vector3(-4.2, 0, -3.4), "knees", Vector3(0, 0, -6))
+
+
+## The pitch. what: "strike" (looks), "miss" (swings), "ball", "foul", "contact", "bunt", "wild".
+func throw_pitch(what: String) -> void:
+	var arm: Man = who["P"]
+	var lefty := arm != null and arm.hand == "L"
+	var names := PITCHES.keys()
+	var weights := PackedFloat32Array()
+	for name: String in names:
+		weights.append(PITCHES[name][3] * (1.0 + (rate(arm, "Break") - 60.0) / 90.0 if name in ["Slider", "Curveball"] else 1.0))
+	var name: String = names[rng.rand_weighted(weights)]
+	var row: Array = PITCHES[name]
+	var mph := (83.0 + rate(arm, "Velocity") / 99.0 * 16.0) * float(row[0]) + rng.randf_range(-1.0, 1.0)
+	var hand := 1.0 if lefty else -1.0
+	var from := Vector3(hand * 0.52, 1.86, -16.55)
+	var to := Vector3.ZERO
+	match what:
+		"strike", "miss", "foul":
+			to = Vector3(rng.randf_range(-0.22, 0.22), rng.randf_range(0.55, 1.0), 0)
+			if what == "miss" and rng.randf() < 0.5:
+				to = Vector3(rng.randf_range(-0.36, 0.36), rng.randf_range(0.38, 0.55), 0)
+		"ball":
+			to = [Vector3(rng.randf_range(0.36, 0.62) * (1 if rng.randf() < 0.5 else -1), rng.randf_range(0.45, 1.1), 0), Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.22, 0.36), 0), Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(1.28, 1.5), 0)][rng.randi() % 3]
+		"wild":
+			to = Vector3(rng.randf_range(0.5, 0.9) * (1 if rng.randf() < 0.5 else -1), 0.05, 0.2)
+	does = {"strike": "take", "miss": "swing", "ball": "take", "foul": "foul", "contact": "contact", "bunt": "bunt", "wild": "take"}[what]
+	if does in ["contact", "bunt", "foul"]:
+		to = Vector3(rng.randf_range(-0.10, 0.10), meets.y + rng.randf_range(-0.10, 0.14), meets.z)
+	# Taken balls go on into the glove, so the way is aimed at the glove behind the plate.
+	var glove := Vector3(to.x * 1.10, maxf(to.y - 0.10, 0.16), 0.95)
+	var ends_at := glove if does in ["take", "swing"] and what != "wild" else to
+	var way := BallFlight.thrown(from, ends_at, mph * 0.44704, absf(row[1]), (float(row[2]) * -hand) + (PI if float(row[1]) < 0 else 0.0))
+	var time: float = way["time"]
+	var over := time * ((from.z - to.z) / (from.z - ends_at.z)) if does in ["take", "swing"] and what != "wild" else time
+	pitch = {"name": name, "mph": mph, "to": to, "what": what, "from": -over}
+	starts = -over - 2.6
+	men["P"].act(-over, "pitch")
+	men["P"].hop(-over + HOP, BallMoves.TRAVEL["pitch"])
+	men["P"].face(-over + 0.6, Vector3.INF)
+	men["P"].stand(-over + 0.8, "field")
+	ball.append({"at": starts, "by": "P", "how": "hand"})
+	ball.append({"at": -over, "points": way["points"]})
+	for key: String in NEAR + FAR:
+		men[key].stand(-over - 1.2, "field" if key in NEAR else "deep")
+	if does in ["take", "swing"] and what != "wild":
+		var caught := time - over
+		men["C"].act(caught, "", {"glove": glove, "from": Vector3(0, 0, -1)})
+		ball.append({"at": caught, "by": "C", "how": "glove"})
+		moment = caught
+		spot = Vector3(0, 1, 0)
+	if does == "take":
+		men["B"].act(0.0, "take")
+	elif does in ["swing", "foul", "contact"]:
+		men["B"].act(0.0, "swing", {"meets": to if does != "swing" else Vector3.INF})
+	else:
+		men["B"].act(0.0, "bunt", {"meets": to})
+
+
+## A pitch nobody puts in play. last: it ends the time at bat.
+func only_pitch(what: String, last := false) -> void:
+	throw_pitch(what)
+	ends = 1.5
+	if what == "foul":
+		_foul()
+		return
+	if what in ["strike", "miss"]:
+		men["U0"].act(0.75, "strike")
+		if last:
+			ends = 3.0
+			men["B"].stand(1.0, "stand")
+			men["B"].go(1.5, PackedVector3Array([Vector3(men["B"].home.x * 3.0, 0, 4.0)]), 1.5)
+			if int(step.get("outs_after", 0)) >= 3:
+				_leave(1.3)
+	elif last:
+		_walk()
+
+
+func _walk() -> void:
+	ends = 4.2
+	men["B"].stand(0.9, "stand")
+	men["B"].go(1.1, PackedVector3Array([Vector3(1.4, 0, -1.4), BASES[1]]), 3.4)
+	var forced := true
+	for k in 3:
+		var key := "R%d" % (k + 1)
+		forced = forced and men.has(key)
+		if forced:
+			men[key].stand(1.0, "stand")
+			men[key].go(1.3, PackedVector3Array([BASES[k + 2]]), 3.2)
+
+
+func _foul() -> void:
+	var from: Vector3 = pitch["to"]
+	var turn := deg_to_rad(rng.randf_range(54, 80) * (1 if rng.randf() < 0.5 else -1))
+	var up := deg_to_rad(rng.randf_range(12, 58))
+	var fast := rng.randf_range(26, 40)
+	var way := Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up))
+	var path := BallFlight.hit(from, way * fast, BallFlight.whirl(way, 2200), 3.4)
+	ball.append({"at": 0.0, "points": path["points"], "hit": true})
+	spot = path["points"][-1]
+	moment = 0.6
+	ends = 2.4
+
+
+## The ball got away from the catcher and everybody moves up.
+func wild_one() -> void:
+	throw_pitch("wild")
+	var from: Vector3 = pitch["to"]
+	var side := signf(from.x)
+	var path := BallFlight.hit(from, Vector3(side * 5.0, 2.6, 9.5), Vector3.ZERO, 1.5)
+	ball.append({"at": 0.0, "points": path["points"]})
+	men["C"].act(0.05, "", {"glove": Vector3(side * 0.42, 0.25, 0.85), "from": Vector3(0, 0, -1)})
+	var there: Vector3 = path["points"][-1]
+	men["C"].stand(0.3, "field")
+	var got: float = men["C"].go(0.45, PackedVector3Array([flat(there) + Vector3(0, 0, 0.5)]), 6.5)
+	got = maxf(got, 1.6)
+	men["C"].face(0.5, there)
+	men["C"].act(got, "ground", {"glove": there, "from": Vector3(0, 0.6, -1)})
+	ball.append({"at": got, "by": "C", "how": "glove"})
+	men["C"].face(got + 0.4, Vector3(0, 0, -5))
+	men["P"].go(0.5, PackedVector3Array([Vector3(0.8, 0, -1.2)]), 6.5)
+	for k in 3:
+		var key := "R%d" % (k + 1)
+		if men.has(key):
+			men[key].go(0.35, PackedVector3Array([BASES[k + 2]]), legs(who[key]) * 0.93)
+	men["B"].stand(0.6, "stand")
+	men["B"].go(0.6, PackedVector3Array([Vector3(signf(men["B"].home.x) * 3.2, 0, 1.0)]), 2.5)
+	moment = got
+	spot = Vector3(0, 0, 1.5)
+	ends = got + 1.8
+
+
+## A thief on the way to second, on a pitch the batter takes.
+func steal(safe: bool) -> void:
+	throw_pitch("ball" if rng.randf() < 0.5 else "strike")
+	var key := "R1"
+	var off: float = float(pitch["from"]) - 0.55
+	var fast := legs(who[key])
+	var base := BASES[2]
+	var way := (base - BASES[1]).normalized()
+	var got: float = men[key].go(off, PackedVector3Array([base - way * 0.55]), fast, false)
+	men[key].act(got, "slide")
+	var cover := "SS" if left else "2B"
+	men[cover].go(0.1, PackedVector3Array([base + Vector3(0.5 if cover == "2B" else -0.5, 0, 0.35)]), 7.6)
+	# The throw comes just too late, or just in time.
+	var there := got + (rng.randf_range(0.10, 0.28) if safe else rng.randf_range(-0.30, -0.12))
+	var from := Vector3(-0.4, 1.8, -0.2)
+	var fly := from.distance_to(base) / (_throws("C") * 0.94)
+	var leaves := maxf(there - fly, moment + 0.62)
+	men["C"].stand(moment + 0.1, "field")
+	men["C"].face(moment, base)
+	_throw_at("C", leaves, cover, base + Vector3(way.x * -0.35, 0.32, 0.25), "tag")
+	men["U2"].act(ball[-1]["at"] + 0.55, "safe" if safe else "out")
+	men["U2"].face(0.0, base)
+	moment = ball[-1]["at"]
+	spot = base
+	close_call = true
+	ends = moment + 2.6
+
+
+func _leave(time: float) -> void:
+	for key: String in SPOTS:
+		if key != "C" and (men[key].legs.is_empty() or men[key].legs[-1]["to"] < time):
+			men[key].stand(time, "stand")
+			men[key].go(time + rng.randf_range(0.0, 0.5), PackedVector3Array([Vector3(26, 0, 6)]), 3.4)
+
+
+# ---------------------------------------------------------------- balls in play
+
+## [exit speed m/s, angle up, angle to the right] of a ball that may end the way it has to.
+func _shape(want: String) -> Array:
+	var pull := 1.0 if left else -1.0
+	var side := rng.randfn(12.0 * pull, 22.0)
+	match want:
+		"hr":
+			return [rng.randf_range(42.5, 50.0), rng.randf_range(23, 36), clampf(rng.randfn(18.0 * pull, 17.0), -43, 43)]
+		"air":
+			var roll := rng.randf()
+			if roll < 0.15:
+				return [rng.randf_range(24, 33), rng.randf_range(52, 68), clampf(side, -40, 40)]
+			if roll < 0.33:
+				return [rng.randf_range(34, 45), rng.randf_range(8, 17), clampf(side, -40, 40)]
+			return [rng.randf_range(35, 44), rng.randf_range(24, 46), clampf(side, -41, 41)]
+		"deep":
+			return [rng.randf_range(38, 44), rng.randf_range(28, 42), clampf(side, -36, 36)]
+		"right":
+			return [rng.randf_range(38, 44), rng.randf_range(28, 42), rng.randf_range(14, 36)]
+		"liner":
+			return [rng.randf_range(36, 46), rng.randf_range(4, 11), clampf(side, -34, 34)]
+		"ground", "err":
+			return [rng.randf_range(26, 43), rng.randf_range(-14, 5), clampf(side, -40, 40)]
+		"middle":
+			return [rng.randf_range(28, 40), rng.randf_range(-14, 3), rng.randf_range(-34, 28)]
+		"move":
+			return [rng.randf_range(26, 38), rng.randf_range(-14, 3), rng.randf_range(12, 40)]
+		"1b":
+			var roll := rng.randf()
+			if roll < 0.45:
+				return [rng.randf_range(32, 46), rng.randf_range(-8, 6), clampf(side, -42, 42)]
+			if roll < 0.75:
+				return [rng.randf_range(34, 45), rng.randf_range(8, 17), clampf(side, -42, 42)]
+			return [rng.randf_range(27, 33), rng.randf_range(24, 38), clampf(side, -40, 40)]
+		"2b":
+			var way := (1.0 if rng.randf() < 0.5 else -1.0) * (rng.randf_range(12, 27) if rng.randf() < 0.55 else rng.randf_range(35, 44))
+			return [rng.randf_range(40, 47), rng.randf_range(9, 24), way]
+		"3b":
+			return [rng.randf_range(41, 48), rng.randf_range(10, 24), rng.randf_range(12, 44) if rng.randf() < 0.75 else rng.randf_range(-24, -10)]
+	return [rng.randf_range(5, 9), rng.randf_range(-12, 6), rng.randf_range(-24, 24)]
+
+
+## Who gets to it first, and when: { by, i, air }.
+func _chase(path: Dictionary, only := []) -> Dictionary:
+	var points: PackedVector3Array = path["points"]
+	var lands: int = path["lands"]
+	var best := {}
+	# Pitchers leave high balls to the others.
+	var high := lands > 1.5 / BallFlight.STEP
+	for key: String in SPOTS:
+		if not only.is_empty() and not key in only or key == "C" and only.is_empty() or key == "P" and high:
+			continue
+		var track: ManTrack = men[key]
+		var fast := legs(who[key]) * (0.95 if key in FAR else 0.9)
+		var late := 0.24 + (99.0 - rate(who[key], "Reaction")) / 99.0 * 0.34 + (0.5 if key == "P" else 0.0)
+		var up := fast / (2.0 * ManTrack.PUSH)
+		for i in range(12, points.size(), 3):
+			if not best.is_empty() and i >= best["i"]:
+				break
+			var p := points[i]
+			if p.y > 2.45:
+				continue
+			var far := maxf(Vector2(p.x - track.home.x, p.z - track.home.z).length() - 0.75, 0.0)
+			var need := late + (far / fast + up if far > fast * up else sqrt(2.0 * far / ManTrack.PUSH))
+			if need <= i * BallFlight.STEP:
+				best = {"by": key, "i": i, "air": lands < 0 or i < lands, "late": late}
+				break
+	if not best.is_empty() and best["air"]:
+		# He waits for it to come down to his glove.
+		var i: int = best["i"]
+		while i + 1 < points.size() and i + 1 < lands and points[i].y > 2.0 and points[i + 1].y < points[i].y:
+			i += 1
+		best["i"] = i
+	return best
+
+
+func _throw_time(by: String, from: Vector3, to: Vector3) -> float:
+	return flat(from).distance_to(to) / (_throws(by) * 0.92)
+
+
+## Looks until a ball flight ends the way it has to. want as in _shape.
+func _search(want: String, from: Vector3) -> Dictionary:
+	var fast := legs(who["B"])
+	var first := 0.42 + ManTrack.time_for(27.4, fast, false)
+	var second := first + 29.0 / fast
+	var third := second + 28.4 / fast
+	var kept := {}
+	for go in 260:
+		tries = go + 1
+		var shape := _shape(want)
+		var up := deg_to_rad(shape[1])
+		var turn := deg_to_rad(shape[2])
+		var way := Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up))
+		var rpm := clampf(1000.0 + float(shape[1]) * 45.0, -800.0, 3000.0) if want != "bunt" else 200.0
+		var path := BallFlight.hit(from, way * float(shape[0]), BallFlight.whirl(way, rpm, rng.randf_range(-0.2, 0.2)), 7.0 if want != "hr" else 8.0)
+		if not path["fair"]:
+			continue
+		path["shape"] = shape
+		if want == "hr":
+			if path["gone"]:
+				return path
+			continue
+		if path["gone"]:
+			continue
+		var got := _chase(path, ["P", "C", "1B", "3B"] if want == "bunt" else [])
+		if got.is_empty():
+			continue
+		path.merge(got)
+		var by: String = got["by"]
+		var time: float = got["i"] * BallFlight.STEP
+		var there: Vector3 = path["points"][got["i"]]
+		var loose := go * (0.006 if want != "3b" else 0.012)
+		var good := false
+		var to_first := time + 0.95 + _throw_time(by, there, BASES[1])
+		match want:
+			"air":
+				good = got["air"] and by != "C"
+			"deep", "right":
+				good = got["air"] and by in FAR and there.length() > (78.0 if want == "deep" else 70.0)
+			"liner":
+				good = got["air"] and by in NEAR and there.y < 2.3 and time < 1.0
+			"ground":
+				good = not got["air"] and by in NEAR and to_first < first - 0.10 + loose
+			"middle":
+				good = not got["air"] and by in ["2B", "SS", "3B"] and time < 1.7 + loose
+			"move":
+				good = not got["air"] and by in ["1B", "2B"] and to_first < first - 0.05 + loose
+			"err":
+				good = not got["air"] and by in NEAR and time < 2.0
+			"bunt":
+				good = not got["air"] and time < 3.0 and there.length() < 14.0
+			"1b":
+				good = not got["air"] and by in FAR and time + 1.0 + _throw_time(by, there, BASES[2]) < second + 0.6 + loose
+			"2b":
+				good = not got["air"] and by in FAR and time + 1.1 + _throw_time(by, there, BASES[2]) > second + 0.15 - loose and time + 1.1 + _throw_time(by, there, BASES[3]) < third + 0.9 + loose
+			"3b":
+				good = not got["air"] and by in FAR and time + 1.2 + _throw_time(by, there, BASES[3]) > third + 0.1 - loose
+		if good:
+			return path
+		if kept.is_empty() or want in ["1b", "2b", "3b"] and not got["air"] and by in FAR and (kept["air"] or not kept["by"] in FAR):
+			kept = path
+	return kept
+
+
+## Where each man ends: 4 has scored, 0 is out.
+func _ends(man: Man, after: Array) -> int:
+	if man in (step.get("scored", []) as Array):
+		return 4
+	for k in 3:
+		if after[k] == man:
+			return k + 1
+	return 0
+
+
+func _name(track_key: String) -> Man:
+	return who.get(track_key)
+
+
+## A ball in play, from the contact to the end.
+func in_play() -> void:
+	var on := [who.get("R1"), who.get("R2"), who.get("R3")]
+	var outs: int = step["outs"]
+	var want: String = {"hr": "hr", "1b": "1b", "2b": "2b", "3b": "3b", "dp": "middle", "fly": "deep", "err": "err", "bunt": "bunt", "bad_bunt": "bunt", "drag": "bunt", "bad_drag": "bunt"}.get(kind, "air")
+	if kind == "dp" and on[1] != null:
+		want = "liner"
+	elif kind == "move":
+		want = "right" if on[0] != null else "move"
+	elif kind == "out" and (on[0] == null or outs == 2):
+		want = "ground" if rng.randf() < 0.55 else "air"
+	throw_pitch("bunt" if want == "bunt" else "contact")
+	var path := _search(want, pitch["to"])
+	if path.is_empty():
+		path = _search("air", pitch["to"])
+	ball.append({"at": 0.0, "points": path["points"], "hit": true})
+	pitch["exit"] = float(path["shape"][0]) * 2.237
+	pitch["angle"] = path["shape"][1]
+	pitch["far"] = flat(path["points"][-1] if path["gone"] else path["points"][maxi(path["lands"], 0)]).length() / FieldPlan.FOOT
+	gone = path["gone"]
+	if gone:
+		_homer(path)
+		return
+	_fielders(path)
+	_outcome(path, want, on, outs)
+	for key: String in ["U1", "U2", "U3", "U0"]:
+		if men[key].faces.size() < 2:
+			men[key].face(0.2, Vector3.INF)
+		men[key].stand(0.4, "stand" if key == "U0" else "deep")
+
+
+func _homer(path: Dictionary) -> void:
+	var points: PackedVector3Array = path["points"]
+	var time := (points.size() - 1) * BallFlight.STEP
+	spot = points[-1]
+	moment = path["wall"] * BallFlight.STEP
+	pitch["far"] = flat(points[-1]).length() / FieldPlan.FOOT + 24.0
+	var near := ""
+	for key: String in FAR:
+		if near == "" or men[key].home.distance_to(spot) < men[near].home.distance_to(spot):
+			near = key
+	var wall := FieldPlan.wall[FieldPlan.nearest(Vector2(spot.x, spot.z))]
+	var stop := Vector3(wall.x, 0, wall.y) * 0.97
+	men[near].go_by(0.45, stop, legs(who[near]) * 0.9, moment + 0.2)
+	men[near].face(0.4, Vector3.INF)
+	for key: String in SPOTS:
+		if key != "C":
+			men[key].face(0.2, Vector3.INF)
+			men[key].stand(1.2, "deep")
+			men[key].stand(moment + 0.8, "easy")
+	men["C"].stand(0.4, "stand")
+	men["B"].stand(0.4, "stand")
+	men["B"].go(0.55, ManTrack.bases(men["B"].home, [BASES[1], BASES[2], BASES[3], BASES[4] + Vector3(0, 0, -0.2)]), 5.4, true)
+	men["B"].act(time + 1.0, "cheer", {"legs": true})
+	for k in 3:
+		var key := "R%d" % (k + 1)
+		if men.has(key):
+			var over: Array = []
+			for b in range(k + 2, 5):
+				over.append(BASES[b])
+			men[key].stand(0.4, "stand")
+			men[key].go(0.8 if k < 2 else 1.2, ManTrack.bases(men[key].home, over), 5.4)
+	men["U0"].stand(0.4, "stand")
+	men["U1"].act(moment + 0.6, "homer")
+	men["U1"].face(0.3, Vector3.INF)
+	ends = time + 3.6
+
+
+## The first man to the ball, and what the others do meanwhile.
+func _fielders(path: Dictionary) -> void:
+	var by: String = path["by"]
+	var time: float = path["i"] * BallFlight.STEP
+	var there: Vector3 = path["points"][path["i"]]
+	var before: Vector3 = path["points"][maxi(path["i"] - 3, 0)]
+	var came := flat(there - before)
+	came = came.normalized() if came.length() > 0.02 else flat(there).normalized()
+	var track: ManTrack = men[by]
+	var body := flat(there) + (came * 0.42 if not path["air"] or there.y < 1.0 else flat(there).normalized() * 0.28)
+	# A ball far to his side is taken on the run, with an arm out.
+	var fast := legs(who[by]) * (0.95 if by in FAR else 0.9)
+	var late: float = path["late"]
+	var far := track.home.distance_to(body)
+	if by == "C":
+		track.stand(0.2, "field")
+	if ManTrack.time_for(far, fast) <= time - late - 0.12:
+		track.go_by(late, body, fast, time - 0.18)
+		track.face(late, Vector3.INF)
+	else:
+		var way := (body - track.home).normalized()
+		var most := far
+		while most > 0.0 and ManTrack.time_for(most, fast, false) > time - late:
+			most -= 0.05
+		track.go(late, PackedVector3Array([track.home + way * maxf(most, 0.1)]), fast, false)
+		var now := track.pace(time - 0.05).length()
+		track.go(time, PackedVector3Array([track.place(time) + way * (now * now / (2.0 * ManTrack.STOP) + 0.15)]), maxf(now, 1.0))
+		track.face(late, Vector3.INF)
+	var move := "ground" if there.y < 0.75 else ("catch" if there.y < 1.55 else "fly")
+	track.act(time, move, {"glove": there, "from": -came if there.y < 1.5 else (Vector3(0, 0.75, 0) - came).normalized()})
+	ball.append({"at": time, "by": by, "how": "glove"})
+	moment = time
+	spot = there
+	ends = time + 2.0
+	var right := there.x > 0.0
+	var deep := by in FAR
+	# Bags are never left alone.
+	var covers := {1: "1B", 2: "SS" if right else "2B", 3: "3B", 4: "C"}
+	if by == "1B" or kind in ["bunt", "bad_bunt", "drag", "bad_drag"]:
+		covers[1] = "2B" if kind in ["bunt", "bad_bunt", "drag", "bad_drag"] else "P"
+		if covers[1] == "2B":
+			covers[2] = "SS"
+	if by == covers[2]:
+		covers[2] = "2B" if by == "SS" else "SS"
+	if by == "3B":
+		covers[3] = "P" if kind in ["bunt", "bad_bunt"] else "SS"
+		covers[2] = "2B"
+	if by == "C":
+		covers[4] = "P"
+	step["covers"] = covers
+	for base: int in covers:
+		var key: String = covers[base]
+		if key == by:
+			continue
+		var at := BASES[base] + ({2: Vector3(-0.2, 0, -0.95), 3: Vector3(0.7, 0, -0.8)}[base] if deep and base in [2, 3] else {1: Vector3(-0.35, 0, -0.25), 2: Vector3(0.0, 0, 0.35), 3: Vector3(0.3, 0, -0.3), 4: Vector3(-0.5, 0, -0.55)}[base]) as Vector3
+		if key == "C":
+			men[key].stand(0.35, "field")
+		men[key].go(0.35, PackedVector3Array([at]), legs(who[key]) * 0.88)
+		men[key].face(0.35, there if not path["air"] else Vector3.INF)
+		men[key].stand(0.8, "chest" if base != 4 else "field")
+	for key: String in SPOTS:
+		if key == by or key in covers.values():
+			continue
+		men[key].face(0.3, Vector3.INF)
+		var to: Vector3 = men[key].home
+		if key in FAR:
+			# He backs up the one who goes for it.
+			to = to.lerp(flat(there) + flat(there).normalized() * 7.0, 0.45)
+		elif deep:
+			# The relay man goes out.
+			to = flat(there).lerp(BASES[2], 0.62) if key in NEAR else to + Vector3(3.0, 0, 3.0)
+		else:
+			to = to.lerp(flat(there), 0.18)
+		# Nobody runs into the one who catches it.
+		var apart := to - flat(there)
+		if apart.length() < 3.5:
+			to = flat(there) + (apart.normalized() if apart.length() > 0.1 else flat(there).normalized()) * 3.5
+		men[key].go(0.45, PackedVector3Array([to]), legs(who[key]) * 0.72)
+
+
+func _throw_at(by: String, leaves: float, to_key: String, to: Vector3, move := "catch") -> float:
+	var track: ManTrack = men[by]
+	var body := track.place(leaves)
+	var way := flat(to - body).normalized()
+	var man: Man = who.get(by)
+	var hand := -1.0 if man == null or man.hand != "L" else 1.0
+	# Seen from behind him his right is this way.
+	var right := Vector3(-way.z, 0, way.x)
+	var from := body + way * 0.75 + right * (-hand * 0.42) + Vector3(0, 1.78, 0)
+	var way_there := BallFlight.thrown(from, to, _throws(by), 1700.0)
+	var there: float = leaves + float(way_there["time"])
+	track.face(leaves - 0.55, to)
+	track.act(leaves, "throw")
+	track.hop(leaves + HOP, way * (BallMoves.TRAVEL["throw"] as Vector3).z)
+	ball.append({"at": leaves - 0.42, "by": by, "how": "hand"})
+	ball.append({"at": leaves, "points": way_there["points"]})
+	if to_key != "":
+		var other: ManTrack = men[to_key]
+		other.face(maxf(leaves - 0.4, 0.3), body)
+		other.act(there, move, {"glove": to, "from": -((to - from).normalized())})
+		ball.append({"at": there, "by": to_key, "how": "glove"})
+	return there
+
+
+## Runs a man to a base, the way he would: through first and home, sliding or standing up at the others.
+func _run(key: String, off: float, base: int, slides := false, more := []) -> float:
+	var track: ManTrack = men[key]
+	var fast := legs(who[key])
+	var over: Array = more + [base]
+	var spots: Array = over.map(func(b: int) -> Vector3: return BASES[b] + (Vector3(0.25, 0, 0) if b == 4 else Vector3.ZERO))
+	var from := track.place(off)
+	var points := ManTrack.bases(from, spots) if spots.size() > 1 else PackedVector3Array([spots[0]])
+	if base in [1, 4] and not slides:
+		var there := track.go(off, points, fast, false)
+		var way := (points[-1] - (from if points.size() < 2 else points[-2])).normalized()
+		if base == 1 and more.is_empty():
+			track.go(there, PackedVector3Array([points[-1] + way * 6.5]), fast)
+		else:
+			track.go(there, PackedVector3Array([points[-1] + way * 5.0]), fast)
+		return there
+	if slides:
+		var way := (points[-1] - (from if points.size() < 2 else points[-2])).normalized()
+		points[-1] -= way * 0.6
+		var there := track.go(off, points, fast, false)
+		track.act(there, "slide")
+		return there
+	return track.go(off, points, fast)
+
+
+## Makes the batter fast or slow enough for what happens at first. gap: how much later than the ball he is.
+func _to_first(ball_there: float, out: bool) -> void:
+	var track: ManTrack = men["B"]
+	var fast := legs(who["B"])
+	var own := 0.42 + ManTrack.time_for(track.home.distance_to(BASES[1]), fast, false)
+	var wanted := maxf(own, ball_there + 0.12) if out else minf(own, ball_there - 0.10)
+	for round in 14:
+		var now := 0.42 + ManTrack.time_for(track.home.distance_to(BASES[1]), fast, false)
+		fast *= clampf(now / wanted, 0.9, 1.1)
+	fast = clampf(fast, 4.5, 9.2)
+	track.stand(0.35, "stand")
+	var there := track.go(0.42, PackedVector3Array([BASES[1]]), fast, false)
+	track.go(there, PackedVector3Array([BASES[1] + BASES[1].normalized() * 6.5]), fast)
+	close_call = absf(there - ball_there) < 0.35
+
+
+func _call(base: int, time: float, out: bool) -> void:
+	var key: String = {1: "U1", 2: "U2", 3: "U3", 4: "U0"}[base]
+	men[key].face(0.4, BASES[base])
+	men[key].act(time + 0.5, "out" if out else "safe")
+
+
+## What comes after somebody has the ball: throws, runners, calls.
+func _outcome(path: Dictionary, want: String, on: Array, outs: int) -> void:
+	var by: String = path["by"]
+	var time: float = path["i"] * BallFlight.STEP
+	var covers: Dictionary = step["covers"]
+	var after: Array = step.get("on_hit", step["after"])
+	var set_feet := maxf(men[by].legs[-1]["to"] if not men[by].legs.is_empty() else time, time)
+	var quick := minf(maxf(time + 0.72, set_feet + 0.42), time + 1.3)
+	var glove := Vector3(0, 1.25, 0)
+	if path["air"]:
+		_caught(path, want, on, outs, time, quick)
+		return
+	if want in ["1b", "2b", "3b"]:
+		_hit(path, on, after, time, quick)
+		return
+	if kind in ["err", "drag"]:
+		if kind == "err":
+			# It bounces off his glove.
+			var there: Vector3 = path["points"][path["i"]]
+			ball.pop_back()
+			var side := Vector3(rng.randf_range(-2.0, 2.0), 1.6, rng.randf_range(-3.2, -1.2))
+			var off := BallFlight.hit(there, side, Vector3.ZERO, 1.1)
+			ball.append({"at": time, "points": off["points"]})
+			var lies: Vector3 = off["points"][-1]
+			var got: float = maxf(men[by].go(time + 0.45, PackedVector3Array([flat(lies) + Vector3(0, 0, -0.4)]), 5.0), time + 1.15)
+			men[by].act(got, "ground", {"glove": lies, "from": Vector3(0, 0.8, 0.6)})
+			ball.append({"at": got, "by": by, "how": "glove"})
+			quick = got + 0.8
+		var there := _throw_at(by, quick, covers[1], BASES[1] + Vector3(-0.35, 1.2, -0.3), "catch")
+		_to_first(there, false)
+		_call(1, there, false)
+		moment = there
+		spot = BASES[1]
+		_others(on, after, 0.5)
+		ends = there + 2.0
+		return
+	if kind == "dp":
+		_two(by, quick, covers)
+		return
+	if kind == "bad_bunt":
+		# The man in front is out: at third when second was taken too.
+		var base := 3 if on[1] != null else 2
+		var cover: String = covers[base]
+		var there := _throw_at(by, quick, cover, BASES[base] + Vector3(0.0, 1.0, 0.4), "stretch")
+		_forced("R%d" % (base - 1), base, there, 0.35)
+		_call(base, there, true)
+		if base == 3:
+			_run("R1", 0.3, 2)
+		men["B"].stand(0.35, "stand")
+		_run("B", 0.5, 1)
+		moment = there
+		spot = BASES[base]
+		ends = there + 2.2
+		return
+	# Out at first.
+	var there := 0.0
+	if by == covers[1]:
+		there = quick
+	else:
+		there = _throw_at(by, quick, covers[1], BASES[1] + (flat(men[by].place(quick)) - BASES[1]).normalized() * 0.95 + Vector3(0, 1.28, 0), "stretch")
+	_to_first(there, true)
+	_call(1, there, true)
+	moment = there
+	spot = BASES[1]
+	_others(on, after, 0.6)
+	ends = there + 2.0
+	if int(step["outs_after"]) >= 3:
+		_leave(there + 0.9)
+		ends = there + 2.4
+
+
+## Sends every runner where the engine has him, starting then.
+func _others(on: Array, after: Array, off: float) -> void:
+	for k in 3:
+		if on[k] == null:
+			continue
+		var to := _ends(on[k], after)
+		if to > k + 1:
+			var more: Array = range(k + 2, to)
+			_run("R%d" % (k + 1), off, to, false, more)
+		elif int(step["outs"]) == 2:
+			_run("R%d" % (k + 1), 0.25, k + 2)
+		else:
+			men["R%d" % (k + 1)].go(off + 0.5, PackedVector3Array([BASES[k + 1]]), 4.0)
+
+
+## A runner who is out on a force: he comes just after the ball.
+func _forced(key: String, base: int, there: float, off: float) -> void:
+	var track: ManTrack = men[key]
+	var way := (BASES[base] - track.home).normalized()
+	var to := BASES[base] - way * 0.6
+	var fast := legs(who[key])
+	var got := off + ManTrack.time_for(track.home.distance_to(to), fast, false)
+	if got < there + 0.12:
+		off += there + 0.12 - got
+	if off > 1.1:
+		off = 1.1
+		fast *= 0.86
+	track.act(track.go(off, PackedVector3Array([to]), fast, false), "slide")
+
+
+## Two outs on one ball: second, then first.
+func _two(by: String, quick: float, covers: Dictionary) -> void:
+	var pivot: String = covers[2]
+	var second := quick if pivot == by else _throw_at(by, quick - 0.12, pivot, BASES[2] + Vector3(-0.2 if pivot == "SS" else 0.2, 1.25, 0.7), "catch")
+	_forced("R1", 2, second, 0.3)
+	_call(2, second, true)
+	var there := _throw_at(pivot, second + 0.66, covers[1], BASES[1] + (BASES[2] - BASES[1]).normalized() * 0.9 + Vector3(0, 1.28, 0), "stretch")
+	_to_first(there, true)
+	_call(1, there, true)
+	if men.has("R3"):
+		men["R3"].go(0.8, PackedVector3Array([BASES[3]]), 4.0)
+	moment = there
+	spot = BASES[1]
+	close_call = true
+	ends = there + 2.4
+	if int(step["outs_after"]) >= 3:
+		_leave(there + 1.0)
+
+
+func _caught(path: Dictionary, want: String, on: Array, outs: int, time: float, quick: float) -> void:
+	var by: String = path["by"]
+	# The batter runs till he sees it is caught.
+	men["B"].stand(0.35, "stand")
+	var most := clampf((time - 0.6) * 6.0, 2.0, 27.0)
+	men["B"].go(0.5, PackedVector3Array([BASES[1].normalized() * most]), 6.6)
+	men["B"].go(time + 0.6, PackedVector3Array([Vector3(12, 0, 3)]), 2.6)
+	_call_catch(by, time)
+	if kind == "dp":
+		# Off the bat and back to first: too late.
+		var there := _throw_at(by, time + 0.62, "1B", BASES[1] + (flat(men[by].place(time)) - BASES[1]).normalized() * 0.9 + Vector3(0, 1.2, 0), "stretch")
+		men["R1"].go(0.2, PackedVector3Array([men["R1"].home + (BASES[2] - BASES[1]).normalized() * 3.5]), 6.0)
+		men["R1"].go(minf(time + 0.15, there - 0.2), PackedVector3Array([BASES[1]]), 5.6)
+		men["R1"].act(there + 0.3, "slide")
+		_call(1, there + 0.25, true)
+		moment = there
+		spot = BASES[1]
+		ends = there + 2.2
+		if men.has("R2"):
+			men["R2"].go(time, PackedVector3Array([BASES[2]]), 5.0)
+		return
+	var goes := -1
+	for k in 3:
+		if on[k] == null:
+			continue
+		var key := "R%d" % (k + 1)
+		var track: ManTrack = men[key]
+		if outs == 2:
+			_run(key, 0.2, k + 2)
+		elif kind == "fly" and k == 2 or kind == "move" and k == 1:
+			# He waits on the bag and goes with the catch.
+			track.go(0.5, PackedVector3Array([BASES[k + 1]]), 4.0)
+			track.stand(0.8, "lead")
+			goes = k
+		elif time > 1.4:
+			track.go(0.35, PackedVector3Array([track.home + (BASES[k + 2] - BASES[k + 1]).normalized() * (6.0 if by in FAR else 1.0)]), 4.0)
+			track.face(0.35, Vector3.INF)
+			track.go(time + 0.25, PackedVector3Array([BASES[k + 1]]), 5.0)
+		else:
+			track.go(time + 0.1, PackedVector3Array([BASES[k + 1]]), 5.0)
+	if goes >= 0:
+		var there := _run("R%d" % (goes + 1), time + 0.08, goes + 2, goes == 1)
+		var home := goes == 2
+		var cover := "C" if home else "3B"
+		var base := BASES[4 if home else 3]
+		var way := (flat(spot) - base).normalized()
+		var arrives := _throw_at(by, maxf(quick, there - _throw_time(by, spot, base) + 0.12), cover, base + way * 0.6 + Vector3(0, 1.0, 0), "tag" if home else "catch")
+		_call(4 if home else 3, arrives, false)
+		moment = arrives
+		spot = base
+		close_call = arrives - there < 0.5
+		ends = arrives + 2.0
+	elif by in FAR and outs < 2:
+		_throw_at(by, time + 1.5, "SS" if men["SS"].place(time).distance_to(BASES[2]) < 30 else "2B", men["SS"].place(time + 3.0) + Vector3(0, 1.4, 0))
+		ends = time + 1.9
+	elif int(step["outs_after"]) >= 3:
+		_leave(time + 0.7)
+		ends = time + 2.2
+
+
+func _call_catch(by: String, time: float) -> void:
+	var key: String = {"RF": "U1", "1B": "U1", "LF": "U3", "3B": "U3"}.get(by, "U2")
+	men[key].face(0.4, Vector3.INF)
+	men[key].act(time + 0.45, "out")
+
+
+func _hit(path: Dictionary, on: Array, after: Array, time: float, quick: float) -> void:
+	var by: String = path["by"]
+	var many: int = {"1b": 1, "2b": 2, "3b": 3}[kind]
+	men["B"].stand(0.35, "stand")
+	var off := 0.42
+	var there := 0.0
+	var fast := legs(who["B"])
+	if many == 1:
+		# He rounds first, looks, and goes back.
+		there = men["B"].go(off, ManTrack.bases(men["B"].home, [BASES[1], BASES[1] + (BASES[2] - BASES[1]).normalized() * 5.0]), fast)
+		men["B"].face(there, Vector3.INF)
+		men["B"].go(there + 0.35, PackedVector3Array([BASES[1]]), 3.0)
+	else:
+		there = _run("B", off, many, false, range(1, many))
+	var best := many
+	var base_there := there
+	for k in range(2, -1, -1):
+		if on[k] == null:
+			continue
+		var to := _ends(on[k], after)
+		var got := _run("R%d" % (k + 1), 0.1 if int(step["outs"]) == 2 else 0.4, to, false, range(k + 2, to))
+		if to > best or to == best and got > base_there:
+			best = to
+			base_there = got
+	# The throw goes where it could still catch somebody, and is late.
+	var base := best if best > 1 else 2
+	var by_home := base == 4 and time + 1.0 + _throw_time(by, path["points"][path["i"]], BASES[4]) < base_there + 1.6
+	if base == 4 and not by_home:
+		base = maxi(many, 2)
+		base_there = there
+	var covers: Dictionary = step["covers"]
+	var cover: String = covers[base]
+	var from := flat(path["points"][path["i"]])
+	var way := (from - BASES[base]).normalized()
+	var fly := _throw_time(by, from, BASES[base])
+	var leaves := maxf(quick + 0.15, base_there + 0.10 - fly if best > 1 else quick)
+	if leaves > quick + 0.6:
+		# Nobody can be caught there any more: he throws it in to the man who came out for it.
+		var relay := "2B" if covers[2] == "SS" else "SS"
+		if relay != by and not relay in covers.values() and by in FAR:
+			leaves = quick + 0.25
+			var goes: Vector3 = men[relay].place(leaves + 1.0)
+			var in_time: float = leaves + _throw_time(by, from, goes)
+			goes = men[relay].place(in_time)
+			runner_from = time + 0.5
+			moment = _throw_at(by, leaves, relay, goes + (from - goes).normalized() * 0.5 + Vector3(0, 1.5, 0))
+			spot = goes
+			ends = maxf(moment, base_there) + 1.7
+			return
+		leaves = quick + 0.6
+	var arrives := _throw_at(by, leaves, cover, BASES[base] + way * 0.7 + Vector3(0, 1.0, 0), "tag" if best > 1 and arrives_near(leaves + fly, base_there) else "catch")
+	close_call = best > 1 and arrives_near(arrives, base_there)
+	if close_call:
+		var key := "B" if base == many and base_there == there else ""
+		_call(base, arrives, false)
+		if key != "" and base in [2, 3]:
+			men[key].act(there, "slide")
+	moment = arrives
+	spot = BASES[base]
+	ends = maxf(arrives, base_there) + 1.7
+
+
+func arrives_near(a: float, b: float) -> bool:
+	return absf(a - b) < 0.6
+
+
+## Where the ball is: { at, by, how } or { at }.
+func ball_at(time: float) -> Dictionary:
+	var now: Dictionary = ball[0]
+	for row in ball:
+		if row["at"] <= time:
+			now = row
+	if now.has("points"):
+		return {"at": BallFlight.place(now["points"], time - float(now["at"])), "row": now}
+	return {"by": now["by"], "how": now["how"], "row": now}

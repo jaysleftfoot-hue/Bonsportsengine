@@ -62,7 +62,10 @@ static func frame(on: Canvas) -> void:
 		tab.lit = i == app.section
 	if world.phase in ["season", "playoffs"]:
 		Press.make(on, Rect2(880, 67, 126, 32), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
-	Press.make(on, Rect2(1016, 65, 240, 36), Season.button(world), app.play, "main")
+	var seen := world.sport == Sport.BASEBALL and world.alive_now()
+	Press.make(on, Rect2(1016, 65, 156 if seen else 240, 36), Season.button(world), app.play, "main")
+	if seen:
+		Press.make(on, Rect2(1176, 65, 80, 36), "Watch", app.watch, "main")
 	if app.trail.is_empty() and app.names().size() > 1:
 		on.tabs(Rect2(24, 111, 1232, 32), app.names(), app.page, func(i: int) -> void: app.go(app.section, i))
 	elif not app.trail.is_empty():
@@ -169,8 +172,13 @@ static func home(on: Canvas) -> void:
 	for i in range(1, app.sections.size()):
 		Press.make(on, Rect2(40, 270 + (i - 1) * 42, 336, 37), app.sections[i][0], func() -> void: app.go(i), "line").under = under[i] if i < under.size() else ""
 	Press.make(on, Rect2(40, 438, 336, 37), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "line").under = "A week, a month, more"
-	var go := Press.make(on, Rect2(40, 488, 336, 48), Season.button(world), app.play, "main")
-	go.grab_focus.call_deferred()
+	var seen := world.sport == Sport.BASEBALL and world.alive_now()
+	var go := Press.make(on, Rect2(40, 488, 206 if seen else 336, 48), Season.button(world), app.play, "main")
+	if seen:
+		Press.make(on, Rect2(252, 488, 124, 48), "Watch", app.watch, "main")
+	(func() -> void:
+		if is_instance_valid(go) and go.is_inside_tree():
+			go.grab_focus()).call_deferred()
 	# What wants an answer.
 	var notes := Shared.desk(world, club).slice(0, 3)
 	on.sheet(Rect2(0, 0, 1280, 720)).paint(func(to: Canvas) -> void: look.panel(to, Rect2(392, 490, 864, 152), "Inbox", "%d messages" % notes.size()))

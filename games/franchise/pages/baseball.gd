@@ -35,7 +35,9 @@ static func frame(on: Canvas) -> void:
 		var tile := Press.make(on, Rect2(24 + i * wide, 614, wide - 6, 70), app.sections[i][0], func() -> void: app.go(i), "tile", app.sections[i][1])
 		tile.lit = i == app.section
 	var playing: bool = world.phase in ["season", "playoffs"]
-	Press.make(on, Rect2(1000, 614, 256, 44 if playing else 70), Season.button(world), app.play, "main")
+	Press.make(on, Rect2(1000, 614, 160 if playing else 256, 44 if playing else 70), Season.button(world), app.play, "main")
+	if playing and world.alive_now():
+		Press.make(on, Rect2(1164, 614, 92, 44), "Watch", app.watch, "main")
 	if playing:
 		Press.make(on, Rect2(1000, 660, 256, 24), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
 	if app.trail.is_empty() and app.names().size() > 1:

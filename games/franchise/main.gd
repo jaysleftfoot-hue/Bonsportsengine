@@ -24,6 +24,9 @@ var _shown_name := ""
 var path := ""
 ## What is being played right now: how far, and where it started.
 var _playing := {}
+## The game on screen, if one is being watched.
+var _watch: BallWatch
+var _sharp := []
 ## How far time may move in one picture, in thousandths of a second.
 const BUDGET := 14
 
@@ -99,6 +102,8 @@ func open_file(from: String) -> void:
 
 
 func keep() -> void:
+	if _watch:
+		_watched(false)
 	if world and path != "" and not Keeper.save(world, path):
 		say("Saving didn't work. Is the disk full?")
 
@@ -136,6 +141,41 @@ func play(how := "game") -> void:
 		say(answer)
 
 
+## Watches the club's next game. Days without one pass first.
+func watch() -> void:
+	if world.sport == Sport.BASEBALL and world.phase in ["season", "playoffs"]:
+		play("eve")
+
+
+func _start_watching(game: Dictionary) -> void:
+	world.live = world.open_play(game, world.phase == "season")
+	_watch = BallWatch.make(world, game)
+	_sharp = [get_viewport().msaa_3d, get_viewport().mesh_lod_threshold]
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().mesh_lod_threshold = 2.0
+	visible = false
+	_watch.over.connect(func() -> void: _watched(true))
+	add_child(_watch)
+
+
+## The rest of a watched game is simmed, and the day goes on around it.
+func _watched(shows: bool) -> void:
+	var seen := _watch
+	_watch = null
+	seen.finish_game()
+	seen.queue_free()
+	visible = true
+	get_viewport().msaa_3d = _sharp[0]
+	get_viewport().mesh_lod_threshold = _sharp[1]
+	world.live["watched"] = true
+	Season.step(world)
+	if shows:
+		keep()
+		go(0)
+		var game := world.last_game
+		dive(func(on: Canvas) -> void: Office.box(on, game), "Box score")
+
+
 func _wait() -> void:
 	var sheet := _canvas(Rect2(0, 0, 1280, 720))
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -168,7 +208,11 @@ func _stop() -> void:
 		(was["sheet"] as Canvas).queue_free()
 	keep()
 	go(0)
-	if was["how"] == "game" and world.user_played() > was["played"] and not world.last_game.is_empty():
+	if was["how"] == "eve":
+		var game := Season.todays_game(world)
+		if not game.is_empty():
+			_start_watching(game)
+	elif was["how"] == "game" and world.user_played() > was["played"] and not world.last_game.is_empty():
 		var game := world.last_game
 		dive(func(on: Canvas) -> void: Office.box(on, game), "Box score")
 	elif was["phase"] == "season" and world.phase == "playoffs":
@@ -337,7 +381,9 @@ func choose_team() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if _watch:
+		pass
+	elif event.is_action_pressed("ui_cancel"):
 		back()
 	elif world == null or not _playing.is_empty():
 		pass
