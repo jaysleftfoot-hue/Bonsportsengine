@@ -145,7 +145,7 @@ func job(which: String) -> void:
 		for piece: Node3D in _worn_as[name]:
 			piece.visible = name == ("bat" if which == "run" else which)
 	_skin_material.set_shader_parameter("gloved", 1.0 if which != "field" and _batting_gloves else 0.0)
-	mover.padded = 0.030 if _role == "catcher" and which == "field" else 0.0
+	mover.padded = 0.042 if _role == "catcher" and which == "field" else 0.0
 	if glove:
 		glove.visible = which == "field"
 		bat.visible = which == "bat"
