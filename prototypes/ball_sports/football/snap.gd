@@ -7,7 +7,7 @@ const STEP := 1.0 / 60
 const FIELD := 24.38
 ## Position, how many yards back (minus) or ahead, and to the side.
 const OFFENSE: Array = [["LT", -0.9, -3.3], ["LG", -0.7, -1.65], ["C", -0.55, 0.0], ["RG", -0.7, 1.65], ["RT", -0.9, 3.3], ["TE", -0.9, 5.0], ["QB", -5.0, 0.0], ["HB", -5.6, -1.9], ["WR", -0.8, -19.0], ["WR", -1.3, -10.5], ["WR", -0.8, 17.5]]
-const DEFENSE: Array = [["LE", 0.95, 4.4], ["DT", 0.85, 0.9], ["DT", 0.85, -1.2], ["RE", 0.95, -4.4], ["MLB", 4.9, 0.4], ["LOLB", 4.6, 4.0], ["ROLB", 4.6, -4.4], ["CB", 6.5, -19.0], ["SS", 6.0, -10.0], ["CB", 6.5, 17.5], ["FS", 13.0, 1.0]]
+const DEFENSE: Array = [["LE", 0.95, 4.4], ["DT", 0.85, 0.9], ["DT", 0.85, -1.2], ["RE", 0.95, -4.4], ["MLB", 4.9, 0.4], ["LOLB", 4.6, 4.0], ["ROLB", 4.6, -4.4], ["CB", 6.5, -19.0], ["SS", 10.0, -8.5], ["CB", 6.5, 17.5], ["FS", 12.0, 5.0]]
 const BUILD := {"QB": [75, 220], "HB": [70, 212], "WR": [73, 200], "TE": [77, 250], "LT": [78, 316], "LG": [76, 314], "C": [75, 306], "RG": [76, 316], "RT": [77, 318],
 	"LE": [77, 272], "DT": [75, 312], "RE": [77, 268], "LOLB": [75, 246], "MLB": [73, 238], "ROLB": [75, 246], "CB": [71, 194], "FS": [72, 202], "SS": [73, 210]}
 const KNOWS := {
@@ -43,6 +43,10 @@ var _depth := 0.0
 var _first := -1
 ## Who slows down for the turn of his route.
 var _brakes := {}
+## Where at the line a run is meant to go through, in metres to the side.
+var _gap := 0.0
+## Who tore himself loose from whom, blocker first, and when.
+var _shed := {}
 var _loose_since := -1.0
 ## The team that fell on a loose ball, or -1.
 var recovered := -1
@@ -127,6 +131,9 @@ func _init(seed_used := 1, play := "run") -> void:
 	ball.at = Vector3(0, OvalBall.WIDE, 0)
 	ball.turn = Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 	_assign()
+	# Inside, off tackle or outside, to either side.
+	var hole := dice.of("call").randf()
+	_gap = (0.9 if hole < 0.40 else 3.6 if hole < 0.76 else 7.0) * (1.0 if dice.of("call").randf() < 0.5 else -1.0)
 
 
 func man_at(place: String, which := 0) -> Man:
@@ -437,7 +444,10 @@ func _officiate() -> void:
 	var watched := ball.holder.middle if ball.holder else ball.at
 	var to := Vector3(maxf(watched.x - 7.5, -12.5), 0, clampf(watched.z + 4.6, -20.0, 20.0))
 	if _flat(to - official.middle).length() > 0.8:
-		_go(official, to, 5.5, watched)
+		# Sideways he only goes in short steps; to run he turns the way he goes.
+		var way := _flat(to - official.middle)
+		var aside := way.normalized().dot(_flat(watched - official.middle).normalized()) < 0.6
+		_go(official, to, 3.2 if aside and way.length() < 3.0 else 5.5, watched if not aside or way.length() < 3.0 else null)
 	else:
 		official.want = Vector3.ZERO
 
@@ -452,6 +462,18 @@ func _go(man: Man, to: Vector3, fast := 99.0, looks: Variant = null) -> void:
 	var see: Vector3 = _flat(looks - man.middle) if looks != null else way
 	if see.length() > 0.3:
 		man.face = atan2(see.x, see.z)
+	_brakes_first(man)
+
+
+## Whoever still moves away from where he wants to go gets rid of that speed first, still looking the old way: turned round at once, his
+## weight would be behind his feet and he would sit down.
+func _brakes_first(man: Man) -> void:
+	var goes := _flat(man.speed)
+	if goes.length() < 1.5 or man.want.length() < 1.0 or man.flies >= 0.0:
+		return
+	if goes.normalized().dot(man.want.normalized()) < -0.45 and man.ahead().dot(Vector3(sin(man.face), 0, cos(man.face))) < 0.0:
+		man.want = man.want.limit_length(1.5)
+		man.face = atan2(man.ahead().x, man.ahead().z)
 
 
 func _offense(man: Man, qb: Man, hb: Man) -> void:
@@ -525,13 +547,15 @@ func _block(man: Man, other: Man) -> void:
 		_go(man, ahead_of, 6.0, other.middle)
 		if far < 1.3:
 			# Off the line of the hole, and downfield.
-			var away := signf(other.middle.z - man_at("HB").middle.z) * 0.5
+			var hole := _gap if man_at("HB").middle.x < 0.5 else man_at("HB").middle.z
+			var away := signf(other.middle.z - hole) * 0.5
 			man.work(other, Vector3(1.0, 0, away), 3.0)
-	if far < 1.35:
+	# Whoever has just been shaken off doesn't have him again at once.
+	if far < 1.35 and time > _shed.get(Vector2i(man.id, other.id), -9.0) + 0.9:
 		_hands_on(man, other)
 		# Fists inside his frame, which is allowed.
 		for k in 2:
-			crowd.take_hold(man, k, other, 260.0 + 3.2 * man.rating("Hand use", 50.0), [0, 1], 0.07)
+			crowd.take_hold(man, k, other, (260.0 + 3.2 * man.rating("Hand use", 50.0)) * (0.6 if man.place == "WR" else 1.0), [0, 1], 0.07)
 
 
 func _hands_on(man: Man, other: Man) -> void:
@@ -832,7 +856,8 @@ func _run_with(man: Man) -> void:
 	man.lean = 0.32
 	man.low = 0.90
 	ball.how = 0
-	var fast := man.top if man.middle.x > 0.0 or man.team == 1 else 6.2
+	var to_hole := kind == "run" and man.team == 0 and man.middle.x < -0.6
+	var fast := man.top if man.middle.x > 0.0 or man.team == 1 else 6.2 + absf(_gap) * 0.12
 	if _run_to == Vector3.ZERO:
 		_run_to = _flat(man.speed)
 	if tick % 6 == 0:
@@ -866,6 +891,9 @@ func _run_with(man: Man) -> void:
 				if other != man:
 					var weighs := (3.4 if other.team == 1 - man.team else 1.5) * (0.35 if other.limp else 1.0)
 					worth -= weighs * exp(-near[other.id] / 1.1) * (1.25 - after[other.id])
+			if to_hole:
+				# The play goes through one hole; he only leaves it when it is shut.
+				worth -= minf(absf(man.middle.z - man.middle.x * way.z / maxf(way.x, 0.3) - _gap), 5.0) * 0.9
 			var edge_z := man.middle.z + way.z * 6.0
 			worth -= maxf(absf(edge_z) - 22.5, 0.0) * 1.5
 			if worth > best:
@@ -912,11 +940,27 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 		return
 	# Coverage: a step behind and to the inside of his man.
 	var mine: Man = {"CB": crowd.men[8] if man.id == 18 else crowd.men[10], "SS": crowd.men[9], "LOLB": man_at("TE"), "MLB": hb}.get(man.place)
+	if man.place == "ROLB":
+		# His own zone: he holds his ground until he has seen that it is a pass, then drops into the short middle on his side.
+		var pass_seen := time > 1.25 + read * 0.3
+		var side := -4.0 if not pass_seen else -6.0
+		_go(man, Vector3(8.0 if pass_seen else clampf(man.middle.x, 3.3, 4.2), 0, lerpf(side, hb.middle.z, 0.0 if pass_seen else 0.35)), 5.5 if pass_seen else 2.8, qb.middle)
+		return
+	if man.place == "LOLB" and mine.middle.x < 1.5:
+		# The tight end stays in to block: he keeps the outside, so that nothing gets round him.
+		_go(man, Vector3(clampf(man.middle.x, 3.0, 4.2), 0, mine.middle.z + 0.4), 3.2, qb.middle)
+		return
 	if mine == null:
 		# The last man: nobody gets behind him. He drops back as fast as the deepest receiver comes and watches the quarterback.
 		var deepest := _deepest_man()
 		var back := maxf(13.0, deepest.middle.x + 5.0 + maxf(deepest.speed.x, 0.0) * 0.6)
-		_go(man, Vector3(back, 0, clampf(deepest.middle.z * 0.35, -7.0, 7.0)), clampf(deepest.speed.x + 0.5, 3.0, 9.0), qb.middle)
+		# Until he has seen that it is a pass he keeps his own half: the other safety has the other one.
+		var across := clampf(deepest.middle.z * 0.35, -7.0, 7.0) if time > 1.25 + read * 0.3 else 4.5
+		_go(man, Vector3(back, 0, across), clampf(deepest.speed.x + 0.5, 1.2, 9.0), qb.middle)
+		return
+	if mine == hb and hb.middle.x < 1.0:
+		# The back is still behind the line: he keeps his depth and goes sideways with him until he sees where it goes.
+		_go(man, Vector3(clampf(man.middle.x, 3.4, 4.2), 0, clampf(hb.middle.z + hb.speed.z * 0.5, -6.0, 6.0) * 0.8), 3.2, qb.middle)
 		return
 	var late := 0.30 - man.rating("Man coverage", 60.0) * 0.002
 	var to := mine.middle - mine.speed * late + Vector3(0.9 if mine.speed.length() < 3 else 0.35, 0, -signf(mine.middle.z) * 0.9)
@@ -929,6 +973,9 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 	elif cushion > 2.5:
 		# Keeps his cushion: backwards as the receiver comes, his eyes on him, and closer when he stops.
 		to = Vector3(mine.middle.x + 5.5 + mine.speed.x * 0.35, 0, to.z)
+		if man.place == "SS" and mine.middle.x < 6.0:
+			# He stands deep: he waits there for his man instead of coming up to him, and only goes over to him.
+			to.x = maxf(to.x, man.middle.x)
 		_go(man, to, clampf(mine.speed.x + 0.5, 3.0, 5.5), mine.middle)
 	else:
 		_go(man, to)
@@ -974,9 +1021,11 @@ func _is_last(man: Man, has: Man) -> bool:
 ## Does he leave his feet for him? Only when he won't get there running, and when a dive reaches him. A good tackler judges that well.
 func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 	var far := gap.length()
-	if far < 0.75 or far > 2.3 or has.speed.length() < 3.0 or not man.on_feet or man.dazed > 0.0:
+	# The faster the two come together, the earlier he has to leave the ground.
+	var comes := _flat(man.speed - has.speed).dot(gap / maxf(far, 0.01))
+	if far < 0.75 or far > 2.3 + clampf(comes - 2.0, 0.0, 9.0) * 0.22 or has.speed.length() < 3.0 or not man.on_feet or man.dazed > 0.0:
 		return false
-	if gap.normalized().dot(man.ahead()) < 0.5 or crowd.hands_on(man, has) > 0:
+	if gap.normalized().dot(man.ahead()) < 0.1 or crowd.hands_on(man, has) > 0:
 		return false
 	for hold in crowd.holds:
 		if hold.on == man and hold.man.team != man.team:
@@ -984,7 +1033,7 @@ func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 	var by := _flat(has.speed - man.speed)
 	var when := clampf(-gap.dot(by) / maxf(by.length_squared(), 0.01), 0.0, 1.0)
 	var passes := (gap + by * when).length()
-	if when > 0.30 or passes < 0.60 and when > 0.02:
+	if when > 0.36 or passes < (0.35 if comes > 5.0 else 0.60) and when > 0.02:
 		# Not yet, or he runs right into his arms.
 		return false
 	var there := gap + by * DIVE_TAKES
@@ -1101,9 +1150,32 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		# Nobody is behind him: he stays in front of the runner, gives ground and lets him come, so that no cut gets past him. How well
 		# he does that depends on how he knows the game.
 		var ahead := _way()
-		var stays := Vector3(ahead * maxf(has.speed.x * ahead, 0.0) * (0.75 if far < 8.0 else 0.30), 0, (has.middle.z + has.speed.z * 0.5 - man.middle.z) * 2.5)
+		# First across to where he runs, then back with him.
+		var aside := has.middle.z + has.speed.z * 0.6 - man.middle.z
+		# Far away and in line with him he comes up, so that it doesn't end 20 yards downfield; close to him he gives way.
+		var gives := maxf(has.speed.x * ahead, 0.0) * 0.55 if far < 6.0 else -3.0 * clampf(1.2 - absf(aside) / 4.0, 0.0, 1.0)
+		# In front of him he goes along sideways in short steps, no faster than he can turn back when the runner cuts.
+		var off := has.middle.z - man.middle.z
+		var along := clampf(has.speed.z * 0.45 + off * 2.0, -2.4, 2.4)
+		var square := (1.0 - smoothstep(1.2, 3.0, absf(off))) * (1.0 - smoothstep(9.0, 12.0, far))
+		var stays := Vector3(ahead * gives, 0, lerpf(aside * 2.5, along, square))
 		man.want = man.want.lerp(stays.limit_length(man.top), smoothstep(0.35, 0.80, knows))
+		# Coming at a sprint he slows down over some steps.
+		var goes := _flat(man.speed)
+		man.want = goes + (man.want - goes).limit_length(3.5)
 		man.face = atan2(gap.x, gap.z)
+	if far < 4.5 and _flat(man.speed - has.speed).dot(gap) > 0.0:
+		# Close to him he turns to where the runner will be, not to where he is.
+		var soon := gap + _flat(has.speed - man.speed) * minf(0.30, far / 14.0)
+		if soon.length() > 0.4:
+			man.face = atan2(soon.x, soon.z)
+	var breaks := not line and has.middle.x * _way() > 1.5
+	# Shedding: strong hands tear his grip off.
+	var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
+	for hold in crowd.holds:
+		if hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0032 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
+			hold.most = 0.0
+			_shed[Vector2i(hold.man.id, man.id)] = time
 	# Whoever is in the way is hit with the hands first.
 	var by := _nearest(man, has.team)
 	if by and by != has and by.middle.distance_to(man.middle) < 1.2 and far > 1.3 and _flat(by.middle - man.middle).dot(gap) > 0.0:
@@ -1111,7 +1183,6 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		var past := gap.normalized().rotated(Vector3.UP, side * -0.75)
 		# The runner is through the line: who is in the open field breaks off and runs, the sooner the better he reads it. A blocker
 		# who still held on then would be flagged.
-		var breaks := not line and has.middle.x > 1.5
 		if breaks:
 			man.want = past * 6.0
 		elif far > 4.0:
@@ -1125,11 +1196,6 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		man.low = 0.82
 		_hands_on(man, by)
 		man.face = atan2(by.middle.x - man.middle.x, by.middle.z - man.middle.z) + (side * -0.3 if far < 4.0 else 0.0)
-		# Shedding: strong hands tear his grip off.
-		var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
-		for hold in crowd.holds:
-			if hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0035 if line else 0.0055) if far < 3.5 else 0.0030 + 0.0040 * knows if breaks else 0.0016):
-				hold.most = 0.0
 		return
 	# The runner comes at him: he shortens his steps, sinks and stays in front, so that a cut doesn't leave him standing. How early and
 	# how well depends on how he knows the game. Whoever doesn't, runs at full speed and flies past.
@@ -1140,7 +1206,6 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		var aside := _flat(has.speed) - gap / far * _flat(has.speed).dot(gap / far)
 		var steady := (aside * 1.05).limit_length(6.5) + gap / far * 3.0
 		man.want = man.want.lerp(steady, calm)
-		man.face = atan2(gap.x, gap.z)
 		man.lean = 0.35
 		man.low = 0.82
 	if far < 2.6:
