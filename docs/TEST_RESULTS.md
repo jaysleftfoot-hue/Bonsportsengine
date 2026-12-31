@@ -177,7 +177,7 @@ Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6
 ## Shared physics (feature/shared-physics, 2026-12-31)
 
 - **Same games.** Hockey seeds 1 and 2 against `live-ratings-2026-12-30`, all 12,001 steps, and seed 1 watched for 60 s; basketball seeds 1, 2 and 3 against `combined-2026-12-30`, all 18,001 steps: the same in every step. Compare for 600 s: a shorter run says "parts" at the step where it stops.
-- **Same drawing in hockey.** `tests/pose_print.gd` prints every bone of every figure in every picture through four falls: seeds 53 and 7 are the same as before the change.
+- **Same drawing in hockey.** A print of every bone of every figure in every picture, as drawn, is the same before and after the change: 1,200 pictures of play and 900 of a fall (seed 53). An earlier version of this print read the bones without the last corrections to hands, stick and feet, and proved less than was written here; `BsePosePrint` reads them at the right moment.
 - **Shared code alone.** `launcher/tests/physics_tests.gd`: 0 of 2,400 fast balls get through a thin turning stick, a meeting takes away and adds no momentum, nothing comes out faster than it went in, throws and slides end where they should.
 - **Football and baseball prototype.** Five baseball plays and a football pass have the same print as before, and so has every number of `check_ball.gd`.
 - **Nothing goes through players in basketball already.** `tests/measure_through.gd`: 0 times in 135 minutes of nine games, while the ball met somebody 136 times.

@@ -3,8 +3,7 @@ extends "res://tests/fall_tests.gd"
 ## Needs the fixed rate, or every run is another one:
 ## godot --headless --path . --fixed-fps 60 --script res://tests/pose_print.gd -- [seed]
 
-var _prints := 0
-var _pictures := 0
+var _print: RefCounted = preload("res://bse/tools/bse_pose_print.gd").new()
 
 
 func _initialize() -> void:
@@ -16,12 +15,6 @@ func _initialize() -> void:
 func _print_it() -> void:
 	if _view == null:
 		return
-	_pictures += 1
 	for id in _view._figures:
-		var skeleton: Skeleton3D = (_view._figures[id] as SkaterFigure)._skeleton
-		var all := PackedVector3Array([skeleton.global_position])
-		for i in skeleton.get_bone_count():
-			all.append(skeleton.get_bone_global_pose(i).origin)
-		_prints = hash([_prints, hash(all.to_byte_array())])
-	if _pictures % 400 == 0:
-		print("print after %d pictures: %08x" % [_pictures, _prints])
+		_print.follow((_view._figures[id] as SkaterFigure)._skeleton)
+	_print.next_picture()
