@@ -224,6 +224,7 @@ static func icon(on: CanvasItem, name: String, place: Rect2, color: Color) -> vo
 
 static var _icons := {}
 const ICONS := {
+	"eye": "M2 12c3-5 6.500-7.500 10-7.500S19 7 22 12c-3 5-6.500 7.500-10 7.500S5 17 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
 	"home": "M3 11 12 4l9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6",
 	"roster": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 2.5-6 6.5-6s6.5 2 6.5 6M16 4.5a3.3 3.3 0 0 1 0 6.2M18 14.4c2.3.7 3.5 2.6 3.5 5.6",
 	"diamond": "M12 3l9 9-9 9-9-9zM12 10.500l1.500 1.500-1.500 1.500-1.500-1.500z",

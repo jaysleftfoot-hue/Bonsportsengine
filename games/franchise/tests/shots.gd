@@ -42,6 +42,24 @@ func _initialize() -> void:
 	if wanted.is_empty():
 		app.visit("Home")
 		await snap(edition + "_00_opening_day")
+	# The board while it is set up: "scouting" as the page wanted.
+	if "scouting" in wanted:
+		w.trail.fill_board()
+		var men := w.trail.board()
+		men.sort_custom(func(a: BseRace, b: BseRace) -> bool: return a.place < b.place)
+		for i in 6:
+			for turn in 4 - i / 2:
+				w.trail.look(men[i])
+		app.set_meta("row", (w.trail.host as RecruitDesk).who(men[4]))
+		for page: String in ["My board", "Find recruits"]:
+			app.visit(page)
+			await snap("%s_before_%s" % [edition, page.to_lower().replace(" ", "_")])
+		app.card((w.trail.host as RecruitDesk).who(men[4]))
+		await snap(edition + "_before_recruit")
+		app.set_meta("recruit_view", 1)
+		app.again()
+		await snap(edition + "_before_recruit_2")
+		app.set_meta("recruit_view", 0)
 	# Some players on the board first, then most of a season.
 	if w.college:
 		w.trail.fill_board()

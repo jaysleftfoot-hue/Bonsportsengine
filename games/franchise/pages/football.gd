@@ -257,7 +257,7 @@ static func depth(on: Canvas) -> void:
 		var tell := func(man: Man) -> void:
 			card.wipe()
 			card.paint(func(to: Canvas) -> void:
-				var names := man.ratings.keys()
+				var names := Gridder.main(man.place).filter(func(name: String) -> bool: return man.ratings.has(name))
 				look.say(to, Rect2(14, 0, 350, 26), man.full(), look.strong, 16, look.mark)
 				for i in names.size():
 					var at := Vector2(14 + (i % 2) * 184, 32 + (i / 2) * 42)
@@ -333,4 +333,4 @@ static func _reads(club: Club) -> Array:
 		for place: String in places:
 			sum += float((club.fit(place)[0] as Man).ratings.get(rating, 50))
 		return roundi(sum / places.size())
-	return [["Pass rush", "How fast their front gets to your quarterback", mean.call(["LE", "DT", "RE"], "First step")], ["Run defense", "How hard they are to run on", mean.call(["LE", "DT", "RE"], "Run defense")], ["Coverage", "How well the corners stay with receivers", mean.call(["CB", "FS", "SS"], "Man coverage")], ["Quarterback", "How well he reads what you show him", mean.call(["QB"], "Reading defenses")], ["Run blocking", "How well their line opens holes", mean.call(["LT", "LG", "C", "RG", "RT"], "Run block")], ["Football IQ", "How rarely their defense gets fooled", mean.call(["LOLB", "MLB", "ROLB"], "Defensive IQ")]]
+	return [["Pass rush", "How fast their front gets to your quarterback", mean.call(["LE", "DT", "RE"], "Finesse moves")], ["Run defense", "How hard they are to run on", mean.call(["LE", "DT", "RE"], "Block shedding")], ["Coverage", "How well the corners stay with receivers", mean.call(["CB", "FS", "SS"], "Man coverage")], ["Quarterback", "How well he reads what you show him", mean.call(["QB"], "Awareness")], ["Run blocking", "How well their line opens holes", mean.call(["LT", "LG", "C", "RG", "RT"], "Run block")], ["Football IQ", "How rarely their defense gets fooled", mean.call(["LOLB", "MLB", "ROLB"], "Play recognition")]]

@@ -48,8 +48,9 @@ static func _numbers(on: Canvas, place: Rect2) -> void:
 	var said := trail.class_of(me).size()
 	var fund := trail.host.fund(me)
 	var own := trail.class_place(me)
+	var looks := trail.before_season()
 	var tiles: Array = [
-		["Points this week", "%d left" % maxi(most - used, 0), 1.0 - used / float(most)],
+		["Scouting before the season", "%d points left" % trail.looks_left(), trail.looks_left() / maxf(trail.host.looks(), 1.0)] if looks else ["Points this week", "%d left" % maxi(most - used, 0), 1.0 - used / float(most)],
 		["Free places", "%d of %d" % [maxi(trail.room(me), 0), trail.host.openings(me)], trail.room(me) / maxf(trail.host.openings(me), 1.0)],
 		["Campus visits", "%d left" % trail.visits_left, trail.visits_left / float(trail.host.visits())],
 		["Sponsor money", "%s left" % _thousands(maxf(trail.money_left(me), 0.0)), trail.money_left(me) / maxf(fund, 1.0)],
@@ -132,6 +133,7 @@ static func board(on: Canvas) -> void:
 			look.say(to, left.grow_individual(-20, -20, -20, -60), "Your board is empty. Take names from Find recruits, or let your staff suggest some.", look.strong, _size(on, 20, 17), look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		return
 	var columns := _columns(world).slice(1).filter(func(column: Array) -> bool: return not column[0] in ["Best at", "Leaves"])
+	columns.append(["Scouted", 0.9, "num", func(man: Man) -> String: return "%d%%" % man.scouted, func(man: Man) -> int: return man.scouted])
 	columns.append(["Week", 1.0, "text", func(man: Man) -> String: return LEVELS[world.race_of(man).effort], func(man: Man) -> int: return world.race_of(man).effort])
 	men.sort_custom(func(a: Man, b: Man) -> bool: return _stage_order(world, a) > _stage_order(world, b) if _stage_order(world, a) != _stage_order(world, b) else a.rank < b.rank)
 	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 8), left.size - Vector2(16, 58)), columns, men, 44)
@@ -144,7 +146,7 @@ static func board(on: Canvas) -> void:
 	table.pick(maxi(men.find(on.app.get_meta("row")) if on.app.has_meta("row") else 0, 0))
 
 
-## His race and the week's plan, beside the list.
+## What is known about him or his race, and the week's plan, beside the list.
 static func _beside(side: Canvas, man: Man) -> void:
 	side.wipe()
 	var look := side.look
@@ -152,16 +154,43 @@ static func _beside(side: Canvas, man: Man) -> void:
 	var trail := world.trail
 	var one := world.race_of(man)
 	var high := side.size.y
+	var view := int(side.app.get_meta("beside", 0))
 	_name(side, Rect2(0, 0, 420, 112), man)
-	side.paint(func(to: Canvas) -> void:
-		to.draw_rect(Rect2(0, 112, 420, high - 112), look.box)
-		look.say(to, Rect2(16, 116, 388, 28), trail.outlook(one), look.strong, _size(side, 20, 17), look.ink)
-		look.say(to, Rect2(16, 116, 388, 28), _stage(world, man), look.label, _size(side, 17, 14), look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
-	_race(side, Rect2(12, 146, 396, high - 146 - 132), one, 5)
-	_effort(side, Rect2(12, high - 124, 396, 34), one)
-	side.paint(func(to: Canvas) -> void:
-		look.say(to, Rect2(16, high - 88, 388, 26), "Points a week: %s" % ", ".join(BseRecruiting.LEVELS.map(func(row: Array) -> String: return str(row[1]))), look.label, _size(side, 16, 13), look.quiet))
-	Press.make(side, Rect2(12, high - 52, 396, 42), "Recruit him", func() -> void: open(side, man), "main")
+	side.paint(func(to: Canvas) -> void: to.draw_rect(Rect2(0, 112, 420, high - 112), look.box))
+	side.tabs(Rect2(12, 118, 396, 32), ["Scouting", "Recruiting"], view, func(i: int) -> void:
+		side.app.set_meta("beside", i)
+		_beside.call_deferred(side, man))
+	if view == 0:
+		side.paint(func(to: Canvas) -> void: Shared.report(to, Rect2(12, 158, 396, high - 158 - 96), man))
+		_scout(side, Rect2(12, high - 92, 396, 34), man, one)
+	else:
+		side.paint(func(to: Canvas) -> void:
+			look.say(to, Rect2(16, 152, 388, 28), trail.outlook(one), look.strong, _size(side, 20, 17), look.ink)
+			look.say(to, Rect2(16, 152, 388, 28), _stage(world, man), look.label, _size(side, 17, 14), look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+		_race(side, Rect2(12, 182, 396, high - 182 - 124), one, 5)
+		side.paint(func(to: Canvas) -> void:
+			look.say(to, Rect2(16, high - 120, 388, 24), "Points a week: %s" % ", ".join(BseRecruiting.LEVELS.map(func(row: Array) -> String: return str(row[1]))), look.label, _size(side, 16, 13), look.quiet))
+		_effort(side, Rect2(12, high - 92, 396, 34), one)
+	Press.make(side, Rect2(12, high - 50, 396, 40), "Recruit him", func() -> void: open(side, man), "main")
+
+
+## The buttons for finding out more: a look that shows something at once before the season, points a week after it has begun.
+static func _scout(on: Canvas, place: Rect2, man: Man, one: BseRace) -> void:
+	var trail := on.world.trail
+	if man.scouted >= 100 or one.stage == BseRace.SIGNED:
+		on.paint(func(to: Canvas) -> void: on.look.say(to, place, "You know all about him." if man.scouted >= 100 else "He has signed.", on.look.strong, _size(on, 19, 16), on.look.ink, HORIZONTAL_ALIGNMENT_CENTER))
+		return
+	if trail.before_season() and trail.looks_left() < BseRecruiting.LOOK:
+		on.paint(func(to: Canvas) -> void: on.look.say(to, place, "Your scouting points are used up", on.look.strong, _size(on, 18, 15), on.look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+		return
+	if trail.before_season():
+		Press.make(on, place, "Take a look (%d of %d points)" % [BseRecruiting.LOOK, trail.looks_left()], func() -> void:
+			var before := man.report().filter(func(row: Array) -> bool: return row[1] >= 0.0).size()
+			var wrong := trail.look(one)
+			var now := man.report().filter(func(row: Array) -> bool: return row[1] >= 0.0).size()
+			_done(on, wrong, "%d more ratings of %s." % [now - before, man.full()]), "main", "eye")
+		return
+	on.tabs(place, BseRecruiting.SCOUTING.map(func(row: Array) -> String: return row[0] if row[1] == 0 else "%s %d" % [row[0], row[1]]), one.scouting, func(level: int) -> void: _done(on, trail.set_scouting(one, level)))
 
 
 static func open(on: Canvas, man: Man) -> void:
@@ -252,17 +281,20 @@ static func one_man(on: Canvas, man: Man) -> void:
 			var spot := Rect2(x + i * 143, top.position.y + 26, 138, 34)
 			look.say(to, spot, facts[i][0], look.strong, _size(on, 21, 17), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, Rect2(spot.position + Vector2(0, 32), Vector2(138, 24)), facts[i][1], look.label, _size(on, 16, 13), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER))
-	var y := top.end.y + 8
+	var view := int(on.app.get_meta("recruit_view", 0))
+	on.tabs(Rect2(all.position.x, top.end.y + 8, 420, 32), ["Scouting", "Recruiting"], view, func(i: int) -> void:
+		on.app.set_meta("recruit_view", i)
+		on.app.again.call_deferred())
+	_road(on, Rect2(all.position.x + 440, top.end.y + 8, all.size.x - 440, 32), one)
+	var y := top.end.y + 48
 	var high := all.end.y - y
+	if view == 0:
+		_scouting(on, Rect2(all.position.x, y, all.size.x, high), man, one)
+		return
 	var wide := (all.size.x - 24) / 4
 	var part := func(i: int) -> Rect2: return Rect2(all.position.x + i * (wide + 8), y, wide, high)
-	# What he can do, and what has happened.
-	var stats_high := 42 + 4 * _size(on, 42, 46) + 12.0
 	on.paint(func(to: Canvas) -> void:
-		var room := look.panel(to, Rect2(part.call(0).position, Vector2(wide, stats_high)), "Key stats", "%d%% scouted" % man.scouted)
-		_stats(to, room, man)
-		var below := Rect2(part.call(0).position + Vector2(0, stats_high + 8), Vector2(wide, high - stats_high - 8))
-		room = look.panel(to, below, "So far")
+		var room := look.panel(to, part.call(0), "So far")
 		if one.story.is_empty():
 			look.tell(to, room, "Nothing has happened yet.", _size(on, 17, 14), look.quiet)
 			return
@@ -309,7 +341,7 @@ static func one_man(on: Canvas, man: Man) -> void:
 	# Who else wants him.
 	var third: Rect2 = part.call(2)
 	on.paint(func(to: Canvas) -> void:
-		look.panel(to, third, "Who he likes", "Chance" if trail.host.known(one) >= 0.5 else "")
+		look.panel(to, third, "Who he likes", "Chance" if trail.host.known(one) >= 0.5 and one.stage > BseRace.OPEN else "")
 		var foot := Rect2(third.position.x + 12, third.end.y - 62, third.size.x - 24, 26)
 		var friend := trail.race(one.friend)
 		look.say(to, foot, "Friend", look.label, _size(on, 16, 13), look.quiet)
@@ -321,16 +353,67 @@ static func one_man(on: Canvas, man: Man) -> void:
 	_actions(on, part.call(3), man, one, seen)
 
 
-static func _stats(to: Canvas, room: Rect2, man: Man) -> void:
-	var look := to.look
-	var rows := man.key_stats()
-	var tall := room.size.y / rows.size()
-	for i in rows.size():
-		var line := Rect2(room.position + Vector2(0, i * tall), Vector2(room.size.x, tall - 4))
-		to.draw_rect(line, look.stripe)
-		look.say(to, line.grow_individual(-8, 0, -130, 0), rows[i][0], look.strong, _size(to, 18, 14), look.ink)
-		Look.bar(to, Rect2(line.end.x - 126, line.get_center().y - 5, 74, 10), rows[i][1] / 99.0, look.mark)
-		look.say(to, line.grow_individual(0, 0, -8, 0), Man.grade(rows[i][1]), look.head, _size(to, 26, 20), Look.GOOD if rows[i][1] >= 80 else look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
+## How far he is on the way to a school, from an open race to his signature.
+static func _road(on: Canvas, place: Rect2, one: BseRace) -> void:
+	var look := on.look
+	on.paint(func(to: Canvas) -> void:
+		var wide := (place.size.x - 5 * 5.0) / 6
+		for i in SHORT_STAGES.size():
+			var part := Rect2(place.position + Vector2(i * (wide + 5), 0), Vector2(wide, place.size.y))
+			look.say(to, Rect2(part.position, Vector2(wide, 20)), SHORT_STAGES[i], look.strong if i == one.stage else look.label, _size(on, 16, 13), look.ink if i <= one.stage else look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
+			to.draw_rect(Rect2(part.position + Vector2(0, 23), Vector2(wide, 7)), look.mark if i <= one.stage else look.veil(0.16)))
+
+
+## The scouting report: how much is known, the letters, and what else has come out.
+static func _scouting(on: Canvas, place: Rect2, man: Man, one: BseRace) -> void:
+	var look := on.look
+	var trail := on.world.trail
+	var desk := _desk(on)
+	var known := man.scouted / 100.0
+	var ahead := trail.before_season()
+	var left := Rect2(place.position, Vector2(340, place.size.y))
+	var middle := Rect2(place.position.x + 348, place.position.y, 520, place.size.y)
+	var right := Rect2(place.position.x + 876, place.position.y, place.size.x - 876, place.size.y)
+	on.paint(func(to: Canvas) -> void:
+		var room := look.panel(to, left, "Scouting", "%d points left" % (trail.looks_left() if ahead else trail.points_left()))
+		var radius := clampf((room.size.y - 150) / 2, 44, 76)
+		var at := Vector2(room.get_center().x, room.position.y + radius + 6)
+		to.draw_circle(at, radius, Color(0, 0, 0, 0.35), true, -1, true)
+		to.draw_arc(at, radius - 6, 0, TAU, 64, look.veil(0.16), 11, true)
+		if known > 0.0:
+			to.draw_arc(at, radius - 6, -PI / 2, -PI / 2 + TAU * known, 64, Look.GOOD if known >= 1.0 else look.mark, 11, true)
+		look.say(to, Rect2(at - Vector2(radius, 20), Vector2(radius * 2, 40)), "%d%%" % man.scouted, look.head, _size(on, 38, 30), look.ink, HORIZONTAL_ALIGNMENT_CENTER)
+		var words := "You know all there is to know about him."
+		if known < 1.0:
+			var weeks := trail.scouting_weeks(one, one.scouting)
+			words = "Every look shows grades at once. Points left over are gone in week one." if ahead else ("Everything will be known in %d week%s." % [weeks, "" if weeks == 1 else "s"] if weeks > 0 else "Pick how many points he gets every week. More points, faster answers.")
+		look.tell(to, Rect2(room.position.x, at.y + radius + 12, room.size.x, 62), words, _size(on, 17, 14), look.ink))
+	_scout(on, Rect2(left.position.x + 12, left.end.y - 48, left.size.x - 24, 36), man, one)
+	on.paint(func(to: Canvas) -> void:
+		Shared.report(to, look.panel(to, middle, "Ratings", "Grades you have found out"), man)
+		var room := look.panel(to, right, "About him")
+		var topics := trail.host.topics()
+		var cares := trail.seen_cares(one)
+		var must := "Not known yet"
+		if trail.knows_breaker(one):
+			must = "Nothing" if one.breaker == "" else topics[one.breaker]
+		var facts: Array = [
+			["Development", man.tier_text() if one.from != "" else man.tier_hint()],
+			["Wants most", topics[cares[0]] if not cares.is_empty() else "Not known yet"],
+			["A must for him", must],
+			["How he decides", BseRecruiting.MANNERS[one.manner][0] if trail.knows_manner(one) else "Not known yet"],
+			["Sponsor money", _thousands(one.asks) if trail.knows_price(one) else "Not known yet"],
+			["Plays like", (Gridder.style(man) if man.scouted >= 85 else "Not known yet") if on.world.sport == Sport.FOOTBALL else Sport.long_name(on.world.sport, man.place)],
+			["Size", "%s, %d lb" % [man.tall(), man.weight]],
+			["Hometown", man.from()],
+			["Your name there", BseRecruiting.road_name(trail.road(on.club.id, one.region))],
+		]
+		var tall := minf(room.size.y / facts.size(), 46)
+		for i in facts.size():
+			var line := Rect2(room.position + Vector2(0, i * tall), Vector2(room.size.x, tall))
+			look.say(to, line, facts[i][0], look.label, _size(on, 17, 14), look.quiet)
+			look.say(to, line.grow_individual(-126, 0, 0, 0), facts[i][1], look.strong, _size(on, 18, 15), look.quiet if facts[i][1] == "Not known yet" else look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
+			to.draw_rect(Rect2(line.position + Vector2(0, tall - 1), Vector2(line.size.x, 1)), look.veil(0.10)))
 
 
 ## Everything that can be done for him: every week above, once below.
@@ -355,7 +438,7 @@ static func _actions(on: Canvas, place: Rect2, man: Man, one: BseRace, seen: Arr
 	Press.make(on, Rect2(x, y.call(1), 34, tall), "<", turn.bind(-1))
 	Press.make(on, Rect2(x + wide - 34, y.call(1), 34, tall), ">", turn.bind(1))
 	on.paint(func(to: Canvas) -> void: look.say(to, Rect2(x + 38, y.call(1), wide - 76, tall), "Talk about: %s" % (str(topics[one.pitch]).to_lower() if one.pitch != "" else "anything"), look.strong, _size(on, 17, 14), look.ink, HORIZONTAL_ALIGNMENT_CENTER))
-	Press.make(on, Rect2(x, y.call(2), wide, tall), "Stop scouting him" if one.scouting else ("You know all about him" if trail.host.known(one) >= 1.0 else "Scout him (%d a week)" % BseRecruiting.SCOUTING), func() -> void: _done(on, trail.set_scouting(one, not one.scouting) if one.scouting or trail.host.known(one) < 1.0 else ""), "main" if one.scouting else "plain")
+	_scout(on, Rect2(x, y.call(2), wide, tall), man, one)
 	var offered: bool = side.get("offer", false)
 	Press.make(on, Rect2(x, y.call(3), wide, tall), "Take back the offer" if offered and one.school != me else ("Scholarship offered" if offered else "Offer a scholarship"), func() -> void: _done(on, trail.offer(one)), "plain" if offered else "main")
 	var deal := float(side.get("money", 0.0))
@@ -440,14 +523,25 @@ static func find(on: Canvas) -> void:
 	on.tabs(Rect2(left.position + Vector2(8, 44), Vector2(left.size.x - 16, 32)), kinds.map(func(row: Array) -> String: return row[0]), kept[1], func(i: int) -> void:
 		kept[1] = i
 		fill.call())
-	Press.make(on, Rect2(all.end.x - 370, all.end.y - 46, 181, 46), "On or off board", func() -> void:
+	var ahead := trail.before_season()
+	Press.make(on, Rect2(all.end.x - 370, all.end.y - 46, 118, 46), "Look (%d)" % BseRecruiting.LOOK if ahead else "Scout", func() -> void:
+		if table.things.is_empty():
+			return
+		var man: Man = table.things[table.at]
+		var one := world.race_of(man)
+		if ahead:
+			_done(on, trail.look(one), "%s: %d%% scouted. %d points left." % [man.full(), man.scouted, trail.looks_left()])
+		else:
+			var off := one.scouting > 0
+			_done(on, trail.set_scouting(one, 0 if off else 2), "Your scouts %s %s." % ["leave" if off else "watch", man.full()]))
+	Press.make(on, Rect2(all.end.x - 246, all.end.y - 46, 120, 46), "On / off board", func() -> void:
 		if table.things.is_empty():
 			return
 		var man: Man = table.things[table.at]
 		var one := world.race_of(man)
 		var off := one.effort > 0
 		_done(on, trail.set_effort(one, 0 if off else 1), "%s is %s your board." % [man.full(), "off" if off else "on"]))
-	Press.make(on, Rect2(all.end.x - 181, all.end.y - 46, 181, 46), "Recruit him", func() -> void:
+	Press.make(on, Rect2(all.end.x - 120, all.end.y - 46, 120, 46), "Recruit him", func() -> void:
 		if not table.things.is_empty():
 			open(on, table.things[table.at]), "main")
 	var last: Variant = on.app.get_meta("row") if on.app.has_meta("row") else null

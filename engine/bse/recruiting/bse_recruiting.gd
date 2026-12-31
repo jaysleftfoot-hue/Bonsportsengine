@@ -7,7 +7,11 @@ extends RefCounted
 
 ## What can be done for one recruit every week: words, points, how much he likes it, how much he trusts it.
 const LEVELS: Array = [["Nothing", 0, 0.0, -1.5], ["Keep in touch", 10, 1.9, 1.5], ["Call every week", 25, 3.9, 3.0], ["All in", 50, 6.0, 4.5]]
-const SCOUTING := 20
+## Scouting somebody during the season: words, points a week, how much a week finds out. More points find it out sooner.
+const SCOUTING: Array = [["Off", 0, 0.0], ["Glance", 10, 0.08], ["Watch", 25, 0.21], ["All in", 50, 0.45]]
+## One look before the season: what it costs from the points for it, and how much it finds out, at once.
+const LOOK := 10
+const LOOK_SHARE := 0.25
 const HOME_VISIT := 40
 const CAMPUS_VISIT := 30
 ## Working a region for the years to come, every week.
@@ -51,6 +55,8 @@ var word := {}
 var regions: Array = []
 var spent := 0
 var visits_left := 0
+## Points used for looks before the season.
+var looked := 0
 ## The user's staff recruits by itself, the way every other school does.
 var staffed := false
 ## The user has done something himself this year. Until then his staff does the work.
@@ -80,6 +86,7 @@ func open(new_races: Array[BseRace]) -> void:
 	week = 0
 	time = 0.0
 	spent = 0
+	looked = 0
 	classes.clear()
 	targets.clear()
 	_reranked = false
@@ -337,6 +344,9 @@ func _even(one: BseRace) -> void:
 
 ## now: how much of the time until signing day is over, 0 to 1.
 func step(now: float) -> void:
+	# A staff that works by itself has used the time before the season too.
+	if week == 0 and host.user() != "" and by_staff():
+		_staff_looks()
 	week += 1
 	time = now
 	_busy = true
@@ -379,10 +389,10 @@ func _new_mind(one: BseRace) -> void:
 ## The user's plan at work.
 func _user_week(school: String) -> void:
 	for one in races:
-		if one.stage == BseRace.SIGNED or not one.sides.has(school) and one.effort == 0 and not one.scouting:
+		if one.stage == BseRace.SIGNED or not one.sides.has(school) and one.effort == 0 and one.scouting == 0:
 			continue
-		if one.scouting:
-			host.learn(one, 0.13 * (1.0 + road(school, one.region) / 200.0))
+		if one.scouting > 0:
+			host.learn(one, scouting_gain(one, one.scouting))
 		if one.effort > 0 and (one.is_in(school) or one.is_open() and not one.sides.has(school)):
 			host.learn(one, 0.018 * one.effort)
 			_work(one, school, one.effort, one.pitch, host.warmth())
@@ -436,7 +446,7 @@ func _school_week(school: String) -> void:
 	if own:
 		for one in races:
 			one.effort = 0
-			one.scouting = false
+			one.scouting = 0
 	var money := INF
 	for i in list.size():
 		var one: BseRace = list[i]
@@ -567,7 +577,7 @@ func _cut(one: BseRace) -> void:
 				place = i
 		if place >= stays:
 			one.effort = 0
-			one.scouting = false
+			one.scouting = 0
 			_say(one, "%s cut his list to %d. You aren't on it." % [host.name_of(one), stays], host.user(), true)
 		elif place >= 0:
 			_say(one, "%s cut his list to %d and you are on it." % [host.name_of(one), stays], host.user())
@@ -619,7 +629,7 @@ func commit(one: BseRace, school: String, chance := 1.0) -> void:
 		_say(one, words, school, ours or school == me or before == me)
 	if school != me and one.school != me:
 		one.effort = 0
-		one.scouting = false
+		one.scouting = 0
 	elif one.effort > 1:
 		one.effort = 1
 	# Friends like to play together.
@@ -661,7 +671,7 @@ func _second_thoughts(one: BseRace, more: float) -> void:
 
 func mine(one: BseRace) -> bool:
 	var me := host.user()
-	return me != "" and (one.effort > 0 or one.scouting or one.school == me or one.is_open() and one.is_in(me) and (one.sides[me]["offer"] or one.sides[me]["visit"] >= 0))
+	return me != "" and (one.effort > 0 or one.scouting > 0 or one.school == me or one.is_open() and one.is_in(me) and (one.sides[me]["offer"] or one.sides[me]["visit"] >= 0))
 
 
 func board() -> Array:
@@ -672,7 +682,7 @@ func points_used() -> int:
 	var sum := spent + regions.size() * REGION_WORK
 	for one in races:
 		if one.stage < BseRace.SIGNED:
-			sum += LEVELS[one.effort][1] + (SCOUTING if one.scouting else 0)
+			sum += LEVELS[one.effort][1] + SCOUTING[one.scouting][1]
 	return sum
 
 
@@ -700,14 +710,74 @@ func set_effort(one: BseRace, level: int) -> String:
 	return ""
 
 
-func set_scouting(one: BseRace, on: bool) -> String:
-	hands = true
-	if on and not one.scouting and points_left() < SCOUTING:
-		return "Scouting takes %d points a week and you have %d left." % [SCOUTING, points_left()]
-	if on and host.known(one) >= 1.0:
+## Whether the season hasn't begun, so that a look shows something at once.
+func before_season() -> bool:
+	return week == 0 and host.before_season()
+
+
+func looks_left() -> int:
+	return maxi(host.looks() - looked, 0) if before_season() else 0
+
+
+## One look before the season. A quarter of what there is to know about him comes out right away.
+func look(one: BseRace) -> String:
+	if not before_season():
+		return "The season is on. Now scouting takes points every week."
+	if host.known(one) >= 1.0:
 		return "You know all there is to know about him."
-	one.scouting = on
+	if looks_left() < LOOK:
+		return "Your scouting points are used up. Once the season starts, you can scout week by week."
+	hands = true
+	looked += LOOK
+	host.learn(one, LOOK_SHARE)
 	return ""
+
+
+## How much a week of scouting finds out about him. A good name where he lives helps.
+func scouting_gain(one: BseRace, level: int) -> float:
+	return SCOUTING[level][2] * (1.0 + road(host.user(), one.region) / 200.0)
+
+
+## Weeks until everything about him is known, or 0 when nobody watches him.
+func scouting_weeks(one: BseRace, level: int) -> int:
+	return ceili((1.0 - host.known(one)) / scouting_gain(one, level) - 0.001) if level > 0 else 0
+
+
+func set_scouting(one: BseRace, level: int) -> String:
+	hands = true
+	if level > 0 and before_season():
+		return "Before the season a look shows it at once. Weekly scouting starts with the first week."
+	var more: int = SCOUTING[level][1] - SCOUTING[one.scouting][1]
+	if more > points_left():
+		return "That takes %d more points a week and you have %d left." % [more, points_left()]
+	if level > 0 and host.known(one) >= 1.0:
+		return "You know all there is to know about him."
+	one.scouting = level
+	return ""
+
+
+## What is known of a list of things about somebody. It comes out one by one, in an order of his own.
+static func uncovered(id: int, known: float, things: Array) -> Array:
+	var order := things.duplicate()
+	order.sort_custom(func(a: String, b: String) -> bool: return hash("%d/%s" % [id, a]) < hash("%d/%s" % [id, b]))
+	return order.slice(0, floori(clampf(known, 0.0, 1.0) * things.size() + 0.001))
+
+
+## The staff looks at those it wants most, twice each, as far as the points go.
+func _staff_looks() -> void:
+	var me := host.user()
+	if room(me) <= 0:
+		return
+	var list := board()
+	if list.is_empty():
+		var middle := int((1.0 - host.reach(me)) * races.size())
+		list = races.slice(clampi(middle - 40, 0, races.size()), clampi(middle + 40, 0, races.size()))
+	list.sort_custom(func(a: BseRace, b: BseRace) -> bool: return a.place < b.place)
+	for one: BseRace in list:
+		for turn in 2:
+			if host.looks() - looked >= LOOK and host.known(one) < 1.0:
+				looked += LOOK
+				host.learn(one, LOOK_SHARE)
 
 
 func offer(one: BseRace) -> String:
@@ -880,16 +950,17 @@ func fill_board(many := 0) -> void:
 			break
 		chased[one.position] = int(chased.get(one.position, 0)) + 1
 		full += 1
-	share_out()
+	share_out(false)
 
 
 ## Spends the week the way the staff would: offers, a pitch he wants to hear, and most of the time for those who can be won.
-func share_out() -> void:
+## with_looks: whether the staff may use the points for scouting before the season, too.
+func share_out(with_looks := true) -> void:
 	var me := host.user()
 	var list := board()
 	for one: BseRace in list:
 		one.effort = mini(one.effort, 1) if one.is_in(me) else 0
-		one.scouting = false
+		one.scouting = 0
 	list = list.filter(func(one: BseRace) -> bool: return one.is_in(me) or one.is_open() and not one.sides.has(me))
 	list.sort_custom(func(a: BseRace, b: BseRace) -> bool: return _hope(a) > _hope(b))
 	var free := room(me)
@@ -910,9 +981,13 @@ func share_out() -> void:
 			level = 3 if one.stage == BseRace.TOP_3 or i < free and one.stage > BseRace.OPEN else 2
 		while level > one.effort and set_effort(one, level) != "":
 			level -= 1
-	for one: BseRace in list.slice(0, 6):
-		if host.known(one) < 0.35:
-			set_scouting(one, true)
+	if before_season():
+		if with_looks:
+			_staff_looks()
+	else:
+		for one: BseRace in list.slice(0, 6):
+			if host.known(one) < 0.5:
+				set_scouting(one, 2)
 	# The visits, for those who are close to choosing. Deals and promises are for the user to make.
 	for one: BseRace in list:
 		if one.is_open() and one.stage >= BseRace.TOP_5 and one.sides[me]["offer"]:
@@ -949,7 +1024,7 @@ func knows_price(one: BseRace) -> bool:
 
 ## What insiders expect, once the user knows him well enough to ask them. In steps of five percent.
 func forecast(one: BseRace, school: String) -> int:
-	return roundi(float(odds(one).get(school, 0.0)) * 20.0) * 5 if host.known(one) >= 0.5 else -1
+	return roundi(float(odds(one).get(school, 0.0)) * 20.0) * 5 if host.known(one) >= 0.5 and one.stage > BseRace.OPEN else -1
 
 
 ## One line on where the user stands.
@@ -1123,7 +1198,7 @@ func host_rerank() -> void:
 # --- Saving ---
 
 func to_dict() -> Dictionary:
-	return {"dice": [str(rng.seed), str(rng.state)], "week": week, "time": time, "roads": roads, "word": word, "regions": regions, "spent": spent, "visits_left": visits_left, "promises": promises, "record": record, "reranked": _reranked, "staffed": staffed, "hands": hands, "flips": flips, "targets": targets, "classes": _class_ids(), "races": races.map(func(one: BseRace) -> Dictionary: return one.to_dict()), "done": done.map(func(one: BseRace) -> Dictionary: return one.to_dict())}
+	return {"dice": [str(rng.seed), str(rng.state)], "week": week, "time": time, "roads": roads, "word": word, "regions": regions, "spent": spent, "looked": looked, "visits_left": visits_left, "promises": promises, "record": record, "reranked": _reranked, "staffed": staffed, "hands": hands, "flips": flips, "targets": targets, "classes": _class_ids(), "races": races.map(func(one: BseRace) -> Dictionary: return one.to_dict()), "done": done.map(func(one: BseRace) -> Dictionary: return one.to_dict())}
 
 
 func _class_ids() -> Dictionary:
@@ -1140,6 +1215,7 @@ static func from_dict(data: Dictionary, new_host: BseRecruitHost) -> BseRecruiti
 	made.rng.state = int(data["dice"][1])
 	for key: String in ["week", "spent", "visits_left", "flips"]:
 		made.set(key, int(data[key]))
+	made.looked = int(data.get("looked", 0))
 	for key: String in ["time", "roads", "word", "regions", "record"]:
 		made.set(key, data[key])
 	for one: Dictionary in made.record:

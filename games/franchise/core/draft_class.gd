@@ -112,6 +112,8 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 	var given: Dictionary = row["ratings"] if row.get("ratings") is Dictionary else {}
 	if w.sport == Sport.BASEBALL and Ballplayer.is_old(given):
 		given = Ballplayer.modern(given, place)
+	elif w.sport == Sport.FOOTBALL and Gridder.is_old(given):
+		given = Gridder.modern(given, place)
 	var man := w._man(place, clampf(_number(row, "overall", 62), 35, 99), null)
 	for name: String in man.ratings:
 		if given.has(name):
@@ -121,7 +123,8 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 		# All his ratings go down by the same, so he stays the player he was.
 		var less := man.overall - clampf(_pro(man.overall, WORTH[w.sport]), 40, 90)
 		for name: String in man.ratings:
-			man.ratings[name] = clampi(roundi(man.ratings[name] - less), 25, 99)
+			if not name in Gridder.BODY:
+				man.ratings[name] = clampi(roundi(man.ratings[name] - less * Gridder.REACH), 25, 99)
 		w.judge(man)
 	man.first = str(row.get("first", man.first)).left(20)
 	man.last = str(row.get("last", man.last)).left(24)

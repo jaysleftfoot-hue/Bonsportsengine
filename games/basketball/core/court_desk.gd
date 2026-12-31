@@ -167,6 +167,10 @@ func points() -> int:
 	return int(league.rules.get("recruiting_points", 500))
 
 
+func before_season() -> bool:
+	return league.phase == League.PRESEASON
+
+
 func visits() -> int:
 	return int(league.rules.get("visits", 6))
 

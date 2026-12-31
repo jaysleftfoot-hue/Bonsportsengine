@@ -54,7 +54,7 @@ func _initialize() -> void:
 		var trail := w.trail
 		for one in trail.races:
 			one.effort = 0
-			one.scouting = false
+			one.scouting = 0
 			# Pressing every button may have filled the board.
 			if one.sides.has(w.user.id) and one.is_open():
 				one.sides[w.user.id]["offer"] = false

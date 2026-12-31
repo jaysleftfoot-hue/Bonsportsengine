@@ -71,24 +71,34 @@ static func hidden(world: World, man: Man) -> bool:
 	return man in world.prospects or man in world.recruits
 
 
-## How good a recruit looks at the few things that matter for his position.
-static func key_stats(to: Canvas, room: Rect2, man: Man) -> void:
+## What is known about a recruit, as tiles in two columns: a letter for what has been scouted, a question mark for the rest.
+static func report(to: Canvas, room: Rect2, man: Man) -> void:
 	var look := to.look
-	var rows := man.key_stats()
-	var tall := minf(room.size.y / rows.size(), 96)
+	var ball := look.sport == Sport.BASEBALL
+	var rows := man.report()
+	var lines := ceili(rows.size() / 2.0)
+	var wide := (room.size.x - 8) / 2
+	var tall := minf((room.size.y + 6) / lines, 84)
 	for i in rows.size():
-		var line := Rect2(room.position + Vector2(0, i * tall), Vector2(room.size.x, tall - 6))
-		to.draw_rect(line, look.stripe)
-		look.say(to, Rect2(line.position + Vector2(12, 0), Vector2(150, line.size.y)), rows[i][0], look.strong, 19 if look.sport == Sport.BASEBALL else 15, look.ink)
-		Look.bar(to, Rect2(line.position + Vector2(166, line.size.y / 2 - 5), Vector2(line.size.x - 166 - 66, 10)), rows[i][1] / 99.0, look.mark)
-		look.say(to, Rect2(line.position, line.size - Vector2(12, 0)), Man.grade(rows[i][1]), look.head, 32 if look.sport == Sport.BASEBALL else 25, Look.GOOD if rows[i][1] >= 80 else look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
+		var tile := Rect2(room.position + Vector2((i / lines) * (wide + 8), (i % lines) * tall), Vector2(wide, tall - 6))
+		var value: float = rows[i][1]
+		var known := value >= 0.0
+		to.draw_rect(tile, Color(0, 0, 0, 0.30 if known else 0.16) if not look.light else look.stripe)
+		to.draw_rect(tile.grow(-0.5), look.veil(0.22 if known else 0.10), false, 1.0)
+		var color := look.quiet if not known else (Look.GOOD if value >= 80 else (Look.BAD if value < 56 else look.ink))
+		if tall >= 54:
+			look.say(to, Rect2(tile.position + Vector2(8, 3), Vector2(wide - 16, 20)), rows[i][0], look.label, 17 if ball else 14, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
+			look.say(to, Rect2(tile.position + Vector2(8, 20), Vector2(wide - 16, tile.size.y - 22)), Man.seen_grade(value), look.head, 28 if ball else 24, color, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			look.say(to, tile.grow_individual(-8, 0, -46, 0), rows[i][0], look.label, 17 if ball else 14, look.ink if known else look.quiet)
+			look.say(to, tile.grow_individual(0, 0, -10, 0), Man.seen_grade(value), look.head, 24 if ball else 20, color, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-## The strongest of those, in words.
+## The strongest thing anybody has found out about him, in words.
 static func best_at(man: Man) -> String:
-	var rows := man.key_stats()
+	var rows := man.report()
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
-	return "%s %s" % [rows[0][0], Man.grade(rows[0][1])]
+	return "%s %s" % [rows[0][0], Man.grade(rows[0][1])] if rows[0][1] >= 0.0 else "?"
 
 
 ## Everything about one man in a narrow column.
@@ -115,8 +125,8 @@ static func side_card(on: Canvas, man: Man) -> void:
 			look.star_row(to, Vector2(16, 166), man.stars if man.stars else 3, 20)
 			look.say(to, Rect2(150, 140, wide - 160, 22), "Development", look.label, 17 if ball else 14, look.quiet)
 			look.say(to, Rect2(150, 161, wide - 160, 26), man.tier_hint(), look.strong, 19 if ball else 16, {"gem": Color("6fe08c") if not look.light else Look.GOOD, "bust": Look.BAD}.get(man.badge, look.ink))
-			look.say(to, Rect2(16, 196, wide - 32, 24), "Key stats, %d%% scouted" % man.scouted, look.label, 17 if ball else 14, look.quiet)
-			key_stats(to, Rect2(12, 224, wide - 24, high - 224 - 8), man)
+			look.say(to, Rect2(16, 196, wide - 32, 24), "Scouting report, %d%% scouted" % man.scouted, look.label, 17 if ball else 14, look.quiet)
+			report(to, Rect2(12, 224, wide - 24, high - 224 - 8), man)
 			return
 		if ball:
 			if world.college:
@@ -140,7 +150,10 @@ static func side_card(on: Canvas, man: Man) -> void:
 				if not secret:
 					look.say(to, Rect2(196, y, wide - 212, 40), Hoops.style(man), look.strong, 15, look.mark, HORIZONTAL_ALIGNMENT_RIGHT)
 			var names := values.keys()
-			var step := (high - y - 104) / names.size()
+			if world.sport == Sport.FOOTBALL:
+				# Only what counts most, the rest is on his card.
+				names = Gridder.main(man.place, 9).filter(func(name: String) -> bool: return values.has(name))
+			var step := minf((high - y - 104) / names.size(), 34.0)
 			for i in names.size():
 				var at := y + 54 + i * step
 				var value: int = values[names[i]]
@@ -221,11 +234,11 @@ static func player(on: Canvas, man: Man) -> void:
 				Emblem.draw(to, club, Rect2(52, 170, 274, 274)))
 		Person.face(on, man, Rect2(24, 168, 330, 363), club)
 		on.paint(func(to: Canvas) -> void:
-			look.panel(to, Rect2(366, 112, 462, 492), "Key stats" if world.college and secret else "Ratings", "Development: %s" % (man.tier_hint() if secret else man.tier_text()) if world.college else "Potential %s" % man.potential)
+			look.panel(to, Rect2(366, 112, 462, 492), "Scouting report" if world.college and secret else "Ratings", "Development: %s" % (man.tier_hint() if secret else man.tier_text()) if world.college else "Potential %s" % man.potential)
 			if world.college and secret:
 				look.star_row(to, Vector2(382, 176), man.stars if man.stars else 3, 24)
 				look.say(to, Rect2(540, 162, 274, 28), "%d%% scouted" % man.scouted, look.label, 18, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
-				key_stats(to, Rect2(380, 206, 434, 384), man)
+				report(to, Rect2(380, 206, 434, 384), man)
 			else:
 				if view[0] == 0:
 					look.wheel(to, Vector2(597, 384), 84, man, secret)
@@ -272,27 +285,12 @@ static func player(on: Canvas, man: Man) -> void:
 			look.say(to, Rect2(1144, all.position.y + 34, 100, 90), man.potential, look.head, 48, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, Rect2(1144, all.position.y + 134, 100, 22), "Potential", look.label, 16, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		Person.face(on, man, Rect2(28, all.position.y + 4, 176, 192), club)
-		var groups: Dictionary = Sport.groups(world.sport, man.place)
 		on.paint(func(to: Canvas) -> void:
-			var room := look.panel(to, Rect2(24, all.position.y + 208, 700, all.size.y - 208), "Key stats" if world.college and secret else "Ratings", "%d%% scouted" % man.scouted if world.college and secret else "")
+			var room := look.panel(to, Rect2(24, all.position.y + 208, 700, all.size.y - 208), "Scouting report" if world.college and secret else "Ratings", "%d%% scouted" % man.scouted if world.college and secret else "")
 			if world.college and secret:
-				key_stats(to, room, man)
+				report(to, room, man)
 				return
-			var i := 0
-			var tall := room.size.y / 8.0
-			for part: String in groups:
-				var first := true
-				for name: String in groups[part]:
-					var y := room.position.y + i * tall
-					if first:
-						to.draw_rect(Rect2(room.position.x, y, room.size.x, 1), look.veil(0.14))
-						look.say(to, Rect2(room.position.x, y, 120, tall), part, look.strong, 15, look.mark)
-					var value: int = man.ratings[name]
-					look.say(to, Rect2(room.position.x + 130, y, 170, tall), name, look.label, 16, look.ink)
-					Look.bar(to, Rect2(room.position.x + 306, y + tall / 2 - 5, room.size.x - 376, 10), value / 99.0, look.mark)
-					look.say(to, Rect2(room.end.x - 54, y, 50, tall), Man.grade(value) if secret else str(value), look.head, 20, Look.GOOD if value >= 85 else (Look.BAD if value < 58 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
-					first = false
-					i += 1)
+			_skills(to, room, man, secret))
 	# The right-hand side: the season and the man.
 	var right := Rect2(840, 112, 416, 492) if ball else Rect2(736, all.position.y + 208, 520, all.size.y - 208)
 	var whole := right
@@ -332,6 +330,37 @@ static func player(on: Canvas, man: Man) -> void:
 			look.say(to, line.grow_individual(-140, 0, -10, 0), row[i][1], look.strong, 17 if ball else 15, look.ink, HORIZONTAL_ALIGNMENT_RIGHT))
 
 
+## Every rating of a football player, in two columns of groups.
+static func _skills(to: Canvas, room: Rect2, man: Man, secret: bool) -> void:
+	var look := to.look
+	var groups: Dictionary = Sport.groups(Sport.FOOTBALL, man.place)
+	var all := 0
+	for names: Array in groups.values():
+		all += names.size() + 1
+	var columns: Array = [[], []]
+	var put := 0
+	for part: String in groups:
+		columns[0 if put + (groups[part].size() + 1) / 2 <= all / 2 else 1].append(part)
+		put += groups[part].size() + 1
+	var lines := 1
+	for column: Array in columns:
+		lines = maxi(lines, column.reduce(func(sum: int, part: String) -> int: return sum + groups[part].size() + 1, 0))
+	var tall := minf(room.size.y / lines, 32)
+	var wide := (room.size.x - 28) / 2
+	for side in 2:
+		var at := room.position + Vector2(side * (wide + 28), 0)
+		for part: String in columns[side]:
+			look.say(to, Rect2(at, Vector2(wide, tall)), part, look.strong, 15, look.mark)
+			to.draw_rect(Rect2(at + Vector2(0, tall - 2), Vector2(wide, 1)), look.veil(0.16))
+			at.y += tall
+			for name: String in groups[part]:
+				var value: int = man.ratings.get(name, 50)
+				look.say(to, Rect2(at, Vector2(168, tall)), name, look.label, 15, look.ink)
+				Look.bar(to, Rect2(at + Vector2(176, tall / 2 - 4), Vector2(wide - 224, 8)), value / 99.0, look.mark)
+				look.say(to, Rect2(at, Vector2(wide, tall)), Man.grade(value) if secret else str(value), look.head, 18, Look.GOOD if value >= 85 else (Look.BAD if value < 58 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
+				at.y += tall
+
+
 ## Every rating of a baseball player, in two columns of groups.
 static func _ratings(to: Canvas, room: Rect2, man: Man, secret: bool) -> void:
 	var look := to.look
@@ -362,6 +391,8 @@ static func _facts(world: World, man: Man) -> Array:
 	var facts: Array = []
 	if world.sport == Sport.BASEBALL:
 		facts.append_array([["Size", "%s, %d lb" % [man.tall(), man.weight]], ["Bats / throws", "%s / %s" % [man.bats, man.hand]]])
+	if world.sport == Sport.FOOTBALL:
+		facts.append(["Plays like", Gridder.style(man)])
 	facts.append(["Hometown", man.from()])
 	if man.club and world.college:
 		facts.append_array([["Class", man.class_text()], ["Sponsor money", money_text(man, true)], ["Morale", _mood(man.mood)]])

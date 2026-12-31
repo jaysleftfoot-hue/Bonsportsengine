@@ -188,6 +188,14 @@ func mend() -> void:
 		if not old.is_empty():
 			norms.clear()
 			measure()
+	elif sport == Sport.FOOTBALL:
+		# And one from before the ratings of Madden.
+		var old := everybody().filter(func(man: Man) -> bool: return Gridder.is_old(man.ratings))
+		for man: Man in old:
+			Gridder.renew(man)
+		if not old.is_empty():
+			_unit_norm.clear()
+			measure()
 	if college:
 		_tiers()
 		if trail == null and phase in ["season", "playoffs", "awards"] and not recruits.is_empty():
@@ -315,15 +323,10 @@ func _ratings(man: Man, level: float) -> void:
 	if sport == Sport.BASEBALL:
 		Ballplayer.ratings(self, man, level)
 		return
-	for name in Sport.rating_names(sport, man.place):
-		var value := clampf(rng.randfn(level, 7.5), 30, 99)
-		if name == "Speed" and man.place in ["C", "1B", "DH", "QB", "TE"]:
-			value -= rng.randf_range(6, 26)
-		man.ratings[name] = roundi(clampf(value, 25, 99))
-	judge(man)
+	Gridder.ratings(self, man, level)
 
 
-## His overall from his ratings. IQ counts more than twice as much as anything else.
+## His overall from his ratings. The head of a player counts most.
 func judge(man: Man) -> void:
 	if sport == Sport.BASKETBALL:
 		Hoops.judge(man)
@@ -331,15 +334,7 @@ func judge(man: Man) -> void:
 	if sport == Sport.BASEBALL:
 		Ballplayer.judge(man)
 		return
-	var sum := 0.0
-	var parts := 0.0
-	for name: String in man.ratings:
-		var counts := 1.0 if not "IQ" in name else 2.2
-		if name == "Speed" and man.place in ["C", "1B", "DH", "QB"]:
-			counts = 0.15
-		sum += man.ratings[name] * counts
-		parts += counts
-	man.overall = clampi(roundi(sum / parts), 38, 99)
+	Gridder.judge(man)
 
 
 func _worth(man: Man) -> float:
@@ -801,7 +796,8 @@ func _recruit(places: Array, i: int, spot: float) -> Man:
 	man.stars = 5 if i < 32 else (4 if spot < 130 else (3 if spot < 380 else 2))
 	man.ceiling = clampf(maxf(man.overall + 3, rng.randfn(94 - spot * 0.036, 6.5)), 50, 99)
 	man.doubt = rng.randfn(0, 9)
-	man.scouted = clampi(roundi(rng.randfn(24, 12)), 0, 55)
+	# Everybody starts unknown: the user finds out what he wants to know.
+	man.scouted = 0
 	return man
 
 

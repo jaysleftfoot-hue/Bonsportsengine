@@ -26,28 +26,39 @@ const PLACES := {
 	},
 }
 ## The ratings of each kind of player, grouped. In football IQ is always one of them and always counts most.
-## Baseball has the ratings of MLB The Show, see Ballplayer.
+## Baseball has the ratings of MLB The Show, see Ballplayer. Football has those of Madden and EA College Football, see Gridder.
 const RATINGS := {
 	"hitter": {"Hitting": ["Contact vs R", "Contact vs L", "Power vs R", "Power vs L", "Plate vision", "Plate discipline", "Batting clutch"], "Fielding": ["Fielding", "Reaction", "Arm strength", "Arm accuracy"], "Running": ["Speed", "Stealing", "Baserunning"], "Bunting": ["Bunting", "Drag bunting"], "Body": ["Durability"]},
 	"backstop": {"Hitting": ["Contact vs R", "Contact vs L", "Power vs R", "Power vs L", "Plate vision", "Plate discipline", "Batting clutch"], "Fielding": ["Fielding", "Reaction", "Arm strength", "Arm accuracy", "Blocking", "Pop time"], "Running": ["Speed", "Stealing", "Baserunning"], "Bunting": ["Bunting", "Drag bunting"], "Body": ["Durability"]},
 	"pitcher": {"Results": ["H/9 vs R", "H/9 vs L", "K/9 vs R", "K/9 vs L", "BB/9", "HR/9", "Pitching clutch"], "Stuff": ["Velocity", "Control", "Break"], "Body": ["Stamina", "Durability"]},
-	"passer": {"Arm": ["Throw power", "Short accuracy", "Deep accuracy", "On the run"], "Legs": ["Speed"], "Mental": ["Reading defenses", "Pocket sense", "Offensive IQ"]},
-	"runner": {"Legs": ["Speed", "Acceleration", "Elusiveness"], "Power": ["Break tackle", "Carrying"], "Hands": ["Catching"], "Mental": ["Vision", "Offensive IQ"]},
-	"catcher": {"Legs": ["Speed", "Acceleration"], "Hands": ["Catching", "In traffic"], "Routes": ["Route running", "Release"], "Mental": ["Finding space", "Offensive IQ"]},
-	"blocker": {"Power": ["Strength", "Run block"], "Technique": ["Pass block", "Footwork", "Hand use"], "Body": ["Stamina"], "Mental": ["Assignments", "Offensive IQ"]},
-	"rusher": {"Power": ["Strength", "Power moves"], "Quickness": ["Finesse moves", "First step"], "Tackling": ["Tackling", "Run defense"], "Mental": ["Play recognition", "Defensive IQ"]},
-	"backer": {"Legs": ["Speed"], "Tackling": ["Tackling", "Hit power", "Shed blocks"], "Coverage": ["Zone coverage", "Blitzing"], "Mental": ["Play recognition", "Defensive IQ"]},
-	"cover": {"Legs": ["Speed", "Acceleration"], "Coverage": ["Man coverage", "Zone coverage", "Press"], "Tackling": ["Tackling"], "Mental": ["Ball skills", "Defensive IQ"]},
-	"kicker": {"Leg": ["Kick power", "Kick accuracy", "Hang time"], "Body": ["Stamina", "Durability"], "Mental": ["Composure", "Bad weather", "Football IQ"]},
+	"passer": {"Passing": ["Throw power", "Short throw accuracy", "Medium throw accuracy", "Deep throw accuracy", "Throw on the run", "Throw under pressure", "Play action", "Break sack"], "Mental": ["Awareness"], "Athletic": ["Speed", "Acceleration", "Agility", "Change of direction"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"runner": {"Running": ["Ball carrier vision", "Break tackle", "Trucking", "Stiff arm", "Juke move", "Spin move", "Carrying"], "Hands and blocking": ["Catching", "Short route running", "Pass block"], "Mental": ["Awareness"], "Athletic": ["Speed", "Acceleration", "Agility", "Change of direction", "Strength"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"lead": {"Blocking": ["Lead block", "Run block", "Impact block", "Pass block"], "With the ball": ["Trucking", "Break tackle", "Carrying", "Catching"], "Mental": ["Awareness"], "Athletic": ["Speed", "Acceleration", "Agility", "Strength"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"catcher": {"Hands": ["Catching", "Catch in traffic", "Spectacular catch"], "Routes": ["Short route running", "Medium route running", "Deep route running", "Release"], "Mental": ["Awareness"], "Athletic": ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping", "Strength"], "Blocking": ["Run block"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"tight": {"Hands": ["Catching", "Catch in traffic", "Spectacular catch"], "Routes": ["Short route running", "Medium route running", "Deep route running", "Release"], "Mental": ["Awareness"], "Blocking": ["Run block", "Pass block"], "Athletic": ["Speed", "Acceleration", "Agility", "Jumping", "Strength"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"blocker": {"Pass blocking": ["Pass block", "Pass block power", "Pass block finesse"], "Run blocking": ["Run block", "Run block power", "Run block finesse", "Lead block", "Impact block"], "Mental": ["Awareness"], "Athletic": ["Strength", "Speed", "Acceleration", "Agility"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"rusher": {"At the line": ["Block shedding", "Power moves", "Finesse moves"], "Tackling": ["Tackle", "Hit power", "Pursuit"], "Mental": ["Play recognition", "Awareness"], "Athletic": ["Strength", "Speed", "Acceleration", "Agility"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"backer": {"Tackling": ["Tackle", "Hit power", "Pursuit"], "At the line": ["Block shedding", "Power moves", "Finesse moves"], "Coverage": ["Zone coverage", "Man coverage"], "Mental": ["Play recognition", "Awareness"], "Athletic": ["Speed", "Acceleration", "Agility", "Strength"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"corner": {"Coverage": ["Man coverage", "Zone coverage", "Press", "Catching"], "Mental": ["Play recognition", "Awareness"], "Tackling": ["Tackle", "Hit power", "Pursuit"], "Athletic": ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"safety": {"Coverage": ["Zone coverage", "Man coverage", "Catching"], "Mental": ["Play recognition", "Awareness"], "Tackling": ["Tackle", "Hit power", "Pursuit"], "Athletic": ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping"], "Body": ["Stamina", "Injury", "Toughness"]},
+	"kicker": {"Kicking": ["Kick power", "Kick accuracy"], "Mental": ["Awareness"], "Athletic": ["Speed", "Strength"], "Body": ["Stamina", "Injury", "Toughness"]},
 	"hooper": {"Mental": ["Offensive IQ", "Defensive IQ"], "Finishing": ["Layup", "Dunk", "Post moves"], "Shooting": ["Mid-range", "Three-point", "Free throw"], "Playmaking": ["Ball handling", "Passing"], "Defense": ["Perimeter defense", "Interior defense", "Steal", "Block"], "Rebounding": ["Offensive rebound", "Defensive rebound"], "Physicals": ["Speed", "Strength", "Vertical", "Stamina", "Durability"]},
 }
-## What recruiters see of somebody still in high school.
-const KEYS := {
-	"hitter": ["Contact vs R", "Power vs R", "Plate vision", "Fielding"], "pitcher": ["Velocity", "Control", "Break", "K/9 vs R"],
-	"passer": ["Throw power", "Short accuracy", "Speed", "Reading defenses"], "runner": ["Speed", "Elusiveness", "Break tackle", "Vision"],
-	"catcher": ["Speed", "Catching", "Route running", "Finding space"], "blocker": ["Strength", "Run block", "Pass block", "Assignments"],
-	"rusher": ["Strength", "Finesse moves", "Run defense", "Play recognition"], "backer": ["Speed", "Tackling", "Zone coverage", "Play recognition"],
-	"cover": ["Speed", "Man coverage", "Zone coverage", "Ball skills"], "kicker": ["Kick power", "Kick accuracy", "Hang time", "Composure"],
+## What a scouting report on somebody in high school is about.
+const REPORT := {
+	"hitter": ["Contact vs R", "Contact vs L", "Power vs R", "Power vs L", "Plate vision", "Plate discipline", "Fielding", "Reaction", "Arm strength", "Speed"],
+	"pitcher": ["Velocity", "Control", "Break", "K/9 vs R", "K/9 vs L", "H/9 vs R", "H/9 vs L", "BB/9", "HR/9", "Stamina"],
+	"passer": ["Awareness", "Throw power", "Short throw accuracy", "Medium throw accuracy", "Deep throw accuracy", "Throw under pressure", "Throw on the run", "Play action", "Speed", "Agility"],
+	"runner": ["Awareness", "Ball carrier vision", "Speed", "Acceleration", "Change of direction", "Break tackle", "Trucking", "Juke move", "Carrying", "Catching"],
+	"lead": ["Awareness", "Lead block", "Run block", "Impact block", "Pass block", "Strength", "Trucking", "Carrying", "Catching", "Speed"],
+	"catcher": ["Awareness", "Catching", "Catch in traffic", "Short route running", "Medium route running", "Deep route running", "Release", "Speed", "Acceleration", "Jumping"],
+	"tight": ["Awareness", "Catching", "Catch in traffic", "Short route running", "Medium route running", "Run block", "Pass block", "Speed", "Acceleration", "Strength"],
+	"blocker": ["Awareness", "Strength", "Pass block", "Pass block power", "Pass block finesse", "Run block", "Run block power", "Run block finesse", "Impact block", "Agility"],
+	"rusher": ["Awareness", "Play recognition", "Block shedding", "Power moves", "Finesse moves", "Strength", "Tackle", "Pursuit", "Speed", "Acceleration"],
+	"backer": ["Awareness", "Play recognition", "Tackle", "Pursuit", "Block shedding", "Hit power", "Zone coverage", "Man coverage", "Speed", "Acceleration"],
+	"corner": ["Awareness", "Play recognition", "Man coverage", "Zone coverage", "Press", "Speed", "Acceleration", "Change of direction", "Jumping", "Tackle"],
+	"safety": ["Awareness", "Play recognition", "Zone coverage", "Man coverage", "Tackle", "Hit power", "Pursuit", "Speed", "Acceleration", "Catching"],
+	"kicker": ["Awareness", "Kick power", "Kick accuracy", "Speed", "Strength", "Stamina", "Injury", "Toughness"],
 }
 const KINDS := {
 	"SP": "pitcher", "RP": "pitcher", "QB": "passer", "HB": "runner", "FB": "runner", "WR": "catcher", "TE": "catcher", "LT": "blocker", "LG": "blocker", "RG": "blocker", "RT": "blocker",
@@ -69,7 +80,12 @@ static func kind(sport: String, place: String) -> String:
 
 ## His ratings in their groups. A catcher has two more than other hitters.
 static func groups(sport: String, place: String) -> Dictionary:
-	return RATINGS["backstop" if sport == BASEBALL and place == "C" else kind(sport, place)]
+	return RATINGS[Gridder.kind(place) if sport == FOOTBALL else ("backstop" if sport == BASEBALL and place == "C" else kind(sport, place))]
+
+
+## What a scouting report at his position is about.
+static func report(sport: String, place: String) -> Array:
+	return REPORT[Gridder.kind(place) if sport == FOOTBALL else kind(sport, place)]
 
 
 static func long_name(sport: String, place: String) -> String:

@@ -117,10 +117,10 @@ static func _injuries(w: World, game: Dictionary) -> void:
 		if man.weeks_out > 0 or int(man.raw.get("g", 0)) == 0:
 			continue
 		# A durable man walks it off.
-		if w.rng.randf() < clampf((float(man.ratings.get("Durability", man.ratings.get("Stamina", 72))) - 45.0) / 80.0, 0.05, 0.65):
+		if w.rng.randf() < clampf(((float(man.ratings.get("Injury", 80)) - 8.0 if w.sport == Sport.FOOTBALL else float(man.ratings.get("Durability", man.ratings.get("Stamina", 72)))) - 45.0) / 80.0, 0.05, 0.65):
 			continue
 		man.hurt = w._pick(["Hamstring", "Shoulder", "Ankle", "Wrist", "Knee", "Back"] if w.sport != Sport.FOOTBALL else ["Hamstring", "Shoulder", "Ankle", "Knee", "Concussion", "Foot"])
-		man.weeks_out = clampi(roundi(-log(maxf(w.rng.randf(), 0.001)) * 3.6), 1, 20)
+		man.weeks_out = clampi(roundi(-log(maxf(w.rng.randf(), 0.001)) * 3.6 * (1.4 - float(man.ratings.get("Toughness", 80)) / 200.0)), 1, 20)
 		if club == w.user:
 			w.tell("%s is hurt: %s, about %d week%s." % [man.full(), man.hurt.to_lower(), man.weeks_out, "" if man.weeks_out == 1 else "s"])
 
@@ -644,8 +644,11 @@ static func grow(w: World, man: Man) -> void:
 			change = -(man.age - 29 - late) * w.rng.randf_range(0.15, 0.75)
 	for name: String in man.ratings:
 		var more := change + w.rng.randfn(0, 1.3)
+		if w.sport == Sport.FOOTBALL:
+			# Nobody learns to be fast, and a healthy body is a matter of luck.
+			more = w.rng.randfn(0, 1.0) if name in ["Injury", "Toughness"] else change * Gridder.REACH * (0.5 if name in Gridder.GIFTS else 1.15) + w.rng.randfn(0, 1.3)
 		if change < 0:
-			more = change * (0.25 if "IQ" in name or name in ["Vision", "Plate vision", "Plate discipline", "Batting clutch", "Pitching clutch", "BB/9", "Bunting", "Composure", "Play recognition", "Reading defenses", "Discipline", "Control", "Passing", "Three-point", "Free throw", "Post moves"] else (1.5 if name in ["Speed", "Acceleration", "Velocity", "Stamina", "Vertical", "Dunk", "Stealing", "Drag bunting", "Pop time"] else 1.0)) + w.rng.randfn(0, 1.0)
+			more = change * (0.25 if "IQ" in name or name in ["Vision", "Plate vision", "Plate discipline", "Batting clutch", "Pitching clutch", "BB/9", "Bunting", "Composure", "Play recognition", "Awareness", "Ball carrier vision", "Play action", "Short throw accuracy", "Medium throw accuracy", "Kick accuracy", "Toughness", "Discipline", "Control", "Passing", "Three-point", "Free throw", "Post moves"] else (1.5 if name in ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping", "Velocity", "Stamina", "Vertical", "Dunk", "Stealing", "Drag bunting", "Pop time"] else 1.0)) + w.rng.randfn(0, 1.0)
 		man.ratings[name] = clampi(roundi(man.ratings[name] + more), 25, 99)
 	w.judge(man)
 	man.ceiling = clampf(maxf(man.ceiling, man.overall), 40, 99) if w.college or man.age <= 27 else float(man.overall)

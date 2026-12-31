@@ -270,6 +270,8 @@ static func form(edition: String) -> BseRosterForm:
 			made.ratings[name] = name
 	if sport == Sport.BASEBALL:
 		made.ratings_also = Ballplayer.ALSO
+	elif sport == Sport.FOOTBALL:
+		made.ratings_also = Gridder.ALSO
 	made.columns.assign(["team", "squad", "first_name", "last_name", "position", "number", "age", "height", "weight", "throws", "bats", "year", "redshirt", "overall", "potential", "salary", "contract_years", "hometown", "state"])
 	for key: String in (["age", "contract_years"] if college else ["year", "redshirt"]) + ([] if sport == "baseball" else ["bats"]) + ([] if sport == "baseball" and not college else ["squad"]):
 		made.columns.erase(key)
@@ -506,6 +508,8 @@ static func _player(w: World, club: Club, row: Dictionary, man: Man, paid: Dicti
 			man.age = 18 + man.year + int(man.redshirt)
 	if w.sport == Sport.BASEBALL:
 		Ballplayer.complete(w, man)
+	elif w.sport == Sport.FOOTBALL:
+		Gridder.complete(w, man)
 	man.ratings.merge(given, true)
 	w.judge(man)
 	if row.has("overall"):

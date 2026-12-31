@@ -36,9 +36,9 @@ var school := ""
 var firm := 0.0
 var wavers := false
 var next_week := false
-## What the user does every week: one of BseRecruiting.LEVELS, scouting, and what he is told about.
+## What the user does every week: one of BseRecruiting.LEVELS, one of BseRecruiting.SCOUTING, and what he is told about.
 var effort := 0
-var scouting := false
+var scouting := 0
 var pitch := ""
 ## What has happened so far, the newest last: [week, words].
 var story: Array = []

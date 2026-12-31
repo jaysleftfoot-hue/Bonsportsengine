@@ -186,6 +186,10 @@ func points() -> int:
 	return POINTS[w.sport]
 
 
+func before_season() -> bool:
+	return w.phase == "season" and w.today == 0 and not w.games.is_empty() and not w.games[0]["played"]
+
+
 func visits() -> int:
 	return 24 if w.sport == Sport.FOOTBALL else 14
 

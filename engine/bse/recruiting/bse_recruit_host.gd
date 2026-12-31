@@ -85,6 +85,15 @@ func points() -> int:
 	return 500
 
 
+## Points for looks before the season, and whether it hasn't begun.
+func looks() -> int:
+	return roundi(points() * 0.06) * 10
+
+
+func before_season() -> bool:
+	return false
+
+
 func visits() -> int:
 	return 8
 

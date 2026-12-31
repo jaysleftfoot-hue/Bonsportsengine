@@ -91,15 +91,17 @@ func tier_hint() -> String:
 	return {"gem": "Impact or better", "bust": "Impact at most"}.get(badge, "As expected" if scouted >= 85 else "Not known yet")
 
 
-## How good a recruit looks at one thing. Wrong by a letter or two until he is scouted.
-func looks(what: String) -> float:
-	var off := (absi(hash(what + str(id))) % 1000 / 999.0 - 0.5) * 14.0 + doubt * 0.5
-	return float(ratings.get(what, 60)) + off * (1.0 - scouted / 100.0)
+## His scouting report: [[what, how good he is at it, or -1 while nobody has found out], ...].
+func report() -> Array:
+	var things: Array = Sport.report(sport_of(), place)
+	# Somebody on a team has been seen by everybody.
+	var known := things if club else BseRecruiting.uncovered(id, scouted / 100.0, things)
+	return things.map(func(what: String) -> Array: return [what, float(ratings.get(what, 60)) if what in known else -1.0])
 
 
-## The few things a recruiter shows: [[what, how good it looks], ...].
-func key_stats() -> Array:
-	return Sport.KEYS[Sport.kind(sport_of(), place)].map(func(what: String) -> Array: return [what, looks(what)])
+## The letter for something from his report, or "?".
+static func seen_grade(value: float) -> String:
+	return "?" if value < 0.0 else grade(value)
 
 
 func sport_of() -> String:
