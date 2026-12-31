@@ -672,7 +672,10 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 		_cheer = move_toward(_cheer, 1.0 if cheering or _cheer_left > 0.0 else 0.0, time * 4.0)
 		_tree.set("parameters/cheer/blend_amount", _cheer)
 		var free := maxf(_cheer, _mood_share if _mood in ONE_HANDED else 0.0)
-		_footing.grip = 1.0 - maxf(free, clampf(_motion.y - 2.0, 0.0, 1.0) * (1.0 - _easy))
+		_footing.grip = 1.0 - free
+		# Flat out his lower hand comes off all at once and swings with his strides: a hand is on the shaft or well away from it.
+		_footing.sprints = clampf(_motion.y - 2.0, 0.0, 1.0) * (1.0 - _easy)
+		_sprints_free = _footing.sprints > (0.2 if _sprints_free else 0.4)
 		# Faceoffs, stoppages and celebrations have grips of their own.
 		_footing.plays = _mood in ["", "battle"] and _cheer <= 0.0
 		_footing.minds = _mood in ["", "battle", "draw", "lined_up", "thighs", "trail"] and _cheer <= 0.0
@@ -983,6 +986,7 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 
 
 var _races := false
+var _sprints_free := false
 var _raises := false
 var _gaps := false
 ## The other team has the puck, or had it last.
@@ -1018,7 +1022,7 @@ func _hold_stick(skater: MatchDirector.Skater, sim: MatchDirector, speed: float,
 		_against = sim.carrier.side != skater.side
 	_gaps = free and _against and speed > 1.0 and skater.vel.dot(skater.facing) < -0.35 * speed and off > (GAP.x if _gaps else GAP.x + 0.5) and off < GAP.y and _habit(3.1, 2) < 0.85
 	_raises = free and not _gaps and not _races and not by_net and off > (STICK_DOWN if _raises else STICK_UP) and _habit(2.3, 3) < RAISED
-	_footing.frees = _gaps
+	_footing.frees = _gaps or _sprints_free
 	_footing.raised = move_toward(_footing.raised, 1.0 if _raises else 0.0, time / RAISING)
 	_shot_left = maxf(_shot_left - time, 0.0)
 	_footing.spread = Vector2(_shot_wide, move_toward(_footing.spread.y, 1.0 if _shot_left > 0.0 else 0.0, time / 0.18))
@@ -1967,7 +1971,7 @@ class Footing extends SkeletonModifier3D:
 	const STAYS_OFF := 0.6
 	## The same for an arm that has to go through his body to get there: how far inside.
 	const THROUGH := 0.12
-	const LET_GO_IN := 0.09
+	const LET_GO_IN := 0.06
 	## And off a stick that would take his arm through him.
 	const LET_GO_NOW := 0.045
 	var _crosses := false
@@ -2012,6 +2016,8 @@ class Footing extends SkeletonModifier3D:
 	var plays := false
 	## How far the lower hand is off the stick because it can't get there, 0 to 1.
 	var let_go := 0.0
+	## How much of the arm that is free swings the way it does flat out, 0 to 1.
+	var sprints := 0.0
 	var _lets_go := false
 	## The bones of his gloves' fingers, lower hand first, as [bone, its turn on the closed fist, the axis it opens about, how
 	## far it opens], and how open each hand is, 0 to 1. A goalie's gloves have none.
@@ -2515,7 +2521,7 @@ class Footing extends SkeletonModifier3D:
 	const OPENS := {"fingers_1": 0.50, "fingers_2": 0.85, "fingers_3": 0.55, "thumb_1": 0.45, "thumb_2": 0.35}
 	## How far a fist is from the shaft when it begins to open and when it has, in metres, and how fast it opens and shuts.
 	const HOLDS := Vector2(0.015, 0.075)
-	const OPEN_PACE := 7.0
+	const OPEN_PACE := 12.0
 
 	func _find_fingers(skeleton: Skeleton3D, hand: int, side: String, into: Array) -> void:
 		var palm := skeleton.get_bone_global_rest(hand)
@@ -2713,10 +2719,11 @@ class Footing extends SkeletonModifier3D:
 			_held_on = true
 			if delta > 0.0:
 				_reaches_through = _reach_through(shoulder, stick.origin + along * place, most) > (SHOT_THROUGH if spread.y > 0.0 and ShotSweep.is_on() else (THROUGH * 0.4 if _lets_go else THROUGH))
+			var swings := smoothstep(0.3, 1.0, sprints)
 			var on_shaft := Transform3D(hand.basis, stick.origin + along * place - hand.basis * Vector3(0, FIST, 0))
-			BseLimb.move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp(Grip.free_wrist(skeleton, self, _arm) - hand.origin, smoothstep(0.0, 1.0, let_go)) * firm)
+			BseLimb.move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp((Grip.free_wrist(skeleton, self, _arm) - hand.origin) * (1.0 - swings), smoothstep(0.0, 1.0, let_go)) * firm)
 			if let_go > 0.0:
-				Grip.ease_arm(skeleton, self, _arm, smoothstep(0.3, 1.0, let_go) * firm)
+				Grip.ease_arm(skeleton, self, _arm, smoothstep(0.3, 1.0, let_go) * firm * (1.0 - swings))
 			var hold_on := firm * _minded * (1.0 - smoothstep(0.0, 0.6, let_go))
 			var now_at := skeleton.get_bone_global_pose(_arm[2]) * Vector3(0, FIST, 0)
 			_line_up(skeleton, _arm, now_at.lerp(stick.origin + along * place, hold_on), along, hold_on)
