@@ -1,6 +1,6 @@
 #!/bin/sh
 # Puts one game of this build, with the shared engine as real files, into an installed project.
-# sh tools/install.sh <hockey|basketball> <project folder> <new backup folder>
+# sh tools/install.sh <hockey|basketball|franchise> <project folder> <new backup folder>
 # The project keeps its own project.godot and any file this build does not have. Every file is backed up before anything is written.
 g="$1"; to="$2"; back="$3"
 cd "$(dirname "$0")/.." || exit 1

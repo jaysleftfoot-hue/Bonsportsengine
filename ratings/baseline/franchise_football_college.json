@@ -1,0 +1,476 @@
+{
+	"constants": {
+		"res://core/ball_sim.gd": {
+			"HOMER": "0.0258",
+			"ON_GRASS": "0.288",
+			"REACH": "0.66",
+			"STRIKEOUT": "0.222",
+			"WALK": "0.071"
+		},
+		"res://core/grid_sim.gd": {
+			"PLAN": "[1, 1, 1, 1, 1, 1]"
+		},
+		"res://core/man.gd": {
+			"CLASSES": "Array[String]([\"FR\", \"SO\", \"JR\", \"SR\"])",
+			"LONG_CLASSES": "Array[String]([\"Freshman\", \"Sophomore\", \"Junior\", \"Senior\"])"
+		},
+		"res://core/sport.gd": {
+			"BASEBALL": "\"baseball\"",
+			"DEFENSE": "Array[String]([\"LE\", \"DT\", \"RE\", \"LOLB\", \"MLB\", \"ROLB\", \"CB\", \"FS\", \"SS\"])",
+			"FOOTBALL": "\"football\"",
+			"KINDS": "{\n\"CB\": \"cover\",\n\"DT\": \"rusher\",\n\"FB\": \"runner\",\n\"FS\": \"cover\",\n\"HB\": \"runner\",\n\"K\": \"kicker\",\n\"LE\": \"rusher\",\n\"LG\": \"blocker\",\n\"LOLB\": \"backer\",\n\"LT\": \"blocker\",\n\"MLB\": \"backer\",\n\"P\": \"kicker\",\n\"QB\": \"passer\",\n\"RE\": \"rusher\",\n\"RG\": \"blocker\",\n\"ROLB\": \"backer\",\n\"RP\": \"pitcher\",\n\"RT\": \"blocker\",\n\"SP\": \"pitcher\",\n\"TE\": \"catcher\",\n\"WR\": \"catcher\"\n}",
+			"OFFENSE": "Array[String]([\"QB\", \"HB\", \"FB\", \"WR\", \"TE\", \"LT\", \"LG\", \"C\", \"RG\", \"RT\"])",
+			"PLACES": "{\n\"baseball\": {\n\"1B\": [2, 2, 75, 226, 12, \"First base\"],\n\"2B\": [1, 2, 71, 190, 9, \"Second base\"],\n\"3B\": [1, 2, 73, 210, 10, \"Third base\"],\n\"C\": [2, 3, 73, 215, 10, \"Catcher\"],\n\"CF\": [2, 2, 73, 194, 9, \"Center field\"],\n\"DH\": [1, 1, 75, 230, 13, \"Designated hitter\"],\n\"LF\": [1, 2, 73, 206, 11, \"Left field\"],\n\"RF\": [1, 2, 74, 212, 11, \"Right field\"],\n\"RP\": [8, 10, 75, 212, 14, \"Relief pitcher\"],\n\"SP\": [5, 4, 75, 215, 14, \"Starting pitcher\"],\n\"SS\": [2, 2, 73, 194, 9, \"Shortstop\"]\n},\n\"football\": {\n\"C\": [2, 3, 75, 306, 8, \"Center\"],\n\"CB\": [6, 9, 71, 194, 8, \"Cornerback\"],\n\"DT\": [4, 7, 75, 312, 12, \"Defensive tackle\"],\n\"FB\": [1, 1, 72, 242, 7, \"Fullback\"],\n\"FS\": [2, 3, 72, 202, 7, \"Free safety\"],\n\"HB\": [4, 6, 70, 212, 10, \"Halfback\"],\n\"K\": [1, 1, 72, 198, 9, \"Kicker\"],\n\"LE\": [2, 4, 77, 272, 10, \"Left end\"],\n\"LG\": [2, 3, 76, 314, 9, \"Left guard\"],\n\"LOLB\": [2, 3, 75, 246, 8, \"Left outside linebacker\"],\n\"LT\": [2, 3, 78, 316, 9, \"Left tackle\"],\n\"MLB\": [3, 5, 73, 238, 7, \"Middle linebacker\"],\n\"P\": [1, 1, 74, 208, 9, \"Punter\"],\n\"QB\": [3, 5, 75, 220, 9, \"Quarterback\"],\n\"RE\": [2, 4, 77, 268, 10, \"Right end\"],\n\"RG\": [2, 3, 76, 316, 9, \"Right guard\"],\n\"ROLB\": [2, 3, 75, 246, 8, \"Right outside linebacker\"],\n\"RT\": [2, 3, 77, 318, 9, \"Right tackle\"],\n\"SS\": [2, 3, 73, 210, 7, \"Strong safety\"],\n\"TE\": [3, 5, 77, 250, 8, \"Tight end\"],\n\"WR\": [5, 11, 73, 200, 11, \"Wide receiver\"]\n}\n}",
+			"RATINGS": "{\n\"backer\": {\n\"Coverage\": [\"Zone coverage\", \"Blitzing\"],\n\"Legs\": [\"Speed\"],\n\"Mental\": [\"Play recognition\", \"Defensive IQ\"],\n\"Tackling\": [\"Tackling\", \"Hit power\", \"Shed blocks\"]\n},\n\"blocker\": {\n\"Body\": [\"Stamina\"],\n\"Mental\": [\"Assignments\", \"Offensive IQ\"],\n\"Power\": [\"Strength\", \"Run block\"],\n\"Technique\": [\"Pass block\", \"Footwork\", \"Hand use\"]\n},\n\"catcher\": {\n\"Hands\": [\"Catching\", \"In traffic\"],\n\"Legs\": [\"Speed\", \"Acceleration\"],\n\"Mental\": [\"Finding space\", \"Offensive IQ\"],\n\"Routes\": [\"Route running\", \"Release\"]\n},\n\"cover\": {\n\"Coverage\": [\"Man coverage\", \"Zone coverage\", \"Press\"],\n\"Legs\": [\"Speed\", \"Acceleration\"],\n\"Mental\": [\"Ball skills\", \"Defensive IQ\"],\n\"Tackling\": [\"Tackling\"]\n},\n\"hitter\": {\n\"Defense\": [\"Fielding\", \"Arm\"],\n\"Hitting\": [\"Contact\", \"Power\", \"Discipline\"],\n\"Legs\": [\"Speed\"],\n\"Mental\": [\"Hitting IQ\", \"Fielding IQ\"]\n},\n\"kicker\": {\n\"Body\": [\"Stamina\", \"Durability\"],\n\"Leg\": [\"Kick power\", \"Kick accuracy\", \"Hang time\"],\n\"Mental\": [\"Composure\", \"Bad weather\", \"Football IQ\"]\n},\n\"passer\": {\n\"Arm\": [\"Throw power\", \"Short accuracy\", \"Deep accuracy\", \"On the run\"],\n\"Legs\": [\"Speed\"],\n\"Mental\": [\"Reading defenses\", \"Pocket sense\", \"Offensive IQ\"]\n},\n\"pitcher\": {\n\"Body\": [\"Stamina\", \"Durability\"],\n\"Mental\": [\"Pitching IQ\", \"Composure\", \"Holding runners\"],\n\"Stuff\": [\"Velocity\", \"Movement\", \"Control\"]\n},\n\"runner\": {\n\"Hands\": [\"Catching\"],\n\"Legs\": [\"Speed\", \"Acceleration\", \"Elusiveness\"],\n\"Mental\": [\"Vision\", \"Offensive IQ\"],\n\"Power\": [\"Break tackle\", \"Carrying\"]\n},\n\"rusher\": {\n\"Mental\": [\"Play recognition\", \"Defensive IQ\"],\n\"Power\": [\"Strength\", \"Power moves\"],\n\"Quickness\": [\"Finesse moves\", \"First step\"],\n\"Tackling\": [\"Tackling\", \"Run defense\"]\n}\n}"
+		}
+	},
+	"fields": {
+		"age": {
+			"count": 23040,
+			"high": 22.0,
+			"kind": "number",
+			"low": 17.0,
+			"whole": true
+		},
+		"also": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"badge": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"bats": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"ceiling": {
+			"count": 23040,
+			"high": 99.0,
+			"kind": "number",
+			"low": 40.469969218969,
+			"whole": false
+		},
+		"club": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"doubt": {
+			"count": 23040,
+			"high": 29.250799179077,
+			"kind": "number",
+			"low": -27.642078399658,
+			"whole": false
+		},
+		"hand": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"height": {
+			"count": 23040,
+			"high": 82.0,
+			"kind": "number",
+			"low": 64.0,
+			"whole": true
+		},
+		"mood": {
+			"count": 23040,
+			"high": 99.0,
+			"kind": "number",
+			"low": 19.0,
+			"whole": true
+		},
+		"overall": {
+			"count": 23040,
+			"high": 97.0,
+			"kind": "number",
+			"low": 38.0,
+			"whole": true
+		},
+		"place": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"ratings.Acceleration": {
+			"count": 9960,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Assignments": {
+			"count": 4170,
+			"high": 99.0,
+			"kind": "number",
+			"low": 42.0,
+			"whole": true
+		},
+		"ratings.Bad weather": {
+			"count": 692,
+			"high": 99.0,
+			"kind": "number",
+			"low": 48.0,
+			"whole": true
+		},
+		"ratings.Ball skills": {
+			"count": 3980,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Blitzing": {
+			"count": 2970,
+			"high": 99.0,
+			"kind": "number",
+			"low": 38.0,
+			"whole": true
+		},
+		"ratings.Break tackle": {
+			"count": 1918,
+			"high": 99.0,
+			"kind": "number",
+			"low": 36.0,
+			"whole": true
+		},
+		"ratings.Carrying": {
+			"count": 1918,
+			"high": 99.0,
+			"kind": "number",
+			"low": 32.0,
+			"whole": true
+		},
+		"ratings.Catching": {
+			"count": 5980,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Composure": {
+			"count": 692,
+			"high": 99.0,
+			"kind": "number",
+			"low": 42.0,
+			"whole": true
+		},
+		"ratings.Deep accuracy": {
+			"count": 1292,
+			"high": 99.0,
+			"kind": "number",
+			"low": 40.0,
+			"whole": true
+		},
+		"ratings.Defensive IQ": {
+			"count": 10906,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Durability": {
+			"count": 692,
+			"high": 99.0,
+			"kind": "number",
+			"low": 43.0,
+			"whole": true
+		},
+		"ratings.Elusiveness": {
+			"count": 1918,
+			"high": 99.0,
+			"kind": "number",
+			"low": 33.0,
+			"whole": true
+		},
+		"ratings.Finding space": {
+			"count": 4062,
+			"high": 99.0,
+			"kind": "number",
+			"low": 31.0,
+			"whole": true
+		},
+		"ratings.Finesse moves": {
+			"count": 3956,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.First step": {
+			"count": 3956,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Football IQ": {
+			"count": 692,
+			"high": 99.0,
+			"kind": "number",
+			"low": 46.0,
+			"whole": true
+		},
+		"ratings.Footwork": {
+			"count": 4170,
+			"high": 99.0,
+			"kind": "number",
+			"low": 40.0,
+			"whole": true
+		},
+		"ratings.Hand use": {
+			"count": 4170,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Hang time": {
+			"count": 692,
+			"high": 99.0,
+			"kind": "number",
+			"low": 41.0,
+			"whole": true
+		},
+		"ratings.Hit power": {
+			"count": 2970,
+			"high": 99.0,
+			"kind": "number",
+			"low": 35.0,
+			"whole": true
+		},
+		"ratings.In traffic": {
+			"count": 4062,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Kick accuracy": {
+			"count": 692,
+			"high": 99.0,
+			"kind": "number",
+			"low": 41.0,
+			"whole": true
+		},
+		"ratings.Kick power": {
+			"count": 692,
+			"high": 99.0,
+			"kind": "number",
+			"low": 45.0,
+			"whole": true
+		},
+		"ratings.Man coverage": {
+			"count": 3980,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Offensive IQ": {
+			"count": 11442,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.On the run": {
+			"count": 1292,
+			"high": 99.0,
+			"kind": "number",
+			"low": 43.0,
+			"whole": true
+		},
+		"ratings.Pass block": {
+			"count": 4170,
+			"high": 99.0,
+			"kind": "number",
+			"low": 37.0,
+			"whole": true
+		},
+		"ratings.Play recognition": {
+			"count": 6926,
+			"high": 99.0,
+			"kind": "number",
+			"low": 33.0,
+			"whole": true
+		},
+		"ratings.Pocket sense": {
+			"count": 1292,
+			"high": 99.0,
+			"kind": "number",
+			"low": 38.0,
+			"whole": true
+		},
+		"ratings.Power moves": {
+			"count": 3956,
+			"high": 99.0,
+			"kind": "number",
+			"low": 33.0,
+			"whole": true
+		},
+		"ratings.Press": {
+			"count": 3980,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Reading defenses": {
+			"count": 1292,
+			"high": 99.0,
+			"kind": "number",
+			"low": 37.0,
+			"whole": true
+		},
+		"ratings.Release": {
+			"count": 4062,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Route running": {
+			"count": 4062,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Run block": {
+			"count": 4170,
+			"high": 99.0,
+			"kind": "number",
+			"low": 35.0,
+			"whole": true
+		},
+		"ratings.Run defense": {
+			"count": 3956,
+			"high": 99.0,
+			"kind": "number",
+			"low": 33.0,
+			"whole": true
+		},
+		"ratings.Shed blocks": {
+			"count": 2970,
+			"high": 99.0,
+			"kind": "number",
+			"low": 36.0,
+			"whole": true
+		},
+		"ratings.Short accuracy": {
+			"count": 1292,
+			"high": 99.0,
+			"kind": "number",
+			"low": 35.0,
+			"whole": true
+		},
+		"ratings.Speed": {
+			"count": 14222,
+			"high": 99.0,
+			"kind": "number",
+			"low": 25.0,
+			"whole": true
+		},
+		"ratings.Stamina": {
+			"count": 4862,
+			"high": 99.0,
+			"kind": "number",
+			"low": 38.0,
+			"whole": true
+		},
+		"ratings.Strength": {
+			"count": 8126,
+			"high": 99.0,
+			"kind": "number",
+			"low": 33.0,
+			"whole": true
+		},
+		"ratings.Tackling": {
+			"count": 10906,
+			"high": 99.0,
+			"kind": "number",
+			"low": 34.0,
+			"whole": true
+		},
+		"ratings.Throw power": {
+			"count": 1292,
+			"high": 99.0,
+			"kind": "number",
+			"low": 36.0,
+			"whole": true
+		},
+		"ratings.Vision": {
+			"count": 1918,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"ratings.Zone coverage": {
+			"count": 6950,
+			"high": 99.0,
+			"kind": "number",
+			"low": 30.0,
+			"whole": true
+		},
+		"redshirt": {
+			"count": 23040,
+			"kind": "bool"
+		},
+		"scouted": {
+			"count": 23040,
+			"high": 80.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"stars": {
+			"count": 23040,
+			"high": 5.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		},
+		"weight": {
+			"count": 23040,
+			"high": 342.0,
+			"kind": "number",
+			"low": 158.0,
+			"whole": true
+		},
+		"worked_out.kind": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"worked_out.potential": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"worked_out.today": {
+			"count": 23040,
+			"kind": "String"
+		},
+		"year": {
+			"count": 23040,
+			"high": 3.0,
+			"kind": "number",
+			"low": 0.0,
+			"whole": true
+		}
+	},
+	"files": {
+		"res://core/man.gd": "89eacbf6cbe8e20099736b52140e94bb78c3f3215de4528ebda31ac3d6a54d51",
+		"res://core/sport.gd": "1f10575d2f17388c887097f8d65301a4aa66fb628b4ed61608b44450fef5dadc",
+		"res://core/world.gd": "0e40e2dfef86985a9a27b141c43dca48fd5941eeb0623da88f154d3aa9942a05",
+		"res://data/clubs.json": "a4734965ddc1ee115bab1637c81ce99168b09f4d4c8f01423ae8cbebf10052d9",
+		"res://data/names.json": "458c7a961b4334b86bff27bbec3306e59bc7323b0e52f4bca0eae628f135acfe"
+	},
+	"game": "franchise_football_college",
+	"records_sha256": "658f565fba2cd82ef414b1a9e1115c06e2360620c215d7b6d5d21f1dce93f371",
+	"sources": {
+		"league1": 5760,
+		"league1_saved": 5760,
+		"league2": 5760,
+		"league2_saved": 5760
+	}
+}

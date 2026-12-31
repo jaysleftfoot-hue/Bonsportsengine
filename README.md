@@ -8,6 +8,8 @@ The shared engine of **Bon Sports: Pro Hockey Manager** and **Bon Sports: Colleg
 |---|---|
 | `engine/bse` | The shared engine. The only copy |
 | `games/hockey`, `games/basketball` | Both games, with small hooks marked `BSE` |
+| `games/franchise` | Baseball and football, pro and college. Simmed only |
+| `prototypes` | The looks of a ballpark and a football stadium. Nobody plays in them yet |
 | `launcher` | Starts everything |
 | `docs` | Audit, ratings, physics, tests, status |
 | `ratings` | What every rating was before this work. Never regenerate it |

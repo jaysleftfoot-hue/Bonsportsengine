@@ -1,5 +1,5 @@
 #!/bin/sh
-# Links the one shared engine into both games and the launcher as res://bse. Nothing is copied. Run it once after a checkout.
+# Links the one shared engine into every game and the launcher as res://bse. Nothing is copied. Run it once after a checkout.
 cd "$(dirname "$0")/.." || exit 1
 for to in games/* launcher; do
 	[ -d "$to" ] || continue

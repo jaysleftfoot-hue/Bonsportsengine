@@ -1,0 +1,262 @@
+{
+	"age": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"bats": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"hand": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"height": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"mood": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Acceleration": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Assignments": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Bad weather": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Ball skills": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Blitzing": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Break tackle": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Carrying": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "scored of club number 12"
+	},
+	"ratings.Catching": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Composure": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Deep accuracy": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Defensive IQ": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Durability": {
+		"after": 4.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Elusiveness": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Finding space": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Finesse moves": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.First step": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Football IQ": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Footwork": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Hand use": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Hang time": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Hit power": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "scored of club number 1"
+	},
+	"ratings.In traffic": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Kick accuracy": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Kick power": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Man coverage": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Offensive IQ": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.On the run": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Pass block": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Play recognition": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Pocket sense": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Power moves": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Press": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Reading defenses": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Release": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Route running": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Run block": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Run defense": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Shed blocks": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Short accuracy": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Speed": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Stamina": {
+		"after": 5.0,
+		"reaches": true,
+		"what": "players of club number 4"
+	},
+	"ratings.Strength": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Tackling": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Throw power": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Vision": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Zone coverage": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"weight": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	}
+}

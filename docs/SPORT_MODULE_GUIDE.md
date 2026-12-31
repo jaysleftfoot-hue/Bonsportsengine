@@ -8,7 +8,7 @@ What a sport gives the engine, with hockey's and basketball's as examples in `ga
 4. **A lab game**: the sport's own game with only the athletes of a trial, moved by the sport's own movement to `BseTrial.goal(i)`, with `BseTrial.note()` after each step. For something done many times over, such as a shot, use `BseSeries`: the lab game puts the men in their places, lets the game's own code do it, and hands over the numbers of each try with `keep()`.
 5. **A stage**, `extends BseStage`, with a scene next to it.
 6. **The clock**: replace the view's own counting with `BseClock`.
-7. **A card**, `bse_sport/sport.cfg`: name, color, exhibition and trials for the launcher. The launcher itself isn't changed.
+7. **A card**, `bse_sport/sport.cfg`: name, color, exhibition and trials for the launcher. The launcher itself isn't changed. A game without a 3D viewer says `simmed=true` and leaves out 4 and 5 until it gets one, as `games/franchise` does.
 
 ## Checks, before and after every change
 

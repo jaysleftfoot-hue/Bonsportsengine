@@ -2,7 +2,7 @@
 
 The owner's direction, 2026-12-30: launch with one sport, on a foundation that takes others without being rebuilt. On the list: baseball (MLB), football (NFL and NCAA), MMA (UFC and other promotions), basketball (NBA and NCAA), hockey (NHL), soccer, boxing and tennis. Each has its own statistics, scoring rules, data, analytics and screens.
 
-Nothing of a new sport is built yet. This says what is ready, what is in the way, and what gets built when the sport that needs it does.
+Baseball and football, pro and college, are in the build since 2026-12-30 as `games/franchise`: whole seasons can be played, and every game is simmed. A 3D viewer for them doesn't exist. `prototypes/baseball` and `prototypes/football` show the stadiums with players who stand in position. This says what is ready, what is in the way, and what gets built when the sport that needs it does.
 
 ## Who owns what
 

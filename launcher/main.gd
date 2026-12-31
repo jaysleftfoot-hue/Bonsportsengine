@@ -15,7 +15,7 @@ const SIZES: Array[String] = ["1280x720", "1920x1080", "2560x1440"]
 var full := false
 var size_wanted := "1280x720"
 var facts := false
-## { folder, order, name, title, color, exhibition, trials } of each game.
+## { folder, order, name, title, color, exhibition, trials } of each game. A game that is only simmed has no exhibition.
 var _sports: Array[Dictionary] = []
 var _page: VBoxContainer
 var _note: Label
@@ -109,6 +109,8 @@ func _lab() -> void:
 	_words(_page, "Simulation Lab", 30, INK)
 	_words(_page, "Real players from each league, as copies, in measured trials. One rating at a time is changed to see what it does.", 17, DIM)
 	for sport in _sports:
+		if (sport["trials"] as Array).is_empty():
+			continue
 		_words(_page, sport["name"], 22, sport["color"])
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 10)
@@ -135,6 +137,8 @@ func _diagnostics() -> void:
 		_words(_page, line, 17, DIM)
 	var row := _row()
 	for sport in _sports:
+		if sport["exhibition"] == "":
+			continue
 		_button(row, "%s with diagnostics" % sport["name"], _start.bind(sport["folder"], "%s exhibition" % sport["name"], ["exhibition", "facts"]))
 	_back()
 
@@ -176,7 +180,7 @@ func _find_sports() -> void:
 			continue
 		_sports.append({"folder": folder, "order": card.get_value("sport", "order", 99), "name": card.get_value("sport", "name", folder.capitalize()),
 			"title": card.get_value("sport", "title", folder.to_upper()), "color": card.get_value("sport", "color", DIM),
-			"exhibition": card.get_value("sport", "exhibition", "Exhibition"), "trials": card.get_value("sport", "trials", [])})
+			"exhibition": "" if card.get_value("sport", "simmed", false) else card.get_value("sport", "exhibition", "Exhibition"), "trials": card.get_value("sport", "trials", [])})
 	_sports.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["order"] < b["order"])
 
 
@@ -261,7 +265,8 @@ func _game_row(sport: Dictionary) -> void:
 	_words(_page, sport["title"], 34, INK)
 	var row := _row()
 	_button(row, "Play", _start.bind(sport["folder"], (sport["title"] as String).capitalize(), []))
-	_button(row, sport["exhibition"], _start.bind(sport["folder"], sport["exhibition"], ["exhibition"]))
+	if sport["exhibition"] != "":
+		_button(row, sport["exhibition"], _start.bind(sport["folder"], sport["exhibition"], ["exhibition"]))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14
 	_page.add_child(gap)

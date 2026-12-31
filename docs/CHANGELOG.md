@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Baseball and football, pro and college, are in the build: `games/franchise`, one program with four games, with the game code exactly as it was. New around it: a reader, read-only ratings, a ratings baseline for each of the four, a year of each recorded in `recordings/franchise-2026-12-30`, and a card in the launcher. A card can say `simmed=true`: then the game has no stage and no trials yet, and `check_shared.sh` says so.
+- `prototypes/`: the looks of a ballpark and a football stadium.
 - Hockey: a goalie's butterfly, stand-up, post play, decisions and nerve count in a watched game, as much as in a simmed one (`GoalieMind`). A tough skater shakes a check off sooner. `live_ratings_tests` checks each of them.
 - `tools/install.sh` puts one game of this build into its real project, with a backup.
 - All finished work of both games is in one build: hockey's newest merged build with the gear, shots, edge work, player size and age, hit force and joint limits, and basketball's newest build with the recorded dunks and layups.

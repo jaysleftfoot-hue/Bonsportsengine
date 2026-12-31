@@ -1,0 +1,112 @@
+{
+	"age": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"bats": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"hand": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"height": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"mood": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Arm": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Composure": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Contact": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Control": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Discipline": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Durability": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	},
+	"ratings.Fielding": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Fielding IQ": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Hitting IQ": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Holding runners": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Movement": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Pitching IQ": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Power": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Speed": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Stamina": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"ratings.Velocity": {
+		"after": 1.0,
+		"reaches": true,
+		"what": "dice high"
+	},
+	"weight": {
+		"after": -1.0,
+		"reaches": false,
+		"what": ""
+	}
+}
