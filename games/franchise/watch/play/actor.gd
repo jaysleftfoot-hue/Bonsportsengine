@@ -144,7 +144,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	_was = place
 	_went = pace
 	_hops = hops
-	place += _slip
+	place = FieldPlan.inside(place + _slip, 0.4)
 	pace += _slips
 	fast = pace.length()
 	place.y = BallFlight.high(place)
@@ -181,7 +181,13 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	# For a longer way he turns and goes, and only looks round again when he is nearly there.
 	if not leg.is_empty() and fast > 0.25 and (move == "" or tau > 0.40):
 		strolls = strolls or leg["far"][-1] > 2.5 and time - float(leg["from"]) < 0.8
-	if strolls or move == "slide" or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
+	var takes: bool = act.has("glove") and tau > -0.40 and tau < 0.12
+	if takes and fast > 0.8:
+		# On the run he turns to the ball only as far as his legs still carry him where he goes.
+		var to_ball := atan2((act["glove"] as Vector3).x - place.x, (act["glove"] as Vector3).z - place.z)
+		var ahead := atan2(pace.x, pace.z)
+		wanted = ahead + clampf(angle_difference(ahead, to_ball), -0.8, 0.8)
+	elif strolls or move == "slide" or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
 		if fast > 0.3:
 			wanted = atan2(pace.x, pace.z)
 	elif to_spot.length() > 0.6:
@@ -247,15 +253,41 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	mover.glove = 0.0
 	mover.bat_off = Vector3.ZERO
 	if act.has("glove") and job == "field":
-		mover.glove = smoothstep(-0.30, -0.05, tau) * (1.0 - smoothstep(0.07, 0.32, tau))
+		# For a low ball he starts to go down earlier and takes longer to come up.
+		var low := 1.0 if (act["glove"] as Vector3).y - place.y < 0.8 else 0.0
+		mover.glove = smoothstep(-0.30 - low * 0.14, -0.05, tau) * (1.0 - smoothstep(0.07, 0.32 + low * 0.14, tau))
 		mover.glove_at = act["glove"]
 		mover.glove_from = (act["from"] as Vector3).normalized()
+		if act.has("touch") and tau > 0.0 and (act["touch"][0] as Vector3).is_finite():
+			# The ball goes on the runner: down to him, on him for a moment, and away.
+			var over := smoothstep(0.03, 0.26, tau)
+			mover.glove = maxf(mover.glove, 1.0 - smoothstep(0.50, 0.80, tau))
+			mover.glove_at = mover.glove_at.lerp(act["touch"][0], over)
+			mover.glove_from = mover.glove_from.lerp(act["touch"][1], over).normalized()
 	if act.has("meets") and batting and (act["meets"] as Vector3).is_finite():
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
 		mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / (0.085 if move == "swing" else 0.35), 2.0))
 	mover.bats_left = bats_left
 	figure.bats(bats_left)
 	mover.advance(dt)
+
+
+## Where somebody with the ball touches him: the nearest place on his legs, and the way from the glove to it. INF when he is too
+## far away for that.
+func touched(by: BallActor) -> Array:
+	var from := by.position + Vector3(0, 0.55, 0)
+	var least := 1.45
+	var made := [Vector3.INF, Vector3.DOWN]
+	var frame := figure.skeleton.global_transform
+	for row: Array in [["shin_L", "foot_L", 0.052], ["shin_R", "foot_R", 0.052], ["thigh_L", "shin_L", 0.075], ["thigh_R", "shin_R", 0.075]]:
+		var a: Vector3 = frame * mover._at[mover._bone[row[0]]]
+		var b: Vector3 = frame * mover._at[mover._bone[row[1]]]
+		var on := Geometry3D.get_closest_point_to_segment(from, a, b)
+		var off := from - on
+		if off.length() < least:
+			least = off.length()
+			made = [on + off.normalized() * (float(row[2]) + BallFlight.ROUND), -off.normalized()]
+	return made
 
 
 ## Nobody stands like a statue: he breathes, his weight goes from one foot to the other, and a batter keeps his bat moving.

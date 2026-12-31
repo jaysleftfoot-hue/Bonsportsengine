@@ -149,8 +149,8 @@ const MOVES := {
 	"fly": [[-0.55, "deep", {}], [-0.22, "high", {}], [0.0, "high", {}], [0.16, "high", {"hl": Vector3(0.08, 1.74, 0.32), "hr": Vector3(-0.07, 1.66, 0.30)}], [0.55, "chest", {}]],
 	"ground": [[-0.50, "field", {}], [-0.16, "low", {}], [0.0, "low", {}], [0.16, "low", {"body": true, "hips": Vector3(0, -0.36, -0.18), "pelvis": Vector3(0, 0.60, 0), "hl": Vector3(0.05, 0.52, 0.36), "hr": Vector3(-0.06, 0.54, 0.36)}], [0.42, "chest", {}]],
 	"stretch": [[-0.60, "chest", {}], [-0.20, "stretch", {}], [0.0, "stretch", {}], [0.22, "stretch", {}], [0.75, "chest", {}]],
-	"tag": [[-0.45, "chest", {}], [-0.08, "tag", {}], [0.0, "tag", {}], [0.25, "tag", {}], [0.70, "chest", {}]],
-	"slide": [[-0.50, "slide", {"hips": Vector3(0, -0.50, 0), "pelvis": Vector3(-0.2, -0.40, 0), "fl": Vector3(0.10, 0.18, 0.62), "fr": Vector3(-0.12, 0.05, 0.10)}], [-0.26, "slide", {}], [0.0, "slide", {}], [0.45, "slide", {}], [0.95, "low", {"body": true, "hl": Vector3(0.30, 0.70, 0.30), "hr": Vector3(-0.30, 0.70, 0.30)}], [1.45, "stand", {}]],
+	"tag": [[-0.45, "chest", {}], [-0.08, "tag", {}], [0.0, "tag", {}], [0.50, "tag", {}], [0.95, "chest", {}]],
+	"slide": [[-0.50, "slide", {"hips": Vector3(0, -0.50, 0), "pelvis": Vector3(-0.2, -0.40, 0), "fl": Vector3(0.10, 0.18, 0.62), "fr": Vector3(-0.12, 0.05, 0.10)}], [-0.26, "slide", {}], [0.0, "slide", {}], [0.70, "slide", {}], [1.20, "low", {"body": true, "hl": Vector3(0.30, 0.70, 0.30), "hr": Vector3(-0.30, 0.70, 0.30)}], [1.70, "stand", {}]],
 	"out": [[-0.45, "stand", {}], [-0.12, "out", {"hr": Vector3(-0.40, 1.60, 0.02), "trunk": Vector3(0.1, 0, 0)}], [0.0, "out", {}], [0.35, "out", {}], [0.85, "stand", {}]],
 	"strike": [[-0.40, "mask", {}], [-0.10, "stand", {"trunk": Vector3(-0.5, 0, 0), "hr": Vector3(-0.48, 1.50, -0.05), "gr": Vector3(-0.4, 0.4, 0.8), "grip": Vector2(0.5, 1.2)}], [0.05, "stand", {"trunk": Vector3(-0.7, 0, 0), "hr": Vector3(-0.66, 1.62, 0.18), "pr": Vector3(0, -0.3, 1), "gr": Vector3(-1, 0.4, 0.2), "grip": Vector2(0.5, 1.0)}], [0.40, "stand", {"trunk": Vector3(-0.6, 0, 0), "hr": Vector3(-0.60, 1.58, 0.16), "gr": Vector3(-1, 0.4, 0.2)}], [0.95, "stand", {}]],
 	"safe": [[-0.45, "deep", {}], [-0.15, "safe", {"hl": Vector3(-0.10, 1.38, 0.36), "hr": Vector3(0.10, 1.34, 0.32)}], [0.08, "safe", {}], [0.50, "safe", {}], [0.95, "stand", {}]],
@@ -266,11 +266,19 @@ static func _warp(name: String, hard: float, style: int) -> PackedFloat32Array:
 
 ## Writes the pose of a move at a moment into `into`.
 static func sample(name: String, left: bool, at: float, into: PackedFloat32Array, hard := 1.0, style := 0) -> void:
+	var rear := PackedFloat32Array()
+	var foot := BodyPose.FOOT_L if left else BodyPose.FOOT_R
+	if name == "pitch":
+		# The foot he pushed off with follows in its own time, not as fast as the arm.
+		_sample(name, left, at, into, style)
+		rear = into.slice(foot, foot + BodyPose.FOOT_R - BodyPose.FOOT_L)
 	if PEAKS.has(name):
 		var warp := _warp(name, hard, style)
 		var tick := clampf((at - starts(name)) / TICK, 0.0, warp.size() - 1.001)
 		at = lerpf(warp[int(tick)], warp[int(tick) + 1], tick - int(tick))
 	_sample(name, left, at, into, style)
+	for i in rear.size():
+		into[foot + i] = rear[i]
 
 
 static func _sample(name: String, left: bool, at: float, into: PackedFloat32Array, style: int) -> void:

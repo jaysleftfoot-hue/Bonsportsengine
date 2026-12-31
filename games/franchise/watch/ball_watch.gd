@@ -596,6 +596,9 @@ func _show(dt: float, snap := false) -> void:
 			if _clock > drop and actor.job == "bat":
 				_let_go(actor)
 				actor.wear("run")
+		for act in (plan.men[key] as ManTrack).acts:
+			if act.has("tags") and absf(_clock - float(act["at"]) - 0.4) < 0.6:
+				act["touch"] = (_actors[plan.who[act["tags"]]] as BallActor).touched(actor)
 		actor.show_at(plan.men[key], _clock, dt, ball, snap)
 		if key.begins_with("U"):
 			# He would stand in the picture from center field.

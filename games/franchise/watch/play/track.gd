@@ -4,6 +4,10 @@ extends RefCounted
 
 const PUSH := 6.0
 const STOP := 7.0
+## A slide: over how much ground, how fast he still is when his foot gets to the bag, and how far his legs give then.
+const SLIDE := 3.6
+const SLIDE_IN := 3.4
+const GIVES := 0.40
 
 var home := Vector3.ZERO
 ## Ways he goes: { from, to (times), points, far (lengths), fast, at_first, stops, keeps (looks where he looked) }.
@@ -38,8 +42,25 @@ static func time_for(far: float, fast: float, stops := true, first := 0.0) -> fl
 	return maxf(top - first, 0.0) / PUSH + top / STOP
 
 
+## The parts of a way that ends in a slide: how far he runs, how fast he is then, how long that takes, and how long the slide.
+static func _slide(far: float, fast: float, first: float) -> Array[float]:
+	var slides := minf(SLIDE, (far - GIVES) * 0.7)
+	var runs := maxf(far - GIVES - slides, 0.0)
+	var top := minf(fast, sqrt(first * first + 2.0 * PUSH * runs))
+	return [runs, top, time_for(runs, fast, false, minf(first, fast)), 2.0 * slides / (top + SLIDE_IN), slides]
+
+
 func _gone(leg: Dictionary, time: float) -> float:
 	var far: float = leg["far"][-1]
+	if leg.has("slides"):
+		var row: Array[float] = leg["slides"]
+		if time > row[2]:
+			time -= row[2]
+			if time < row[3]:
+				return row[0] + row[1] * time + 0.5 * (SLIDE_IN - row[1]) / row[3] * time * time
+			time = minf(time - row[3], 2.0 * GIVES / SLIDE_IN)
+			return far - GIVES + SLIDE_IN * time - 0.5 * SLIDE_IN * SLIDE_IN / (2.0 * GIVES) * time * time
+		far = row[0]
 	var fast: float = leg["fast"]
 	var first: float = minf(leg["first"], fast)
 	var down := fast * fast / (2.0 * STOP) if leg["stops"] else 0.0
@@ -131,6 +152,19 @@ func go(time: float, over: PackedVector3Array, fast: float, stops := true, keeps
 	var took := time_for(lengths[-1], fast, stops, first)
 	legs.append({"from": time, "to": time + took, "points": points, "far": lengths, "fast": fast, "first": first, "stops": stops, "keeps": keeps})
 	return time + took
+
+
+## Runs over these spots and slides into the last one. Tells when his foot is there.
+func slide(time: float, over: PackedVector3Array, fast: float) -> float:
+	var there := go(time, over, fast, false)
+	var leg: Dictionary = legs[-1]
+	var row := _slide(leg["far"][-1], fast, leg["first"])
+	leg["slides"] = row
+	leg["stops"] = true
+	there = time + row[2] + row[3]
+	leg["to"] = there
+	act(there, "slide")
+	return there
 
 
 ## Goes there without hurry, to be there at that time, or as soon as he can.

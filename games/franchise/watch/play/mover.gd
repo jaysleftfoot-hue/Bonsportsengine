@@ -91,6 +91,10 @@ var _last_going := Vector3.ZERO
 var _lean := Vector3.ZERO
 var _time := 0.0
 var _now := BodyPose.make({})
+# How far he bends for a ball, and how far he did a moment ago.
+var _bends := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _bent := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _unbent := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 
 
 ## Once he is dressed and has his build.
@@ -176,6 +180,8 @@ func advance(delta: float) -> void:
 			_now[i] += (_run[i] - _now[i]) * runs
 		for i in range(BodyPose.FOOT_L, BodyPose.HAND_L):
 			_now[i] += (_run[i] - _now[i]) * runs
+		# Who bends for a ball on the run stays bent.
+		_now[BodyPose.PELVIS + 1] = maxf(_now[BodyPose.PELVIS + 1], lerpf(_now[BodyPose.PELVIS + 1], pose[BodyPose.PELVIS + 1], glove * 0.75))
 		if arms_run > 0.001:
 			if bat_piece != null and bat_piece.visible:
 				# What he carries he swings only a little.
@@ -186,19 +192,26 @@ func advance(delta: float) -> void:
 					_run[with + i] += (pose[with + i] - _run[with + i]) * 0.65
 			BodyPose.mix_top(_now, _run, arms_run)
 	_leans(delta)
+	_reaches(delta)
+	if runs > 0.0:
+		# Bent low he runs with flat steps: a foot doesn't come up to his seat.
+		var room := maxf(BodyPose.HIP_HIGH + _now[BodyPose.HIPS + 1] - 0.40, 0.03)
+		for i: int in [BodyPose.FOOT_L + 1, BodyPose.FOOT_R + 1]:
+			if _now[i] > room * 0.7:
+				_now[i] = lerpf(_now[i], room * (1.0 - 0.3 * exp(-(_now[i] / room - 0.7) / 0.3)), runs)
 	_feet(delta)
 	_build()
 	costs = Time.get_ticks_usec() - started
 
 
 ## Everything that goes on from one picture to the next, to look at another pose in between and come back.
-const LASTING: Array[StringName] = [&"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean"]
+const LASTING: Array[StringName] = [&"_bends", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean"]
 
 
 func keep() -> Array:
 	return LASTING.map(func(name: StringName) -> Variant:
 		var now: Variant = get(name)
-		return now.duplicate() if now is Array else now)
+		return now.duplicate() if now is Array or now is PackedFloat32Array else now)
 
 
 func put_back(held: Array) -> void:
@@ -236,6 +249,79 @@ func _leans(delta: float) -> void:
 	_now[BodyPose.PELVIS + 2] += x * 0.42
 	_now[BodyPose.TRUNK + 2] += x * 0.10
 	_now[BodyPose.HIPS] += x * 0.16
+
+
+## What of him gets the glove nearer to a ball that his arm alone doesn't reach: the part of the pose, how gladly he uses it, and
+## as far as it goes.
+const REACHES := [
+	[BodyPose.HIPS + 1, 0.95, -0.56, 0.02], [BodyPose.PELVIS + 1, 0.9, -0.15, 0.85], [BodyPose.TRUNK + 1, 0.6, -0.15, 0.50], [BodyPose.PELVIS + 2, 0.35, -0.30, 0.30],
+	[BodyPose.TRUNK + 2, 0.7, -0.35, 0.35], [BodyPose.TRUNK, 1.0, -0.70, 0.70],
+]
+
+
+## He bends down, leans or turns to a ball, also on the run.
+func _reaches(delta: float) -> void:
+	var v := _now
+	if glove < 0.001 or glove_piece == null or not glove_piece.visible:
+		_bend(v, delta, false)
+		return
+	for i in REACHES.size():
+		_unbent[i] = v[REACHES[i][0]]
+	var spot := global_transform.affine_inverse() * glove_at
+	var side := Vector3(0.19 if glove_side == "L" else -0.19, 0.20, 0)
+	var most: float = (_sizes["upper_arm_" + glove_side] + _sizes["forearm_" + glove_side]) * 0.93 + 0.10
+	var pitch := v[BodyPose.PELVIS + 1]
+	for go in 9:
+		var at := _shoulder(v, side)
+		var off := spot - at
+		var short: float = off.length() - most
+		if short < 0.005:
+			break
+		off = off.normalized()
+		var sum := 0.0
+		var steps: Array[float] = []
+		for part: Array in REACHES:
+			var was := v[part[0]]
+			v[part[0]] = was + 0.02
+			var gain := (_shoulder(v, side) - at).dot(off) / 0.02 * float(part[1])
+			v[part[0]] = was
+			if was <= part[2] and gain < 0.0 or was >= part[3] and gain > 0.0:
+				gain = 0.0
+			steps.append(gain)
+			sum += gain * gain
+		if sum < 0.0001:
+			break
+		for i in REACHES.size():
+			var part: Array = REACHES[i]
+			var was := v[part[0]]
+			var to := was + clampf(steps[i] * float(part[1]) / sum * short, -0.35, 0.35)
+			v[part[0]] = clampf(to, minf(part[2], was), maxf(part[3], was))
+	_bend(v, delta, true)
+	# His seat goes back as he bends, so that he doesn't fall on his nose.
+	v[BodyPose.HIPS + 2] -= (v[BodyPose.PELVIS + 1] - pitch) * 0.22
+
+
+## Nobody bends in no time: how far he does grows and falls at a pace a body has.
+func _bend(v: PackedFloat32Array, delta: float, wants: bool) -> void:
+	for i in REACHES.size():
+		var at: int = REACHES[i][0]
+		var to := 0.0
+		if wants:
+			to = (v[at] - _unbent[i]) * glove
+			v[at] = _unbent[i]
+		if delta > 0.0 and not _fresh:
+			_bends[i] = move_toward(lerpf(_bends[i], to, 1.0 - exp(-22.0 * delta)), to, delta * 0.3)
+			_bends[i] = clampf(_bends[i], _bent[i] - delta * (3.0 if i == 0 else 6.5), _bent[i] + delta * (3.0 if i == 0 else 6.5))
+			_bent[i] = _bends[i]
+		elif _fresh:
+			_bends[i] = to
+			_bent[i] = to
+		v[at] += _bends[i]
+
+
+func _shoulder(v: PackedFloat32Array, side: Vector3) -> Vector3:
+	var chest := BodyPose.chest(v)
+	return chest * side + Vector3(0, (_legs - 1.0) * (BodyPose.HIP_HIGH + v[1]), 0)
 
 
 ## A foot that is down stays on its spot in the world. When the body has moved on or turned away from it, he takes a step, one
@@ -614,6 +700,13 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 						low = _fist(1 - i)
 				target = free.lerp(low + bat * v[BodyPose.CHOKE] - _grip_off, both)
 		_arm(i, high, target, hint, palm, fingers, bat, 0.0 if not batting else (1.0 if turn == 0 else both))
+		if catches and glove > 0.3:
+			# The wrist doesn't turn as far as asked everywhere: the arm makes up for it, so that the pocket is where the ball is.
+			for go in 2:
+				var turned := _turned[_bone["hand" + side]] * _hand_frame[i]
+				var pocket := _at[_bone["hand" + side]] + turned.y * 0.140 + turned.z * 0.050 - turned.x * x * 0.028
+				target += (own * glove_at - pocket).limit_length(0.15) * smoothstep(0.3, 1.0, glove)
+				_arm(i, high, target, hint, palm, fingers, bat, 0.0)
 		if batting and turn == 1:
 			_grip_off = _fist(i) - _at[_bone["hand" + side]]
 		var hand: int = _bone["hand" + side]
