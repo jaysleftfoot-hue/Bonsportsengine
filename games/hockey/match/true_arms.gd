@@ -25,6 +25,8 @@ const MOST_FOLD := 2.6
 ## than this, as a sine, doesn't show it.
 const MOST_TWIST := 1.3
 const FOLDED := 0.3
+## How far his upper arm turns inwards at ease, with the elbow ahead of him and straight out to the side, in radians.
+const EASY_TURN := Vector2(1.5, 1.05)
 ## How many ways round an elbow is tried where the one it has won't do.
 const TRIES := 24
 ## Half the width and depth of his trunk under his clothes, for his own arms, in metres. A sleeve gives a little.
@@ -164,6 +166,19 @@ func _way(footing: SkaterFigure.Footing, shoulder: Vector3, elbow: Vector3, hand
 			if costs < least:
 				least = costs
 				wants = by
+	if not lies and _strained(shoulder, hand, best.rotated(line, wants), chest, side, a, b) > 0.0:
+		# He lets the elbow down until the shoulder is at ease.
+		var least := INF
+		var from := wants
+		for i in TRIES + 1:
+			var by := lerpf(-most, most, float(i) / TRIES)
+			var tries := best.rotated(line, by)
+			var costs := _strained(shoulder, hand, tries, chest, side, a, b) + _wrong(footing, shoulder, hand, tries, side, a, b, lies) * 40.0 + absf(by - from) * 0.12 + absf(by - drawn) * 0.12
+			if thumb != Vector3.ZERO:
+				costs += _twisted(shoulder, hand, tries, thumb, a, b)
+			if costs < least:
+				least = costs
+				wants = by
 	var pace := PACE
 	var deep := _wrong(footing, shoulder, hand, best.rotated(line, drawn), side, a, b, lies)
 	if deep > 0.012 or _wrong(footing, shoulder, hand, best.rotated(line, wants), side, a, b, lies) > 0.012:
@@ -212,6 +227,16 @@ func _twisted(shoulder: Vector3, hand: Vector3, way: Vector3, thumb: Vector3, a:
 	if back.length() < FOLDED or to.length_squared() < 0.01:
 		return 0.0
 	return maxf(back.angle_to(to) - MOST_TWIST, 0.0)
+
+
+## How much further his upper arm would be turned inwards with the elbow that way than is easy for him, in radians.
+func _strained(shoulder: Vector3, hand: Vector3, way: Vector3, chest: Basis, side: float, a: float, b: float) -> float:
+	var elbow := _elbow(shoulder, hand, way, a, b)
+	var upper := chest.inverse() * shoulder.direction_to(elbow)
+	var fore := chest.inverse() * elbow.direction_to(hand)
+	if sin(upper.angle_to(fore)) < TrueJoints.BENT:
+		return 0.0
+	return maxf(-lerpf(EASY_TURN.x, EASY_TURN.y, smoothstep(0.35, 0.95, upper.x * side)) - TrueJoints.twist(Basis.IDENTITY, upper, fore, side), 0.0)
 
 
 func _elbow(shoulder: Vector3, hand: Vector3, way: Vector3, a: float, b: float) -> Vector3:
