@@ -33,7 +33,7 @@ func _run() -> void:
 			if figure == null or figure.pose == null or not figure.visible:
 				continue
 			if figure.body.track == null:
-				figure.body.track = LiveSmooth.new(figure.skeleton)
+				figure.body.track = BseSmooth.new(figure.skeleton)
 			var jumps := figure.body.jerks
 			var kind := "other"
 			if figure.pose.act == LiveMan.Do.SHOOT:
@@ -47,14 +47,14 @@ func _run() -> void:
 				if not seen.has(key):
 					seen[key] = PackedFloat32Array()
 				seen[key].append(jumps[name])
-	for name: String in LiveSmooth.NAMES:
+	for name: String in BseSmooth.NAMES:
 		var line := "%-13s" % name
 		for kind: String in ["dribbles", "holds", "shoots", "hands", "other"]:
 			var list: PackedFloat32Array = seen.get(name + "|" + kind, PackedFloat32Array())
 			if list.is_empty():
 				continue
 			list.sort()
-			var bad := list.size() - list.bsearch(LiveSmooth.NAMES[name])
+			var bad := list.size() - list.bsearch(BseSmooth.NAMES[name])
 			line += " %s %.1f / %.1f / %.0f  %.1f%% |" % [kind, list[list.size() / 2], list[int(list.size() * 0.95)], list[-1], 100.0 * bad / list.size()]
 		print(line)
 	quit()

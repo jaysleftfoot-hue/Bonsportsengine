@@ -1,4 +1,4 @@
-class_name LiveSmooth
+class_name BseSmooth
 extends RefCounted
 ## Follows both arms of one figure and tells how abruptly each part moved, seen from the chest.
 

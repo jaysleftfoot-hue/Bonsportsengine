@@ -59,17 +59,17 @@ var _aside_ball: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How far a hand has to stay further from the middle of the ball, in metres, and which way that is.
 var _pushed: Array[float] = [0.0, 0.0]
 var _push_way: Array[Vector3] = [Vector3.UP, Vector3.UP]
-var _wrists: Array[LiveEase] = [LiveEase.new(), LiveEase.new()]
-var _slides: Array[LiveEase] = [LiveEase.new(), LiveEase.new()]
-var _hands: Array[LiveEase] = [LiveEase.new(), LiveEase.new()]
-var _elbows: Array[LiveEase] = [LiveEase.new(), LiveEase.new()]
+var _wrists: Array[BseEase] = [BseEase.new(), BseEase.new()]
+var _slides: Array[BseEase] = [BseEase.new(), BseEase.new()]
+var _hands: Array[BseEase] = [BseEase.new(), BseEase.new()]
+var _elbows: Array[BseEase] = [BseEase.new(), BseEase.new()]
 
 ## Every joint in degrees after the last picture, for tests that ask for it.
-var measures: LiveJoints
+var measures: BseJoints
 var _fingers: HandFingers
 var measured := {}
 ## How abruptly the arms moved for this picture, for tests that ask for it.
-var track: LiveSmooth
+var track: BseSmooth
 var jerks := {}
 
 var _bone := {}

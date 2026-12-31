@@ -428,7 +428,7 @@ func _joints() -> void:
 			if figure == null or figure.pose == null or not figure.visible:
 				continue
 			if figure.body.measures == null:
-				figure.body.measures = LiveJoints.new(figure.skeleton)
+				figure.body.measures = BseJoints.new(figure.skeleton)
 				continue
 			for hand in 2:
 				if figure.hand_ball[hand] > 0.999 and figure.body.clear[hand] < 1.0:
@@ -445,13 +445,13 @@ func _joints() -> void:
 				snaps += 1
 				good += int(Vector2(seen_way.x, seen_way.z).dot(man.face) > 0.4)
 			if figure.body.track == null:
-				figure.body.track = LiveSmooth.new(figure.skeleton)
+				figure.body.track = BseSmooth.new(figure.skeleton)
 			for name: String in figure.body.jerks:
 				moves[name] = int(moves.get(name, 0)) + 1
-				jumps[name] = int(jumps.get(name, 0)) + int(figure.body.jerks[name] > LiveSmooth.NAMES[name] * 2.0)
+				jumps[name] = int(jumps.get(name, 0)) + int(figure.body.jerks[name] > BseSmooth.NAMES[name] * 2.0)
 			for name: String in figure.body.measured:
 				var joint := name.trim_suffix("_L").trim_suffix("_R")
-				var most: Vector2 = LiveJoints.RANGES[joint]
+				var most: Vector2 = BseJoints.RANGES[joint]
 				var value: float = figure.body.measured[name]
 				seen[joint] = int(seen.get(joint, 0)) + 1
 				broken[joint] = int(broken.get(joint, 0)) + int(value < most.x - 3.0 or value > most.y + 3.0)
@@ -469,7 +469,7 @@ func _joints() -> void:
 	for name: String in moves:
 		if float(jumps[name]) / moves[name] > 0.015:
 			rough.append("%s %.1f%%" % [name, 100.0 * jumps[name] / moves[name]])
-	_check(moves.size() == LiveSmooth.NAMES.size() and rough.is_empty(), "hands, arms and fingers move without jumps (%s)" % (", ".join(rough) if not rough.is_empty() else "%d kinds" % moves.size()))
+	_check(moves.size() == BseSmooth.NAMES.size() and rough.is_empty(), "hands, arms and fingers move without jumps (%s)" % (", ".join(rough) if not rough.is_empty() else "%d kinds" % moves.size()))
 	_check(grips > 100 and sunk <= grips * 0.02, "fingers lie on the ball, not in it (%d of %d a centimetre deep, for a moment)" % [sunk, grips])
 	_check(off_it <= grips * 0.12, "and the palms with them (%.1f%% of the time more than 3.5 cm off)" % (100.0 * off_it / maxi(grips, 1)))
 	_check(lowest > 0.36, "nobody squats to dribble (hips at %.2f of his height at the lowest)" % lowest)
@@ -510,7 +510,7 @@ func _free_throws() -> void:
 					break
 				continue
 			if figure.body.measures == null:
-				figure.body.measures = LiveJoints.new(figure.skeleton)
+				figure.body.measures = BseJoints.new(figure.skeleton)
 				continue
 			var knee := maxf(figure.body.measured.get("knee_L", 0.0), figure.body.measured.get("knee_R", 0.0))
 			var bones := figure.skeleton

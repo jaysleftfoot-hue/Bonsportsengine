@@ -74,10 +74,10 @@ Players decide with their ratings what to do; whether it works is up to the phys
   hesitation are the same with other places for the hand. Who tries what comes from his ball handle and his taste, and a defender can be fooled.
 - Jump shots (`live/live_shot.gd`): dip, set point, jump, release on the way up, both arms high, a wide landing. Everybody has his own form for life.
 - Joints (`live/live_body.gd`): hands lead, and the elbow goes where shoulder, forearm and wrist can really follow. Collarbones move with
-  the arm, and he bends at the hips. `live/live_joints.gd` holds the real ranges, and `test_live` checks them. The hockey figures could use the same.
+  the arm, and he bends at the hips. `bse/body/bse_joints.gd` holds the real ranges, and `test_live` checks them. The hockey figures could use the same.
 - Bony elbows and kneecaps (`players/joint_skin.gd`): the tip of the elbow turns with the forearm, so a bent arm has a corner. Same model as hockey.
 - Fingers that lie on a ball of any size (`players/hand_fingers.gd`): each bone is turned until its end is on the surface. The same works for a stick.
-- Hands that ease instead of jump (`live/live_ease.gd`), in game time, so they also keep up at 16x.
+- Hands that ease instead of jump (`bse/body/bse_ease.gd`), in game time, so they also keep up at 16x.
 - Nothing through anything (`live/live_solid.gd`): every body is a set of capsules, and arms, legs and bodies that touch push each other aside.
 - Nobody catches what he doesn't see (`watch`, `sees_ball` and `turn_to` in `live/live_man.gd`): he needs the ball in view for a tenth of a
   second, a passer waits until his man looks, and a runner looks over his shoulder. The hockey engine could use the same for passes.

@@ -56,7 +56,7 @@ func _run() -> void:
 		if man.act == LiveMan.Do.SHOOT and i % 3 == 0 and figure and figure.body.measures:
 			print("%.2f knee %.0f / %.0f" % [man.since, figure.body.measured.get("knee_L", 0.0), figure.body.measured.get("knee_R", 0.0)])
 		if figure and figure.body.measures == null:
-			figure.body.measures = LiveJoints.new(figure.skeleton)
+			figure.body.measures = BseJoints.new(figure.skeleton)
 		if args[0] != "-" and i % every == 0:
 			root.get_texture().get_image().save_jpg("%s/f%04d.jpg" % [args[0], i / every], 0.9)
 	quit()

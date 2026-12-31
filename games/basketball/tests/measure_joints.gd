@@ -41,15 +41,15 @@ func _run() -> void:
 			elif figure.hand_share[0] > 0.0 or figure.hand_share[1] > 0.0:
 				kind = "hands"
 			if figure.body.measures == null:
-				figure.body.measures = LiveJoints.new(figure.skeleton)
+				figure.body.measures = BseJoints.new(figure.skeleton)
 			var all := figure.body.measured
 			for name: String in all:
 				for key in [name.trim_suffix("_L").trim_suffix("_R") + "|all", name.trim_suffix("_L").trim_suffix("_R") + "|" + kind]:
 					if not seen.has(key):
 						seen[key] = []
 					seen[key].append(all[name])
-	for joint: String in LiveJoints.RANGES:
-		var most: Vector2 = LiveJoints.RANGES[joint]
+	for joint: String in BseJoints.RANGES:
+		var most: Vector2 = BseJoints.RANGES[joint]
 		var line := "%-13s" % joint
 		for kind: String in ["all", "dribbles", "holds", "shoots", "hands", "other"]:
 			var list: Array = seen.get(joint + "|" + kind, [])

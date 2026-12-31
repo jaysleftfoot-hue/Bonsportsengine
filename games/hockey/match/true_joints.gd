@@ -543,16 +543,7 @@ static func _wrist_to_shaft(skeleton: Skeleton3D, footing: SkaterFigure.Footing,
 ## How far a hand is folded on its forearm past what a wrist does, in radians, and about which axis it has to come back. Towards the palm and
 ## the back of the hand it goes far, towards the thumb and the little finger much less.
 static func folds(hand: Basis, fore: Vector3) -> Vector4:
-	var along := hand.y.normalized()
-	var angle := along.angle_to(fore)
-	var axis := along.cross(fore)
-	if angle < 0.05 or axis.length_squared() < 0.0001:
-		return Vector4.ZERO
-	var flat := Vector2(fore.dot(hand.x.normalized()), fore.dot(hand.z.normalized())).normalized()
-	var sideways := WRIST_SIDE.x if flat.y < 0.0 else WRIST_SIDE.y
-	var most := 1.0 / Vector2(flat.x / WRIST, flat.y / sideways).length()
-	axis = axis.normalized()
-	return Vector4(axis.x, axis.y, axis.z, maxf(angle - most, 0.0))
+	return BseJoints.wrist_past(hand, fore, WRIST, WRIST_SIDE)
 
 
 ## Which way his chest is turned: x to his left, y up along his back, z to his front.
@@ -631,22 +622,4 @@ static func _held(skeleton: Skeleton3D, at: int, bone: String) -> Array:
 	if not _limits.has(bone):
 		var rig := RigData.of("skater")
 		_limits[bone] = [rig.limit(bone, "x"), rig.limit(bone, "y"), rig.limit(bone, "z")]
-	var rest := skeleton.get_bone_rest(at).basis.get_rotation_quaternion()
-	var now := skeleton.get_bone_pose_rotation(at)
-	var turned := rest.inverse() * now
-	if turned.w < 0.0:
-		turned = -turned
-	var angle := turned.get_angle()
-	if angle < 0.001:
-		return [now, 0.0]
-	var axis := turned.get_axis()
-	# Every way at once it goes as far as an egg with the limits for its ends.
-	var share := 0.0
-	for i in 3:
-		var most: Vector2 = _limits[bone][i]
-		var one := axis[i] * angle
-		share += pow(one / maxf(most.y if one > 0.0 else -most.x, 0.01), 2.0)
-	share = sqrt(share)
-	if share <= 1.0:
-		return [now, 0.0]
-	return [rest * Quaternion(axis, angle / share), angle * (1.0 - 1.0 / share)]
+	return BseJoints.held(skeleton.get_bone_rest(at).basis.get_rotation_quaternion(), skeleton.get_bone_pose_rotation(at), _limits[bone])

@@ -1,4 +1,4 @@
-class_name LiveEase
+class_name BseEase
 extends RefCounted
 ## Takes the jumps out of a movement without making it late. Whatever changes faster than a muscle can is put aside and fades out.
 
