@@ -72,6 +72,13 @@ var girth := 1.0
 var padded := 0.0
 ## Where his chest is above his hips when he stands.
 var _chest_up := Vector3(0, 0.31, 0)
+## His back at the moment: the hips, the way from there to the chest, the height of the waist and how each part is turned.
+var _low := Vector3.ZERO
+var _back := Vector3.UP
+var _waist := 0.0
+var _by_hips := Basis()
+var _by_spine := Basis()
+var _by_chest := Basis()
 var _thumb := [[], []]
 var _held: Array[Transform3D] = [Transform3D(), Transform3D()]
 var _run := BodyPose.make({})
@@ -643,6 +650,13 @@ func _head(high: Basis, own: Transform3D, v: PackedFloat32Array) -> void:
 
 func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -> void:
 	var chest: int = _bone["chest"]
+	var spine: int = _bone["spine"]
+	_low = _at[_bone["pelvis"]]
+	_back = _at[chest] - _low
+	_waist = _at[spine].y
+	_by_hips = _turned[_bone["pelvis"]]
+	_by_spine = _turned[spine] * _rest[spine].inverse()
+	_by_chest = _turned[chest] * _rest[chest].inverse()
 	var bat := Vector3.ZERO
 	var batting := bat_piece != null and bat_piece.visible
 	if batting:
@@ -767,7 +781,6 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 ## Hands stay outside of his own hips, belly and thighs. The wrist and the middle of the hand are looked at.
 func _clear(target: Vector3, fingers: Vector3, gloved: bool) -> Vector3:
 	var pelvis: int = _bone["pelvis"]
-	var spine: int = _bone["spine"]
 	for go in 4:
 		var first := target
 		for part: Array in [[0.0, 0.034], [0.10, 0.052 if not gloved else 0.070]]:
@@ -792,18 +805,19 @@ func _clear(target: Vector3, fingers: Vector3, gloved: bool) -> Vector3:
 
 ## The way out of his hips, belly and chest for a spot in them. The middle is wider than it is deep.
 func _out_of_him(spot: Vector3, size: float) -> Vector3:
-	var pelvis: int = _bone["pelvis"]
-	var spine: int = _bone["spine"]
-	var chest: int = _bone["chest"]
+	# Most spots are nowhere near him.
+	var off := spot - _low
+	off -= _back * clampf(off.dot(_back) / _back.length_squared(), 0.0, 1.0)
+	if off.length_squared() > (0.25 * girth + size + padded) ** 2:
+		return Vector3.ZERO
 	# Seen from the part of the back it is at, so that it turns and leans with him.
-	var turned := _turned[pelvis] if spot.y < _at[spine].y else _turned[spine] * _rest[spine].inverse()
-	var in_him := turned.inverse() * (spot - _at[pelvis])
-	var by_chest := _turned[chest] * _rest[chest].inverse()
-	var up := by_chest.inverse() * (spot - _at[chest]) + _chest_up
+	var turned := _by_hips if spot.y < _waist else _by_spine
+	var in_him := (spot - _low) * turned
+	var up := (spot - _low - _back) * _by_chest + _chest_up
 	var high := smoothstep(0.18, 0.34, up.y)
 	if high > 0.0:
 		in_him = in_him.lerp(up, high)
-		turned = turned.slerp(by_chest, high)
+		turned = turned.slerp(_by_chest, high)
 	if in_him.y <= -0.12 or in_him.y >= 0.58:
 		return Vector3.ZERO
 	var wide := lerpf(0.180, 0.190, smoothstep(0.05, 0.40, in_him.y)) * girth + size
