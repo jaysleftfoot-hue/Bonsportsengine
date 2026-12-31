@@ -19,7 +19,7 @@ const CHOICES := {
 		["Balanced", "The better scorers shoot a bit more."],
 		["Ride the star", "The best scorer takes a lot of shots, and the hard ones too."]]},
 	"defense": {"title": "Defense", "options": [
-		["Man to man", "Every man stops his own. As good as your defenders are."],
+		["OnCourt to man", "Every man stops his own. As good as your defenders are."],
 		["Pack line", "Guards the rim and gives up threes. Protects slow teams."],
 		["Zone", "Guards space. Smart, long teams do it well. Fewer fouls, but more rebounds lost."],
 		["Full-court press", "Forces turnovers and gives up easy baskets. Needs speed and tires players."]]},

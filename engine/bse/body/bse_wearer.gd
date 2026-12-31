@@ -1,0 +1,236 @@
+class_name BseWearer
+extends RefCounted
+## Lays the shared player model over a body of the physics (BseAthlete): the physics says where everything is, and the model follows it.
+## It only draws. Nothing here goes back into the physics, so a game comes out the same with and without a picture.
+##
+## Every bone's turn is worked out from how it was modelled, straight from the 15 points, without asking the skeleton where it is.
+
+const LIMBS := [["upper_arm", "forearm", "hand"], ["thigh", "shin", "foot"]]
+const SIDES: Array[String] = ["_L", "_R"]
+## The physics has its hand in the middle of the hand. The wrist is this far down the line from the elbow.
+const WRIST := 0.803
+## How far a foot bends up towards the shin, in radians. Beyond that the heel comes off the ground.
+const HEEL := 0.44
+## How far a neck turns, and how fast eyes and head go after something, per second.
+const LOOKS := 1.15
+const LOOKS_UP := 0.75
+const FOLLOWS := 7.0
+const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
+
+var skeleton: Skeleton3D
+## What he looks at in the world, INF for straight ahead.
+var eyes := Vector3.INF
+## How far the fingers are shut, left and right: 0 is flat and 1 a fist.
+var shut: Array[float] = [0.35, 0.35]
+## Which way the palms go, in the world, or ZERO for as they hang from the arms.
+var palms: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Where fingers point when a palm has a way to go.
+var tips: Array[Vector3] = [Vector3.UP, Vector3.UP]
+
+var _bone := {}
+var _off := {}
+var _before := {}
+var _after := {}
+var _was := {}
+var _scale := 1.0
+var _look := Vector2.ZERO
+var _shut_now: Array[float] = [-1.0, -1.0]
+var _palm: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
+var _curl := {}
+
+
+## `scale` is how much bigger the model is drawn than its bones are.
+func _init(on: Skeleton3D, scale := 1.0) -> void:
+	skeleton = on
+	_scale = scale
+	for i in on.get_bone_count():
+		var name := on.get_bone_name(i)
+		var own := on.get_bone_global_rest(i)
+		var above := on.get_bone_parent(i)
+		var over := on.get_bone_global_rest(above) if above >= 0 else Transform3D.IDENTITY
+		_bone[name] = i
+		_off[name] = own.origin - over.origin
+		_before[name] = over.basis.get_rotation_quaternion().inverse()
+		_after[name] = own.basis.get_rotation_quaternion()
+	for kind in 2:
+		for i in 2:
+			var names: Array = LIMBS[kind]
+			var one: Vector3 = _off[names[1] + SIDES[i]]
+			var two := _joined(names[1], names[2], i)
+			var line := (one + two).normalized()
+			var out := one - line * one.dot(line) if kind == 0 else Vector3.BACK
+			var hinge := out.slide(line).normalized().cross(line).normalized()
+			_was[names[0] + SIDES[i]] = [BseLimb.frame(one.normalized(), hinge).inverse(), BseLimb.frame(two.normalized(), hinge).inverse(), one.length(), two.length(), one.normalized(), two.normalized()]
+	for i in 2:
+		var hand := on.get_bone_global_rest(_bone["hand" + SIDES[i]]).origin
+		var ahead := (on.get_bone_global_rest(_bone["middle_1" + SIDES[i]]).origin - hand).normalized()
+		var index := on.get_bone_global_rest(_bone["index_1" + SIDES[i]]).origin - hand
+		var pinky := on.get_bone_global_rest(_bone["pinky_1" + SIDES[i]]).origin - hand
+		var palm := (pinky.cross(index) if i == 0 else index.cross(pinky)).slide(ahead).normalized()
+		_palm[i] = Basis(ahead.cross(palm), ahead, palm).inverse()
+		for finger in FINGERS:
+			for part in 3:
+				var name := "%s_%d%s" % [finger, part + 1, SIDES[i]]
+				var along := on.get_bone_global_rest(_bone[name]).basis.y.normalized()
+				_curl[name] = along.cross(palm).normalized()
+
+
+## From the middle joint of a limb to its end, over the bones between.
+func _joined(from: String, to: String, side: int) -> Vector3:
+	return skeleton.get_bone_global_rest(_bone[to + SIDES[side]]).origin - skeleton.get_bone_global_rest(_bone[from + SIDES[side]]).origin
+
+
+## Turns a bone. Both turns are from how the model was made.
+func _turn(name: String, own: Basis, above: Basis) -> void:
+	skeleton.set_bone_pose_rotation(_bone[name], (_before[name] as Quaternion) * (above.transposed() * own).get_rotation_quaternion() * (_after[name] as Quaternion))
+
+
+## `p` are the body's points now, in the space of the skeleton's parent, and `limp` whether nobody is at home in it.
+func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
+	var small := 1.0 / _scale
+	var hips := (p[9] + p[10]) * 0.5
+	var chest := (p[3] + p[4]) * 0.5
+	var side := ((p[3] - p[4]) + (p[9] - p[10])).normalized()
+	var up := (chest - hips).slide(side).normalized()
+	var trunk := Basis(side, up, side.cross(up))
+	# A back is no board: hips stay a little behind the lean and turn with the legs, shoulders the other way.
+	var leans := atan2(Vector3(trunk.y.x, 0, trunk.y.z).dot(Vector3(trunk.z.x, 0, trunk.z.z).normalized()), maxf(trunk.y.y, 0.05)) if not limp else 0.0
+	var stride := clampf((p[13] - p[14]).dot(trunk.z) * 0.22, -0.16, 0.16) if not limp else 0.0
+	var bends := clampf(leans, -0.4, 1.0) * 0.16
+	var pelvis := trunk * Basis(Vector3.UP, -stride) * Basis(Vector3.RIGHT, -bends)
+	var spine := trunk * Basis(Vector3.UP, -stride * 0.2)
+	var breast := trunk * Basis(Vector3.UP, stride * 0.5) * Basis(Vector3.RIGHT, bends)
+	var root := hips * small - pelvis * (((_off["thigh_L"] as Vector3) + (_off["thigh_R"] as Vector3)) * 0.5)
+	skeleton.set_bone_pose_position(_bone["pelvis"], root)
+	_turn("pelvis", pelvis, Basis.IDENTITY)
+	_turn("spine", spine, pelvis)
+	_turn("chest", breast, spine)
+	var at_chest := root + pelvis * (_off["spine"] as Vector3) + spine * (_off["chest"] as Vector3)
+	_head(p, trunk, breast, limp, delta)
+	for i in 2:
+		_arm(i, p, at_chest, breast, small)
+		_leg(i, p, root, pelvis, small, limp)
+		if absf(shut[i] - _shut_now[i]) > 0.02:
+			_fingers(i, delta)
+
+
+func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta: float) -> void:
+	var was := trunk * Vector3(0, 0.984, -0.176)
+	var now := (p[2] - p[1]).normalized()
+	var bent := Basis(Quaternion(was, now)) if was.dot(now) > -0.99 else Basis.IDENTITY
+	var goal := Vector2.ZERO
+	if not limp:
+		# Eyes stay level while the body leans, and go to what matters.
+		var to := (eyes - p[2]) if eyes.is_finite() else Vector3(trunk.z.x, 0, trunk.z.z)
+		var own := (bent * trunk).transposed() * to.normalized()
+		goal = Vector2(clampf(atan2(own.x, own.z), -LOOKS, LOOKS), clampf(-asin(clampf(own.y, -1.0, 1.0)), -LOOKS_UP, LOOKS_UP))
+	_look = _look.lerp(goal, 1.0 - exp(-FOLLOWS * delta))
+	var neck := bent.slerp(Basis.IDENTITY, 0.5) * breast * Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, _look.y * 0.4)
+	_turn("neck", neck, breast)
+	_turn("head", bent * trunk * Basis(Vector3.UP, _look.x) * Basis(Vector3.RIGHT, _look.y), neck)
+
+
+func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small: float) -> void:
+	var s := SIDES[i]
+	var was: Array = _was["upper_arm" + s]
+	var elbow := p[5 + i] * small
+	var hand := p[7 + i] * small
+	# A shoulder comes up and forward with the arm.
+	var reach := breast.transposed() * (elbow - p[3 + i] * small).normalized()
+	var way := 1.0 - 2.0 * i
+	var collar := breast * Basis(Vector3.BACK, way * clampf(reach.y + 0.35, 0.0, 1.0) * 0.24) * Basis(Vector3.UP, -way * clampf(reach.z, -0.4, 1.0) * 0.16)
+	var at := at_chest + breast * (_off["clavicle" + s] as Vector3) + collar * (_off["upper_arm" + s] as Vector3)
+	var wrist := elbow.lerp(hand, WRIST)
+	var gap := wrist - at
+	var far := clampf(gap.length(), 0.05, (was[2] + was[3]) * 0.999)
+	var line := gap.normalized()
+	var out := (elbow - at).slide(line)
+	out = out.normalized() if out.length_squared() > 0.0004 else (-breast.z).slide(line).normalized()
+	var joint := BseLimb.joint(at, line, far, was[2], was[3], out)
+	var hinge := out.cross(line).normalized()
+	var upper: Basis = BseLimb.frame((joint - at).normalized(), hinge) * was[0]
+	var along := (at + line * far - joint).normalized()
+	var fore: Basis = BseLimb.frame(along, hinge) * was[1]
+	_turn("clavicle" + s, collar, breast)
+	_turn("upper_arm" + s, upper, collar)
+	_turn("forearm" + s, fore, upper)
+	var held := fore
+	if palms[i] != Vector3.ZERO:
+		# A wrist bends about 70 degrees and rolls about 85 either way.
+		var ahead := tips[i].normalized()
+		var off := along.angle_to(ahead)
+		if off > 1.15:
+			ahead = along.slerp(ahead, 1.15 / off).normalized() if off < 3.1 else along
+		var palm := palms[i].slide(ahead)
+		if palm.length_squared() > 0.01:
+			palm = palm.normalized()
+			held = Basis(ahead.cross(palm), ahead, palm) * _palm[i]
+	# The roll of the hand is spread along the forearm.
+	var rolls := (fore.transposed() * held).get_rotation_quaternion()
+	var axis: Vector3 = was[5]
+	var roll := 2.0 * atan2(Vector3(rolls.x, rolls.y, rolls.z).dot(axis), rolls.w)
+	roll = clampf(wrapf(roll, -PI, PI), -1.5, 1.5)
+	var twist := fore * Basis(axis, roll * 0.6)
+	_turn("twist" + s, twist, fore)
+	_turn("hand" + s, held, twist)
+
+
+func _leg(i: int, p: PackedVector3Array, root: Vector3, pelvis: Basis, small: float, limp: bool) -> void:
+	var s := SIDES[i]
+	var was: Array = _was["thigh" + s]
+	var at := root + pelvis * (_off["thigh" + s] as Vector3)
+	var ankle := p[13 + i] * small
+	var knee := p[11 + i] * small
+	var toe: Vector3 = _off["toe" + s]
+	var floor_at := absf(skeleton.get_bone_global_rest(_bone["toe" + s]).origin.y - skeleton.get_bone_global_rest(_bone["foot" + s]).origin.y)
+	var shin := (ankle - knee).normalized()
+	var air := clampf((ankle.y - 0.115) / 0.12, 0.0, 1.0)
+	# Beyond what the ankle bends, the heel comes up over the ball of the foot.
+	var tilt := 0.0
+	if not limp and air < 1.0:
+		var heads := Vector3(pelvis.z.x, 0, pelvis.z.z).normalized()
+		tilt = maxf(atan2(-shin.dot(heads), -shin.y) - HEEL, 0.0) if shin.y < -0.1 else 0.0
+		tilt = minf(tilt, 0.95) * (1.0 - air)
+		var ahead := toe.z
+		ankle += Vector3.UP * (sin(tilt) * ahead - (1.0 - cos(tilt)) * floor_at) + heads * ((1.0 - cos(tilt)) * ahead + sin(tilt) * floor_at) * 0.6
+	var gap := ankle - at
+	var far := clampf(gap.length(), 0.1, (was[2] + was[3]) * 0.999)
+	var line := gap.normalized()
+	var out := (knee - at).slide(line)
+	var plain := pelvis.z.slide(line)
+	# A nearly straight leg has no side of its own that could be trusted.
+	out = plain.normalized().lerp(out.normalized(), smoothstep(0.02, 0.07, out.length())) if out.length_squared() > 0.000001 else plain
+	out = out.slide(line).normalized()
+	var joint := BseLimb.joint(at, line, far, was[2], was[3], out)
+	var hinge := out.cross(line).normalized()
+	var upper: Basis = BseLimb.frame((joint - at).normalized(), hinge) * was[0]
+	var end := at + line * far
+	var lower: Basis = BseLimb.frame((end - joint).normalized(), hinge) * was[1]
+	_turn("thigh" + s, upper, pelvis)
+	_turn("shin" + s, lower, upper)
+	# In the air the toes hang a little; on the ground the sole lies flat.
+	var hangs := lower * Basis(Vector3.RIGHT, 0.42)
+	var foot := hangs
+	if not limp and air < 1.0:
+		var heads := hinge.cross(Vector3.UP)
+		if heads.length_squared() > 0.05:
+			heads = heads.normalized()
+			var flat := Basis(Vector3.UP.cross(heads), Vector3.UP, heads) * Basis(Vector3.RIGHT, tilt)
+			foot = flat.slerp(hangs.orthonormalized(), smoothstep(0.0, 1.0, air))
+	# Nothing of it goes into the ground.
+	var deep := end.y + (foot * toe).y - 0.030
+	if deep < 0.0:
+		var x := foot.x
+		foot = Basis(x, -clampf(asin(clampf(-deep / maxf(toe.length(), 0.05), 0.0, 1.0)), 0.0, 1.2)) * foot
+	_turn("foot" + s, foot, lower)
+
+
+func _fingers(i: int, delta: float) -> void:
+	_shut_now[i] = shut[i] if _shut_now[i] < 0.0 else move_toward(_shut_now[i], shut[i], 6.0 * delta)
+	for finger in FINGERS:
+		var above := Basis.IDENTITY
+		for part in 3:
+			var name := "%s_%d%s" % [finger, part + 1, SIDES[i]]
+			var own := above * Basis(_curl[name], _shut_now[i] * [1.25, 1.5, 1.0][part])
+			_turn(name, own, above)
+			above = own

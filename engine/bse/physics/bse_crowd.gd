@@ -94,8 +94,13 @@ func tick(step: float, extra := Callable()) -> void:
 			for hold in holds:
 				_keep(hold, h)
 			_each(_meets, _groups.size())
-			_each(_lands_and_settles if r == ROUNDS - 1 else _lands)
+			_each(_lands)
 			cost[3] += Time.get_ticks_usec() - t
+		# Nothing solid is inside anything solid: that has the last word, after ground and joints.
+		t = Time.get_ticks_usec()
+		_each(_meets, _groups.size())
+		_each(_settles)
+		cost[3] += Time.get_ticks_usec() - t
 		for thing in things:
 			thing.settle(h)
 		for i in range(holds.size() - 1, -1, -1):
@@ -149,9 +154,7 @@ func _lands(i: int) -> void:
 	men[i].limit()
 
 
-func _lands_and_settles(i: int) -> void:
-	_own_parts(men[i])
-	men[i].land(rough)
+func _settles(i: int) -> void:
 	men[i].settle(_step)
 
 
@@ -333,6 +336,14 @@ func held(man: BseAthlete) -> int:
 	var count := 0
 	for hold in holds:
 		count += int(hold.on == man)
+	return count
+
+
+## How many hands one man has on another.
+func hands_on(man: BseAthlete, on: BseAthlete) -> int:
+	var count := 0
+	for hold in holds:
+		count += int(hold.man == man and hold.on == on)
 	return count
 
 

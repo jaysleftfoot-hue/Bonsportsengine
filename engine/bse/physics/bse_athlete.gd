@@ -234,6 +234,15 @@ func work(other: BseAthlete, way: Vector3, fast: float) -> void:
 	drives = true
 
 
+## He is off his feet: by a fall, or because he lets himself drop with all his weight on somebody he has hold of.
+func goes_down(now: float) -> void:
+	limp = true
+	down_at = now
+	hand_to = [Vector3.INF, Vector3.INF]
+	whips = 0.0
+	grips = false
+
+
 # --- Poses: from the middle of the hips on the ground, turned with where he looks ---
 
 func make_pose(step: float) -> void:
@@ -785,11 +794,7 @@ func check_fall(now: float, step: float) -> void:
 		return
 	var up := facing.y.dot(_trunk_goal.y)
 	if up < cos(0.95) or hips().y < 0.45 * _low * size:
-		limp = true
-		down_at = now
-		hand_to = [Vector3.INF, Vector3.INF]
-		whips = 0.0
-		grips = false
+		goes_down(now)
 
 
 # --- Checks that know nothing of how he is solved ---

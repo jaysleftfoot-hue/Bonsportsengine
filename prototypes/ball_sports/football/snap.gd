@@ -38,11 +38,15 @@ var _run_to := Vector3.ZERO
 var _hand_off := -1.0
 var _wind := -1.0
 var _tried := {}
+## Since when a tackler has hold of the runner, by his id.
+var _has_since := {}
 var nearest_hands := [99.0, 0.0, 0.0]
 var _snap_goal := Vector3.ZERO
 ## The deepest overlap of two men, the worst bone, knee and neck, and the hardest push, over the whole play.
 var worst := {"overlap": 0.0, "what": "", "bone": 0.0, "knee": 0.0, "neck": 0.0, "ball": 0.0}
 var checks := false
+## How many looks there were, and how many found two men more than 10 and more than 20 mm inside each other.
+var looks := Vector3i.ZERO
 var _stuck := 0.0
 var _furthest := -99.0
 
@@ -200,6 +204,7 @@ func _note(what: String) -> void:
 func _after() -> void:
 	if checks and tick % 2 == 0:
 		var now := crowd.deepest()
+		looks += Vector3i(1, int(now["deep"] > 0.010), int(now["deep"] > 0.020))
 		if now["deep"] > worst["overlap"]:
 			worst["overlap"] = now["deep"]
 			worst["what"] = now["what"]
@@ -213,8 +218,12 @@ func _after() -> void:
 	if ball.holder:
 		var man := ball.holder
 		spot = ball.at.x / 0.9144
+		# Held and no longer gaining ground: the whistle goes, also when he still sways to and fro.
+		if spot > _furthest + 0.25 or crowd.held(man) == 0 or man == man_at("QB"):
+			_stuck = 0.0
+		else:
+			_stuck += STEP
 		_furthest = maxf(_furthest, spot)
-		_stuck = _stuck + STEP if crowd.held(man) > 0 and man.speed.x < 0.8 and man != man_at("QB") else 0.0
 		if man.limp or _on_ground(man):
 			over = time
 			_note("%s is down after %.1f yards" % [man.place, spot])
@@ -621,13 +630,52 @@ func _deep_side() -> float:
 	return crowd.men[8].middle.z
 
 
+## The seconds until somebody this fast can be where a man will be who is `gap` away and moves this fast; 4 if he never catches him.
+static func _meets(gap: Vector3, moves: Vector3, fast: float) -> float:
+	gap.y = 0.0
+	var a := moves.length_squared() - fast * fast
+	var b := gap.dot(moves)
+	var c := gap.length_squared()
+	if absf(a) < 0.01:
+		return clampf(-c / (2.0 * b), 0.0, 4.0) if b < -0.01 else 4.0
+	var under := b * b - a * c
+	if under < 0.0:
+		return 4.0
+	var root := sqrt(under)
+	var one := (-b - root) / a
+	var two := (-b + root) / a
+	var first := minf(one, two) if minf(one, two) > 0.0 else maxf(one, two)
+	return clampf(first, 0.0, 4.0) if first > 0.0 else 4.0
+
+
+## Whoever has him doesn't run along: he sinks, digs his feet in and pulls. If that is not enough he goes down and hangs on with all he
+## weighs. A good tackler does it at once.
+func _drag_down(man: Man, has: Man) -> void:
+	if crowd.hands_on(man, has) == 0:
+		_has_since.erase(man.id)
+		return
+	if not _has_since.has(man.id):
+		_has_since[man.id] = time
+	var since: float = time - _has_since[man.id]
+	man.low = 0.70
+	man.lean = 0.62
+	man.want = _flat(has.speed) * 0.25
+	man.drives = true
+	if since > 0.55 - man.rating("Tackling", 55.0) * 0.004 and has.speed.length() > 1.0:
+		man.goes_down(time)
+
+
 ## Runs to where the ball will be, gets low, and wraps up. If a blocker is on him he works past the blocker's shoulder.
 func _chase(man: Man, has: Man, line: bool) -> void:
 	var gap := _flat(has.middle - man.middle)
 	var far := gap.length()
 	var knows := man.rating("Defensive IQ") * 0.01
-	var time_to := far / maxf(man.top, 1.0)
-	var to := has.middle + _flat(has.speed) * time_to * lerpf(0.4, 1.0, knows)
+	# Whoever knows the game runs to where they will meet; others run to where he is, and come too late.
+	var time_to := _meets(has.middle - man.middle, _flat(has.speed), man.top * 0.92)
+	var to := has.middle + _flat(has.speed) * minf(time_to * lerpf(0.55, 1.0, knows), 3.5)
+	if far > 5.0 and has.middle.x > man.middle.x - 1.0:
+		# Already past him or level: only an angle ahead of him helps.
+		to.x += 1.5
 	_go(man, to)
 	# Whoever is in the way is hit with the hands first.
 	var by := _nearest(man, 0)
@@ -665,3 +713,4 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		var most := 500.0 + 13.0 * man.rating("Tackling", 55.0) - 4.0 * has.rating("Break tackle", 40.0)
 		for k in 2:
 			crowd.take_hold(man, k, has, most, [8, 9, 2, 0])
+	_drag_down(man, has)
