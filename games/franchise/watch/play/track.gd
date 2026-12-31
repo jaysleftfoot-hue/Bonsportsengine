@@ -52,6 +52,8 @@ static func _slide(far: float, fast: float, first: float) -> Array[float]:
 
 func _gone(leg: Dictionary, time: float) -> float:
 	var far: float = leg["far"][-1]
+	# He doesn't brake before a slide.
+	var stops: bool = leg["stops"] and not leg.has("slides")
 	if leg.has("slides"):
 		var row: Array[float] = leg["slides"]
 		if time > row[2]:
@@ -63,9 +65,9 @@ func _gone(leg: Dictionary, time: float) -> float:
 		far = row[0]
 	var fast: float = leg["fast"]
 	var first: float = minf(leg["first"], fast)
-	var down := fast * fast / (2.0 * STOP) if leg["stops"] else 0.0
+	var down := fast * fast / (2.0 * STOP) if stops else 0.0
 	var up := (fast * fast - first * first) / (2.0 * PUSH)
-	if up + down > far and leg["stops"]:
+	if up + down > far and stops:
 		fast = maxf(sqrt((2.0 * far * PUSH * STOP + first * first * STOP) / (PUSH + STOP)), first)
 		up = (fast * fast - first * first) / (2.0 * PUSH)
 		down = far - up
@@ -74,7 +76,7 @@ func _gone(leg: Dictionary, time: float) -> float:
 		return minf(first * time + 0.5 * PUSH * time * time, far)
 	var flat := maxf(far - up - down, 0.0) / fast
 	time -= t_up
-	if time < flat or not leg["stops"]:
+	if time < flat or not stops:
 		return minf(up + fast * time, far)
 	time = minf(time - flat, fast / STOP)
 	return minf(up + flat * fast + fast * time - 0.5 * STOP * time * time, far)

@@ -335,7 +335,7 @@ func _part(a: String, b: String) -> bool:
 	var now := off.dot(side)
 	var rest := off - side * now
 	var step := sqrt(maxf(need * need - rest.length_squared(), 0.0)) - now + 0.03
-	step = minf(step, 1.1)
+	step = clampf(step, 0.03, 1.1)
 	var takes := 0.35 + step * 0.65
 	track.asides.append([from - takes, from + 0.02, to, to + takes + 0.2, side * step])
 	return true
