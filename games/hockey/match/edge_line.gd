@@ -90,8 +90,19 @@ func run(skeleton: Skeleton3D, footing: SkaterFigure.Footing, delta: float) -> v
 		if absf(turned[i]) < 0.004:
 			continue
 		var ankle := clampf(turned[i] * (1.0 - HIP), -ANKLE, ANKLE)
-		# The line from hip to ankle points down, so this is the other way round about it.
-		BseLimb.turn_joint(skeleton, leg, ankle - turned[i])
+		_turn_leg(skeleton, leg, foot.origin, turned[i] - ankle)
 		foot.basis = Basis(Vector3.UP, turned[i]) * foot.basis
 		var ankle_at := middle - foot.basis * ((steel[1] + steel[2]) * 0.5)
-		BseLimb.move_end(skeleton, leg, foot, ankle_at - foot.origin)
+		footing.move_foot(skeleton, leg, foot, ankle_at - foot.origin)
+
+
+## Turns thigh and shin as one piece about the line from hip to ankle, so that the knee stays the hinge it is.
+func _turn_leg(skeleton: Skeleton3D, leg: PackedInt32Array, ankle: Vector3, angle: float) -> void:
+	var thigh := skeleton.get_bone_global_pose(leg[0])
+	var shin := skeleton.get_bone_global_pose(leg[1])
+	# That line points down, so upwards it is the way the toes go.
+	var round := Basis((thigh.origin - ankle).normalized(), angle)
+	thigh.basis = round * thigh.basis
+	shin = Transform3D(round * shin.basis, thigh.origin + round * (shin.origin - thigh.origin))
+	skeleton.set_bone_global_pose(leg[0], thigh)
+	skeleton.set_bone_global_pose(leg[1], shin)

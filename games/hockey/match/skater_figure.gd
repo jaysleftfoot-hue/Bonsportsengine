@@ -2717,6 +2717,7 @@ class Footing extends SkeletonModifier3D:
 			edges.forget()
 		else:
 			edges.run(skeleton, self, delta)
+			_stand(skeleton)
 		var stick := skeleton.get_bone_global_pose(_stick)
 		var height := blade_height(stick)
 		var meant := _meant_height(skeleton, height)
@@ -2944,7 +2945,31 @@ class Footing extends SkeletonModifier3D:
 			var foot := skeleton.get_bone_global_pose(legs[i][2])
 			var sunk := -_lowest(foot, _steel[i])
 			if sunk > 0.002:
-				BseLimb.move_end(skeleton, legs[i], foot, Vector3(0, sunk, 0))
+				move_foot(skeleton, legs[i], foot, Vector3(0, sunk, 0))
+
+	## Moves a foot as far as the leg reaches. The knee folds about its own hinge: a leg that is nearly straight points nowhere, and going
+	## by where its knee happens to be would twist it.
+	func move_foot(skeleton: Skeleton3D, leg: PackedInt32Array, foot: Transform3D, by: Vector3) -> void:
+		var thigh := skeleton.get_bone_global_pose(leg[0])
+		var shin := skeleton.get_bone_global_pose(leg[1])
+		var to_knee := skeleton.get_bone_pose_position(leg[1])
+		var to_foot := skeleton.get_bone_pose_position(leg[2])
+		var folds_about := skeleton.get_bone_rest(leg[1]).basis.x.normalized()
+		var hinge := thigh.basis.orthonormalized() * folds_about
+		var solved := BseLimb.solve(thigh.origin, foot.origin + by, to_knee.length(), to_foot.length(), (foot.origin + by - thigh.origin).cross(hinge), MOST_FOLD, 0.999)
+		thigh.basis = BseLimb.turned((solved[0] - thigh.origin).normalized(), solved[2], to_knee.normalized(), folds_about)
+		shin.basis = BseLimb.turned((solved[1] - solved[0]).normalized(), solved[2], to_foot.normalized(), Vector3.RIGHT)
+		shin.origin = solved[0]
+		foot.origin = solved[1]
+		# The skate turns on the shin only as far as an ankle does.
+		var rest := shin.basis * skeleton.get_bone_rest(leg[2]).basis.orthonormalized()
+		var turns := (rest.inverse() * foot.basis.orthonormalized()).get_rotation_quaternion()
+		var angle := minf(turns.get_angle(), TAU - turns.get_angle())
+		if angle > MOST_ANKLE:
+			foot.basis = rest * Basis(Quaternion.IDENTITY.slerp(turns, MOST_ANKLE / angle))
+		skeleton.set_bone_global_pose(leg[0], thigh)
+		skeleton.set_bone_global_pose(leg[1], shin)
+		skeleton.set_bone_global_pose(leg[2], foot)
 
 	func _look_round(skeleton: Skeleton3D) -> void:
 		if turn.length_squared() > 0.0001:
