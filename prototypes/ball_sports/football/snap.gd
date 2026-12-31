@@ -229,7 +229,7 @@ func _after() -> void:
 			result = "out after %.1f yards" % spot
 	elif thrown and ball.touched_ground:
 		over = time
-		_note("incomplete, %.1f m from %s and %.1f m from where it was aimed" % [_flat(target.middle - ball.at).length(), target.place, _flat(aims - ball.at).length()] + " %.2v" % Vector3(nearest_hands[0], nearest_hands[1], nearest_hands[2]))
+		_note("incomplete")
 		result = "incomplete"
 
 
@@ -515,8 +515,8 @@ func _get_ball(man: Man) -> void:
 			var t := there.dot(by) / by.length_squared()
 			# Out in front of him, before it can hit his arms or his chest.
 			var gone_by := (there - by * t).length()
-			if gone_by < 0.48:
-				t -= sqrt(0.48 * 0.48 - gone_by * gone_by) / by.length()
+			if gone_by < 0.36:
+				t -= sqrt(0.36 * 0.36 - gone_by * gone_by) / by.length()
 			to = ball.at + by * clampf(t, 0.0, 0.3)
 		var line := ball.speed.normalized().cross(Vector3.UP).normalized() * 0.09
 		if line.dot(man.facing.x) < 0.0:
