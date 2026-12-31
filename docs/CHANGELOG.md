@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The first menu has one row for each sport, with Pro and College beside each other, whichever program a game is in. `games` in a `sport.cfg` says where its buttons go. The franchise program opens with one game only when told `game=<edition>`.
+- Installed on 2026-12-31 in hockey, college basketball and the franchise program, with backups.
 - Baseball has the ratings of MLB The Show, merged from the installed game. Recordings of baseball: `recordings/show-ratings-2026-12-31`.
 - College recruiting is new in basketball, football and baseball, with one shared core (`engine/bse/recruiting`). Every recruit cuts his list from eight schools to three and decides in his own way. Weekly points go into calls, scouting, home and campus visits and work in a state; sponsor deals, promises of playing time, friends, flips, gems and busts and coaches with habits of their own do the rest. The staff recruits until the user takes over. Pages: My board, Find recruits, Battles, Pipelines, Classes. Saves from before still open.
 - College basketball: recruits show four key stats as letters instead of overall and potential, and every player has a development tier (Normal, Impact, Star, Elite) that decides how fast he gets better. A gem is Impact or better, a bust Impact at most. New fields of a player: `tier` and `pay`. No old field has changed.

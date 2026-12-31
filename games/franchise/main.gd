@@ -1,10 +1,13 @@
 extends Control
 ## Five franchises in one window: baseball and football, pro and college, and pro basketball. Games are simmed.
 ## Start options after "--": edition=baseball_pro|baseball_college|football_pro|football_college|basketball_pro team=<id> page=<name>.
+## game=<edition> opens the first screen with only that game on it. The engine's menu uses it.
 
 const EDITIONS: Array = [["baseball", false, "Pro baseball"], ["baseball", true, "College baseball"], ["football", false, "Pro football"], ["football", true, "College football"], ["basketball", false, "Pro basketball"]]
 
 var world: World
+## The one game the first screen shows, as "football_college". Empty means all of them.
+var only := ""
 var look: Look
 ## [name, picture, [page, page...]] with a page as [name, what builds it].
 var sections: Array = []
@@ -36,6 +39,7 @@ func _ready() -> void:
 		if "=" in word:
 			options[word.get_slice("=", 0)] = word.get_slice("=", 1)
 	get_tree().auto_accept_quit = false
+	only = options.get("game", "")
 	if options.has("edition"):
 		var wanted: String = options["edition"]
 		show_world(World.make(wanted.get_slice("_", 0), wanted.ends_with("college"), options.get("team", "")))

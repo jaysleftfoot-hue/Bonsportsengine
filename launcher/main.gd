@@ -17,6 +17,8 @@ var size_wanted := "1280x720"
 var facts := false
 ## { folder, order, name, title, color, exhibition, trials } of each game. A game that is only simmed has no exhibition.
 var _sports: Array[Dictionary] = []
+## { name, order, color, buttons } of each row of the first page, one for each sport, whichever programs its games are in.
+var _rows: Array[Dictionary] = []
 var _page: VBoxContainer
 var _note: Label
 var _open := {}
@@ -35,12 +37,12 @@ func _ready() -> void:
 	back.color = BACK
 	back.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(back)
-	for i in _sports.size():
+	for i in _rows.size():
 		var strip := ColorRect.new()
-		strip.color = _sports[i]["color"]
+		strip.color = _rows[i]["color"]
 		strip.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
-		strip.anchor_top = float(i) / _sports.size()
-		strip.anchor_bottom = float(i + 1) / _sports.size()
+		strip.anchor_top = float(i) / _rows.size()
+		strip.anchor_bottom = float(i + 1) / _rows.size()
 		strip.offset_right = 10
 		add_child(strip)
 	var column := VBoxContainer.new()
@@ -95,8 +97,11 @@ func _process(_delta: float) -> void:
 
 func _main() -> void:
 	_clear()
-	for sport in _sports:
-		_game_row(sport)
+	for one in _rows:
+		_sport_row(one)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 14
+	_page.add_child(gap)
 	var row := _row()
 	_button(row, "Simulation Lab", _lab)
 	_button(row, "Engine Diagnostics", _diagnostics)
@@ -180,16 +185,29 @@ func _find_sports() -> void:
 			continue
 		_sports.append({"folder": folder, "order": card.get_value("sport", "order", 99), "name": card.get_value("sport", "name", folder.capitalize()),
 			"title": card.get_value("sport", "title", folder.to_upper()), "color": card.get_value("sport", "color", DIM),
-			"exhibition": "" if card.get_value("sport", "simmed", false) else card.get_value("sport", "exhibition", "Exhibition"), "trials": card.get_value("sport", "trials", [])})
+			"exhibition": "" if card.get_value("sport", "simmed", false) else card.get_value("sport", "exhibition", "Exhibition"), "trials": card.get_value("sport", "trials", []),
+			"games": card.get_value("sport", "games", [{"sport": card.get_value("sport", "name", folder.capitalize()), "button": "Play", "place": 1, "order": card.get_value("sport", "order", 99), "color": card.get_value("sport", "color", DIM)}])})
 	_sports.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["order"] < b["order"])
+	for sport in _sports:
+		for one: Dictionary in sport["games"]:
+			var at := _rows.find_custom(func(row: Dictionary) -> bool: return row["name"] == one["sport"])
+			if at < 0:
+				at = _rows.size()
+				_rows.append({"name": one["sport"], "order": one["order"], "color": one["color"], "buttons": []})
+			_rows[at]["buttons"].append({"place": one["place"], "text": one["button"], "does": _start.bind(sport["folder"], "%s %s" % [one["button"], one["sport"]], [], one.get("words", []))})
+			if sport["exhibition"] != "":
+				_rows[at]["buttons"].append({"place": one["place"] + 10, "text": sport["exhibition"], "does": _start.bind(sport["folder"], sport["exhibition"], ["exhibition"])})
+	_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["order"] < b["order"])
+	for row in _rows:
+		(row["buttons"] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["place"] < b["place"])
 
 
 func _folder(game: String) -> String:
 	return ProjectSettings.globalize_path("res://").path_join("../games/%s" % game).simplify_path()
 
 
-## `more` is empty for the game itself, with its menus.
-func _start(game: String, title: String, more: Array) -> void:
+## `more` is empty for the game itself, with its menus. `words` are what the game is told then.
+func _start(game: String, title: String, more: Array, words := []) -> void:
 	var folder := _folder(game)
 	if not FileAccess.file_exists(folder.path_join("bse/bse.gd")):
 		_note.text = "The shared engine isn't linked into this game yet. Run tools/link.sh once."
@@ -197,6 +215,9 @@ func _start(game: String, title: String, more: Array) -> void:
 	var args := PackedStringArray(["--path", folder, "--resolution", size_wanted])
 	if full:
 		args.append("--fullscreen")
+	if more.is_empty() and not words.is_empty():
+		args.append("--")
+		args.append_array(PackedStringArray(words))
 	if not more.is_empty():
 		args.append(STAGE)
 		args.append("--")
@@ -260,16 +281,20 @@ func _clear() -> void:
 	_page.add_child(gap)
 
 
-func _game_row(sport: Dictionary) -> void:
-	_words(_page, "BON SPORTS", 15, sport["color"])
-	_words(_page, sport["title"], 34, INK)
+func _sport_row(one: Dictionary) -> void:
 	var row := _row()
-	_button(row, "Play", _start.bind(sport["folder"], (sport["title"] as String).capitalize(), []))
-	if sport["exhibition"] != "":
-		_button(row, sport["exhibition"], _start.bind(sport["folder"], sport["exhibition"], ["exhibition"]))
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 14
-	_page.add_child(gap)
+	row.custom_minimum_size.y = 78
+	var mark := ColorRect.new()
+	mark.color = one["color"]
+	mark.custom_minimum_size = Vector2(6, 46)
+	mark.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(mark)
+	var name_of := _words(row, (one["name"] as String).to_upper(), 34, INK)
+	name_of.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_of.custom_minimum_size.x = 300
+	name_of.size_flags_vertical = SIZE_SHRINK_CENTER
+	for button: Dictionary in one["buttons"]:
+		_button(row, button["text"], button["does"]).size_flags_vertical = SIZE_SHRINK_CENTER
 
 
 func _back() -> void:

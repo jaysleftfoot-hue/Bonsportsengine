@@ -17,15 +17,18 @@ static func _title_font(on: Canvas) -> Font:
 
 static func title(on: Canvas) -> void:
 	var look := on.look
-	var saves := Keeper.list()
+	var saves := _saves(on)
+	var editions: Array = on.app.EDITIONS
+	var alone := editions.filter(func(one: Array) -> bool: return _edition(one) == on.app.only)
 	on.paint(func(to: Canvas) -> void:
 		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.72))
-		look.say(to, Rect2(40, 26, 900, 62), "BON SPORTS FRANCHISE", look.head_tilted, 52, Color.WHITE)
-		look.say(to, Rect2(42, 84, 900, 28), "Pick a game. Every game is simmed, no 3D viewer yet.", look.body, 18, look.quiet))
-	var editions: Array = on.app.EDITIONS
+		look.say(to, Rect2(40, 26, 900, 62), "BON SPORTS FRANCHISE" if alone.is_empty() else "BON SPORTS " + (alone[0][2] as String).to_upper(), look.head_tilted, 52, Color.WHITE)
+		look.say(to, Rect2(42, 84, 900, 28), "%s Every game is simmed, no 3D viewer yet." % ("Pick a game." if alone.is_empty() else ""), look.body, 18, look.quiet))
 	for i in editions.size():
 		var one: Array = editions[i]
-		var place := Rect2(40 + (i % 2) * 606, 122 + (i / 2) * 176, 594, 168)
+		if not alone.is_empty() and one != alone[0]:
+			continue
+		var place := Rect2(40 + (i % 2) * 606, 122 + (i / 2) * 176, 594, 168) if alone.is_empty() else Rect2(343, 262, 594, 168)
 		var mine := saves.filter(func(save: Dictionary) -> bool: return save["sport"] == one[0] and save["college"] == one[1])
 		on.paint(func(to: Canvas) -> void:
 			to.draw_rect(place, Color("12151b"))
@@ -40,7 +43,20 @@ static func title(on: Canvas) -> void:
 		Press.make(on, Rect2(place.position + Vector2(304 if not mine.is_empty() else 24, 112), Vector2(268, 44)), "New franchise", func() -> void: on.app.dive(func(next: Canvas) -> void: choose(next, one[0], one[1]), "New franchise"), "main" if mine.is_empty() else "plain")
 	Press.make(on, Rect2(40, 654, 260, 42), "Saved franchises (%d)" % saves.size(), func() -> void: on.app.dive(func(next: Canvas) -> void: files(next), "Saved franchises"), "plain")
 	Press.make(on, Rect2(312, 654, 260, 42), "Mods and rosters", func() -> void: on.app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters"), "plain")
+	if not alone.is_empty():
+		Press.make(on, Rect2(584, 654, 260, 42), "All franchise games", func() -> void:
+			on.app.only = ""
+			on.app.title(), "plain")
 	Press.make(on, Rect2(1112, 654, 128, 42), "Quit", func() -> void: on.app.quit(), "plain")
+
+
+static func _edition(one: Array) -> String:
+	return "%s_%s" % [one[0], "college" if one[1] else "pro"]
+
+
+## The saved franchises, of one game when only that one was opened.
+static func _saves(on: Canvas) -> Array:
+	return Keeper.list().filter(func(save: Dictionary) -> bool: return on.app.only == "" or _edition([save["sport"], save["college"]]) == on.app.only)
 
 
 ## Which team to run.
@@ -115,7 +131,7 @@ static func files(on: Canvas) -> void:
 		look.say(to, Rect2(170, 18, 900, 48), "Saved franchises", look.head, 34, Color.WHITE)
 		look.box_strip(to, Rect2(40, 82, 1200, 560)))
 	Press.make(on, Rect2(40, 24, 110, 38), "Back", on.app.back)
-	var saves := Keeper.list()
+	var saves := _saves(on)
 	if saves.is_empty():
 		on.paint(func(to: Canvas) -> void: look.say(to, Rect2(40, 82, 1200, 560), "Nothing saved yet. Start a new franchise.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		return
