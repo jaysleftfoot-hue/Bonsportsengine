@@ -67,6 +67,8 @@ static func step(w: World) -> void:
 			var game := w.games[w.cursor]
 			w.play(game, not game.has("friendly"))
 			_injuries(w, game)
+			if w.college and not game.has("friendly"):
+				Coaches.after_game(w, game, false)
 			if w.college and game["home"] == w.user:
 				w.trail.game_over(game["day"], w.user.results[-1] if not w.user.results.is_empty() else true, (game["away"] as Club).rank > 0)
 			w.cursor += 1
@@ -110,7 +112,7 @@ static func done(w: World, how: String, since: int, played: int, phase: String) 
 static func _injuries(w: World, game: Dictionary) -> void:
 	var chance: float = {Sport.BASEBALL: 0.11, Sport.BASKETBALL: 0.14}.get(w.sport, 0.92)
 	for club: Club in [game["home"], game["away"]]:
-		if w.rng.randf() >= chance:
+		if w.rng.randf() >= chance * clampf(1.0 - Coaches.gives(club, "hurt"), 0.4, 1.4):
 			continue
 		var man: Man = club.men[w.rng.randi_range(0, club.men.size() - 1)]
 		# Only somebody who plays gets hurt in a game.
@@ -120,7 +122,7 @@ static func _injuries(w: World, game: Dictionary) -> void:
 		if w.rng.randf() < clampf(((float(man.ratings.get("Injury", 80)) - 8.0 if w.sport == Sport.FOOTBALL else float(man.ratings.get("Durability", man.ratings.get("Stamina", 72)))) - 45.0) / 80.0, 0.05, 0.65):
 			continue
 		man.hurt = w._pick(["Hamstring", "Shoulder", "Ankle", "Wrist", "Knee", "Back"] if w.sport != Sport.FOOTBALL else ["Hamstring", "Shoulder", "Ankle", "Knee", "Concussion", "Foot"])
-		man.weeks_out = clampi(roundi(-log(maxf(w.rng.randf(), 0.001)) * 3.6 * (1.4 - float(man.ratings.get("Toughness", 80)) / 200.0)), 1, 20)
+		man.weeks_out = clampi(roundi(-log(maxf(w.rng.randf(), 0.001)) * 3.6 * (1.4 - float(man.ratings.get("Toughness", 80)) / 200.0) * clampf(1.0 - Coaches.gives(club, "heal"), 0.4, 1.4)), 1, 20)
 		if club == w.user:
 			w.tell("%s is hurt: %s, about %d week%s." % [man.full(), man.hurt.to_lower(), man.weeks_out, "" if man.weeks_out == 1 else "s"])
 
@@ -141,6 +143,8 @@ static func _weekly(w: World) -> void:
 			man.mood = clampi(roundi(lerpf(man.mood, aim, 0.06) + w.rng.randfn(0, 1.5)), 5, 99)
 	w.measure(false)
 	w.rank_clubs()
+	if w.college:
+		Coaches.measure(w)
 	if w.sport == Sport.FOOTBALL:
 		Playbook.week(w)
 	if w.phase != "season":
@@ -214,6 +218,8 @@ static func _one(w: World, tie: Dictionary) -> void:
 	var away: bool = game["home"] == tie["b"]
 	w.play(game, false)
 	_injuries(w, game)
+	if w.college:
+		Coaches.after_game(w, game, true)
 	var home_wins: bool = game["home_score"] > game["away_score"]
 	var first: bool = home_wins != away
 	tie["won_a" if first else "won_b"] += 1
@@ -354,6 +360,8 @@ static func _champion(w: World, club: Club) -> void:
 			if w.user in [bowl["a"], bowl["b"]]:
 				finish = "%s the %s" % ["Won" if bowl["winner"] == w.user else "Lost", bowl["name"]]
 	_finals_award(w, club)
+	if w.college:
+		Coaches.season_over(w, club)
 	var best := w.user.best()
 	var second: Club = null
 	if not w.other_bracket.is_empty():
@@ -632,7 +640,7 @@ static func grow(w: World, man: Man) -> void:
 	var change := 0.0
 	var gap := man.ceiling - man.overall
 	if w.college:
-		change = gap * minf(w.rng.randf_range(0.24, 0.66) * Man.GROWS[maxi(man.tier, 0)], 0.95) + w.rng.randfn(0, 1.2)
+		change = gap * minf(w.rng.randf_range(0.24, 0.66) * Man.GROWS[maxi(man.tier, 0)] * Coaches.learning(w, man), 0.95) + w.rng.randfn(0, 1.2)
 	else:
 		man.age += 1
 		var late := 3 if man.place in ["QB", "K", "P"] else 0
@@ -875,6 +883,7 @@ static func _signing_day(w: World) -> void:
 	w.recruits.clear()
 	for club in w.clubs:
 		club.refresh()
+	Coaches.signed(w)
 	w.phase = "signing"
 
 
@@ -1154,7 +1163,7 @@ static func _new_year(w: World) -> void:
 		if w.college:
 			# A program's fame follows what it does.
 			var before := club.level
-			club.level = clampf(club.level + (club.share() - 0.5) * 4.0 - (club.level - 70.0) * 0.03, 50, 98)
+			club.level = clampf(club.level + (club.share() - 0.5) * 4.0 * (1.0 + maxf(Coaches.gives(club, "fame"), -0.5) * signf(club.share() - 0.5)) - (club.level - 70.0) * 0.03, 50, 98)
 			club.budget = roundi(club.budget * pow(club.level / before, 3.0))
 	if w.sport == Sport.FOOTBALL:
 		Playbook.summer(w)
@@ -1162,4 +1171,6 @@ static func _new_year(w: World) -> void:
 	w.free_agents = w.free_agents.slice(0, 80)
 	w.market_day = 1
 	w.new_class()
+	if w.college:
+		Coaches.summer(w)
 	start(w)

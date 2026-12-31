@@ -19,7 +19,7 @@ static func frame(on: Canvas) -> void:
 		look.say(to, Rect2(102 + wide, 1, 500, 58), "%s   %s" % [("#%d   " % club.rank if club.rank else "") + club.record(), world.place_text(club)], look.label, 19, look.quiet)
 		look.say(to, Rect2(820, 1, 300, 58), world.date_text(world.today, true) if world.phase in ["season", "playoffs"] else "Summer of %d" % world.year, look.label, 19, Color("d8dce2"), HORIZONTAL_ALIGNMENT_RIGHT)
 		# The page's name in the corner.
-		var title: String = app.top_name() if not app.trail.is_empty() else app.sections[app.section][2][app.page][0]
+		var title: String = app.top_name() if not app.trail.is_empty() else (app.sections[app.section][2][app.page][0] if app.page >= 0 else app.sections[app.section][0])
 		var long := look.head_tilted.get_string_size(title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 		to.draw_rect(Rect2(0, 692, 1280, 28), Color(0.03, 0.035, 0.042, 0.94))
 		for i in 3:
@@ -32,7 +32,7 @@ static func frame(on: Canvas) -> void:
 	Press.make(on, Rect2(1218, 11, 36, 36), "Save and leave", app.title, "round", "settings")
 	for i in app.sections.size():
 		var wide: float = 968.0 / app.sections.size()
-		var tile := Press.make(on, Rect2(24 + i * wide, 614, wide - 6, 70), app.sections[i][0], func() -> void: app.go(i), "tile", app.sections[i][1])
+		var tile := Press.make(on, Rect2(24 + i * wide, 614, wide - 6, 70), app.sections[i][0], func() -> void: app.enter(i), "tile", app.sections[i][1])
 		tile.lit = i == app.section
 	var playing: bool = world.phase in ["season", "playoffs"]
 	Press.make(on, Rect2(1000, 614, 160 if playing else 256, 44 if playing else 70), Season.button(world), app.play, "main")
@@ -40,7 +40,7 @@ static func frame(on: Canvas) -> void:
 		Press.make(on, Rect2(1164, 614, 92, 44), "Watch", app.watch, "main")
 	if playing:
 		Press.make(on, Rect2(1000, 660, 256, 24), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
-	if app.trail.is_empty() and app.names().size() > 1:
+	if app.trail.is_empty() and app.names().size() > 1 and app.page >= 0:
 		on.tabs(Rect2(24, 72, 1232, 32), app.names(), app.page, func(i: int) -> void: app.go(app.section, i))
 	elif not app.trail.is_empty():
 		Press.make(on, Rect2(24, 72, 110, 32), "Back", app.back)
@@ -59,7 +59,7 @@ static func home(on: Canvas) -> void:
 	var bats := club.lineup().map(func(one: Array) -> Man: return one[0])
 	bats.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 	var star: Man = bats[0]
-	Person.make(on, "star_0", club, Rect2(842, 62, 410, 548), 0.0)
+	Motion.breathe(Person.make(on, "star_0", club, Rect2(842, 62, 410, 548), 0.0), 1.025)
 	on.paint(func(to: Canvas) -> void:
 		var room := look.panel(to, Rect2(24, 72, 500, 246), "Next series" if not on.world.college else "Next game", world.date_text(game["day"]))
 		var sides := [game["away"], game["home"]]

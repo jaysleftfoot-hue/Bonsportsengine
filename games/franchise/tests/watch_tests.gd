@@ -20,12 +20,16 @@ func _initialize() -> void:
 	var w: World = app.world
 	for n in int(words[1]):
 		var before := w.user.results.size()
-		if n == 2:
-			# The last one is a playoff game.
+		if n >= 2:
+			# From the third on they are playoff games, of a team that belongs there.
 			while w.phase == "season":
 				Season.step(w)
 			if not w.alive(w.user):
-				w.bracket[-1][0]["a"] = w.user
+				if n > 2:
+					print("out of the playoffs")
+					break
+				w.user = w.bracket[-1][0]["a"]
+				app.show_world(w)
 			before = w.user_played()
 		app.watch()
 		var start := Time.get_ticks_msec()
@@ -67,7 +71,7 @@ func _initialize() -> void:
 		await process_frame
 		_check(game["played"], "not in the books")
 		_check(w.live.is_empty(), "still open")
-		_check((w.user_played() if n == 2 else w.user.results.size()) == before + 1, "%d games counted" % (w.user.results.size() - before))
+		_check((w.user_played() if n >= 2 else w.user.results.size()) == before + 1, "%d games counted" % (w.user.results.size() - before))
 		_check(w.last_game == game, "another game is the last one")
 		_check(app._watch == null and app.visible, "the menus didn't come back")
 		print("%s %d - %d %s  %.0f s  %s" % [(game["away"] as Club).full(), game["away_score"], game["home_score"], (game["home"] as Club).full(), (Time.get_ticks_msec() - start) / 1000.0, w.phase])

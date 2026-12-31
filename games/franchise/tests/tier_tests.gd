@@ -36,10 +36,14 @@ func _scouting(w: World) -> void:
 		if trail.looks_left() < BseRecruiting.LOOK:
 			break
 	check(looks == trail.host.looks() / BseRecruiting.LOOK and trail.look(trail.races[-1]) != "", "%d looks, and then the points are gone" % looks)
+	var open: BseRace = trail.races.filter(func(race: BseRace) -> bool: return race.from != w.user.id and not trail.mine(race))[10]
+	check([trail.set_effort(open, 1), trail.offer(open), trail.set_money(open, 10.0), trail.promise(open), trail.home_visit(open), trail.toggle_region(open.region)].all(func(wrong: String) -> bool: return wrong == BseRecruiting.CLOSED), "Before the season there is only scouting")
+	check(trail.put(open, true) == "" and trail.mine(open) and trail.points_used() == 0, "But he can go on the board")
 	var list := trail.races.slice(200, 203)
 	var men := list.map(func(race: BseRace) -> Man: return (trail.host as RecruitDesk).who(race))
 	while trail.week == 0:
 		Season.step(w)
+	check(open.effort == 1 and not open.listed and trail.mine(open), "When the season starts the staff keeps in touch with him")
 	check(not trail.before_season() and trail.look(list[0]) != "", "No looks once the season is on")
 	for i in 3:
 		list[i].effort = 0

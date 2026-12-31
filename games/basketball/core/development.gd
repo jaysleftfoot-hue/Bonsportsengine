@@ -16,13 +16,14 @@ static func summer(league: League, team: Team, player: Player) -> void:
 	speed *= 1.0 + (team.coach.teaching - 65) * 0.006
 	if player.redshirting:
 		speed *= 1.12
+	speed *= Bench.learning(team, player)
 	speed *= Player.GROWS[maxi(player.tier, 0)]
 	var room := maxf(player.potential - player.exact_overall(), 0.0)
 	var better := room * speed + rng.randfn(0.0, 1.3)
 	better = clampf(better, -2.0, maxf(room, 0.5))
 	var before := player.overall()
 	for key in Player.RATINGS:
-		var change := better * float(PACE.get(key, 1.0)) + rng.randfn(0.0, 1.4)
+		var change := better * float(PACE.get(key, 1.0)) * Bench.practice(team, key) + rng.randfn(0.0, 1.4)
 		player.ratings[key] = clampi(roundi(float(player.ratings[key]) + change), 25, 99)
 	player.forget()
 	# Now and then somebody turns out better, or not as good, as anyone thought.

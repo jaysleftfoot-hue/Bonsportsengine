@@ -36,6 +36,7 @@ func refresh() -> void:
 	_table_view.set_rows(rows, "No season is over yet.")
 	if league.history.is_empty():
 		UiKit.clear(_detail)
+		UiKit.paragraph(UiKit.panel(_detail, "Awards"), "The first banner goes up when this season is over: the champion, the player and the freshman of the year, and the All-America team.", UiKit.BODY, UiKit.MUTED)
 	else:
 		_show_season(league.history[-1])
 

@@ -22,10 +22,28 @@ var crest: Font
 var steps_at := 60.0
 ## Whether a section opens with a menu of its pages (menu()) and not with its first page.
 var has_menus := false
+## Whether a section opens with a wall of pictures (SectionFront).
+var fronts := false
+## How high the words at the foot of a small picture there are.
+var foot := 60.0
+## The ground of pictures there without a player or a team. Clear means the team's color.
+var idle := Color(0, 0, 0, 0)
+## Where a new page slides in from.
+var comes_from := Vector2(26, 0)
 
 
 static func worn() -> Look:
 	return now as Look
+
+
+## The look of another game, for a picture of it. The page keeps its own.
+static func other(edition: String, club: Club) -> Look:
+	var look: Look = (load("res://looks/%s.gd" % edition) as GDScript).new()
+	look.sport = edition.get_slice("_", 0)
+	look.college = edition.ends_with("college")
+	look.dress()
+	look.wear(club.primary, club.secondary)
+	return look
 
 
 static func make(new_sport: String, is_college: bool, club: Club) -> Look:
@@ -86,8 +104,48 @@ func home(_on: Canvas) -> void:
 	pass
 
 
-func menu(_on: Canvas) -> void:
-	pass
+func menu(on: Canvas) -> void:
+	SectionFront.page(on)
+
+
+## The name of a section above its wall of pictures.
+func section_title(on: CanvasItem, place: Rect2, words: String) -> void:
+	say(on, place, words.to_upper(), head_tilted, 34 if narrow else 27, Color.WHITE)
+
+
+## The ground of one picture on the wall: the color of a team, without words.
+func poster(on: CanvasItem, size: Vector2, color: Color, hot: bool) -> void:
+	shade(on, Rect2(Vector2.ZERO, size), color.lightened(0.14 if hot else 0.04), color.darkened(0.55))
+
+
+## The words over a picture: what the page is called and what is new there.
+func poster_words(on: CanvasItem, size: Vector2, title: String, words: String, big: bool, hot: bool) -> void:
+	var high := 128.0 if big else 74.0
+	shade(on, Rect2(0, size.y - high - 20, size.x, high + 20), Color(0, 0, 0, 0), Color(0, 0, 0, 0.92))
+	_poster_lines(on, size, title, words, big, Color.WHITE)
+	if hot:
+		on.draw_rect(Rect2(Vector2.ZERO, size).grow(-1.5), Color.WHITE, false, 3.0)
+
+
+func _poster_lines(on: CanvasItem, size: Vector2, title: String, words: String, big: bool, color: Color) -> void:
+	var tall := 1.2 if narrow else 1.0
+	var left := 22.0 if big else 14.0
+	if big:
+		say(on, Rect2(left, size.y - 92, size.x - left * 2, 46), title.to_upper(), head_tilted, roundi(34 * tall), color)
+		say(on, Rect2(left, size.y - 46, size.x - left * 2, 28), words, strong, roundi(16 * tall), Color(color, 0.92))
+	else:
+		say(on, Rect2(left, size.y - 55, size.x - left * 2, 28), title.to_upper(), head_tilted, roundi(19 * tall), color)
+		say(on, Rect2(left, size.y - 29, size.x - left * 2, 20), words, label, roundi(13.5 * tall), Color(color, 0.88))
+
+
+## A color that changes from the top to the bottom, or from left to right.
+static func shade(on: CanvasItem, place: Rect2, from: Color, to: Color, sideways := false) -> void:
+	on.draw_polygon(PackedVector2Array([place.position, Vector2(place.end.x, place.position.y), place.end, Vector2(place.position.x, place.end.y)]), PackedColorArray([from, to, to, from] if sideways else [from, from, to, to]))
+
+
+## A slanted band across a picture.
+static func band(on: CanvasItem, size: Vector2, at: float, wide: float, color: Color, slant := 0.45) -> void:
+	on.draw_colored_polygon(PackedVector2Array([Vector2(at + size.y * slant, 0), Vector2(at + wide + size.y * slant, 0), Vector2(at + wide, size.y), Vector2(at, size.y)]), color)
 
 
 ## A picture behind the pages that has to be made for this franchise. Null means the one in art/.
@@ -201,8 +259,8 @@ func button(on: Press, all: Rect2, hot: bool) -> void:
 		on.draw_rect(all.grow(-1), Color.WHITE, false, 2)
 
 
-func star_row(on: CanvasItem, at: Vector2, many: int, size: float, color := Color("ffcf4a")) -> void:
-	for i in 5:
+func star_row(on: CanvasItem, at: Vector2, many: int, size: float, color := Color("ffcf4a"), of := 5) -> void:
+	for i in of:
 		var points := PackedVector2Array()
 		for k in 10:
 			points.append(at + Vector2(i * size * 1.12 + size / 2, 0) + Vector2(0, -1).rotated(k * PI / 5.0) * size * (0.52 if k % 2 == 0 else 0.23))
@@ -238,6 +296,7 @@ const ICONS := {
 	"portal": "M13 4H5v16h8M10 12h10M16 8l4 4-4 4",
 	"settings": "M4 7h9M17 7h3M4 17h3M11 17h9M15 9.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400zM9 19.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400z",
 	"back": "M15 5l-7 7 7 7",
+	"forward": "M7 4l12 8-12 8z",
 	"trophy": "M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.500c0 3 1 5 3.800 5M17 6h3.500c0 3-1 5-3.800 5M12 15v4M8 20h8",
 	"star": "M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.8z",
 	"check": "M5 12.500l4.500 4.500L19 7.500",
@@ -247,6 +306,17 @@ const ICONS := {
 	"gem": "M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11",
 	"bust": "M12 3v9l-3 2 4 3-1 4M5 6l3 4-4 3 3 6M19 6l-3 4 4 3-3 6",
 	"team": "M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8-4.500-8-9V6z",
+	"lock": "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2.500",
+	"phone": "M6 3.500h3.500l1.800 4.500-2.300 1.800c1 2.300 2.900 4.200 5.200 5.200l1.800-2.300 4.500 1.800V18c0 1.500-1 2.500-2.500 2.500C10.500 20.500 3.500 13.500 3.500 6c0-1.500 1-2.500 2.500-2.500z",
+	"plays": "M4 5l4 4M8 5L4 9M18 9a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600zM6 20a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600zM8.500 16.500c5 0 3-4 8.500-4M15 9.800l3 2.700-3 2.700",
+	"shield": "M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5",
+	"book": "M12 6.500C10 5 7 4.500 3.500 4.500V18c3.500 0 6.500.500 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20",
+	"weight": "M3 9.500v5M6 7v10M18 7v10M21 9.500v5M6 12h12",
+	"film": "M3.500 7h12v10h-12zM15.500 11l5-3v8l-5-3M7 10.200v3.600l3-1.800z",
+	"flame": "M12 21c-4 0-6.500-2.600-6.500-6 0-3.500 2.800-5 3.200-8.500 2 .800 3 2.300 3.100 4.200C13.500 9 13.500 6 12.800 3c3.700 2 5.700 6.500 5.700 11.500 0 3.800-2.500 6.500-6.500 6.500z",
+	"bat": "M4 20l3-3M6 15.500l8.500-10c1.200-1.400 3-2 4.300-.800 1.300 1.300.600 3.100-.800 4.300L8.500 18zM17 19.500a1.800 1.800 0 1 0 0-3.600 1.800 1.800 0 0 0 0 3.600z",
+	"glove": "M7 20h9c2-2 3-4.500 3-7V9.500a1.500 1.500 0 0 0-3 0V6a1.500 1.500 0 0 0-3 0V5a1.500 1.500 0 0 0-3 0v1.500a1.500 1.500 0 0 0-3 0V13l-1.300-1.800c-1.500-1.600-3.200-.200-2.400 1.300z",
+	"news": "M4 5h13v14H4zM17 9h3.500v8a2 2 0 0 1-2 2H17M7 8.500h7M7 12h7M7 15.500h4",
 	"money": "M4 6h16v12H4zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
 }
 

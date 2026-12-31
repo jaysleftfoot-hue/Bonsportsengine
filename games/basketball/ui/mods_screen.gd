@@ -14,7 +14,7 @@ var save_path := ""
 var pack := ""
 
 var _body: VBoxContainer
-var _title: Label
+var _frame: TopFrame
 var _message: Label
 var _is_preview := false
 
@@ -24,10 +24,8 @@ func _ready() -> void:
 		pack = league.pack if league else LeagueLoader.in_use
 	if not pack in LeagueLoader.packs() and league == null:
 		pack = LeagueLoader.DEFAULT_PACK
-	var column := UiKit.page(self)
-	var header := UiKit.row(column)
-	UiKit.icon_button(header, "back", "Back (Esc)", _back)
-	_title = UiKit.page_title(header, "Mods and rosters")
+	var column := UiKit.framed(self, "Mods and rosters", _back)
+	_frame = get_meta("frame")
 	_message = UiKit.paragraph(column, "", UiKit.BODY, UiKit.GOOD)
 	_message.visible = false
 	_body = UiKit.column(column, 12)
@@ -50,7 +48,7 @@ func say(text: String, color := UiKit.GOOD) -> void:
 
 func _show_tools() -> void:
 	_is_preview = false
-	_title.text = "Mods and rosters"
+	_frame.name_page("Mods and rosters")
 	UiKit.clear(_body)
 	var halves := UiKit.row(_body, 14)
 	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -113,7 +111,7 @@ func open_import(path: String) -> void:
 		return
 	say("")
 	_is_preview = true
-	_title.text = "Check " + path.get_file()
+	_frame.name_page("Check " + path.get_file().left(24))
 	UiKit.clear(_body)
 	var preview := ImportPreview.new()
 	preview.league = league

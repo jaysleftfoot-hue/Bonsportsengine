@@ -16,48 +16,9 @@ static func _title_font(on: Canvas) -> Font:
 # Starting
 
 static func title(on: Canvas) -> void:
-	on.app.wear("football_college" if on.app.only == "football_college" else "baseball_pro")
+	on.app.wear(on.app.only if on.app.only != "" else "baseball_pro")
 	on.look = on.app.look
-	if on.app.only == "football_college":
-		CoachRoom.start(on)
-		return
-	var look := on.look
-	var saves := _saves(on)
-	var editions: Array = on.app.EDITIONS
-	var alone := editions.filter(func(one: Array) -> bool: return _edition(one) == on.app.only)
-	on.paint(func(to: Canvas) -> void:
-		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.72))
-		look.say(to, Rect2(40, 26, 900, 62), "BON SPORTS FRANCHISE" if alone.is_empty() else "BON SPORTS " + (alone[0][2] as String).to_upper(), look.head_tilted, 52, Color.WHITE)
-		look.say(to, Rect2(42, 84, 900, 28), "Pick a game." if alone.is_empty() else "You can watch baseball games in 3D. Every other game is simmed.", look.body, 18, look.quiet))
-	for i in editions.size():
-		var one: Array = editions[i]
-		if not alone.is_empty() and one != alone[0]:
-			continue
-		var place := Rect2(40 + (i % 2) * 606, 122 + (i / 2) * 176, 594, 168) if alone.is_empty() else Rect2(343, 262, 594, 168)
-		var mine := saves.filter(func(save: Dictionary) -> bool: return save["sport"] == one[0] and save["college"] == one[1])
-		on.paint(func(to: Canvas) -> void:
-			to.draw_rect(place, Color("12151b"))
-			to.draw_rect(Rect2(place.position, Vector2(6, place.size.y)), {"baseball": Color("2f8a45"), "football": Color("3f6fc4")}.get(one[0], Color("e07a2c")))
-			Look.icon(to, {"baseball": "diamond", "football": "trophy"}.get(one[0], "hoop"), Rect2(place.position + Vector2(38, 18), Vector2(78, 78)), Color.WHITE)
-			look.say(to, Rect2(place.position + Vector2(146, 8), Vector2(436, 42)), one[2].to_upper(), look.head, 34, Color.WHITE)
-			look.say(to, Rect2(place.position + Vector2(146, 48), Vector2(436, 26)), ["30 clubs, 162 games, farm teams and a draft", "304 schools, recruiting and the road to Bonmaha", "32 teams, 17 games, scouting and a salary cap", "158 schools, recruiting, the portal and bowls", "30 teams, 82 games, the Bon Cup and a salary cap"][i], look.body, 16, look.quiet)
-			if not mine.is_empty():
-				look.say(to, Rect2(place.position + Vector2(146, 74), Vector2(436, 26)), "%s, %d, %s" % [mine[0]["team"], mine[0]["year"], mine[0]["record"]], look.strong, 17, Color.WHITE))
-		if alone.is_empty() and _edition(one) == "football_college":
-			Press.make(on, Rect2(place.position + Vector2(24, 112), Vector2(548, 44)), "Open", func() -> void:
-				on.app.only = "football_college"
-				on.app.title(), "main")
-			continue
-		if not mine.is_empty():
-			Press.make(on, Rect2(place.position + Vector2(24, 112), Vector2(268, 44)), "Continue", func() -> void: on.app.open_file(mine[0]["path"]), "main")
-		Press.make(on, Rect2(place.position + Vector2(304 if not mine.is_empty() else 24, 112), Vector2(268, 44)), "New franchise", func() -> void: on.app.dive(func(next: Canvas) -> void: choose(next, one[0], one[1]), "New franchise"), "main" if mine.is_empty() else "plain")
-	Press.make(on, Rect2(40, 654, 260, 42), "Saved franchises (%d)" % saves.size(), func() -> void: on.app.dive(func(next: Canvas) -> void: files(next), "Saved franchises"), "plain")
-	Press.make(on, Rect2(312, 654, 260, 42), "Mods and rosters", func() -> void: on.app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters"), "plain")
-	if not alone.is_empty():
-		Press.make(on, Rect2(584, 654, 260, 42), "All franchise games", func() -> void:
-			on.app.only = ""
-			on.app.title(), "plain")
-	Press.make(on, Rect2(1112, 654, 128, 42), "Quit", func() -> void: on.app.quit(), "plain")
+	MainMenu.page(on)
 
 
 static func _edition(one: Array) -> String:
@@ -72,7 +33,7 @@ static func _saves(on: Canvas) -> Array:
 ## Which team to run.
 static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters := {}) -> void:
 	var edition := "%s_%s" % [sport, "college" if college else "pro"]
-	on.app.wear("football_college" if edition == "football_college" else "baseball_pro")
+	on.app.wear(edition)
 	on.look = on.app.look
 	var look := on.look
 	var data: Dictionary = Mods.read(edition, pack)["data"]
@@ -178,12 +139,18 @@ static func ahead(on: Canvas) -> void:
 	else:
 		choices.append(["end", "Sim to the champion", "All of the playoffs. You can stop it at any time."])
 	on.paint(func(to: Canvas) -> void: look.say(to, Rect2(300, 116, 680, 46), "How far?", look.head, 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
+	var coming := w.club_games(w.user).filter(func(game: Dictionary) -> bool: return not game["played"])
 	for i in choices.size():
 		var y := 176 + i * 100
+		# Who is on the way.
+		var until: int = {"week": w.today + 7, "month": w.today + 28}.get(choices[i][0], 100000)
+		var foes := coming.filter(func(game: Dictionary) -> bool: return int(game["day"]) < until).slice(0, 1 if choices[i][0] == "game" else 10)
 		Press.make(on, Rect2(300, y, 300, 78), choices[i][1], func() -> void: on.app.play(choices[i][0]), "main")
 		on.paint(func(to: Canvas) -> void:
 			to.draw_rect(Rect2(600, y, 380, 78), look.box)
-			look.say(to, Rect2(622, y, 350, 78), choices[i][2], look.body, 16, look.ink))
+			look.say(to, Rect2(622, y + (4 if not foes.is_empty() else 0), 350, 32 if not foes.is_empty() else 78), choices[i][2], look.body, 16, look.ink)
+			for k in foes.size():
+				Emblem.draw(to, foes[k]["away"] if foes[k]["home"] == w.user else foes[k]["home"], Rect2(620 + k * 35, y + 38, 32, 32)))
 
 
 # Box scores
@@ -670,7 +637,9 @@ static func history(on: Canvas) -> void:
 	on.paint(func(to: Canvas) -> void:
 		look.panel(to, all, "Seasons gone by", "%d title%s" % [w.user.titles, "" if w.user.titles == 1 else "s"])
 		if w.history.is_empty():
-			look.say(to, all, "Finish a season and it shows up here.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+			look.say(to, all.grow_individual(-440, 0, 0, 0), "Finish a season and it shows up here.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+	if w.history.is_empty():
+		SectionFront.picture(on, Rect2(all.position + Vector2(14, 46), Vector2(420, all.size.y - 60)), {"words": "Win it all and the first banner hangs here.", "club": w.user, "pose": 0}, "Room for a title")
 	if not w.history.is_empty():
 		DataTable.make(on, Rect2(all.position + Vector2(8, 42), all.size - Vector2(16, 50)), [["Year", 0.7, "num", func(one: Dictionary) -> int: return one["year"]], ["Champion", 2.6, "club", func(one: Dictionary) -> Club: return w.by_id(one["champion_id"])], ["Your record", 1.1, "num", func(one: Dictionary) -> String: return one["record"]], ["How it ended", 2.4, "text", func(one: Dictionary) -> String: return one["finish"]], ["Your best player", 3.4, "text", func(one: Dictionary) -> String: return one["best"]]], w.history, Shared._row(on))
 
@@ -678,6 +647,10 @@ static func history(on: Canvas) -> void:
 static func news(on: Canvas) -> void:
 	var w := on.world
 	var all := Shared._space(on)
+	# The big story with a picture, the rest as a list.
+	if not w.news.is_empty():
+		SectionFront.picture(on, Rect2(all.position, Vector2(420, all.size.y)), {"words": str(w.news[0][1]), "club": w.user, "pose": 2}, "Top story")
+		all = all.grow_individual(-430, 0, 0, 0)
 	on.paint(func(to: Canvas) -> void: on.look.panel(to, all, "News"))
 	var table := DataTable.make(on, Rect2(all.position + Vector2(8, 42), all.size - Vector2(16, 50)), [["When", 1.0, "text", func(one: Array) -> String: return w.date_text(one[0])], ["What happened", 7, "strong", func(one: Array) -> String: return one[1]]], w.news, Shared._row(on) - 4)
 	table.at = -1

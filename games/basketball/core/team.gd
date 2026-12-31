@@ -22,6 +22,12 @@ var facilities := 50
 var campus := 50
 var roster: Array[Player] = []
 var coach: Coach
+## The head coach and his two assistants as people who learn, see Bench.
+var staff: Array = []
+## What they add to something, against the usual staff. Worked out again every week.
+var gives := {}
+## What they add to every shot of the next game.
+var edge := 0.0
 ## The order players are used in, by id. The first five start.
 var order: Array[int] = []
 ## Whether the coach sets the order himself.
@@ -195,7 +201,7 @@ func new_season() -> void:
 	forget()
 
 
-const SAVED: Array[String] = ["id", "school", "name", "state", "conference", "prestige", "facilities", "campus", "auto_order", "plan", "wins", "losses", "conference_wins", "conference_losses", "home_wins", "home_losses", "scored", "allowed", "results", "stats", "rank", "last_rank", "power", "power_rank", "preseason_rank", "seed_number", "brand", "uniform"]
+const SAVED: Array[String] = ["id", "school", "name", "state", "conference", "prestige", "facilities", "campus", "auto_order", "plan", "wins", "losses", "conference_wins", "conference_losses", "home_wins", "home_losses", "scored", "allowed", "results", "stats", "rank", "last_rank", "power", "power_rank", "preseason_rank", "seed_number", "brand", "uniform", "staff", "gives"]
 
 
 func to_dict() -> Dictionary:
@@ -217,6 +223,10 @@ static func from_dict(data: Dictionary) -> Team:
 			continue
 		if team.get(key) is int:
 			team.set(key, int(data[key]))
+		elif key == "gives":
+			team.gives = data[key]
+		elif key == "staff":
+			team.staff = (data[key] as Array).map(func(one: Dictionary) -> Dictionary: return BseCoachTree.from_save(one))
 		elif team.get(key) is Dictionary:
 			team.set(key, Player._whole(data[key]))
 		else:

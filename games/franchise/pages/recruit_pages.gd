@@ -121,9 +121,9 @@ static func board(on: Canvas) -> void:
 		var before := trail.board().size()
 		trail.fill_board(mini(before + 10, BseRecruiting.BOARD))
 		_done(on, "", "%d new names on your board." % (trail.board().size() - before)))
-	Press.make(on, Rect2(left.position.x + 16 + wide, low, wide, 34), "Plan the week for me", func() -> void:
+	Press.make(on, Rect2(left.position.x + 16 + wide, low, wide, 34), "Scout for me" if trail.before_season() else "Plan the week for me", func() -> void:
 		trail.share_out()
-		_done(on, "", "Your staff has spent the week. Change what you like."))
+		_done(on, "", "Your staff has used the scouting points." if trail.before_season() else "Your staff has spent the week. Change what you like."))
 	Press.make(on, Rect2(left.position.x + 24 + wide * 2, low, wide, 34), "Staff recruits: %s" % ("on" if trail.by_staff() else "off"), func() -> void:
 		trail.set_staff(not trail.by_staff())
 		_done(on, "", "Your staff does the work now." if trail.by_staff() else ""), "main" if trail.by_staff() else "plain")
@@ -134,7 +134,8 @@ static func board(on: Canvas) -> void:
 		return
 	var columns := _columns(world).slice(1).filter(func(column: Array) -> bool: return not column[0] in ["Best at", "Leaves"])
 	columns.append(["Scouted", 0.9, "num", func(man: Man) -> String: return "%d%%" % man.scouted, func(man: Man) -> int: return man.scouted])
-	columns.append(["Week", 1.0, "text", func(man: Man) -> String: return LEVELS[world.race_of(man).effort], func(man: Man) -> int: return world.race_of(man).effort])
+	if not trail.before_season():
+		columns.append(["Week", 1.0, "text", func(man: Man) -> String: return LEVELS[world.race_of(man).effort], func(man: Man) -> int: return world.race_of(man).effort])
 	men.sort_custom(func(a: Man, b: Man) -> bool: return _stage_order(world, a) > _stage_order(world, b) if _stage_order(world, a) != _stage_order(world, b) else a.rank < b.rank)
 	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 8), left.size - Vector2(16, 58)), columns, men, 44)
 	table.lit = func(man: Man) -> bool: return man.promised == on.club
@@ -169,9 +170,9 @@ static func _beside(side: Canvas, man: Man) -> void:
 			look.say(to, Rect2(16, 152, 388, 28), _stage(world, man), look.label, _size(side, 17, 14), look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
 		_race(side, Rect2(12, 182, 396, high - 182 - 124), one, 5)
 		side.paint(func(to: Canvas) -> void:
-			look.say(to, Rect2(16, high - 120, 388, 24), "Points a week: %s" % ", ".join(BseRecruiting.LEVELS.map(func(row: Array) -> String: return str(row[1]))), look.label, _size(side, 16, 13), look.quiet))
+			look.say(to, Rect2(16, high - 120, 388, 24), "Calls, offers and visits open in week one." if trail.before_season() else "Points a week: %s" % ", ".join(BseRecruiting.LEVELS.map(func(row: Array) -> String: return str(row[1]))), look.label, _size(side, 16, 13), look.quiet))
 		_effort(side, Rect2(12, high - 92, 396, 34), one)
-	Press.make(side, Rect2(12, high - 50, 396, 40), "Recruit him", func() -> void: open(side, man), "main")
+	Press.make(side, Rect2(12, high - 50, 396, 40), "Open his card" if side.world.trail and side.world.trail.before_season() else "Recruit him", func() -> void: open(side, man), "main")
 
 
 ## The buttons for finding out more: a look that shows something at once before the season, points a week after it has begun.
@@ -254,6 +255,10 @@ static func _race(on: Canvas, place: Rect2, one: BseRace, most: int) -> void:
 
 
 static func _effort(on: Canvas, place: Rect2, one: BseRace) -> void:
+	var trail := on.world.trail
+	if trail.before_season():
+		Press.make(on, place, "Take him off your board" if one.listed else "Put him on your board", func() -> void: _done(on, trail.put(one, not one.listed)), "plain" if one.listed else "main")
+		return
 	on.tabs(place, LEVELS, one.effort, func(level: int) -> void: _done(on, on.world.trail.set_effort(one, level)))
 
 
@@ -423,13 +428,24 @@ static func _actions(on: Canvas, place: Rect2, man: Man, one: BseRace, seen: Arr
 	var me := on.club.id
 	var side: Dictionary = one.sides.get(me, {})
 	var topics := trail.host.topics()
-	on.paint(func(to: Canvas) -> void: look.panel(to, place, "Your move", "%d points left" % trail.points_left()))
+	on.paint(func(to: Canvas) -> void: look.panel(to, place, "Your move", "Only scouting" if trail.before_season() else "%d points left" % trail.points_left()))
 	var x := place.position.x + 10
 	var wide := place.size.x - 20
 	var step := (place.size.y - 46) / 8.0
 	var tall := step - 6
 	var y := func(i: int) -> float: return place.position.y + 42 + i * step
 	_effort(on, Rect2(x, y.call(0), wide, tall), one)
+	if trail.before_season():
+		_scout(on, Rect2(x, y.call(1), wide, tall), man, one)
+		on.paint(func(to: Canvas) -> void:
+			look.say(to, Rect2(x, y.call(2), wide, tall), "Opens in week one", look.strong, _size(on, 20, 16), look.ink)
+			var later := ["Calls every week", "Scholarship offers", "Sponsor deals", "Promises", "Home and campus visits"]
+			for i in later.size():
+				var line := Rect2(x, y.call(3 + i), wide, tall)
+				to.draw_rect(line, look.stripe)
+				Look.icon(to, "lock", Rect2(x + 10, line.get_center().y - 9, 18, 18), look.quiet)
+				look.say(to, line.grow_individual(-38, 0, -8, 0), later[i], look.label, _size(on, 17, 14), look.quiet))
+		return
 	# What to talk about: the arrows go through everything, what he cares about first.
 	var order := [""] + seen + topics.keys().filter(func(key: String) -> bool: return not key in seen)
 	var turn := func(by: int) -> void:
@@ -539,8 +555,8 @@ static func find(on: Canvas) -> void:
 			return
 		var man: Man = table.things[table.at]
 		var one := world.race_of(man)
-		var off := one.effort > 0
-		_done(on, trail.set_effort(one, 0 if off else 1), "%s is %s your board." % [man.full(), "off" if off else "on"]))
+		var off := one.effort > 0 or one.listed
+		_done(on, trail.put(one, not off), "%s is %s your board." % [man.full(), "off" if off else "on"]))
 	Press.make(on, Rect2(all.end.x - 120, all.end.y - 46, 120, 46), "Recruit him", func() -> void:
 		if not table.things.is_empty():
 			open(on, table.things[table.at]), "main")

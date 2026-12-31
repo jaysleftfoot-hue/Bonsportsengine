@@ -9,6 +9,7 @@ const ABOUT := {
 	"Depth chart": ["clipboard", "Set your starters at every position. You can change this at any time."],
 	"Playbook": ["book", "The plays you can call. Star the ones your team should run more often."],
 	"Game plan": ["plays", "Decide how to attack the next opponent, next to what your scouts saw."],
+	"Coaches": ["people", "Spend your coach points on a web of skills, and see what your assistants bring."],
 	"My board": ["clipboard", "The recruits you are after. Spend your weekly points on them here."],
 	"Find recruits": ["scout", "Search the whole class by position, stars, state and need."],
 	"Battles": ["swords", "Recruits who are close to choosing, and the schools you have to beat."],
@@ -57,9 +58,9 @@ static func frame(on: Canvas) -> void:
 	_foot(on, "ENTER  Select      ESC  Back      1-5  Sections      Q / E  Pages      SPACE  Play")
 	on.paint(func(to: Canvas) -> void:
 		if world.trail:
-			look.say(to, Rect2(900, 684, 240, 23), "RECRUITING POINTS", look.strong, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
+			look.say(to, Rect2(900, 684, 240, 23), "SCOUTING POINTS" if world.trail.before_season() else "RECRUITING POINTS", look.strong, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
 			to.draw_rect(Rect2(1150, 687, 106, 18), Color("35373a"))
-			look.say(to, Rect2(1158, 684, 96, 23), "%d / %d" % [world.trail.points_left(), world.trail.host.points()], look.strong, 14, look.YELLOW))
+			look.say(to, Rect2(1158, 684, 96, 23), "%d / %d" % ([world.trail.looks_left(), world.trail.host.looks()] if world.trail.before_season() else [world.trail.points_left(), world.trail.host.points()]), look.strong, 14, look.YELLOW))
 	if _is_home(on):
 		return
 	var steps: bool = world.phase != "season" and app.section == 0 and app.trail.is_empty()
@@ -144,7 +145,9 @@ static func home(on: Canvas) -> void:
 		look.say(to, Rect2(188, 84, 230, 26), world.date_text(game["day"]), look.strong, 17, Color.WHITE)
 		look.say(to, Rect2(188, 108, 230, 24), foe.record(), look.head, 19, Color.WHITE)
 		look.say(to, Rect2(188, 131, 260, 22), "You %d   Them %d" % [club.overall, foe.overall], look.strong, 15, look.YELLOW))
-	var left := world.trail.points_left() if world.trail else 0
+	var left := 0
+	if world.trail:
+		left = world.trail.looks_left() if world.trail.before_season() else world.trail.points_left()
 	_tile(on, Rect2(646, 60, 279, 208), "Work on your", "Recruiting", "leather", "shield", func() -> void: app.enter(2), "%d points" % left if left > 0 and not world.trail.by_staff() else "")
 	_tile(on, Rect2(937, 60, 279, 208), "Depth chart, playbook", "Team", "navy", "clipboard", func() -> void: app.enter(1))
 	# The second row: the plan, the league and the week's big story.

@@ -71,6 +71,8 @@ var flips := 0
 var done: Array[BseRace] = []
 var _by_id := {}
 var _common := {}
+## What the user hears when he wants to recruit before the season.
+const CLOSED := "Before the season there is only scouting. This opens in week one."
 var _reranked := false
 ## Time is passing. Outside of that nothing is remembered, so that looking at a page changes nothing.
 var _busy := false
@@ -195,6 +197,8 @@ func set_staff(on: bool) -> void:
 
 func toggle_region(region: String) -> String:
 	hands = true
+	if before_season():
+		return CLOSED
 	if region in regions:
 		regions.erase(region)
 	elif regions.size() >= MOST_REGIONS:
@@ -348,6 +352,7 @@ func step(now: float) -> void:
 	if week == 0 and host.user() != "" and by_staff():
 		_staff_looks()
 	week += 1
+	_open_board()
 	time = now
 	_busy = true
 	forget()
@@ -377,6 +382,17 @@ func step(now: float) -> void:
 	_busy = false
 
 
+## The season is on: the staff keeps in touch with everybody on the board until the user has other plans.
+func _open_board() -> void:
+	for one in races:
+		if one.listed:
+			one.listed = false
+			if one.effort == 0 and not by_staff():
+				var had := hands
+				set_effort(one, 1)
+				hands = had
+
+
 ## Something happens and he starts to care about something else.
 func _new_mind(one: BseRace) -> void:
 	var topic: String = one.cares.keys()[rng.randi_range(0, one.cares.size() - 1)]
@@ -399,7 +415,7 @@ func _user_week(school: String) -> void:
 		elif one.sides.has(school):
 			one.sides[school]["trust"] = maxf(one.sides[school]["trust"] - 1.5, 0.0)
 	for region: String in regions:
-		roads[school][region] = minf(road(school, region) + 0.9, 100.0)
+		roads[school][region] = minf(road(school, region) + 0.9 * host.roads(school), 100.0)
 
 
 static func habit(school: String) -> String:
@@ -410,7 +426,7 @@ static func habit(school: String) -> String:
 func _school_week(school: String) -> void:
 	var how: Array = HABITS[habit(school)]
 	var free := room(school)
-	var points := host.points()
+	var points := host.points_of(school)
 	var list: Array = []
 	for id: int in targets.get(school, []):
 		var one := race(id)
@@ -671,7 +687,7 @@ func _second_thoughts(one: BseRace, more: float) -> void:
 
 func mine(one: BseRace) -> bool:
 	var me := host.user()
-	return me != "" and (one.effort > 0 or one.scouting > 0 or one.school == me or one.is_open() and one.is_in(me) and (one.sides[me]["offer"] or one.sides[me]["visit"] >= 0))
+	return me != "" and (one.effort > 0 or one.scouting > 0 or one.listed or one.school == me or one.is_open() and one.is_in(me) and (one.sides[me]["offer"] or one.sides[me]["visit"] >= 0))
 
 
 func board() -> Array:
@@ -693,6 +709,8 @@ func points_left() -> int:
 ## All of these return what is wrong, or "".
 func set_effort(one: BseRace, level: int) -> String:
 	hands = true
+	if level > 0 and before_season():
+		return CLOSED
 	var me := host.user()
 	if level > 0 and (one.sides.has(me) and one.sides[me]["out"]):
 		return "He has cut you from his list."
@@ -710,6 +728,21 @@ func set_effort(one: BseRace, level: int) -> String:
 	return ""
 
 
+## On the board or off it. Before the season that's only a name on a list, later the staff keeps in touch with him.
+func put(one: BseRace, on: bool) -> String:
+	if not before_season():
+		if not on:
+			one.scouting = 0
+		return set_effort(one, 1 if on else 0)
+	hands = true
+	if on and not one.listed and board().size() >= BOARD:
+		return "Your board is full. It has room for %d." % BOARD
+	if on and one.from == host.user():
+		return "He wants to leave your school."
+	one.listed = on
+	return ""
+
+
 ## Whether the season hasn't begun, so that a look shows something at once.
 func before_season() -> bool:
 	return week == 0 and host.before_season()
@@ -719,7 +752,7 @@ func looks_left() -> int:
 	return maxi(host.looks() - looked, 0) if before_season() else 0
 
 
-## One look before the season. A quarter of what there is to know about him comes out right away.
+## One look before the season. Some of what there is to know about him comes out right away.
 func look(one: BseRace) -> String:
 	if not before_season():
 		return "The season is on. Now scouting takes points every week."
@@ -735,7 +768,7 @@ func look(one: BseRace) -> String:
 
 ## How much a week of scouting finds out about him. A good name where he lives helps.
 func scouting_gain(one: BseRace, level: int) -> float:
-	return SCOUTING[level][2] * (1.0 + road(host.user(), one.region) / 200.0)
+	return SCOUTING[level][2] * host.eye() * (1.0 + road(host.user(), one.region) / 200.0)
 
 
 ## Weeks until everything about him is known, or 0 when nobody watches him.
@@ -782,6 +815,8 @@ func _staff_looks() -> void:
 
 func offer(one: BseRace) -> String:
 	hands = true
+	if before_season():
+		return CLOSED
 	var me := host.user()
 	if one.stage == BseRace.SIGNED:
 		return "He has signed."
@@ -811,6 +846,8 @@ func offer(one: BseRace) -> String:
 ## Thousands a year. It counts against the fund until he goes somewhere else.
 func set_money(one: BseRace, thousands: float) -> String:
 	hands = true
+	if before_season():
+		return CLOSED
 	var me := host.user()
 	if not one.is_in(me) or not one.sides[me]["offer"]:
 		return "Offer him a scholarship first."
@@ -824,6 +861,8 @@ func set_money(one: BseRace, thousands: float) -> String:
 
 func promise(one: BseRace) -> String:
 	hands = true
+	if before_season():
+		return CLOSED
 	var me := host.user()
 	if not one.is_in(me) or not one.sides[me]["offer"]:
 		return "Offer him a scholarship first."
@@ -836,6 +875,8 @@ func promise(one: BseRace) -> String:
 
 func home_visit(one: BseRace) -> String:
 	hands = true
+	if before_season():
+		return CLOSED
 	var me := host.user()
 	if one.stage == BseRace.SIGNED or one.sides.has(me) and one.sides[me]["out"]:
 		return "It's too late for that."
@@ -862,6 +903,8 @@ func _at_home(one: BseRace, school: String) -> void:
 ## A visit to campus on the day of a home game.
 func invite(one: BseRace, day: int) -> String:
 	hands = true
+	if before_season():
+		return CLOSED
 	var me := host.user()
 	if one.stage == BseRace.SIGNED or one.sides.has(me) and one.sides[me]["out"]:
 		return "It's too late for that."
@@ -946,7 +989,7 @@ func fill_board(many := 0) -> void:
 				most = worth
 				top = i
 		var one: BseRace = found.pop_at(top)[1]
-		if set_effort(one, 1) != "":
+		if put(one, true) != "":
 			break
 		chased[one.position] = int(chased.get(one.position, 0)) + 1
 		full += 1
@@ -956,6 +999,10 @@ func fill_board(many := 0) -> void:
 ## Spends the week the way the staff would: offers, a pitch he wants to hear, and most of the time for those who can be won.
 ## with_looks: whether the staff may use the points for scouting before the season, too.
 func share_out(with_looks := true) -> void:
+	if before_season():
+		if with_looks:
+			_staff_looks()
+		return
 	var me := host.user()
 	var list := board()
 	for one: BseRace in list:
@@ -981,13 +1028,9 @@ func share_out(with_looks := true) -> void:
 			level = 3 if one.stage == BseRace.TOP_3 or i < free and one.stage > BseRace.OPEN else 2
 		while level > one.effort and set_effort(one, level) != "":
 			level -= 1
-	if before_season():
-		if with_looks:
-			_staff_looks()
-	else:
-		for one: BseRace in list.slice(0, 6):
-			if host.known(one) < 0.5:
-				set_scouting(one, 2)
+	for one: BseRace in list.slice(0, 6):
+		if host.known(one) < 0.5:
+			set_scouting(one, 2)
 	# The visits, for those who are close to choosing. Deals and promises are for the user to make.
 	for one: BseRace in list:
 		if one.is_open() and one.stage >= BseRace.TOP_5 and one.sides[me]["offer"]:
@@ -1035,11 +1078,11 @@ func outlook(one: BseRace) -> String:
 	if one.school != "":
 		return "Lost to %s" % host.school_name(one.school)
 	if not one.sides.has(me):
-		return "Not talking yet"
+		return "On your board" if one.listed and before_season() else "Not talking yet"
 	if one.sides[me]["out"]:
 		return "He cut you"
 	if not one.sides[me]["offer"]:
-		return "No offer yet"
+		return ("On your board" if one.listed else "Not on your board") if before_season() else "No offer yet"
 	if breaks(one, me) and knows_breaker(one):
 		return "Something is in the way"
 	var first := leaders(one, 2)
@@ -1132,7 +1175,7 @@ func close_year(year: int) -> void:
 			if own[region] < 4.0:
 				own.erase(region)
 		for one: BseRace in class_of(school):
-			own[one.region] = minf(float(own.get(one.region, 0.0)) + 5.0 + one.stars * 2.0, 100.0)
+			own[one.region] = minf(float(own.get(one.region, 0.0)) + (5.0 + one.stars * 2.0) * host.roads(school), 100.0)
 		var home := host.region_of(school)
 		own[home] = maxf(float(own.get(home, 0.0)), 50.0 + host.reach(school) * 20.0)
 		word[school] = lerpf(float(word.get(school, 70.0)), 70.0, 0.15)

@@ -8,9 +8,24 @@ var folder := ""
 func _initialize() -> void:
 	var words := OS.get_cmdline_user_args()
 	folder = words[0]
+	Motion.still = true
 	var app: Control = load("res://main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
+	if words[1] == "menus":
+		for one: Array in MainMenu.GAMES:
+			if (one[5] as Array).is_empty():
+				app.only = one[0]
+				app.title()
+				await snap("main_" + one[0])
+				app.dive(func(on: Canvas) -> void: Office.choose(on, (one[0] as String).get_slice("_", 0), (one[0] as String).ends_with("college")))
+				await snap("choose_" + one[0])
+				app.back()
+		app.only = ""
+		app.title()
+		await snap("main_all")
+		quit()
+		return
 	if words[1] == "menu":
 		app.only = "football_college"
 		app.title()
@@ -60,6 +75,19 @@ func _initialize() -> void:
 		app.again()
 		await snap(edition + "_before_recruit_2")
 		app.set_meta("recruit_view", 0)
+	# The coaches before the season, when they can be hired: "staff" as the page wanted.
+	if "staff" in wanted:
+		for at: int in 2:
+			app.set_meta("coach", at)
+			app.visit("Coaches")
+			await create_timer(1.0).timeout
+			await snap("%s_staff_%d" % [edition, at])
+		app.set_meta("coach_market", true)
+		app.again()
+		await create_timer(1.0).timeout
+		await snap(edition + "_staff_hire")
+		app.set_meta("coach_market", false)
+		app.set_meta("coach", 0)
 	# Some players on the board first, then most of a season.
 	if w.college:
 		w.trail.fill_board()
@@ -79,7 +107,7 @@ func _initialize() -> void:
 		pages.append("recruit")
 	if w.sport == Sport.FOOTBALL:
 		pages.append("books")
-	if app.look.has_menus:
+	if app.look.has_menus or app.look.fronts:
 		pages.append_array(["menu 1", "menu 2", "menu 3"])
 	for page: String in pages:
 		if wanted.is_empty() or page.to_lower().replace(" ", "_") in wanted:

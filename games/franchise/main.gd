@@ -59,7 +59,8 @@ func title() -> void:
 	world = null
 	path = ""
 	trail.clear()
-	wear("baseball_pro" if only != "football_college" else only)
+	_worn = ""
+	wear(only if only != "" else "baseball_pro")
 	_open(Office.title)
 
 
@@ -83,6 +84,8 @@ func _nobody() -> Club:
 
 func show_world(new_world: World) -> void:
 	world = new_world
+	# Leaving it leads to the main menu of its own game.
+	only = world.edition()
 	dress()
 	sections = _sections()
 	section = 0
@@ -260,6 +263,8 @@ func _sections() -> Array:
 		team.append_array([["Rotation", Basketball.rotation], ["Game plan", Basketball.plan]])
 	else:
 		team.append_array([["Depth chart", Football.depth], ["Playbook", BookPages.book], ["Game plan", Football.plan]])
+	if world.college:
+		team.append(["Coaches", StaffPage.page])
 	var moves: Array = []
 	var league: Array = []
 	if world.college:
@@ -308,9 +313,13 @@ func go(new_section: int, new_page := 0) -> void:
 	_open(sections[section][2][page][1])
 
 
+func _has_front(of: int) -> bool:
+	return of != 0 and (sections[of][2] as Array).size() >= (2 if look.has_menus else (3 if look.fronts else 100))
+
+
 ## Opens a section: its menu where the look has one, or its first page.
 func enter(new_section: int) -> void:
-	if not look.has_menus or new_section == 0 or (sections[new_section][2] as Array).size() < 2:
+	if not _has_front(new_section):
 		go(new_section)
 		return
 	section = new_section
@@ -334,8 +343,8 @@ func back() -> void:
 		_shown_name = last[1]
 		_open(last[0])
 	elif world and section != 0:
-		if page >= 0:
-			enter(section) if look.has_menus else go(0)
+		if page >= 0 and _has_front(section):
+			enter(section)
 		else:
 			go(0)
 
@@ -353,7 +362,7 @@ func card(man: Man) -> void:
 
 
 func again() -> void:
-	_open(_shown)
+	_open(_shown, false)
 
 
 func _canvas(place: Rect2) -> Canvas:
@@ -369,7 +378,7 @@ func _canvas(place: Rect2) -> Canvas:
 	return made
 
 
-func _open(builds: Callable) -> void:
+func _open(builds: Callable, moves := true) -> void:
 	_shown = builds
 	for old: Canvas in [here, _frame, _toast]:
 		if is_instance_valid(old):
@@ -382,6 +391,9 @@ func _open(builds: Callable) -> void:
 		here.position.y = look.down
 		look.frame(_frame)
 	builds.call(here)
+	# A wall of pictures comes up tile by tile, every other page slides in whole.
+	if moves and not (world and page < 0 and trail.is_empty()):
+		Motion.enter(here, look.comes_from)
 
 
 func names() -> Array:

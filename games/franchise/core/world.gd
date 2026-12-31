@@ -79,6 +79,12 @@ var first_team: Array = []
 var seeding: Array[Club] = []
 ## How many players have said yes to each school.
 var trail: BseRecruiting
+## What the user's staff wants to get done this season: [words, what, how many, reached].
+var coach_goals: Array = []
+## Who can be hired, by job: [[], [coach...], [coach...]]. A coach with "at" still works for that school.
+var coach_market: Array = []
+## Whether the head coach spends his points himself.
+var coach_decides := false
 ## News from recruiting everywhere, the newest first: [day, words, who, school].
 var wire: Array = []
 ## Those who were promised playing time and didn't get it.
@@ -197,6 +203,7 @@ func mend() -> void:
 			_unit_norm.clear()
 			measure()
 	if college:
+		Coaches.mend(self)
 		_tiers()
 		if trail == null and phase in ["season", "playoffs", "awards"] and not recruits.is_empty():
 			# Saved before recruiting was made anew. Who had said yes stays with his word.
@@ -533,8 +540,12 @@ func alive_now() -> bool:
 func alive(club: Club) -> bool:
 	if phase != "playoffs":
 		return false
-	for tie: Dictionary in bracket[-1] + bowls:
-		if tie["winner"] == null and club in [tie["a"], tie["b"]]:
+	for bowl: Dictionary in bowls:
+		if bowl["winner"] == null and club in [bowl["a"], bowl["b"]]:
+			return true
+	# Who has won his series waits for the others to finish theirs.
+	for tie: Dictionary in bracket[-1]:
+		if club in [tie["a"], tie["b"]] and (tie["winner"] == null or tie["winner"] == club):
 			return true
 	# Resting in the first round.
 	return bracket.size() == 1 and club in seeding and not (bracket[0] as Array).any(func(tie: Dictionary) -> bool: return club in [tie["a"], tie["b"]])
@@ -726,7 +737,7 @@ func open_portal(wronged: Array) -> void:
 				continue
 			var better := club.at(man.place).filter(func(other: Man) -> bool: return other.overall > man.overall).size()
 			var sits := better >= _starters(man.place)
-			var chance := 0.008 + (0.05 if sits and man.year >= 1 and man.overall > club.overall - 9 else 0.0) + maxf(52.0 - man.mood, 0.0) * 0.004
+			var chance := (0.008 + (0.05 if sits and man.year >= 1 and man.overall > club.overall - 9 else 0.0) + maxf(52.0 - man.mood, 0.0) * 0.004) * clampf(1.0 - Coaches.gives(club, "mood"), 0.3, 1.5)
 			if man.id in wronged:
 				chance = 0.6
 			if rng.randf() < chance:

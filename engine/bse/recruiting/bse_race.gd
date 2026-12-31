@@ -5,7 +5,7 @@ extends RefCounted
 enum { OPEN, TOP_8, TOP_5, TOP_3, COMMITTED, SIGNED }
 
 const STAGES: Array[String] = ["Listening to everybody", "Down to eight", "Down to five", "Final three", "Committed", "Signed"]
-const FIELDS: Array[String] = ["id", "place", "stars", "position", "region", "from", "cares", "breaker", "breaker_least", "manner", "asks", "friend", "decides", "stage", "sides", "school", "firm", "wavers", "next_week", "effort", "scouting", "pitch", "story", "told", "fits"]
+const FIELDS: Array[String] = ["id", "place", "stars", "position", "region", "from", "cares", "breaker", "breaker_least", "manner", "asks", "friend", "decides", "stage", "sides", "school", "firm", "wavers", "next_week", "effort", "scouting", "listed", "pitch", "story", "told", "fits"]
 
 var id := 0
 ## Among all recruits, from 1, by what people say.
@@ -39,6 +39,8 @@ var next_week := false
 ## What the user does every week: one of BseRecruiting.LEVELS, one of BseRecruiting.SCOUTING, and what he is told about.
 var effort := 0
 var scouting := 0
+## On the user's board before the season, when there is nothing to do for him but scout.
+var listed := false
 var pitch := ""
 ## What has happened so far, the newest last: [week, words].
 var story: Array = []

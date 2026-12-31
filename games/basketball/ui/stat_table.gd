@@ -488,7 +488,7 @@ func _draw_header() -> void:
 	# A solid plate with a line in the team's color under it.
 	var plate := UiKit.head_plate()
 	var ink := Palette.ink_on(plate)
-	Gloss.paint(get_canvas_item(), Rect2(0, 0, size.x, HEADER - 1), plate, 0.0, 6.0, 1.0, 0.24)
+	UiKit.section_bar(self, Rect2(-size.x * 0.10, 1, size.x * 1.2, HEADER - 2))
 	var x := 0.0
 	var tabs_end := 0.0
 	var widest: float = _widths.max() if not _widths.is_empty() else 0.0
@@ -510,8 +510,8 @@ func _draw_header() -> void:
 		if width > 0.0:
 			var active := i == _hover_header or (has_focus() and i == _key_header)
 			if active and not _columns[i].get("fixed", false):
-				draw_rect(Rect2(x, 0, width, HEADER - 2), plate.lerp(ink, 0.14))
-			var color := ink if i == _sort_column or active else Palette.softer(ink, plate, 0.25)
+				draw_rect(Rect2(x, 1, width, HEADER - 2), Color(ink, 0.14))
+			var color := ink
 			var title := str(_columns[i]["title"]).to_upper()
 			# Figures are in the middle of their column, and so is their heading.
 			var wide := minf(_width(title, UiKit.TINY, UiKit.caption_font), width - PADDING * 2)
@@ -521,6 +521,8 @@ func _draw_header() -> void:
 			if not covered:
 				_write(title, Rect2(left, 0, wide, HEADER), color, true, UiKit.TINY, UiKit.caption_font)
 			if i == _sort_column and not covered:
+				# The column the table is sorted by stands in a white box.
+				draw_rect(Rect2(minf(left - 7, x + 1), 3, minf(maxf(wide + 24, 0.0), width - 1) if _is_left(i) else width - 2, HEADER - 7), Color.WHITE, false, 2.0)
 				_draw_arrow(Vector2(minf(left + wide + 7, x + width - 4), HEADER / 2), color)
 		x += width
 	_pager = Rect2()
@@ -553,28 +555,25 @@ func _draw_row(index: int, top: float) -> void:
 		draw_rect(strip, Color(UiKit.BACKGROUND, 0.55))
 		_write(str(entry.cells[0]), strip.grow_individual(-PADDING, 0, -PADDING, 0), UiKit.MUTED, true, UiKit.SMALL, UiKit.caption_font)
 		return
-	# Every row is a plate of its own, with a dark gap under it.
-	var plate := Rect2(0, top, size.x, _row - 1)
-	draw_rect(plate, Color(UiKit.STRIPE.lightened(0.04), 0.95) if index % 2 == 1 else Color(UiKit.STRIPE, 0.6))
+	# Rows lie on the black panel with only a faint line between them.
+	var plate := Rect2(1, top, size.x - 2, _row - 1)
+	draw_rect(Rect2(8, top + _row - 1, size.x - 16, 1), Color(UiKit.LINE, 0.55))
 	if entry.marked:
-		draw_rect(plate, Color(UiKit.TEAM_MARK, 0.15))
-		draw_rect(Rect2(0, top, 4, _row - 1), UiKit.TEAM_MARK)
-	# The chosen row, or the one under the pointer where rows are not chosen, is a light bar with dark writing.
+		draw_rect(plate, Color(UiKit.SECTION, 0.34))
+	# The chosen row, or the one under the pointer where rows are not chosen, is blue in a white frame.
 	_ink = null
 	if entry.data != null and (index == _current if keeps_selection else index == _hover_row):
-		Gloss.paint(get_canvas_item(), plate, UiKit.TEAM_PLATE, 0.0, 4.0, 1.5, 0.30)
+		draw_rect(plate, UiKit.SECTION.darkened(0.12))
+		draw_rect(plate.grow(-1), Color.WHITE, false, 2.0)
 		_ink = Palette.ink_on(UiKit.TEAM_PLATE)
 	elif index == _hover_row and entry.data != null:
-		draw_rect(plate, UiKit.row_plate(0.45))
-		draw_rect(Rect2(0, top, 5, _row - 1), UiKit.TEAM_SECOND)
+		draw_rect(plate, Color(UiKit.SECTION, 0.5))
 	if index == _current and has_focus() and _key_header < 0:
 		draw_rect(plate.grow(-1), UiKit.TEAM_FOCUS, false, 2.0)
 	_pictured_row = -1
 	var x := 0.0
 	for i in mini(entry.cells.size(), _columns.size()):
 		if _widths[i] > 0.0:
-			if i == _key and _ink == null:
-				draw_rect(Rect2(x + 3, top, _widths[i] - 6, _row), UiKit.block_plate())
 			_draw_cell(entry, index, i, Rect2(x + PADDING, top, _widths[i] - PADDING * 2, _row))
 		x += _widths[i]
 
@@ -599,6 +598,14 @@ func _draw_cell(entry: Row, index: int, column: int, area: Rect2) -> void:
 		return
 	elif _columns[column].get("kind", "") == "score" and not cell is String:
 		color = score_color(int(cell))
+	if cell is Dictionary and cell.has("gauge"):
+		var broad := minf(area.size.x + 4, 130.0)
+		Gauge.paint(self, Rect2(area.position.x if _is_left(column) else area.position.x + (area.size.x - broad) / 2, area.position.y + (_row - 25) / 2, broad, 25), cell["gauge"], str(cell["text"]))
+		return
+	if cell is Dictionary and cell.has("stars"):
+		for i in int(cell["stars"]):
+			NamePlate.star(self, Vector2(area.position.x + 8 + i * 15, area.position.y + _row / 2), 8.0, Color("d9a23c"))
+		return
 	if cell is Dictionary and cell.has("bar"):
 		var wide := minf(area.size.x, 60.0)
 		var place := Rect2(area.position.x if _is_left(column) else area.end.x - wide, area.position.y + _row / 2 - 4, wide, 8)
@@ -673,14 +680,14 @@ func _draw_figure(text: String, column: int, area: Rect2, color: Color) -> void:
 	var font := UiKit.figure_font
 	var letters := UiKit.figure_fit(FIGURE)
 	if column == _key and _ink == null:
-		color = Palette.ink_on(UiKit.block_plate())
+		color = UiKit.VALUE
 	elif color == UiKit.TEXT:
 		color = Color.WHITE
 	# A figure too wide for its column gets smaller before it is cut.
 	while letters > 12 and _width(text, letters, font) > area.size.x + 6:
 		letters -= 1
 	var wide := _width(text, letters, font)
-	UiKit.draw_figure(self, Vector2(area.position.x + (area.size.x - wide) / 2, _baseline(area.position.y, letters, font)), text, letters, color, column == _key)
+	UiKit.draw_figure(self, Vector2(area.position.x + (area.size.x - wide) / 2, _baseline(area.position.y, letters, font)), text, letters, color)
 
 
 ## Most ratings are plain, so that what a player is good and bad at stands out.
@@ -698,7 +705,7 @@ static func _has_digit(text: String) -> bool:
 func _draw_chip(value: int, area: Rect2, left: bool) -> void:
 	var color := UiKit.rating_color(value)
 	if not _chips.has(color):
-		_chips[color] = UiKit.slab(UiKit.PANEL.lerp(color, 0.26))
+		_chips[color] = UiKit.box(UiKit.PANEL.lerp(color, 0.26), 0.0, 0.0, 4)
 	var box := Vector2(minf(CHIP * 2.3, area.size.x + 8), minf(_row - 10, CHIP + 10.0))
 	var place := Rect2(area.position.x if left else area.position.x + (area.size.x - box.x) / 2, area.position.y + (_row - box.y) / 2, box.x, box.y)
 	draw_style_box(_chips[color], place)

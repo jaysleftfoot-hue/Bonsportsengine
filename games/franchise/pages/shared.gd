@@ -42,7 +42,10 @@ static func desk(world: World, club: Club) -> Array:
 			var soon := close.filter(func(one: BseRace) -> bool: return one.next_week)
 			if not soon.is_empty():
 				notes.append(["%s decides next week" % trail.host.name_of(soon[0]), "%s. One more push could settle it." % trail.outlook(soon[0]), "star", func(app: Control) -> void: app.visit("My board")])
-			notes.append(["%d recruits on your board" % close.size(), "%d said yes. You have %d points left this week." % [trail.class_of(club.id).size(), trail.points_left()] if not trail.by_staff() else "%d said yes. Your staff does the work." % trail.class_of(club.id).size(), "recruit", func(app: Control) -> void: app.visit("My board")])
+			notes.append(["%d recruits on your board" % close.size(), "%d said yes. %s" % [trail.class_of(club.id).size(), "%d scouting points left before the season." % trail.looks_left() if trail.before_season() else "You have %d points left this week." % trail.points_left()] if not trail.by_staff() else "%d said yes. Your staff does the work." % trail.class_of(club.id).size(), "recruit", func(app: Control) -> void: app.visit("My board")])
+		var free := Coaches.tree(world).points(club.staff[0])
+		if free >= 4 and not world.coach_decides:
+			notes.append(["%d coach points to spend" % free, "Teach your head coach something new.", "star", func(app: Control) -> void: app.visit("Coaches")])
 		notes.append(["The new Top 25 is out", "You are %s." % ("number %d" % club.rank if club.rank else "not in it yet"), "star", func(app: Control) -> void: app.visit("Top 25")])
 	else:
 		var ending := club.men.filter(func(man: Man) -> bool: return man.years == 1)

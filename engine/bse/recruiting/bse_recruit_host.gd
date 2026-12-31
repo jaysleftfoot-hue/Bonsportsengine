@@ -94,6 +94,20 @@ func before_season() -> bool:
 	return false
 
 
+## The same for any school.
+func points_of(_school: String) -> int:
+	return points()
+
+
+## How much more than usual a week of scouting finds out, and a week of work on a pipeline brings. 1 is usual.
+func eye() -> float:
+	return 1.0
+
+
+func roads(_school: String) -> float:
+	return 1.0
+
+
 func visits() -> int:
 	return 8
 

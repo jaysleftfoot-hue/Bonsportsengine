@@ -5,7 +5,7 @@ extends Control
 
 signal game_chosen(fixture: Fixture)
 
-const TALL := 30.0
+const TALL := 40.0
 const MESSAGE_SECONDS := 7.0
 
 var league: League
@@ -75,8 +75,8 @@ func _weight(fixture: Fixture) -> float:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(UiKit.BACKGROUND, 0.93))
-	draw_rect(Rect2(0, 0, size.x, 1), UiKit.LINE)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.75))
+	draw_rect(Rect2(Vector2.ZERO, size).grow(-1), Color(UiKit.LINE, 0.9), false, 1.0)
 	_places.clear()
 	if _message != "":
 		_draw_message()
@@ -88,16 +88,23 @@ func _draw() -> void:
 
 func _draw_message() -> void:
 	var eased := 1.0 - pow(1.0 - _slide, 3.0)
-	var wide := size.x * eased
-	draw_rect(Rect2(0, 1, wide, size.y - 1), UiKit.TEAM_BAR)
-	Slashes.stroke(self, Rect2(wide - 26, 1, 16, size.y - 1), UiKit.TEAM_LINE)
-	_write(_message, 16, UiKit.plain_font if _message.length() * 8 > size.x else UiKit.bold_font, UiKit.BODY, UiKit.ON_TEAM, size.x - 60)
+	draw_rect(Rect2(1, 1, (size.x - 2) * eased, size.y - 2), UiKit.SECTION)
+	_write_lines(_message, 12, UiKit.TEXT)
 
 
 ## Before the first game there are no scores, so the latest news is shown.
 func _draw_news() -> void:
-	var at := _tag("NEWS")
-	_write(str(league.news[-1]["text"]) if not league.news.is_empty() else "Welcome to %s. The games have not started yet." % league.name, at, UiKit.plain_font, UiKit.SMALL, UiKit.MUTED, size.x - at - 12)
+	_write_lines(str(league.news[-1]["text"]) if not league.news.is_empty() else "Welcome to %s. The games have not started yet." % league.name, _tag("NEWS"), UiKit.TEXT)
+
+
+## One line, or two smaller ones when it is long.
+func _write_lines(text: String, left: float, color: Color) -> void:
+	var font := UiKit.plain_font
+	var room := size.x - left - 10
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY).x <= room:
+		_write(text, left, font, UiKit.BODY, color, room)
+		return
+	draw_multiline_string(font, Vector2(left, size.y / 2 - 4), text, HORIZONTAL_ALIGNMENT_LEFT, room, UiKit.SMALL, 2, color)
 
 
 func _draw_scores() -> void:
@@ -134,9 +141,8 @@ func _game_width(fixture: Fixture) -> float:
 ## The plate at the left end. Returns where the rest starts.
 func _tag(text: String) -> float:
 	var wide := UiKit.label_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SMALL).x + 40
-	draw_rect(Rect2(0, 1, wide - 12, size.y - 1), UiKit.TEAM_BAR)
-	Slashes.stroke(self, Rect2(wide - 24, 1, 20, size.y - 1), UiKit.TEAM_BAR)
-	_write(text, 14, UiKit.label_font, UiKit.SMALL, UiKit.ON_TEAM)
+	draw_rect(Rect2(1, 1, wide - 14, size.y - 2), UiKit.SECTION)
+	_write(text, 13, UiKit.label_font, UiKit.SMALL, UiKit.TEXT)
 	return wide
 
 

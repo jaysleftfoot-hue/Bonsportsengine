@@ -4,6 +4,10 @@ extends TextureRect
 
 const SHADER := preload("res://ui/person.gdshader")
 
+## How many pictures of coaches there are, and how many of them, the last ones, are of older men.
+const COACHES := 14
+const GREY := 5
+
 static var _pictures := {}
 
 
@@ -33,6 +37,17 @@ static func make(parent: Node, name: String, club: Club, place: Rect2, fade := 0
 	person.position = place.position
 	person.size = place.size
 	return person
+
+
+## A coach in his suit. The tie has the color of his school.
+static func coach(parent: Node, one: Dictionary, club: Club, place: Rect2) -> Person:
+	var number := int(one["face"]) % COACHES
+	# Older men have grey hair: those pictures come last.
+	if int(one["age"]) >= 54:
+		number = COACHES - GREY + number % GREY
+	else:
+		number = number % (COACHES - GREY)
+	return make(parent, "../coaches/coach_%02d" % number, club, place)
 
 
 static func face(parent: Node, man: Man, place: Rect2, club: Club = null) -> Person:

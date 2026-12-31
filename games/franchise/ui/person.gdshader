@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // A cut-out picture in any team's colors. The tint picture says how much of the main (red) and second color (green) goes where.
-uniform sampler2D tint : filter_linear_mipmap;
+uniform sampler2D tint : hint_default_transparent, filter_linear_mipmap;
 uniform vec4 main : source_color;
 uniform vec4 second : source_color;
 uniform float fade = 0.0;

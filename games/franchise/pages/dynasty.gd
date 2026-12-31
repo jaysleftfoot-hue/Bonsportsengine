@@ -58,7 +58,7 @@ static func frame(on: Canvas) -> void:
 	if first:
 		return
 	for i in app.sections.size():
-		var tab := Press.make(on, Rect2(24 + i * 148, 66, 142, 34), app.sections[i][0], func() -> void: app.go(i), "tab")
+		var tab := Press.make(on, Rect2(24 + i * 148, 66, 142, 34), app.sections[i][0], func() -> void: app.enter(i), "tab")
 		tab.lit = i == app.section
 	if world.phase in ["season", "playoffs"]:
 		Press.make(on, Rect2(880, 67, 126, 32), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
@@ -66,7 +66,7 @@ static func frame(on: Canvas) -> void:
 	Press.make(on, Rect2(1016, 65, 156 if seen else 240, 36), Season.button(world), app.play, "main")
 	if seen:
 		Press.make(on, Rect2(1176, 65, 80, 36), "Watch", app.watch, "main")
-	if app.trail.is_empty() and app.names().size() > 1:
+	if app.trail.is_empty() and app.names().size() > 1 and app.page >= 0:
 		on.tabs(Rect2(24, 111, 1232, 32), app.names(), app.page, func(i: int) -> void: app.go(app.section, i))
 	elif not app.trail.is_empty():
 		Press.make(on, Rect2(24, 111, 110, 32), "Back", app.back)
@@ -126,7 +126,7 @@ static func home(on: Canvas) -> void:
 	# The best hitter, large, behind everything.
 	var photo := on.sheet(Rect2(740, 46, 540, 607))
 	photo.clip_contents = true
-	Person.make(photo, "star_0", club, Rect2(-8, 8, 540, 736), 0.0)
+	Motion.breathe(Person.make(photo, "star_0", club, Rect2(-8, 8, 540, 736), 0.0), 1.025)
 	on.sheet(Rect2(0, 0, 1280, 720)).paint(func(to: Canvas) -> void:
 		# The date.
 		look.glass(to, Rect2(40, 74, 420, 34), look.RED, look.RED_DARK, 7.0)
@@ -170,7 +170,7 @@ static func home(on: Canvas) -> void:
 	# The big menu.
 	var under := ["", "%d players" % club.men.size(), "%d on your board" % world.trail.board().size() if world.trail else "", "Top 25 and stats", "Day by day"]
 	for i in range(1, app.sections.size()):
-		Press.make(on, Rect2(40, 270 + (i - 1) * 42, 336, 37), app.sections[i][0], func() -> void: app.go(i), "line").under = under[i] if i < under.size() else ""
+		Press.make(on, Rect2(40, 270 + (i - 1) * 42, 336, 37), app.sections[i][0], func() -> void: app.enter(i), "line").under = under[i] if i < under.size() else ""
 	Press.make(on, Rect2(40, 438, 336, 37), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "line").under = "A week, a month, more"
 	var seen := world.sport == Sport.BASEBALL and world.alive_now()
 	var go := Press.make(on, Rect2(40, 488, 206 if seen else 336, 48), Season.button(world), app.play, "main")

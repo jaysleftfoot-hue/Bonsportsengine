@@ -14,6 +14,7 @@ Everything here may be used in a free or a sold game. Keep this list with every 
 | Recorded basketball movement, `mocap/cmu` and, worked into steps and shots, `live/motion.json` | Carnegie Mellon University Graphics Lab, http://mocap.cs.cmu.edu, funded by NSF EIA-0196217. Converted by cgspeed and RancidMilk, https://rancidmilk.itch.io/free-character-animations, from https://huggingface.co/datasets/gbionics/cmu-fbx | Their own terms, in `mocap/cmu/TERMS.md`: free to use, change and share, also in a sold game, but **the recordings themselves may not be sold**, converted or not. Credit asked for. |
 | Barlow | Jeremy Tribby | SIL Open Font License, `ui/fonts/OFL.txt` |
 | Fjalla One | see the license file | SIL Open Font License, `ui/fonts/OFL-FjallaOne.txt` |
+| Blinker | Juergen Huber, supertype.de | SIL Open Font License, `ui/fonts/Blinker-OFL.txt` |
 | Saira | see the license file | SIL Open Font License, `ui/fonts/Saira-OFL.txt` |
 | Alfa Slab One, Black Ops One, Bowlby One SC, Graduate, Oleo Script, Passion One, Quantico, Racing Sans One, Squada One, Staatliches | see the license files | SIL Open Font License, `players/fonts/OFL-*.txt` |
 | Godot Engine | https://godotengine.org/license | MIT |
