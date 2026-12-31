@@ -83,7 +83,11 @@ func pace(time: float) -> Vector3:
 	if leg.is_empty() or leg.has("hop"):
 		return Vector3.ZERO
 	var gone: float = time - float(leg["from"])
-	return (_along(leg, _gone(leg, gone + 0.02)) - _along(leg, _gone(leg, maxf(gone - 0.02, 0.0)))) / (0.02 + minf(gone, 0.02))
+	# Who goes on past the end of this way doesn't slow down for it.
+	var on := 0.02
+	if not leg["stops"] and gone < float(leg["to"]) - float(leg["from"]):
+		on = minf(on, float(leg["to"]) - float(leg["from"]) - gone)
+	return (_along(leg, _gone(leg, gone + on)) - _along(leg, _gone(leg, maxf(gone - 0.02, 0.0)))) / maxf(on + minf(gone, 0.02), 0.001)
 
 
 ## A move that carries him on, like a pitch: from now on he stands there. The pose is taken back by as much.

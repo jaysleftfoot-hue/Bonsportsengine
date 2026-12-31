@@ -20,6 +20,13 @@ var _act := -1
 var _hopped := false
 var _since := 9.0
 var _runs := 0.0
+var _spin := 0.0
+## What is left of a jump in his way: nobody stops or turns back at once.
+var _slip := Vector3.ZERO
+var _slips := Vector3.ZERO
+var _was := Vector3.ZERO
+var _went := Vector3.ZERO
+var _hops := false
 var _sweet := Vector3.INF
 
 
@@ -80,6 +87,7 @@ func sweet() -> Vector3:
 	mover.advance(0.0)
 	mover.advance(0.0)
 	_sweet = mover.bat_piece.transform * Vector3(0, 0.68, 0)
+	mover.reset()
 	wear(was)
 	return _sweet
 
@@ -93,6 +101,28 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var place := track.place(time)
 	var pace := track.pace(time)
 	var fast := pace.length()
+	var leg := track._leg_at(time)
+	var hops := leg.has("hop")
+	if snap or dt <= 0.0:
+		if snap:
+			_slip = Vector3.ZERO
+			_slips = Vector3.ZERO
+	else:
+		var gone_on := place - _was - (pace + _went) * 0.5 * dt
+		if gone_on.length() > 0.02 and hops == _hops:
+			_slip -= gone_on
+		var more := pace - _went
+		if more.length() > 0.7 + 12.0 * dt:
+			_slips -= more
+		_slip = _slip.limit_length(1.2)
+		_slips += (_slip * -64.0 - _slips * 16.0) * minf(dt, 0.03)
+		_slip += _slips * dt
+	_was = place
+	_went = pace
+	_hops = hops
+	place += _slip
+	pace += _slips
+	fast = pace.length()
 	place.y = BallFlight.high(place)
 	# What he does now.
 	var now := -1
@@ -119,19 +149,28 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	# Which way he faces.
 	var look := track.looks(time)
 	var spot := ball if not look.is_finite() else look
-	var leg := track._leg_at(time)
 	var keeps: bool = leg.get("keeps", false)
 	var wanted := yaw
 	var to_spot := Vector2(spot.x - place.x, spot.z - place.z)
-	if move == "slide" or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
+	# Who only goes somewhere looks where he goes.
+	var strolls := fast > 0.7 and batting and (move == "" or tau > 0.45)
+	# For a longer way he turns and goes, and only looks round again when he is nearly there.
+	if not leg.is_empty() and fast > 0.25 and (move == "" or tau > 0.40):
+		strolls = strolls or leg["far"][-1] > 2.5 and time - float(leg["from"]) < 0.8
+	if strolls or move == "slide" or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
 		if fast > 0.3:
 			wanted = atan2(pace.x, pace.z)
 	elif to_spot.length() > 0.6:
 		wanted = atan2(to_spot.x, to_spot.y)
 	if snap:
 		yaw = wanted
-	else:
-		yaw = rotate_toward(yaw, wanted, dt * (9.0 if fast < 5.0 else 6.5))
+		_spin = 0.0
+	elif dt > 0.0:
+		# He starts and ends a turn softly, and never spins like a top.
+		var top := (6.6 if move != "" else 4.4) if fast < 5.0 else 5.0
+		var spins := clampf(angle_difference(yaw, wanted) * 9.0, -top, top)
+		_spin = move_toward(_spin, spins, dt * 46.0)
+		yaw = wrapf(yaw + _spin * dt, -PI, PI)
 	position = place
 	rotation.y = yaw
 	# The pose he is in, and what he does from it.
@@ -163,12 +202,14 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	BodyPose.mix(_shown, _goal, share)
 	BodyPose.mix(mover.pose, _shown, 1.0)
 	# How much of him runs.
-	var runs := smoothstep(0.25, 1.1, fast) if not move in ["slide", "pitch"] else 0.0
+	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "pitch"] else 0.0
 	_runs = runs if snap else lerpf(_runs, runs, 1.0 - exp(-13.0 * dt))
 	mover.runs = _runs
 	mover.arms_run = _runs * (1.0 - share if move != "" else share)
 	var turn := Basis(Vector3.UP, -yaw)
 	mover.going = turn * pace
+	if snap:
+		mover.reset()
 	# His eyes.
 	mover.looks_at = ball if role != "pitcher" or tau > 0.0 or move != "pitch" else Vector3(0, 0.9, 0)
 	var eyes := 0.9 if not batting or time < 0.4 else 0.4
