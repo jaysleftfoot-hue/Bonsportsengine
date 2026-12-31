@@ -35,7 +35,22 @@ var pushes := {}
 ## The strongest single meeting so far.
 var hardest := 0.0
 var torn := 0
-var _pairs: Array[PackedInt32Array] = []
+## Parts that could touch, for each man with those after him: man, part, man, part, and so on.
+var _found: Array = []
+## The same, sorted into groups of men who touch nobody outside their group, so that every group can be worked out on its own.
+var _groups: Array[PackedInt32Array] = []
+var _pushed: Array = []
+var _most: Array = []
+# Where the middle of every part is, half its length, and how far a man reaches from his own middle.
+var _mids: Array = []
+var _halves: Array = []
+var _reach: Array = []
+## Whether every man's own work is shared out over the processor's cores. What comes out is the same to the last digit: in those
+## parts nobody reads or writes anybody but himself, and whatever two men do to each other stays in one line, in order.
+var spreads := true
+## From this many men on it is worth the trouble.
+const MANY := 6
+var _step := 0.0
 var _own := PackedInt32Array([6, 0, 7, 0, 10, 11, 6, 7, 6, 8, 7, 9, 8, 9])
 ## Where the time went, in microseconds: poses, muscles, bones, contacts.
 var cost := PackedFloat64Array([0, 0, 0, 0])
@@ -55,36 +70,32 @@ func tick(step: float, extra := Callable()) -> void:
 	for hold in holds:
 		if hold.part >= 8:
 			hold.on.tied[hold.part % 2] = true
-	for man in men:
-		man.make_pose(step)
+	_step = step
+	_each(_poses)
 	_find(step)
 	var h := step / STEPS
+	_step = h
 	cost[0] += Time.get_ticks_usec() - t
 	for s in STEPS:
 		t = Time.get_ticks_usec()
-		for man in men:
-			man.act(h, grip)
-			man.move(h)
+		_each(_acts)
 		for thing in things:
 			thing.act(h)
 		cost[1] += Time.get_ticks_usec() - t
+		t = Time.get_ticks_usec()
+		_each(_joints)
+		cost[2] += Time.get_ticks_usec() - t
 		for r in ROUNDS:
 			t = Time.get_ticks_usec()
-			for man in men:
-				man.hold()
-				man.limit()
 			for thing in things:
 				thing.hold(h)
 			cost[2] += Time.get_ticks_usec() - t
 			t = Time.get_ticks_usec()
 			for hold in holds:
 				_keep(hold, h)
-			_part(h)
-			for man in men:
-				man.land(rough)
+			_each(_meets, _groups.size())
+			_each(_lands_and_settles if r == ROUNDS - 1 else _lands)
 			cost[3] += Time.get_ticks_usec() - t
-		for man in men:
-			man.settle(h)
 		for thing in things:
 			thing.settle(h)
 		for i in range(holds.size() - 1, -1, -1):
@@ -94,47 +105,156 @@ func tick(step: float, extra := Callable()) -> void:
 				torn += 1
 		if extra.is_valid():
 			extra.call(h)
+	for g in _groups.size():
+		pushes.merge(_pushed[g], true)
+		hardest = maxf(hardest, _most[g])
 	now += step
 	for man in men:
 		man.check_fall(now, step)
+		man.breathe(step)
 	for i in range(holds.size() - 1, -1, -1):
 		if holds[i].man.limp and holds[i].man.down_at < now - 4.0:
 			holds.remove_at(i)
 
 
-## Parts that could touch within this tick.
+## Does one man's part of the work for everybody.
+func _each(what: Callable, times := -1) -> void:
+	var many := men.size() if times < 0 else times
+	if not spreads or men.size() < MANY or many < 2:
+		for i in many:
+			what.call(i)
+		return
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(what, many, -1, true))
+
+
+func _poses(i: int) -> void:
+	men[i].make_pose(_step)
+
+
+func _acts(i: int) -> void:
+	men[i].act(_step, grip)
+	men[i].move(_step)
+
+
+func _joints(i: int) -> void:
+	men[i].hold()
+	men[i].limit()
+
+
+## His own parts against each other, then the ground, then his joints again for the next round.
+func _lands(i: int) -> void:
+	_own_parts(men[i])
+	men[i].land(rough)
+	men[i].hold()
+	men[i].limit()
+
+
+func _lands_and_settles(i: int) -> void:
+	_own_parts(men[i])
+	men[i].land(rough)
+	men[i].settle(_step)
+
+
+func _own_parts(man: BseAthlete) -> void:
+	for k in range(0, _own.size(), 2):
+		_meet(man, _own[k], man, _own[k + 1], _step)
+
+
+## Parts that could touch within this tick, and who belongs together because of that.
 func _find(step: float) -> void:
-	_pairs.clear()
-	for i in men.size():
-		for k in range(i + 1, men.size()):
-			var one := men[i]
-			var two := men[k]
-			var near := one.middle.distance_to(two.middle)
-			if near > 2.6 * (one.size + two.size) * 0.5 + (one.speed - two.speed).length() * step:
+	var many := men.size()
+	for list: Array in [_found, _mids, _halves, _reach]:
+		list.resize(many)
+	_step = step
+	_each(_measure)
+	_each(_find_for)
+	var belongs := PackedInt32Array(range(many))
+	for i in many:
+		var pairs: PackedInt32Array = _found[i]
+		for n in range(2, pairs.size(), 4):
+			var one := _first(belongs, i)
+			var two := _first(belongs, pairs[n])
+			if one != two:
+				belongs[maxi(one, two)] = mini(one, two)
+	_groups.clear()
+	var place := {}
+	for i in many:
+		if _found[i].is_empty():
+			continue
+		var first := _first(belongs, i)
+		if not place.has(first):
+			place[first] = _groups.size()
+			_groups.append(PackedInt32Array())
+		_groups[place[first]].append_array(_found[i])
+	_pushed.resize(_groups.size())
+	_most.resize(_groups.size())
+	for g in _groups.size():
+		_pushed[g] = {}
+		_most[g] = 0.0
+
+
+func _first(belongs: PackedInt32Array, i: int) -> int:
+	while belongs[i] != i:
+		i = belongs[i]
+	return i
+
+
+func _measure(i: int) -> void:
+	var man := men[i]
+	var mids := PackedVector3Array()
+	var halves := PackedFloat64Array()
+	var reach := 0.0
+	for a in BseAthlete.THICK.size():
+		var from := man.x[BseAthlete.PARTS[a * 2]]
+		var to := man.x[BseAthlete.PARTS[a * 2 + 1]]
+		mids.append((from + to) * 0.5)
+		halves.append(from.distance_to(to) * 0.5)
+		reach = maxf(reach, mids[a].distance_to(man.middle) + halves[a] + man.thick[a])
+	_mids[i] = mids
+	_halves[i] = halves
+	_reach[i] = reach + 0.001
+
+
+func _find_for(i: int) -> void:
+	var pairs := PackedInt32Array()
+	var one := men[i]
+	var mids: PackedVector3Array = _mids[i]
+	var halves: PackedFloat64Array = _halves[i]
+	for k in range(i + 1, men.size()):
+		var two := men[k]
+		var near := one.middle.distance_to(two.middle)
+		if near > 2.6 * (one.size + two.size) * 0.5 + (one.speed - two.speed).length() * _step:
+			continue
+		var margin := 0.05 + (one.speed - two.speed).length() * _step
+		var reach: float = _reach[k]
+		if near > _reach[i] + reach + margin:
+			continue
+		var others: PackedVector3Array = _mids[k]
+		var other_halves: PackedFloat64Array = _halves[k]
+		for a in mids.size():
+			var am := mids[a]
+			var ar := halves[a] + one.thick[a] + margin
+			if am.distance_to(two.middle) > ar + reach:
 				continue
-			var margin := 0.05 + (one.speed - two.speed).length() * step
-			for a in BseAthlete.THICK.size():
-				var a1 := one.x[BseAthlete.PARTS[a * 2]]
-				var a2 := one.x[BseAthlete.PARTS[a * 2 + 1]]
-				var am := (a1 + a2) * 0.5
-				var ar := a1.distance_to(a2) * 0.5 + one.thick[a] + margin
-				for b in BseAthlete.THICK.size():
-					var b1 := two.x[BseAthlete.PARTS[b * 2]]
-					var b2 := two.x[BseAthlete.PARTS[b * 2 + 1]]
-					var most := ar + b1.distance_to(b2) * 0.5 + two.thick[b]
-					if am.distance_squared_to((b1 + b2) * 0.5) < most * most:
-						_pairs.append(PackedInt32Array([i, a, k, b]))
+			for b in others.size():
+				var most := ar + other_halves[b] + two.thick[b]
+				if am.distance_squared_to(others[b]) < most * most:
+					pairs.append(i)
+					pairs.append(a)
+					pairs.append(k)
+					pairs.append(b)
+	_found[i] = pairs
 
 
-func _part(h: float) -> void:
-	for pair in _pairs:
-		_meet(men[pair[0]], pair[1], men[pair[2]], pair[3], h)
-	for man in men:
-		for k in range(0, _own.size(), 2):
-			_meet(man, _own[k], man, _own[k + 1], h)
+## Everything that touches in one group, in order.
+func _meets(g: int) -> void:
+	var pairs := _groups[g]
+	var pushed: Dictionary = _pushed[g]
+	for n in range(0, pairs.size(), 4):
+		_meet(men[pairs[n]], pairs[n + 1], men[pairs[n + 2]], pairs[n + 3], _step, g, pushed)
 
 
-func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float) -> void:
+func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float, group := 0, pushed := {}) -> void:
 	var i := BseAthlete.PARTS[a * 2]
 	var j := BseAthlete.PARTS[a * 2 + 1]
 	var k := BseAthlete.PARTS[b * 2]
@@ -171,8 +291,9 @@ func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float) -> void:
 	two.x[l] = two.x[l] + by * (w * ml)
 	if one != two:
 		var key := one.id * 100 + two.id
-		pushes[key] = pushes.get(key, 0.0) + push / h
-		hardest = maxf(hardest, pushes[key])
+		var sum: float = pushed.get(key, 0.0) + push / h
+		pushed[key] = sum
+		_most[group] = maxf(_most[group], sum)
 
 
 # --- Holding on ---

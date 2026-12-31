@@ -78,6 +78,14 @@ var shaken := 0.82
 ## Whether a hand on the ground belongs to his stance, so that touching it isn't a fall.
 var hand_down := false
 var limp := false
+## How tired he is, or null for somebody who never tires. One that several things share is never put here: it is his own.
+var stamina: BseStamina
+## While he gets up: which part of it, and how far he is with that, from 0 to 1. -1 when he isn't.
+var rises := -1
+var _rise_share := 0.0
+var _rise_time := 0.0
+## How fast he gets up; 1 is somebody ordinary.
+var springs := 1.0
 var down_at := -1.0
 var knee_down := false
 var _hips_then := Vector3.ZERO
@@ -107,6 +115,10 @@ var _into := Vector2.ZERO
 ## Lean and height as they are now: nobody changes his stance in no time.
 var _lean := -1.0
 var _low := 0.94
+## What being tired leaves of his speed, his strength and his balance.
+var _legs := 1.0
+var _power := 1.0
+var _sure := 1.0
 ## The change of speed he is after now, in m/s2.
 var wishes := Vector3.ZERO
 
@@ -225,6 +237,8 @@ func work(other: BseAthlete, way: Vector3, fast: float) -> void:
 # --- Poses: from the middle of the hips on the ground, turned with where he looks ---
 
 func make_pose(step: float) -> void:
+	if limp:
+		return
 	# He turns round first, as fast as feet can.
 	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
 	if whips > 0.0:
@@ -348,6 +362,9 @@ func act(h: float, grip: float) -> void:
 	look()
 	var pull := Vector3(0, -G * h, 0)
 	on_feet = false
+	if limp and rises >= 0:
+		_climb(h, grip)
+		return
 	if limp:
 		_brace(h)
 		for i in POINTS:
@@ -402,8 +419,9 @@ func act(h: float, grip: float) -> void:
 		var carry := rise * weight
 		var flat := Vector3(speed.x, 0, speed.z)
 		var wish := want
-		if wish.length() > top:
-			wish = wish.normalized() * top
+		var fast := top * _legs
+		if wish.length() > fast:
+			wish = wish.normalized() * fast
 		# Backwards and sideways nobody is as fast as ahead.
 		var straight := wish.normalized().dot(ahead()) if wish.length() > 0.1 else 1.0
 		wish *= lerpf(0.55, 1.0, clampf(straight * 0.5 + 0.5, 0.0, 1.0))
@@ -411,9 +429,9 @@ func act(h: float, grip: float) -> void:
 		var going := flat.normalized() if flat.length() > 0.3 else change.normalized()
 		var along := change.dot(going)
 		# A sprinter's push fades as he nears his top speed. Stopping and cutting only depend on the ground.
-		var most := maxf((top - flat.length()) / tau, 0.0)
+		var most := maxf((fast - flat.length()) / tau, 0.0)
 		if drives:
-			most = minf(maxf(most, 2.0), push)
+			most = minf(maxf(most, 2.0), push * _power)
 		if along > most:
 			change += going * (most - along)
 		change = change.limit_length(minf(grip * rise, 9.5))
@@ -428,10 +446,10 @@ func act(h: float, grip: float) -> void:
 			var feet := Vector2(x[13].x + x[14].x, x[13].z + x[14].z) * 0.5 - Vector2(middle.x, middle.z)
 			var under_him := Vector2(-change.x, -change.z) * (from_feet / rise)
 			_step_to(under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
-			var place_at := feet + (under_him - feet).limit_length(base * (0.35 if dazed > 0.0 or caught else 1.0))
+			var place_at := feet + (under_him - feet).limit_length(base * _sure * (0.35 if dazed > 0.0 or caught else 1.0))
 			force = Vector3(-place_at.x, 0, -place_at.y) * (carry / from_feet)
 			if drives:
-				force *= strong
+				force *= strong * _power
 			var holds := minf(grip * carry, 12.0 * weight)
 			if force.length() > holds:
 				# His feet slide or his weight is too far out: what they can't hold turns him over.
@@ -535,6 +553,9 @@ func limit() -> void:
 		var move_by := (to - x[2]) / (light[2] + light[1])
 		x[2] += move_by * light[2]
 		x[1] -= move_by * light[1]
+	# Breast and back stay on their own side of the ribs: bones of the right length would also fit inside out.
+	_on_side(1, 3, 4, 1.0)
+	_on_side(0, 9, 10, -1.0)
 	for i in 2:
 		_apart(3 + i, 7 + i, (long[15 + i] + long[17 + i]) * 0.34)
 		_apart(9 + i, 13 + i, (long[19 + i] + long[21 + i]) * 0.36)
@@ -557,6 +578,17 @@ func limit() -> void:
 		_not_past(9 + i, 11 + i, side * (2 * i - 1), long[19 + i] * 0.45)
 		_not_past(3 + i, 5 + i, -ahead_of, long[15 + i] * 0.85)
 		_not_past(3 + i, 5 + i, side * (2 * i - 1), long[15 + i] * 0.75)
+
+
+func _on_side(a: int, one: int, two: int, side: float) -> void:
+	var way := facing.z * side
+	var past := (x[a] - (x[one] + x[two]) * 0.5).dot(way)
+	if past > 0.02 * size:
+		return
+	var by := way * ((absf(STAND[a].z) * size - past) / (light[a] + (light[one] + light[two]) * 0.25))
+	x[a] += by * light[a]
+	x[one] -= by * (0.5 * light[one])
+	x[two] -= by * (0.5 * light[two])
 
 
 func _apart(a: int, b: int, least: float) -> void:
@@ -596,6 +628,144 @@ func land(rough: float) -> void:
 			knee_down = true
 
 
+# --- Getting up ---
+
+## Hips above the ground, how far the trunk leans, and where each hand and foot goes: on hands and knees, then on one knee.
+const RISES: Array[Dictionary] = [
+	{"time": 0.55, "hips": 0.53, "lean": 1.30, "feet": [Vector3(0.15, 0.09, -0.44), Vector3(-0.15, 0.09, -0.44)], "hands": true},
+	{"time": 0.50, "hips": 0.60, "lean": 0.75, "feet": [Vector3(0.15, 0.09, 0.26), Vector3(-0.14, 0.09, -0.42)], "hands": false},
+]
+
+## He starts to get up, if he lies still enough to. Whether he makes it depends on what is on top of him.
+func get_up() -> bool:
+	if not limp or rises >= 0 or dazed > 0.0 or speed.length() > 1.2 or spin.length() > 2.5:
+		return false
+	rises = 0
+	_rise_share = 0.0
+	_rise_time = 0.0
+	# He comes up towards where his head points, or his chest if he sits.
+	var to := facing.y if absf(facing.y.y) < 0.8 else facing.z
+	_yaw = atan2(to.x, to.z)
+	face = _yaw
+	_pose_up()
+	return true
+
+
+func _pose_up() -> void:
+	var now := RISES[rises]
+	var tips := Basis(Vector3.RIGHT, now["lean"])
+	var hip := Vector3(0, float(now["hips"]) * size, 0)
+	for i: int in [0, 1, 2, 3, 4, 9, 10]:
+		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
+	# He looks where he goes, not at the ground.
+	_goal[2] = _goal[1] + Basis(Vector3.RIGHT, float(now["lean"]) - 0.55) * ((STAND[2] - STAND[1]) * size)
+	for i in 2:
+		_leg(i, now["feet"][i] * size)
+		var side := 1.0 - 2.0 * i
+		var from := _goal[3 + i]
+		var to := Vector3(side * 0.24 * size, 0.045, from.z + 0.04) if now["hands"] else from + Vector3(-side * 0.02, -0.42, 0.22) * size
+		var arm := _bend(from, to, long[15 + i], long[17 + i], Vector3(side * 0.5, -0.1, -0.8))
+		_goal[5 + i] = arm[0]
+		_goal[7 + i] = arm[1]
+	var turn := Basis(Vector3.UP, _yaw)
+	_goal_high = 0.0
+	_trunk_goal = turn * tips
+	for i in POINTS:
+		_goal_high += _goal[i].y * SHARE[i]
+		_goal[i] = turn * _goal[i]
+		_goal_speed[i] = Vector3.ZERO
+
+
+## Muscles shape him, and only the ground under what touches it lifts and turns him.
+func _climb(h: float, grip: float) -> void:
+	var root := hips()
+	var hip_goal := (_goal[9] + _goal[10]) * 0.5
+	var hung := facing * _trunk_goal.inverse()
+	# Until his trunk is about right his limbs go with it. Then they go to their places on the ground.
+	var right := clampf(1.0 - tilt * 0.9, 0.0, 1.0)
+	var sum := Vector3.ZERO
+	var moved := PackedVector3Array()
+	moved.resize(POINTS)
+	for i in POINTS:
+		var by := _goal[i] - hip_goal
+		var to := root + (hung * by).lerp(by, right if i >= 5 else 0.0)
+		if i >= 11:
+			# A foot or a knee that has to go somewhere else is lifted there, not dragged.
+			to.y += minf(Vector2(to.x - x[i].x, to.z - x[i].z).length() * 0.45, 0.20)
+		var kick := (((to - x[i]) * 11.0 + speed + trunk_spin.cross(x[i] - middle) * (1.0 - right) - v[i]) * 0.25).limit_length(90.0 * h * _power)
+		moved[i] = kick
+		sum += kick * SHARE[i]
+	var twist := Vector3.ZERO
+	for i in POINTS:
+		twist += (x[i] - middle).cross(moved[i] - sum) * mass[i]
+	# What of him is on the ground, and how far that reaches: more than that no push from the ground can turn him.
+	var props := 0
+	var mid := Vector3.ZERO
+	for i in POINTS:
+		if x[i].y < ground[i] + 0.03:
+			props += 1
+			mid += x[i]
+	var rise := 0.0
+	var turning := Vector3.ZERO
+	var holds := Vector3.ZERO
+	if props > 0:
+		mid /= props
+		var reach := 0.12
+		for i in POINTS:
+			if x[i].y < ground[i] + 0.03:
+				reach = maxf(reach, Vector2(x[i].x - mid.x, x[i].z - mid.z).length())
+		rise = clampf(G + 60.0 * (_goal_high - middle.y) - 11.0 * speed.y, 0.0, 1.3 * G * _power)
+		holds = (Vector3(-speed.x, 0, -speed.z) * 5.0).limit_length(grip * 0.6 * rise)
+		var error := (_trunk_goal * facing.inverse()).get_rotation_quaternion()
+		if error.w < 0.0:
+			error = -error
+		var off := Vector3(error.x, error.y, error.z) * 2.0
+		tilt = off.length()
+		turning = _inertia * ((off * 7.0).limit_length(5.0) - trunk_spin) * 12.0
+		turning = turning.limit_length(weight * maxf(rise, G) * minf(reach, 0.45))
+	var whirl := _eased * (turning * h - twist)
+	for i in POINTS:
+		v[i] += moved[i] - sum + whirl.cross(x[i] - middle) + (holds + Vector3(0, rise - G, 0)) * h
+
+
+## Goes on to the next part of getting up when he is there, and gives up for a while when he can't.
+func _get_on(step: float) -> void:
+	_rise_time += step
+	var there := absf(middle.y - _goal_high) < 0.10 * size and tilt < (0.45 if rises == 0 else 0.20) and spin.length() < 1.5
+	_rise_share = minf(_rise_time * springs / float(RISES[rises]["time"]), 1.0)
+	if there and _rise_share >= 1.0:
+		_rise_time = 0.0
+		rises += 1
+		if rises < RISES.size():
+			_pose_up()
+			return
+		rises = -1
+		limp = false
+		knee_down = false
+		_lean = 0.6
+		_low = 0.62
+		_into = Vector2.ZERO
+		_feet = Vector2.ZERO
+		want = Vector3.ZERO
+		_speed_before = speed
+		make_pose(step)
+	elif _rise_time > 2.5:
+		rises = -1
+		dazed = 0.6
+
+
+## What the last tick took out of him, and what that leaves of him now.
+func breathe(step: float) -> void:
+	if stamina == null:
+		return
+	var flat := Vector2(speed.x, speed.z).length()
+	var gains := 0.0 if limp else Vector2(speed.x, speed.z).normalized().dot(Vector2(wishes.x, wishes.z))
+	stamina.spend(BseStamina.costs(flat if not limp else 0.0, gains, load / weight if drives and not limp else 0.0), step)
+	_legs = stamina.legs()
+	_power = stamina.strength()
+	_sure = stamina.control()
+
+
 func settle(h: float) -> void:
 	for i in POINTS:
 		v[i] = (x[i] - prev[i]) / h
@@ -609,6 +779,8 @@ func check_fall(now: float, step: float) -> void:
 	_speed_before = speed
 	if jolt > 0.5:
 		dazed = maxf(dazed, minf(jolt * 0.16, 0.6) * shaken)
+	if rises >= 0:
+		_get_on(step)
 	if limp:
 		return
 	var up := facing.y.dot(_trunk_goal.y)
