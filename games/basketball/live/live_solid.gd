@@ -169,15 +169,14 @@ func ball_in(at: Vector3, radius: float) -> Array:
 	var most := [-9.0, ""]
 	for name: String in parts:
 		var part: Array = parts[name]
-		var deep: float = radius + part[2] - at.distance_to(Geometry3D.get_closest_point_to_segment(at, part[0], part[1]))
+		var deep: float = BseSolid.ball_deep(at, part[0], part[1], radius + part[2])
 		if deep > most[0]:
 			most = [deep, name]
 	return most
 
 
 static func between(one: Array, two: Array) -> float:
-	var near := Geometry3D.get_closest_points_between_segments(one[0], one[1], two[0], two[1])
-	return one[2] + two[2] - near[0].distance_to(near[1])
+	return BseSolid.deep(one[0], one[1], two[0], two[1], one[2] + two[2])
 
 
 ## How deep he is in the rim, the glass or the stand: [metres, part, what].

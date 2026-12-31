@@ -2,9 +2,10 @@ class_name BallFlight
 extends RefCounted
 ## The ball of a live game: where it is, how fast it goes and how it spins. It falls, bounces off the floor, the glass, the rim
 ## and bodies, and is slowed by the net. Nothing here knows who shot it or whether it should go in.
+## BSE: the sums are the engine's (BseFlight), the same ones hockey uses. What is here is the ball and the basket.
 
 const R := Ball.RADIUS
-const PULL := 9.81
+const PULL := BseFlight.PULL
 const RING := Basket.RIM + Basket.STEEL
 const RIM_Y := Basket.HEIGHT - Basket.STEEL
 const HOOP_X := Court.LONG / 2.0 - Court.HOOP_IN
@@ -40,7 +41,7 @@ func move(time: float) -> void:
 
 
 func _step(time: float, close: bool) -> void:
-	at += speed * time + Vector3(0, -0.5 * PULL * time * time, 0)
+	at = BseFlight.path(at, speed, time)
 	speed.y -= PULL * time
 	if at.y < R and speed.y < 0.0:
 		_floor()
@@ -50,7 +51,6 @@ func _step(time: float, close: bool) -> void:
 
 
 func _floor() -> void:
-	# Go back to the moment it touched, so that a slow step doesn't add height.
 	var down := -speed.y
 	var under := R - at.y
 	at.y = R
@@ -61,11 +61,10 @@ func _floor() -> void:
 		speed = Vector3(flat.x, 0, flat.y)
 		spin = Vector3(speed.z, 0, -speed.x) / R
 		return
-	var fell := maxf(down * down - 2.0 * PULL * under, 0.0)
 	_bounce(Vector3.UP, FLOOR)
-	speed.y = sqrt(fell) * FLOOR
-	at.y = R + minf(under * FLOOR, 0.1)
-	speed.y = sqrt(maxf(speed.y * speed.y - 2.0 * PULL * (at.y - R), 0.0))
+	var up := BseFlight.off_ground(down, under, FLOOR, R)
+	at.y = up.x
+	speed.y = up.y
 	_touch("floor")
 
 
@@ -76,17 +75,10 @@ func _touch(what: String) -> void:
 
 ## Turns the ball's speed round at a surface that points along `out`. The spin changes with it, as on a real ball.
 func _bounce(out: Vector3, back: float) -> void:
-	var into := speed.dot(out)
-	if into >= 0.0:
-		return
-	var along := speed - out * into
-	# How the skin of the ball slides over the surface.
-	var slide := along + spin.cross(-out * R)
-	var most := GRIP * (1.0 + back) * -into
-	# A hollow ball stops sliding after this much.
-	var change := (-slide / 2.5).limit_length(most)
-	speed = along + change - out * into * back
-	spin += (-out * R).cross(change) / (0.6 * R * R)
+	# It stops sliding once two and a half parts of the slide are gone, as a ball with nothing in it does.
+	var after := BseFlight.off_spinning(speed, spin, out, back, GRIP, R, 0.6, 2.5)
+	speed = after[0]
+	spin = after[1]
 
 
 func _hoop(side: int, time: float) -> void:
@@ -135,20 +127,12 @@ func _hoop(side: int, time: float) -> void:
 
 ## The speed that takes a ball from one place to another at this angle, in radians.
 static func throw(from: Vector3, to: Vector3, angle: float) -> Vector3:
-	var gap := to - from
-	var flat := Vector3(gap.x, 0, gap.z)
-	var far := maxf(flat.length(), 0.01)
-	var rise := far * tan(angle) - gap.y
-	if rise <= 0.02:
-		angle = minf(atan2(gap.y, far) + 0.2, 1.5)
-		rise = maxf(far * tan(angle) - gap.y, 0.02)
-	var fast := sqrt(PULL * far * far / (2.0 * cos(angle) ** 2 * rise))
-	return flat / far * fast * cos(angle) + Vector3(0, fast * sin(angle), 0)
+	return BseFlight.throw(from, to, angle)
 
 
 ## The speed that takes it there in this time.
 static func throw_in(from: Vector3, to: Vector3, time: float) -> Vector3:
-	return (to - from) / time + Vector3(0, 0.5 * PULL * time, 0)
+	return BseFlight.throw_in(from, to, time)
 
 
 static func hoop(side: int) -> Vector3:
@@ -162,7 +146,7 @@ func ahead(time: float) -> Vector3:
 	if place.y >= R:
 		return place
 	# After one bounce.
-	var fall := (speed.y + sqrt(maxf(speed.y * speed.y + 2.0 * PULL * (at.y - R), 0.0))) / PULL
+	var fall := BseFlight.up_time(speed.y, at.y - R)
 	var up := absf(speed.y - PULL * fall) * FLOOR
 	var rest := time - fall
 	place.y = maxf(R + up * rest - 0.5 * PULL * rest * rest, R)

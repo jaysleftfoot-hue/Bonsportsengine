@@ -167,7 +167,7 @@ func _lets_go(game: LiveGame, sticks: LiveSticks, man: LiveGame.Man, lost: Lost)
 	piece.spin = SPINS * lerpf(0.2, 1.0, lost.hard) * rng.randf_range(0.35, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 	sticks._throw(piece, LIFTED * lerpf(0.1, 1.0, lost.hard) * rng.randf_range(0.5, 1.0), 0.0)
 	piece.up = 0.45
-	piece.air_all = (piece.rise + sqrt(piece.rise * piece.rise + 2.0 * PuckMotion.GRAVITY * piece.up)) / PuckMotion.GRAVITY
+	piece.air_all = BseFlight.up_time(piece.rise, piece.up)
 	piece.air = piece.air_all
 
 

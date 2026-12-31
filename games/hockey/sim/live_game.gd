@@ -2735,7 +2735,7 @@ func _move_puck() -> void:
 		# Anybody else has to get his blade to it: nothing is his until his stick has met it.
 		var blade_was := man.stick_was
 		# Whoever the pass is for has his blade down flat and waiting for it.
-		var along := _comes_within(before - blade_was, at - man.stick, (BLADE_ROUND + 0.01 if FIX.has("meets") else MEETS + (0.04 if man == _target else 0.0)))
+		var along := BseSolid.comes_within(before - blade_was, at - man.stick, (BLADE_ROUND + 0.01 if FIX.has("meets") else MEETS + (0.04 if man == _target else 0.0)))
 		if along < 0.0 or puck.pos.y > 0.2:
 			continue
 		var met := before.lerp(at, along)
@@ -2841,22 +2841,6 @@ func _move_puck() -> void:
 			_passer = null
 			_target = null
 			return
-
-
-## How far along the way from one place to the other (0 to 1) it first comes that near the middle: -1 when it never does.
-func _comes_within(from: Vector2, to: Vector2, near: float) -> float:
-	if from.length() <= near:
-		return 0.0
-	var way := to - from
-	var length := way.length_squared()
-	if length < 0.000001:
-		return -1.0
-	var half := from.dot(way)
-	var inside := half * half - length * (from.length_squared() - near * near)
-	if inside < 0.0 or half >= 0.0:
-		return -1.0
-	var along := (-half - sqrt(inside)) / length
-	return along if along <= 1.0 else -1.0
 
 
 ## The puck is never tied to anybody. Between touches it slides, bounces off boards and skates and runs away like any

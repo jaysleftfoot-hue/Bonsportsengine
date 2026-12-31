@@ -293,7 +293,7 @@ func _out_of(footing: SkaterFigure.Footing, solid: Array[Array], stick: Transfor
 		for run in 2:
 			var near := Geometry3D.get_closest_points_between_segments(points[run], points[run + 1], part[0], part[1])
 			var thick: Vector2 = part[2]
-			var deep := lerpf(thick.x, thick.y, near[1].distance_to(part[0]) / maxf((part[0] as Vector3).distance_to(part[1]), 0.01)) + THICK - near[0].distance_to(near[1])
+			var deep := BseSolid.thickness(near[1], part[0], part[1], thick) + THICK - near[0].distance_to(near[1])
 			var arm := near[0] - fist
 			if deep <= deepest or arm.length() < 0.15:
 				continue
@@ -446,9 +446,7 @@ func _deep(footing: SkaterFigure.Footing, solid: Array[Array], fist: Vector3, en
 
 
 static func _in_part(from: Vector3, to: Vector3, part: Array) -> float:
-	var near := Geometry3D.get_closest_points_between_segments(from, to, part[0], part[1])
-	var thick: Vector2 = part[2]
-	return lerpf(thick.x, thick.y, near[1].distance_to(part[0]) / maxf((part[0] as Vector3).distance_to(part[1]), 0.01)) + THICK - near[0].distance_to(near[1])
+	return BseSolid.deep_in_part(from, to, part[0], part[1], part[2], THICK)
 
 
 func _in_trunk(footing: SkaterFigure.Footing, place: Vector3, room: float) -> float:
@@ -523,7 +521,7 @@ static func _between(one: SkaterFigure, two: SkaterFigure, gap: Vector3) -> Vect
 		for other in parts:
 			var near := Geometry3D.get_closest_points_between_segments(from, to, other[0], other[1])
 			var way := near[1] - near[0]
-			var deep := (lerpf(thick.x, thick.y, near[0].distance_to(from) / maxf(from.distance_to(to), 0.01)) + lerpf(other[2].x, other[2].y, near[1].distance_to(other[0]) / maxf((other[0] as Vector3).distance_to(other[1]), 0.01))) * FIRM - CLOTHES - way.length()
+			var deep := (BseSolid.thickness(near[0], from, to, thick) + BseSolid.thickness(near[1], other[0], other[1], other[2])) * FIRM - CLOTHES - way.length()
 			if deep > most:
 				most = deep
 				way.y = 0.0

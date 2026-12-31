@@ -5,11 +5,12 @@ extends RefCounted
 ##
 ## Places are (x, height above the ice, z) in metres. Friction is the usual textbook 0.1 for rubber on ice, and drag fits
 ## a puck flying flat. How much speed bounces keep are estimates, tuned by eye.
+## BSE: the sums are the engine's (BseFlight), the same ones basketball uses. What is here is the puck and the rink.
 
 const PARTS := 6
 const PART := 0.05 / PARTS
 const LOOK_AHEAD := 0.025
-const GRAVITY := 9.81
+const GRAVITY := BseFlight.PULL
 ## Slowing on the ice in m/s², and in the air for each (m/s)².
 const FRICTION := 1.0
 const DRAG := 0.004
@@ -52,28 +53,21 @@ var is_out := false
 
 ## How hard to slide the puck to cover a distance in this time. Infinite if it can't be done.
 static func slide_speed(distance: float, time: float) -> float:
-	var wave := sqrt(FRICTION * DRAG) * time
-	var speed := sqrt(FRICTION / DRAG) * (exp(DRAG * distance) - cos(wave)) / sin(wave)
-	# Any softer and it would stop on the way.
-	return speed if speed >= FRICTION * time else INF
+	return BseFlight.slide_speed(distance, time, DRAG, FRICTION)
 
 
 ## How long a slide takes, or infinity if it stops first.
 static func slide_time(distance: float, speed: float) -> float:
-	var end := (speed * speed + FRICTION / DRAG) * exp(-2.0 * DRAG * distance) - FRICTION / DRAG
-	if end < 0.0:
-		return INF
-	var pace := sqrt(DRAG / FRICTION)
-	return (atan(speed * pace) - atan(sqrt(end) * pace)) / sqrt(FRICTION * DRAG)
+	return BseFlight.slide_time(distance, speed, DRAG, FRICTION)
 
 
 static func slide_end_speed(distance: float, speed: float) -> float:
-	return sqrt(maxf((speed * speed + FRICTION / DRAG) * exp(-2.0 * DRAG * distance) - FRICTION / DRAG, 0.0))
+	return BseFlight.slide_end_speed(distance, speed, DRAG, FRICTION)
 
 
 ## How long a shot takes through the air.
 static func flight_time(distance: float, speed: float) -> float:
-	return (exp(DRAG * distance) - 1.0) / (DRAG * speed)
+	return BseFlight.flight_time(distance, speed, DRAG)
 
 
 ## The velocity that takes a puck along the ice from one place to another, or a very soft one if there's too much time.
@@ -88,25 +82,7 @@ static func slide(from: Vector2, to: Vector2, time: float) -> Vector3:
 
 ## The velocity that takes a puck through the air to a place in exactly this time.
 static func lift(from: Vector3, to: Vector3, time: float) -> Vector3:
-	var flat := Vector2(to.x - from.x, to.z - from.z)
-	var speed := minf((exp(DRAG * flat.length()) - 1.0) / (DRAG * time), FASTEST)
-	# Flying up and down is slowed by the same air. The height at the end grows evenly with the upward speed.
-	var ends := Vector2.ZERO
-	for i in 2:
-		var height := from.y
-		var rise := float(i)
-		var pace := speed
-		var steps := maxi(ceili(time / PART), 1)
-		var part := time / steps
-		for step in steps:
-			var slowed := rise - (GRAVITY + DRAG * pace * rise) * part
-			height += (rise + slowed) / 2.0 * part
-			rise = slowed
-			pace -= DRAG * pace * pace * part
-		ends[i] = height
-	var way := flat.normalized() * speed
-	# With hardly any time left, going up counts towards the hardest anyone can shoot as well.
-	return Vector3(way.x, (to.y - ends[0]) / (ends[1] - ends[0]), way.y).limit_length(FASTEST)
+	return BseFlight.throw_against(from, to, time, DRAG, PART, FASTEST)
 
 
 ## The velocity for a pass off a straight part of the boards, or zero if there is none. `wall` points towards the boards:
@@ -199,11 +175,8 @@ func launch(from: Vector3, velocity: Vector3) -> void:
 
 func _move(part: float) -> void:
 	var from := pos
-	var speed := vel.length()
-	var slowed := vel
 	var on_ice := pos.y <= 0.0 and vel.y <= 0.0
-	if speed > 0.0:
-		slowed = vel * maxf(1.0 - (DRAG * speed + (FRICTION / speed if on_ice else 0.0)) * part, 0.0)
+	var slowed := BseFlight.slowed(vel, DRAG, FRICTION if on_ice else 0.0, part)
 	if on_ice:
 		slowed.y = 0.0
 	else:
@@ -244,11 +217,7 @@ func _meet_boards() -> void:
 
 ## Turns the puck around at a surface facing `way`, with some rubbing along it.
 func _bounce(way: Vector3, into: float, keep: float, rubbing: float) -> void:
-	vel += way * into * (1.0 + keep)
-	var along := vel - way * vel.dot(way)
-	var speed := along.length()
-	if speed > 0.0:
-		vel -= along * minf(rubbing * into * (1.0 + keep) / speed, 1.0)
+	vel = BseFlight.off(vel, way, into, keep, rubbing)
 
 
 func _meet_goal(from: Vector3) -> void:
