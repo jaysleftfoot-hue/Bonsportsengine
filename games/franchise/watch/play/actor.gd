@@ -145,7 +145,11 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	_was = place
 	_went = pace
 	_hops = hops
-	place = FieldPlan.inside(place + _slip, 0.4)
+	var slipped := place + _slip
+	for i in 3:
+		slipped = FieldPlan.inside(slipped, 0.4)
+	# In a corner of the wall that may not be enough. The planned spot is always on the field.
+	place = slipped if FieldPlan.inside(slipped, 0.2).distance_to(slipped) < 0.1 else place
 	pace += _slips
 	fast = pace.length()
 	place.y = BallFlight.high(place)
