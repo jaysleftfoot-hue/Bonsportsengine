@@ -82,6 +82,8 @@ const RISE_TIME := 0.5
 
 ## What he weighs, in kg. Heavier players are moved less by the same blow.
 var weight := WEIGHT
+## How far his hips were turned under him as he lost his feet, in radians, see BodyMotion.hips. They come round while he falls.
+var hips_were := 0.0
 
 var _footing: SkaterFigure.Footing
 var _rig: RigData
@@ -225,6 +227,11 @@ func go_down(way: Vector2) -> void:
 
 func get_up() -> void:
 	_is_down = false
+
+
+## Whether he has only just lost his feet, and is about to be held in how he stands.
+func is_new() -> bool:
+	return _is_down and _stood.is_empty()
 
 
 func is_down() -> bool:
@@ -526,6 +533,14 @@ func _hold_still(skeleton: Skeleton3D) -> void:
 		return
 	for bone in _stood.size():
 		skeleton.set_bone_pose(bone, _stood[bone])
+	if absf(hips_were) > BodyMotion.STILL_HIPS:
+		# The way BodyMotion turned them: only his hips and his legs, not his back.
+		var spine := skeleton.get_bone_global_pose(_bones[0])
+		var pelvis := skeleton.get_bone_global_pose(_pelvis)
+		pelvis.basis = Basis(Vector3.UP, -hips_were * smoothstep(0.0, 1.0, _down)) * pelvis.basis
+		skeleton.set_bone_global_pose(_pelvis, pelvis)
+		spine.origin = skeleton.get_bone_global_pose(_bones[0]).origin
+		skeleton.set_bone_global_pose(_bones[0], spine)
 
 
 ## Falling, his arms go out to where he is going to land, and fold under him as he gets there.

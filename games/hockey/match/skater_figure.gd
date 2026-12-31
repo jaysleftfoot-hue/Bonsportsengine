@@ -817,6 +817,8 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 	# Also out of the picture: his blade moves with his body, and the puck with his blade, whoever is looking.
 	_balance.advance(time, clampf((speed - 0.8) / 2.0, 0.0, 1.0) * eases if skater.down <= 0.0 else 0.0, true)
 	if impact:
+		if impact.is_new():
+			impact.hips_were = _balance.hips
 		impact.advance(time)
 
 
@@ -1964,6 +1966,14 @@ class Footing extends SkeletonModifier3D:
 	var falls := false
 	## How much time has gone by in the game since his arms were last drawn while something had hold of him, in seconds.
 	var went_by := 0.0
+	## The last picture he stood on his feet in, and how his chest was turned then: a fall takes his arms from there.
+	var stood_in := -100
+	var chest_was := Basis()
+	## The stick was wrenched out of his lower hand in a fall, 0 to 1. It takes hold again once he is up.
+	var _wrenched := 0.0
+	## How firmly his lower hand holds the stick in this picture, 0 to 1.
+	var low_holds := 1.0
+	const HOLDS_AGAIN := 0.35
 	## Fallen, and not back on his skates yet.
 	var is_down := false
 	## How much he thinks about where his stick is, 0 to 1. Falling he doesn't.
@@ -2605,7 +2615,9 @@ class Footing extends SkeletonModifier3D:
 		var closes := Broadcast._ease(_grips, _grips_speed, grip, CLOSES_IN, delta)
 		_grips = grip if _new > 0 or absf(closes[0] - grip) < 0.05 else clampf(closes[0], 0.0, 1.0)
 		_grips_speed = closes[1]
-		var firm := _grips * (1.0 - loose)
+		if not is_down:
+			_wrenched = move_toward(_wrenched, 0.0, delta / HOLDS_AGAIN)
+		var firm := _grips * (1.0 - loose) * (1.0 - smoothstep(0.0, 1.0, _wrenched))
 		_minds_stick = move_toward(_minds_stick, 0.0 if is_down else 1.0, delta * (FALL_CHANGE if is_down else 3.0))
 		if not _is_goalie and empty < 1.0 and _minds_stick > 0.0:
 			# With one hand on it or two.
@@ -2716,9 +2728,26 @@ class Footing extends SkeletonModifier3D:
 			_true.run(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies, _solid if lies and empty < 1.0 else null, delta)
 			if lies:
 				# On his feet TrueArms has the say over his arms. Down there it is the joints, one by one.
+				low_holds = firm * (1.0 - let_go)
 				TrueJoints.settle(skeleton, self, _true, lies, delta)
+			else:
+				# Only the time since his last picture counts, not all the time he stood.
+				went_by = 0.0
 			if empty < 1.0:
-				if _solid.last_out(skeleton, self, firm * (1.0 - let_go) > 0.5):
+				var holds := firm * (1.0 - let_go) > 0.5
+				var arm_was: Array[Transform3D] = []
+				if lies and holds:
+					for bone in _arm:
+						arm_was.append(skeleton.get_bone_global_pose(bone))
+				var moves := _solid.last_out(skeleton, self, holds)
+				if moves and lies and holds and skeleton.get_bone_global_pose(_arm[2]).origin.distance_to(arm_was[2].origin) > TrueJoints.HAND_GOES * delta:
+					# The stick goes one way and his body another: nobody's hand follows that, it comes off.
+					for i in 3:
+						skeleton.set_bone_global_pose(_arm[i], arm_was[i])
+					_wrenched = 1.0
+					firm = 0.0
+				# Down there his arms are where his joints took them already.
+				if moves and not lies:
 					_true.follow(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies)
 		elif empty < 1.0 and not others.is_empty():
 			_solid.last_out(skeleton, self, false)
@@ -2734,6 +2763,8 @@ class Footing extends SkeletonModifier3D:
 			_hop_over(skeleton, delta, firm * (1.0 - let_go) > 0.5)
 		if _calm <= 0.0 and not _is_goalie:
 			# Where a fall takes his arms from.
+			stood_in = Engine.get_process_frames()
+			chest_was = TrueJoints.facing(skeleton, _chest)
 			for i in 2:
 				var limb := _arm if i == 0 else _top_arm
 				var shoulder := skeleton.get_bone_global_pose(limb[0]).origin

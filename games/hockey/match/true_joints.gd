@@ -26,6 +26,9 @@ const SWINGS := 20.0
 const SHOULDER_GOES := 9.0
 const SHOULDER_TURNS := 13.0
 const FOLDS := 14.0
+## And how fast his hand goes with all of those together, as seen from his chest, in metres a second.
+const HAND_GOES := 9.0
+const ELBOW_GOES := 5.0
 ## How much faster an elbow gets out of the ice or his own body.
 const GETS_OUT := 1.8
 ## How far on its way round an elbow keeps to the side it set out on, in radians past where it is right again.
@@ -129,6 +132,8 @@ static func settle(skeleton: Skeleton3D, footing: SkaterFigure.Footing, arms: Tr
 	if lies:
 		delta = maxf(delta, footing.went_by)
 	footing.went_by = 0.0
+	if lies:
+		_from_his_feet(skeleton, footing, arms)
 	var stick := skeleton.get_bone_global_pose(footing._stick)
 	var went := _settle_arm(skeleton, footing, arms, 1, lies, delta)
 	if went.length_squared() > 0.000001 and footing.empty < 1.0:
@@ -145,7 +150,7 @@ static func settle(skeleton: Skeleton3D, footing: SkaterFigure.Footing, arms: Tr
 		var fist := skeleton.get_bone_global_pose(footing._top_arm[2])
 		fist.basis = Basis(carried.basis.orthonormalized()) * fist.basis
 		skeleton.set_bone_global_pose(footing._top_arm[2], fist)
-		if footing.let_go < 0.5:
+		if footing.low_holds > 0.5:
 			var other := skeleton.get_bone_global_pose(footing._arm[2])
 			var goes := carried * other
 			footing.move_end(skeleton, footing._arm, Transform3D(goes.basis, other.origin), goes.origin - other.origin)
@@ -165,16 +170,43 @@ static func settle(skeleton: Skeleton3D, footing: SkaterFigure.Footing, arms: Tr
 			var turn := Quaternion((fist - off).direction_to(heel), fist.direction_to(heel))
 			stick = Transform3D(Basis(turn) * stick.basis, heel + turn * (stick.origin - heel))
 			stick = _on_the_ice(skeleton, footing, held, stick)
-			if footing.let_go < 0.5:
+			if footing.low_holds > 0.5:
 				var carried := stick * held.affine_inverse()
 				var other := skeleton.get_bone_global_pose(footing._arm[2])
 				var goes := carried * other
 				footing.move_end(skeleton, footing._arm, Transform3D(goes.basis, other.origin), goes.origin - other.origin)
-		if footing.let_go <= 0.0:
+		if footing.low_holds > 0.5:
 			_wrist_to_shaft(skeleton, footing, footing._arm)
 	wrist(skeleton, footing._arm)
+	if lies:
+		# Whatever came after: no hand is left in the ice.
+		for limb: PackedInt32Array in [footing._top_arm, footing._arm]:
+			var hand := skeleton.get_bone_global_pose(limb[2])
+			if hand.origin.y < 0.0:
+				footing.move_end(skeleton, limb, hand, Vector3(0, -hand.origin.y, 0))
 	# The stick stays where it is when only a hand turns on it.
 	skeleton.set_bone_global_pose(footing._stick, stick)
+
+
+## On his feet his arms are not kept here. The first picture of a fall takes them from where they were drawn last, or they would
+## jump to wherever they are right on the ice.
+static func _from_his_feet(skeleton: Skeleton3D, footing: SkaterFigure.Footing, arms: TrueArms) -> void:
+	var picture := Engine.get_process_frames()
+	if picture - footing.stood_in > 4 or not footing._hand_was[0].is_finite():
+		return
+	for which in 2:
+		var kept: Array = arms.get_meta(_drawn(which), [])
+		if not kept.is_empty() and int(kept[0]) >= footing.stood_in:
+			continue
+		var limb := footing._top_arm if which == 1 else footing._arm
+		var side := signf(skeleton.get_bone_global_rest(limb[0]).origin.x)
+		var elbow := footing._elbow_was[which]
+		var hand := footing._hand_was[which]
+		var upper := elbow.normalized()
+		var fore := elbow.direction_to(hand)
+		var out := footing.chest_was.inverse() * elbow.slide(hand.normalized())
+		var aside := out.normalized() if out.length() > 0.03 else TrueArms.EASY.normalized() * Vector3(side, 1, 1)
+		arms.set_meta(_drawn(which), [footing.stood_in, aside, twist(footing.chest_was, upper, fore, side), footing.chest_was.inverse() * upper, upper.angle_to(fore), footing.chest_was.inverse() * hand])
 
 
 ## Turns a stick about the hand that holds it until no more of its blade is under the ice or past the boards than before.
@@ -360,14 +392,29 @@ static func _not_at_once(skeleton: Skeleton3D, footing: SkaterFigure.Footing, ar
 			var way := (at - from).slide(from.direction_to(hand.origin))
 			if way.length() < 0.001:
 				way = (frame * (TrueArms.EASY * Vector3(outward, 1, 1))).slide(from.direction_to(hand.origin))
-			arms._bend(skeleton, limb, from, hand, way.normalized(), a, b)
+			# Each joint keeps to its pace, but together they can still throw a hand or an elbow across. So the elbow goes no
+			# further than an elbow gets, and the hand follows at the end of the forearm.
+			var last := from + frame * (was[5] as Vector3)
+			var elbow_was: Vector3 = from + frame * (was[3] as Vector3) * a
+			var elbow_goes := from + (elbow_was + (at - elbow_was).limit_length(ELBOW_GOES * delta) - from).normalized() * a
+			var hand_goes := last + (hand.origin - last).limit_length(HAND_GOES * delta)
+			for again in 2:
+				hand_goes.y = maxf(hand_goes.y, SkaterFigure.Footing.END_LIES)
+				hand_goes = elbow_goes + elbow_goes.direction_to(hand_goes) * b
+			hand.origin = hand_goes
+			var line := from.direction_to(hand.origin)
+			if (elbow_goes - from).slide(line).length() > 0.001:
+				way = (elbow_goes - from).slide(line)
+			way = way.slide(line).normalized()
+			arms._bend(skeleton, limb, from, hand, way, a, b)
+			now = _joints(skeleton, limb, frame, outward, now[1])
 	else:
 		arms.set_meta(_aim(which), Vector3.ZERO)
 	var out := (skeleton.get_bone_global_pose(limb[1]).origin - from).slide(from.direction_to(skeleton.get_bone_global_pose(limb[2]).origin))
 	# The elbow of an arm that is nearly straight tells nothing: then it is still the way it was.
 	var side: Vector3 = frame.inverse() * out.normalized() if out.length() > 0.03 or not known else was[1]
 	arms._ways[which] = side
-	arms.set_meta(_drawn(which), [picture, side, now[1], now[0], now[2]])
+	arms.set_meta(_drawn(which), [picture, side, now[1], now[0], now[2], frame.inverse() * (skeleton.get_bone_global_pose(limb[2]).origin - from)])
 
 
 ## An arm as its joints see it: which way the upper arm points on his chest, how far it is turned and how far the elbow is folded.

@@ -94,7 +94,8 @@ func _legs(figure: SkaterFigure) -> Array:
 	return out
 
 
-func _test_fall(way: String) -> void:
+## `tries` is how often another one is taken if the one who fell is called off the ice before he lies there: then there is nothing to see.
+func _test_fall(way: String, tries := 3) -> void:
 	var man: LiveGame.Man = await _someone()
 	_check(man != null, "%s: somebody to knock over" % way)
 	if man == null:
@@ -146,6 +147,9 @@ func _test_fall(way: String) -> void:
 		else:
 			stood = spots[0].y
 	figure.posed.disconnect(note)
+	if lying == INF and man.leaving and tries > 0:
+		await _test_fall(way, tries - 1)
+		return
 	_check(fell and lying < 0.45, "%s: he ends up lying on the ice (his head %.2f m up)" % [way, lying])
 	_check(lowest > -0.02 and bent > -0.12, "%s: and never through it (%.2f m, elbows and knees %.2f)" % [way, lowest, bent])
 	_check(furthest < 10.0 and limbs < 20.0, "%s: down and up without a jump (at most %.1f m/s, arms and legs %.1f)" % [way, furthest, limbs])

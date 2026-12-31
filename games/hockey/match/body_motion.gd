@@ -86,7 +86,9 @@ func still() -> void:
 ## `share` is 0 when he shouldn't lean at all, such as while he's down. Someone out of the picture keeps his balance too, but
 ## nothing is drawn of it.
 func advance(time: float, share: float, is_seen: bool) -> void:
-	hips *= share if share < 1.0 else 1.0
+	# Somebody who loses his feet falls from how he stood: his hips come round by themselves then, and not in one picture.
+	if share < 1.0 and not _footing.is_down:
+		hips *= share
 	var across := way.orthogonal()
 	var side := accel.dot(across)
 	var turn := signf(side) * minf(atan(absf(side) * LEAN_SHARE / Skating.GRAVITY), MOST_LEAN)
