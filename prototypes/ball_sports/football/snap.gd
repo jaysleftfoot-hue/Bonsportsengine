@@ -34,9 +34,11 @@ var spot := 0.0
 var log: Array = []
 var _job := {}
 var _lane := 0.0
+var _run_to := Vector3.ZERO
 var _hand_off := -1.0
 var _wind := -1.0
 var _tried := {}
+var nearest_hands := [99.0, 0.0, 0.0]
 var _snap_goal := Vector3.ZERO
 ## The deepest overlap of two men, the worst bone, knee and neck, and the hardest push, over the whole play.
 var worst := {"overlap": 0.0, "what": "", "bone": 0.0, "knee": 0.0, "neck": 0.0, "ball": 0.0}
@@ -112,7 +114,7 @@ func _assign() -> void:
 
 
 func _cost(man: Man, other: Man) -> float:
-	return absf(other.middle.z - man.middle.z - (0.5 if kind == "run" else 0.0)) + maxf(other.middle.x, 0.0) * 1.2
+	return absf(other.middle.z - man.middle.z) + maxf(other.middle.x, 0.0) * 0.3
 
 
 func step() -> void:
@@ -161,7 +163,12 @@ func _catch(man: Man) -> bool:
 	if not (man == target or man.place == "QB" and not thrown or man.team == 1 and thrown):
 		return false
 	var near := maxf(ball.at.distance_to(man.x[7]), ball.at.distance_to(man.x[8]))
-	if near > 0.25 or (ball.at - man.x[2]).dot(man.facing.z) < -0.05:
+	if man == target and near < nearest_hands[0]:
+		nearest_hands = [near, (ball.at - man.x[2]).dot(man.facing.z), ball.at.y]
+	var closest := minf(ball.at.distance_to(man.x[7]), ball.at.distance_to(man.x[8]))
+	# Both hands at it, or against his chest with one.
+	var chest_catch := closest < 0.26 and near < 0.55 and ball.at.distance_to(man.chest().lerp(man.hips(), 0.3)) < 0.42
+	if (near > 0.32 and not chest_catch) or (ball.at - man.x[2]).dot(man.facing.z) < -0.05:
 		return false
 	var hard := (ball.speed - man.speed).length()
 	var hands := man.rating("Catching", man.rating("Ball skills", 80.0) - 25.0)
@@ -175,8 +182,7 @@ func _catch(man: Man) -> bool:
 		ball.speed = man.speed + (ball.speed - man.speed) * -0.12 + Vector3(0, 1.4, 0)
 		ball.turning += Vector3(dice.of("hands").randfn(0, 0.02), 0, dice.of("hands").randfn(0, 0.02))
 		return false
-	ball.holder = man
-	ball.how = 1
+	ball.taken_by(man, 1)
 	if man.place != "QB":
 		_note("%s catches it at %.0f yards" % [man.place, man.middle.x / 0.9144])
 		carrier = man
@@ -223,7 +229,7 @@ func _after() -> void:
 			result = "out after %.1f yards" % spot
 	elif thrown and ball.touched_ground:
 		over = time
-		_note("incomplete")
+		_note("incomplete, %.1f m from %s and %.1f m from where it was aimed" % [_flat(target.middle - ball.at).length(), target.place, _flat(aims - ball.at).length()] + " %.2v" % Vector3(nearest_hands[0], nearest_hands[1], nearest_hands[2]))
 		result = "incomplete"
 
 
@@ -358,12 +364,15 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	qb.low = 0.93
 	qb.face = PI / 2
 	if ball.holder != qb:
-		qb.want = Vector3.ZERO
+		qb.want = Vector3.ZERO if _hand_off < 0.0 else Vector3(-1.5, 0, 1.2)
 		if not thrown and _hand_off < 0.0:
 			# Hands to where the snap comes.
 			var to := _snap_goal if ball.at.x > qb.middle.x + 1.2 else ball.at + ball.speed * 0.03
 			qb.hand_to[0] = to + Vector3(0, 0, -0.09)
 			qb.hand_to[1] = to + Vector3(0, 0, 0.09)
+		return
+	if _hand_off >= 0.0:
+		qb.want = Vector3(-1.5, 0, 1.0)
 		return
 	if kind == "run":
 		var to := hb.chest() + Vector3(0.12, -0.22, 0)
@@ -374,8 +383,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 			qb.hand_to[0] = to + Vector3(0, 0.06, 0)
 			qb.hand_to[1] = to - Vector3(0, 0.06, 0)
 		if ball.at.distance_to(hb.chest()) < 0.48 or far < 0.75:
-			ball.holder = hb
-			ball.how = 0
+			ball.taken_by(hb, 0)
 			carrier = hb
 			_furthest = -99.0
 			_hand_off = time
@@ -400,11 +408,11 @@ func _quarterback(qb: Man, hb: Man) -> void:
 					for other in crowd.men:
 						if other.team == 1:
 							open = minf(open, (other.middle + other.speed * how["time"] * 0.7).distance_to(how["to"]))
-					var worth: float = minf(open, 5.0) + (how["to"] as Vector3).x * 0.05 + dice.of("reads").randfn(0, (100.0 - qb.rating("Reading defenses")) * 0.02)
+					var worth: float = minf(open, 5.0) + minf((how["to"] as Vector3).x, 18.0) * 0.06 - maxf((how["to"] as Vector3).x - 17.0, 0.0) * 0.5 + dice.of("reads").randfn(0, (100.0 - qb.rating("Reading defenses")) * 0.02)
 					if worth > best:
 						best = worth
 						pick = man
-			if pick and (best > 3.6 - (time - 1.5) * 0.8 or pressed < 1.7 or time > 3.6):
+			if pick and (best > 4.4 - (time - 1.5) * 0.8 or pressed < 1.7 or time > 3.6):
 				target = pick
 				_wind = time
 		return
@@ -427,7 +435,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	if since >= 0.33:
 		var leaves := qb.x[8] + to_him * 0.08
 		how = _lead(qb, target, leaves)
-		var off := deg_to_rad((101.0 - qb.rating("Short accuracy")) * 0.075)
+		var off := deg_to_rad((101.0 - qb.rating("Short accuracy")) * 0.04)
 		var with: Vector3 = how["with"]
 		with = with.rotated(up, dice.of("throw").randfn(0, off)).rotated(right, dice.of("throw").randfn(0, off * 0.8))
 		var shakes := (100.0 - qb.rating("Short accuracy")) * 0.05
@@ -444,12 +452,14 @@ func _lead(qb: Man, to: Man, from := Vector3.INF) -> Dictionary:
 	var fast := 15.0 + qb.rating("Throw power") * 0.095
 	var how := {}
 	var spot_at := to.middle
-	for round in 2:
+	var aimed := spot_at
+	for round in 4:
+		aimed = spot_at
 		var far := _flat(spot_at - from).length()
 		# Not every ball is thrown as hard as he can.
 		how = OvalBall.aim(from, Vector3(spot_at.x, 1.25, spot_at.z), minf(fast, 14.0 + far * 0.42))
 		spot_at = to.middle + _flat(to.speed) * float(how["time"])
-	how["to"] = Vector3(spot_at.x, 1.25, spot_at.z)
+	how["to"] = Vector3(aimed.x, 1.25, aimed.z)
 	return how
 
 
@@ -476,18 +486,38 @@ func _route(man: Man) -> void:
 
 
 func _get_ball(man: Man) -> void:
-	# Where will it be when it is at chest height? He sees it, he isn't told.
-	var left := maxf(arrives - time, 0.0)
-	var meets := ball.at + ball.speed * left + Vector3(0, -0.5 * Man.G * left * left, 0)
-	_go(man, _flat(meets) + Vector3(0, 0, 0), 99.0)
-	man.want = (_flat(meets - man.middle) / maxf(left, 0.12)).limit_length(man.top)
-	if left < 0.9:
-		var see := _flat(ball.at - man.middle)
-		var run := atan2(man.want.x, man.want.z)
-		# Shoulders halfway round to the ball while the legs keep running.
-		man.face = run + clampf(angle_difference(run, atan2(see.x, see.z)), -1.25, 1.25)
-	if left < 0.42:
-		var to := ball.at + ball.speed * minf(left, 0.05) if ball.at.distance_to(man.chest()) < 1.6 else meets
+	# Where does it come down to his chest? He sees how it flies, nobody tells him. A slower one judges it later.
+	var high := 1.30
+	var fall := ball.speed.y
+	var left := (fall + sqrt(maxf(fall * fall + 2.0 * Man.G * (ball.at.y - high), 0.0))) / Man.G
+	left = maxf(left, 0.0)
+	var meets := ball.at + ball.speed * left * (1.0 - 0.02 * left)
+	meets.y = high
+	# He doesn't stand on the spot, he has it come to him: hands are half a metre ahead of his middle.
+	var from := _flat(ball.speed).normalized()
+	man.want = (_flat(meets - from * -0.1 - man.middle) / maxf(left, 0.10)).limit_length(man.top)
+	var run := atan2(man.speed.x, man.speed.z)
+	var see := _flat(ball.at - man.middle)
+	if man.speed.length() < 2.5:
+		man.face = atan2(see.x, see.z)
+	elif left < 0.8:
+		# Shoulders turn to the ball while the legs keep running.
+		man.face = run + clampf(angle_difference(run, atan2(see.x, see.z)), -0.75, 0.75)
+	else:
+		man.face = atan2(man.want.x, man.want.z)
+	if left < 0.45:
+		var near := ball.at.distance_to(man.chest())
+		var to := meets
+		if near < 4.5:
+			# The hands go to where it passes him.
+			var by := ball.speed - man.speed
+			var there := man.chest() + man.facing.z * 0.12 - ball.at
+			var t := there.dot(by) / by.length_squared()
+			# Out in front of him, before it can hit his arms or his chest.
+			var gone_by := (there - by * t).length()
+			if gone_by < 0.48:
+				t -= sqrt(0.48 * 0.48 - gone_by * gone_by) / by.length()
+			to = ball.at + by * clampf(t, 0.0, 0.3)
 		var line := ball.speed.normalized().cross(Vector3.UP).normalized() * 0.09
 		if line.dot(man.facing.x) < 0.0:
 			line = -line
@@ -524,7 +554,11 @@ func _run_with(man: Man) -> void:
 				best = worth
 				_lane = angle
 	var fast := man.top if man.middle.x > 0.0 else 6.2
-	man.want = Vector3(cos(_lane), 0, sin(_lane)) * fast
+	# One step after the other: a cut is a push of the feet, not a new direction at once.
+	if _run_to == Vector3.ZERO:
+		_run_to = _flat(man.speed)
+	_run_to = _run_to.move_toward(Vector3(cos(_lane), 0, sin(_lane)) * fast, 9.0 * STEP)
+	man.want = _run_to
 	man.face = atan2(man.want.x, man.want.z)
 	if crowd.held(man) > 0:
 		man.drives = true
@@ -560,11 +594,15 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 	# Coverage: a step behind and to the inside of his man.
 	var mine: Man = {"CB": crowd.men[8] if man.id == 18 else crowd.men[10], "SS": crowd.men[9], "LOLB": man_at("TE"), "MLB": hb}.get(man.place)
 	if mine == null:
-		_go(man, Vector3(maxf(14.0, _deepest() + 2.5), 0, ball.at.z * 0.3 + _deep_side() * 0.4), 6.5, qb.middle)
+		_go(man, Vector3(maxf(15.0, _deepest() + 4.0), 0, ball.at.z * 0.3 + _deep_side() * 0.4), 9.0, qb.middle)
 		return
 	var late := 0.30 - man.rating("Man coverage", 60.0) * 0.002
 	var to := mine.middle - mine.speed * late + Vector3(0.9 if mine.speed.length() < 3 else 0.35, 0, -signf(mine.middle.z) * 0.9)
-	if man.middle.x > mine.middle.x + 2.5:
+	var cushion := man.middle.x - mine.middle.x
+	if cushion > 0.5 and mine.speed.x > 4.0 and cushion < 1.2 + mine.speed.x * 0.55:
+		# He is coming fast: turn round and run with him before he is past.
+		_go(man, Vector3(man.middle.x + 6.0, 0, mine.middle.z - signf(mine.middle.z) * 0.8))
+	elif cushion > 2.5:
 		to = Vector3(minf(man.middle.x + 0.8, mine.middle.x + 5.0), 0, to.z)
 		_go(man, to, 5.0, mine.middle)
 	else:
@@ -596,29 +634,34 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 	if by and by != has and by.middle.distance_to(man.middle) < 1.2 and far > 1.3 and _flat(by.middle - man.middle).dot(gap) > 0.0:
 		var side := 1.0 if gap.cross(_flat(by.middle - man.middle)).y < 0.0 else -1.0
 		var past := gap.normalized().rotated(Vector3.UP, side * -0.75)
-		man.want = past * 3.5
+		if far > 4.0:
+			# Holds his ground until he sees where the runner goes.
+			man.work(by, gap.normalized(), 2.5)
+		else:
+			man.want = past * 4.0
 		man.drives = true
 		man.pose = "block"
-		man.lean = 0.55
-		man.low = 0.84
+		man.lean = 0.60
+		man.low = 0.82
 		_hands_on(man, by)
-		man.face = atan2(by.middle.x - man.middle.x, by.middle.z - man.middle.z) + side * -0.3
+		man.face = atan2(by.middle.x - man.middle.x, by.middle.z - man.middle.z) + (side * -0.3 if far < 4.0 else 0.0)
 		# Shedding: strong hands tear his grip off.
 		var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
 		for hold in crowd.holds:
-			if hold.on == man and hold.man.team == 0 and tick % 12 == 0 and dice.of("shed").randf() < sheds * 0.0016:
+			if hold.on == man and hold.man.team == 0 and tick % 12 == 0 and dice.of("shed").randf() < sheds * (0.0055 if far < 3.5 else 0.0016):
 				hold.most = 0.0
 		return
 	if far < 2.6:
 		man.lean = 0.55
 		man.low = 0.84
-		man.want = gap.normalized() * minf(man.top, has.speed.length() * 0.6 + 4.5)
+		# Moves along with him and closes the last metres, so that a cut doesn't leave him standing.
+		man.want = (_flat(has.speed) * lerpf(0.5, 1.0, knows) + gap.normalized() * 4.5).limit_length(man.top)
 	if far < 1.35 and gap.normalized().dot(man.ahead()) > 0.3:
-		var round_him := has.chest() * 0.35 + has.hips() * 0.65 + gap.normalized() * 0.12
+		var round_him := has.hips() + Vector3(0, -0.10, 0) + gap.normalized() * 0.12
 		var side := man.facing.x * 0.24
 		man.hand_to[0] = round_him + side
 		man.hand_to[1] = round_him - side
 		man.drives = true
 		var most := 500.0 + 13.0 * man.rating("Tackling", 55.0) - 4.0 * has.rating("Break tackle", 40.0)
 		for k in 2:
-			crowd.take_hold(man, k, has, most, [0, 2, 8, 9, 1])
+			crowd.take_hold(man, k, has, most, [8, 9, 2, 0])

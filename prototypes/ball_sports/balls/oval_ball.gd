@@ -159,8 +159,24 @@ func meet(man: Man, h: float) -> void:
 			hits.append("%s %s" % [man.place, Man.PART_NAMES[part]])
 
 
+## A ball is drawn in within a tenth of a second, it doesn't jump into its place.
+var _settles := 0.0
+var _off := Vector3.ZERO
+
+
+func taken_by(man: Man, way: int) -> void:
+	var before := at
+	holder = man
+	how = way
+	_off = Vector3.ZERO
+	carried(0.0)
+	_off = before - at
+	_settles = 1.0
+	at = before
+
+
 ## In the hands of whoever has it. A held ball goes where his hands go: hands first.
-func carried() -> void:
+func carried(h := 1.0 / 240) -> void:
 	var man := holder
 	var right := man.x[8]
 	match how:
@@ -175,6 +191,8 @@ func carried() -> void:
 			var arm := (right - man.x[6]).normalized()
 			at = man.x[6].lerp(right, 0.72) + Vector3(0, 0.12, 0).slide(arm)
 			_point(arm)
+	_settles = maxf(_settles - h * 6.0, 0.0)
+	at += _off * _settles
 	speed = man.v[8]
 
 

@@ -81,6 +81,8 @@ var on_feet := true
 var load := 0.0
 ## Seconds until he has gathered himself after a hit that came harder than he could answer.
 var dazed := 0.0
+## Legs that somebody has his arms round: they hardly step.
+var tied: Array[bool] = [false, false]
 var _speed_before := Vector3.ZERO
 ## How tilted he is from how he wants to be, in radians.
 var tilt := 0.0
@@ -220,7 +222,7 @@ func work(other: Man, way: Vector3, fast: float) -> void:
 
 func make_pose(step: float) -> void:
 	# He turns round first, as fast as feet can.
-	var most := (9.0 if speed.length() < 3.0 else 5.5) * step
+	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
 	_yaw = wrapf(_yaw + clampf(angle_difference(_yaw, face), -most, most), -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
@@ -233,8 +235,13 @@ func make_pose(step: float) -> void:
 	if drives:
 		own_wish *= 0.25
 	_into = _into.lerp(Vector2(own_wish.x, own_wish.z) / G, 1.0 - exp(-4.0 * step))
-	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, leans + _into.y * 0.55)
-	var high := 1.06 * _low * size
+	# Whoever looks aside while he runs still leans into where he runs, not into where he looks.
+	var toward := Vector3(0, 0, 1)
+	if pace > 2.0 and not drives:
+		toward = toward.slerp(way / pace, clampf((pace - 2.0) * 0.4, 0.0, 1.0)) if way.z > -0.9 * pace else toward
+	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55) * Basis(Vector3.UP.cross(toward).normalized(), leans)
+	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
+	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.30, 0.17))
 	var hip := Vector3(0, high, 0)
 	for i: int in [0, 1, 2, 3, 4, 9, 10]:
 		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
@@ -355,11 +362,14 @@ func act(h: float, grip: float) -> void:
 		var kick := ((to - x[i]) * 16.0 + _goal_speed[i] + speed + (Vector3.ZERO if on_feet and i >= 11 else trunk_spin.cross(x[i] - middle)) - v[i]) * 0.35
 		if kick.length_squared() > most_kick * most_kick:
 			kick = kick.normalized() * most_kick
+		if i >= 11 and tied[(i - 11) % 2]:
+			kick *= 0.2
 		moved[i] = kick
 		sum += kick * SHARE[i]
 	var twist := Vector3.ZERO
 	for i in POINTS:
 		twist += (x[i] - middle).cross(moved[i] - sum) * mass[i]
+	var caught := tied[0] or tied[1]
 	var bodily := Vector3.ZERO
 	var ground_turn := Vector3.ZERO
 	if on_feet:
@@ -383,7 +393,7 @@ func act(h: float, grip: float) -> void:
 		if along > most:
 			change += going * (most - along)
 		change = change.limit_length(minf(grip * rise, 9.5))
-		if dazed > 0.0:
+		if dazed > 0.0 or caught:
 			change = change.limit_length(3.0)
 		wishes = change
 		# Whoever pushes off has to have his weight ahead of his feet, or he would go over backwards. So the push is what the
@@ -394,7 +404,7 @@ func act(h: float, grip: float) -> void:
 			var feet := Vector2(x[13].x + x[14].x, x[13].z + x[14].z) * 0.5 - Vector2(middle.x, middle.z)
 			var under_him := Vector2(-change.x, -change.z) * (from_feet / rise)
 			_step_to(under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
-			var place_at := feet + (under_him - feet).limit_length(base * (0.35 if dazed > 0.0 else 1.0))
+			var place_at := feet + (under_him - feet).limit_length(base * (0.35 if dazed > 0.0 or caught else 1.0))
 			force = Vector3(-place_at.x, 0, -place_at.y) * (carry / from_feet)
 			if drives:
 				force *= strong

@@ -49,6 +49,11 @@ func tick(step: float, extra := Callable()) -> void:
 	var t := Time.get_ticks_usec()
 	pushes.clear()
 	for man in men:
+		man.tied = [false, false]
+	for hold in holds:
+		if hold.part >= 8:
+			hold.on.tied[hold.part % 2] = true
+	for man in men:
 		man.make_pose(step)
 	_find(step)
 	var h := step / STEPS
@@ -85,7 +90,7 @@ func tick(step: float, extra := Callable()) -> void:
 	for man in men:
 		man.check_fall(now, step)
 	for i in range(holds.size() - 1, -1, -1):
-		if holds[i].man.limp and holds[i].man.down_at < now - 2.0:
+		if holds[i].man.limp and holds[i].man.down_at < now - 4.0:
 			holds.remove_at(i)
 
 

@@ -25,10 +25,10 @@ func _init() -> void:
 			other.want = Vector3(-row[4], 0, 0)
 			var gap := runner.middle.distance_to(other.middle)
 			if gap < 1.6 and not other.limp:
-				var back := runner.chest() * 0.5 + runner.hips() * 0.5
+				var back := runner.hips() + Vector3(0, -0.1, 0)
 				for k in 2:
 					other.hand_to[k] = back + Vector3(0.12, 0, (1 if k else -1) * 0.22)
-					crowd.take_hold(other, k, runner, 600.0 + 14.0 * other.rating("Tackling"), [0, 1, 2, 8, 9])
+					crowd.take_hold(other, k, runner, 600.0 + 14.0 * other.rating("Tackling"), [8, 9, 2, 0])
 			if met < 0.0:
 				before = crowd.momentum()
 				speeds = [runner.speed.x, other.speed.x]
