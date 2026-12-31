@@ -1,70 +1,37 @@
 class_name Look
-extends RefCounted
-## How the menus of one sport and level look, and the drawing everything shares. Baseball: pale plaster, brush strokes, dark
-## boxes and rows in the team's color. Football: dark glass, wide heavy letters and white chosen rows.
+extends BseSkin
+## How the menus of a franchise look. The shared part is the engine's BseSkin; each game has its own file in looks/, named
+## after its edition, that says what is different there: letters, colors, boxes, buttons, the frame, the backdrop and the
+## home page. A new game only needs a new file.
 
 const RATINGS: Array = [[88, "5fd0ff"], [80, "56d68a"], [73, "b9dc55"], [66, "f2ca50"], [58, "f29a57"], [0, "ea7a72"]]
-const GOOD := Color("66d98f")
-const BAD := Color("ff8278")
-const WARN := Color("ffb454")
-
-static var now: Look
+## The colors of the look that is worn, short to write.
+static var GOOD := Color("66d98f")
+static var BAD := Color("ff8278")
+static var WARN := Color("ffb454")
 
 var sport := ""
 var college := false
-var head: Font
-var head_tilted: Font
-var label: Font
-var body: Font
-var strong: Font
-var main := Color.RED
-var second := Color.WHITE
-## The team's color as writing on dark boxes.
-var mark := Color.WHITE
-## Of the two team colors, the one for big plates, always dark enough for white words.
-var deep := Color.RED
-var ink := Color("f2f4f6")
-var quiet := Color("a9b0ba")
-var box := Color("15171b")
-var box_top := Color("050607")
-var stripe := Color("1d2025")
-var chosen := Color.WHITE
-var chosen_ink := Color.BLACK
-## Where a page may draw.
-var area := Rect2(24, 72, 1232, 532)
+## Narrow capitals, with sizes to match.
+var narrow := false
+## How much further a first name stands from the last name under it.
+var lift := 0.0
+
+
+static func worn() -> Look:
+	return now as Look
 
 
 static func make(new_sport: String, is_college: bool, club: Club) -> Look:
-	var look := Look.new()
+	var edition := "%s_%s" % [new_sport, "college" if is_college else "pro"]
+	var look: Look = (load("res://looks/%s.gd" % edition) as GDScript).new()
 	look.sport = new_sport
 	look.college = is_college
-	if new_sport == Sport.BASEBALL:
-		look.head = load("res://fonts/BarlowCondensed-Bold.ttf")
-		look.head_tilted = load("res://fonts/BarlowCondensed-BoldItalic.ttf")
-		look.label = load("res://fonts/BarlowCondensed-SemiBold.ttf")
-		look.body = load("res://fonts/Barlow-Medium.ttf")
-		look.strong = load("res://fonts/Barlow-Bold.ttf")
-	elif new_sport == Sport.BASKETBALL:
-		look.head = _wide(800, 92, 0.0, "Saira")
-		look.head_tilted = _wide(850, 88, 0.0, "SairaItalic")
-		look.label = _wide(550, 88, 0.0, "Saira")
-		look.body = _wide(500, 94, 0.0, "Saira")
-		look.strong = _wide(700, 92, 0.0, "Saira")
-		look.box = Color(0.040, 0.041, 0.050, 0.93)
-		look.box_top = Color(0.016, 0.016, 0.020, 1)
-		look.stripe = Color(1, 1, 1, 0.05)
-		look.area = Rect2(24, 96, 1232, 580)
-	else:
-		look.head = _wide(840, 118)
-		look.head_tilted = _wide(860, 108, 0.16)
-		look.label = _wide(660, 88)
-		look.body = _wide(500, 92)
-		look.strong = _wide(700, 100)
-		look.box = Color(0.027, 0.037, 0.058, 0.86) if not is_college else Color(0.030, 0.030, 0.034, 0.93)
-		look.box_top = Color(0.012, 0.016, 0.026, 0.95) if not is_college else Color(0.012, 0.012, 0.014, 1)
-		look.stripe = Color(1, 1, 1, 0.045)
-		look.area = Rect2(24, 96, 1232, 580)
-	look.wear(club)
+	look.dress()
+	look.wear(club.primary if club else Color("1b2f52"), club.secondary if club else Color("f2a922"))
+	GOOD = look.good
+	BAD = look.bad
+	WARN = look.warn
 	now = look
 	return look
 
@@ -79,164 +46,129 @@ static func _wide(weight: int, width: int, tilt := 0.0, family := "Archivo-Varia
 	return font
 
 
-func wear(club: Club) -> void:
-	if club == null:
-		main = Color("1b2f52")
-		second = Color("f2a922")
-	else:
-		main = club.primary
-		second = club.secondary
+func wear(first: Color, other: Color) -> void:
+	super(first, other)
 	deep = dark_enough(main if main.s > 0.25 and main.v > 0.16 or second.s < 0.25 else second, 5.6)
+	mine = deep
 	# Whichever team color can be read on dark without being washed out.
 	var bright := main
 	if contrast(second, Color("15171b")) >= 4.0 or contrast(second, Color("15171b")) > contrast(main, Color("15171b")):
 		bright = second
 	mark = light_enough(bright, 6.0)
-	if sport != Sport.FOOTBALL:
-		chosen = deep
-		chosen_ink = Color.WHITE
-	else:
-		chosen = Color("eef1f4")
-		chosen_ink = Color("0a0d12")
+	chosen = deep
+	chosen_ink = Color.WHITE
 
 
-static func shine(color: Color) -> float:
-	var flat := color.srgb_to_linear()
-	return flat.r * 0.2126 + flat.g * 0.7152 + flat.b * 0.0722
+## How long words are when `say` writes them.
+func width_of(words: String, font: Font, size: int) -> float:
+	return font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size * grown)).x
 
 
-static func contrast(a: Color, b: Color) -> float:
-	return (maxf(shine(a), shine(b)) + 0.05) / (minf(shine(a), shine(b)) + 0.05)
+# What each game decides for itself
+
+## The picture behind everything: [shader, kind, main color, second color].
+func backdrop() -> Array:
+	return [preload("res://ui/backdrop.gdshader"), 0, deep, second]
 
 
-static func dark_enough(color: Color, wanted: float) -> Color:
-	var found := color
-	while contrast(Color.WHITE, found) < wanted:
-		found = found.darkened(0.05)
-	return found if shine(found) > 0.012 else found.lerp(Color("4a5564"), 0.45)
+## What is around every page.
+func frame(_on: Canvas) -> void:
+	pass
 
 
-static func light_enough(color: Color, wanted: float) -> Color:
-	var found := color
-	while contrast(found, Color("15171b")) < wanted and found.get_luminance() < 0.98:
-		found = found.lerp(Color.WHITE, 0.08)
-	return found
+func home(_on: Canvas) -> void:
+	pass
 
 
-static func ink_on(color: Color) -> Color:
-	return Color.WHITE if contrast(Color.WHITE, color) >= contrast(Color("0a0d12"), color) else Color("0a0d12")
+## The overall in its box, the only number on a colored ground.
+func overall(on: CanvasItem, place: Rect2, value: int, size := 18) -> void:
+	slab(on, place.grow_individual(2, 0, 2, 0), rating_color(value), 0.2)
+	say(on, place, str(value), strong, size, Color("0a0d12"), HORIZONTAL_ALIGNMENT_CENTER)
 
 
+## One row of a list. Returns the color of its words. how: at, focus, over, odd, lit.
+func row(on: CanvasItem, whole: Rect2, how: Dictionary) -> Color:
+	if how["at"]:
+		on.draw_rect(whole.grow_individual(0, 0, 0, -1), chosen)
+		on.draw_rect(Rect2(whole.position, Vector2(5, whole.size.y - 1)), mark)
+		return chosen_ink
+	if how["over"]:
+		on.draw_rect(whole, veil(0.13))
+	elif not how["odd"]:
+		on.draw_rect(whole, stripe)
+	if how["lit"]:
+		on.draw_rect(whole, Color(mark, 0.16))
+		on.draw_rect(Rect2(whole.position, Vector2(4, whole.size.y)), mark)
+	return ink
+
+
+## The line with the headings of a list.
+func headings(on: CanvasItem, place: Rect2) -> void:
+	on.draw_rect(place, Color(0.02, 0.026, 0.040, 1))
+
+
+## A team color as a bar on a box.
+func on_box(color: Color) -> Color:
+	return light_enough(color, 3.0) if not light else dark_enough(color, 2.4)
+
+
+## The same colors, dark enough to be seen on light paper.
 static func rating_color(value: float) -> Color:
+	return dark_enough(rating_raw(value), 2.7) if now and now.light else rating_raw(value)
+
+
+static func rating_raw(value: float) -> Color:
 	for step: Array in RATINGS:
 		if value >= step[0]:
 			return Color(str(step[1]))
 	return Color.WHITE
 
 
-# Drawing
-
-## One line of words in a box, centered up and down. Shrinks a little, then ends in dots, rather than run out of the box.
-func say(on: CanvasItem, place: Rect2, words: String, font: Font, size: int, color: Color, side := HORIZONTAL_ALIGNMENT_LEFT) -> float:
-	var least := maxi(roundi(size * 0.74), 12)
-	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	while wide > place.size.x and size > least:
-		size -= 1
-		wide = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	if wide > place.size.x:
-		while words.length() > 1 and font.get_string_size(words + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > place.size.x:
-			words = words.left(-1)
-		words = words.strip_edges() + "…"
-		wide = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var x := place.position.x
-	if side == HORIZONTAL_ALIGNMENT_CENTER:
-		x += (place.size.x - wide) / 2.0
-	elif side == HORIZONTAL_ALIGNMENT_RIGHT:
-		x += place.size.x - wide
-	# By the height of capitals, which is what the eye centers on.
-	var capitals := size * (0.70 if sport == Sport.BASEBALL else 0.69)
-	on.draw_string(font, Vector2(x, place.position.y + (place.size.y + capitals) / 2.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
-	return wide
-
-
-## Words over several lines. Returns how high they are.
-func tell(on: CanvasItem, place: Rect2, words: String, size: int, color: Color, font: Font = null) -> float:
-	var used := font if font else body
-	on.draw_multiline_string(used, place.position + Vector2(0, size), words, HORIZONTAL_ALIGNMENT_LEFT, place.size.x, size, maxi(1, int(place.size.y / (size * 1.2))), color)
-	return used.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, place.size.x, size).y
-
-
-## A box with its title. Returns the room inside.
-func panel(on: CanvasItem, place: Rect2, title := "", extra := "") -> Rect2:
-	if sport == Sport.BASKETBALL:
-		fill(on, place, box)
-		if title == "":
-			return place.grow(-14)
-		slab(on, Rect2(place.position + Vector2(10, 12), Vector2(11, 17)), mark, 0.3)
-		var used := say(on, Rect2(place.position + Vector2(28, 6), Vector2(place.size.x - 40, 29)), title.to_upper(), head_tilted, 18, ink)
-		if extra != "":
-			say(on, Rect2(place.position + Vector2(40 + used, 6), Vector2(place.size.x - 54 - used, 29)), extra, label, 14, quiet, HORIZONTAL_ALIGNMENT_RIGHT)
-		return Rect2(place.position + Vector2(14, 42), place.size - Vector2(28, 54))
-	on.draw_rect(place, box)
-	if sport == Sport.BASEBALL:
-		if title == "":
-			return place.grow(-12)
-		on.draw_rect(Rect2(place.position, Vector2(place.size.x, 32)), box_top)
-		on.draw_rect(Rect2(place.position, Vector2(6, 32)), deep if not college else second)
-		say(on, Rect2(place.position + Vector2(18, 0), Vector2(place.size.x - 32, 32)), title.to_upper(), head, 21, ink)
-		if extra != "":
-			say(on, Rect2(place.position + Vector2(18, 0), Vector2(place.size.x - 32, 32)), extra, label, 17, quiet, HORIZONTAL_ALIGNMENT_RIGHT)
-		return Rect2(place.position + Vector2(12, 40), place.size - Vector2(24, 50))
-	on.draw_rect(Rect2(place.position, Vector2(place.size.x, 1)), Color(1, 1, 1, 0.16))
-	if title == "":
-		return place.grow(-14)
-	on.draw_rect(Rect2(place.position + Vector2(14, 12), Vector2(4, 16)), mark)
-	say(on, Rect2(place.position + Vector2(27, 6), Vector2(place.size.x - 40, 28)), title, strong, 17, ink)
-	if extra != "":
-		say(on, Rect2(place.position + Vector2(27, 6), Vector2(place.size.x - 41, 28)), extra, label, 14, quiet, HORIZONTAL_ALIGNMENT_RIGHT)
-	return Rect2(place.position + Vector2(14, 42), place.size - Vector2(28, 54))
-
-
-static var _fills := {}
-
-
-## A box with slightly round corners.
-static func fill(on: CanvasItem, place: Rect2, color: Color, corner := 6) -> void:
-	var key := [color, corner]
-	if not _fills.has(key):
-		var style := StyleBoxFlat.new()
-		style.bg_color = color
-		style.set_corner_radius_all(corner)
-		_fills[key] = style
-	on.draw_style_box(_fills[key], place)
-
-
-## A leaning plate.
-static func slab(on: CanvasItem, place: Rect2, color: Color, lean := 0.28) -> void:
-	var over := place.size.y * lean
-	on.draw_colored_polygon(PackedVector2Array([place.position + Vector2(over, 0), Vector2(place.end.x, place.position.y), Vector2(place.end.x - over, place.end.y), Vector2(place.position.x, place.end.y)]), color)
-
-
-## The overall in its box, the only number on a colored ground.
-func overall(on: CanvasItem, place: Rect2, value: int, size := 18) -> void:
-	var color := rating_color(value)
-	if sport == Sport.BASEBALL:
-		on.draw_rect(place, color)
-	elif sport == Sport.BASKETBALL:
-		fill(on, place, color, 4)
-	else:
-		slab(on, place.grow_individual(2, 0, 2, 0), color, 0.2)
-	say(on, place, str(value), head if sport == Sport.BASEBALL else strong, size, Color("0a0d12"), HORIZONTAL_ALIGNMENT_CENTER)
-
-
-## A thick bar with round ends.
-static func bar(on: CanvasItem, place: Rect2, share: float, color: Color, back := Color(1, 1, 1, 0.12)) -> void:
-	var half := place.size.y / 2.0
-	for part: Array in [[1.0, back], [clampf(share, 0.0, 1.0), color]]:
-		var wide := maxf(place.size.x * float(part[0]), place.size.y)
-		on.draw_circle(place.position + Vector2(half, half), half, part[1], true, -1, true)
-		on.draw_circle(place.position + Vector2(wide - half, half), half, part[1], true, -1, true)
-		on.draw_rect(Rect2(place.position + Vector2(half, 0), Vector2(wide - half * 2, place.size.y)), part[1])
+## Every button of the menus. kind: plain, main, tile, tab, line, round, bare.
+func button(on: Press, all: Rect2, hot: bool) -> void:
+	match on.kind:
+		"main":
+			var color := (deep if narrow else mark)
+			if hot:
+				color = color.lightened(0.16)
+			if narrow:
+				on.draw_rect(all, color)
+				on.draw_rect(Rect2(0, all.size.y - 4, all.size.x, 4), light_enough(second, 4.0))
+			else:
+				slab(on, all, color, 0.18)
+			say(on, all.grow_individual(-14, 0, -14, 0), on.title.to_upper(), head, 21 if narrow else 17, ink_on(color), HORIZONTAL_ALIGNMENT_CENTER)
+		"tile":
+			on.draw_rect(all, deep if on.lit else (Color("2c3037") if hot else Color("15171b")))
+			on.draw_rect(Rect2(0, 0, all.size.x, 4), (light_enough(second, 4.0) if on.lit else Color(1, 1, 1, 0.14)))
+			icon(on, on.icon_name, Rect2(all.size.x / 2 - 13, 13, 26, 26), Color.WHITE if on.lit or hot else quiet)
+			say(on, Rect2(4, 41, all.size.x - 8, 22), on.title.to_upper(), head, 18, Color.WHITE if on.lit or hot else Color("d5d9df"), HORIZONTAL_ALIGNMENT_CENTER)
+		"tab":
+			if on.lit:
+				on.draw_rect(all, deep if narrow else Color("eef1f4"))
+			elif hot:
+				on.draw_rect(all, Color(1, 1, 1, 0.14) if not narrow else Color("33383f"))
+			elif narrow:
+				on.draw_rect(all, Color("15171b"))
+			say(on, all.grow_individual(-8, 0, -8, 0), on.title.to_upper() if narrow else on.title, head if narrow else strong, 18 if narrow else 16, (Color.WHITE if narrow else Color("0a0d12")) if on.lit else (Color.WHITE if hot else Color("c9ced6")), HORIZONTAL_ALIGNMENT_CENTER)
+		"line":
+			# A line of the left-hand list in football.
+			if hot or on.lit:
+				slab(on, all, Color("eef1f4") if hot else Color(1, 1, 1, 0.10), 0.0)
+				on.draw_rect(Rect2(0, 0, 4, all.size.y), mark)
+			say(on, Rect2(16, 0, all.size.x - 24, all.size.y), on.title, strong, 17, Color("0a0d12") if hot else ink)
+			if on.under != "":
+				say(on, Rect2(16, 0, all.size.x - 28, all.size.y), on.under, label, 14, Color("394150") if hot else quiet, HORIZONTAL_ALIGNMENT_RIGHT)
+		"round":
+			on.draw_circle(all.size / 2, all.size.x / 2, deep if hot else Color("2a2e35"), true, -1, true)
+			icon(on, on.icon_name, Rect2(all.size / 2 - Vector2(10, 10), Vector2(20, 20)), Color.WHITE)
+		"bare":
+			if hot:
+				on.draw_rect(all, veil(0.12))
+		_:
+			on.draw_rect(all, Color("3a4049") if hot else Color("2a2f37"))
+			say(on, all.grow_individual(-10, 0, -10, 0), on.title.to_upper() if narrow else on.title, head if narrow else strong, 18 if narrow else 15, Color("7c838d") if on.disabled else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	if on.has_focus() and on.kind != "line":
+		on.draw_rect(all.grow(-1), Color.WHITE, false, 2)
 
 
 func star_row(on: CanvasItem, at: Vector2, many: int, size: float, color := Color("ffcf4a")) -> void:
@@ -288,22 +220,12 @@ const ICONS := {
 }
 
 
-## A plain dark box for a page that is one big list.
-func box_strip(on: CanvasItem, place: Rect2) -> void:
-	if sport == Sport.BASKETBALL:
-		fill(on, place, box)
-		return
-	on.draw_rect(place, box)
-	if sport == Sport.FOOTBALL:
-		on.draw_rect(Rect2(place.position, Vector2(place.size.x, 1)), Color(1, 1, 1, 0.16))
-
-
 ## The round rating wheel: a thick smooth ring with the overall in the middle and the ratings around it.
 func wheel(on: CanvasItem, middle: Vector2, radius: float, man: Man, hidden := false) -> void:
 	var color := rating_color(man.overall)
 	var thick := radius * 0.30
-	on.draw_circle(middle, radius + thick * 0.5, Color(0, 0, 0, 0.55), true, -1, true)
-	on.draw_arc(middle, radius, 0, TAU, 96, Color(1, 1, 1, 0.12), thick, true)
+	on.draw_circle(middle, radius + thick * 0.5, Color(0, 0, 0, 0.55) if not light else Color(ink, 0.10), true, -1, true)
+	on.draw_arc(middle, radius, 0, TAU, 96, veil(0.12), thick, true)
 	if hidden:
 		say(on, Rect2(middle - Vector2(radius, 22), Vector2(radius * 2, 44)), man.potential, head, int(radius * 0.8), ink, HORIZONTAL_ALIGNMENT_CENTER)
 	else:

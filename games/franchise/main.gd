@@ -56,7 +56,7 @@ func title() -> void:
 	path = ""
 	trail.clear()
 	look = Look.make(Sport.BASEBALL, false, _nobody())
-	_paper(0, Color("1d3b63"), Color("d9a441"))
+	_paper()
 	_open(Office.title)
 
 
@@ -177,18 +177,16 @@ func _stop() -> void:
 
 func dress() -> void:
 	look = Look.make(world.sport, world.college, world.user)
-	var main := world.user.primary
-	if Look.shine(main) < 0.012:
-		main = main.lerp(Color("39424f"), 0.6)
-	_paper(4 if world.sport == Sport.BASKETBALL else (0 if not world.college else 1) if world.sport == Sport.BASEBALL else (2 if not world.college else 3), main if world.sport == Sport.BASEBALL and not world.college else look.deep if look.deep.get_luminance() > 0.03 else main, world.user.secondary)
+	_paper()
 
 
-func _paper(kind: int, main: Color, second: Color) -> void:
+func _paper() -> void:
 	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://ui/backdrop.gdshader")
-	paint.set_shader_parameter("kind", kind)
-	paint.set_shader_parameter("main", main)
-	paint.set_shader_parameter("second", second)
+	var behind := look.backdrop()
+	paint.shader = behind[0]
+	paint.set_shader_parameter("kind", behind[1])
+	paint.set_shader_parameter("main", behind[2])
+	paint.set_shader_parameter("second", behind[3])
 	paint.set_shader_parameter("photo", Person.picture("backdrop"))
 	paint.set_shader_parameter("moving", 0.0 if DisplayServer.get_name() == "headless" else 1.0)
 	_back.material = paint
@@ -215,9 +213,14 @@ func _sections() -> Array:
 		league = [["Standings", Shared.standings], ["Playoff picture", Shared.road], ["Leaders", Shared.leaders]]
 	if world.sport == Sport.BASKETBALL:
 		league.insert(1, ["Bon Cup", Basketball.cup])
+	if ball:
+		for i in league.size():
+			if league[i][0] == "Leaders":
+				league.insert(i + 1, ["Advanced stats", Numbers.page])
+				break
 	league.append(["Awards", AwardPages.awards])
 	league.append_array([["News", Office.news], ["History", Office.history], ["Rosters and mods", ModPages.running]])
-	return [["Home", "home", [["Home", Baseball.home if ball else (Basketball.home if world.sport == Sport.BASKETBALL else Football.home)]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
+	return [["Home", "home", [["Home", look.home]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
 		if world.last_game.is_empty():
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
@@ -304,14 +307,9 @@ func _open(builds: Callable) -> void:
 	_toast = null
 	here = _canvas(Rect2(0, 0, 1280, 720))
 	_frame = _canvas(Rect2(0, 0, 1280, 720))
-	if world == null:
-		pass
-	elif world.sport == Sport.BASEBALL:
-		Baseball.frame(_frame)
-	elif world.sport == Sport.BASKETBALL:
-		Basketball.frame(_frame)
-	else:
-		Football.frame(_frame)
+	if world:
+		here.position.y = look.down
+		look.frame(_frame)
 	builds.call(here)
 
 

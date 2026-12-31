@@ -39,9 +39,16 @@ func sheet(place: Rect2) -> Canvas:
 ## Buttons side by side. Returns them; does gets the number of the one clicked.
 func tabs(place: Rect2, names: Array, at: int, does: Callable) -> Array[Press]:
 	var made: Array[Press] = []
-	var wide := (place.size.x - 4.0 * (names.size() - 1)) / names.size()
+	# All as wide as each other, or by their words where that would cut one off.
+	var room := place.size.x - 4.0 * (names.size() - 1)
+	var need := names.map(func(word: String) -> float: return look.width_of(word, look.strong, 17) + 16)
+	var whole: float = need.reduce(func(sum: float, one: float) -> float: return sum + one, 0.0)
+	var even: bool = need.max() <= room / names.size()
+	var x := 0.0
 	for i in names.size():
-		var one := Press.make(self, Rect2(place.position + Vector2(i * (wide + 4), 0), Vector2(wide, place.size.y)), names[i], Callable(), "tab")
+		var wide: float = room / names.size() if even else room * need[i] / whole
+		var one := Press.make(self, Rect2(place.position + Vector2(x, 0), Vector2(wide, place.size.y)), names[i], Callable(), "tab")
+		x += wide + 4
 		one.lit = i == at
 		one.pressed.connect(func() -> void:
 			for other in made:

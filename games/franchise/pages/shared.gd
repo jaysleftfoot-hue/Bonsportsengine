@@ -106,7 +106,7 @@ static func side_card(on: Canvas, man: Man) -> void:
 		if man.club:
 			to.draw_set_transform(Vector2.ZERO)
 			Emblem.draw(to, man.club, Rect2(wide - 66, 12, 52, 52))
-		look.say(to, Rect2(140, 14, wide - 212, 22), man.first, look.label, 20 if ball else 16, Color(1, 1, 1, 0.85))
+		look.say(to, Rect2(140, 14 - look.lift, wide - 212, 22), man.first, look.label, 20 if ball else 16, Color(1, 1, 1, 0.85))
 		look.say(to, Rect2(140, 34, wide - 212, 36), man.last.to_upper() if ball else man.last, look.head, 32 if ball else 24, Color.WHITE)
 		var sort := Sport.long_name(world.sport, man.place)
 		look.say(to, Rect2(140, 72, wide - 150, 22), ("#%d  " % man.number if man.club and man.number > 0 else "") + sort, look.label, 18 if ball else 14, Color.WHITE)
@@ -114,14 +114,14 @@ static func side_card(on: Canvas, man: Man) -> void:
 		if world.college and secret:
 			look.star_row(to, Vector2(16, 166), man.stars if man.stars else 3, 20)
 			look.say(to, Rect2(150, 140, wide - 160, 22), "Development", look.label, 17 if ball else 14, look.quiet)
-			look.say(to, Rect2(150, 161, wide - 160, 26), man.tier_hint(), look.strong, 19 if ball else 16, {"gem": Color("6fe08c"), "bust": Look.BAD}.get(man.badge, look.ink))
+			look.say(to, Rect2(150, 161, wide - 160, 26), man.tier_hint(), look.strong, 19 if ball else 16, {"gem": Color("6fe08c") if not look.light else Look.GOOD, "bust": Look.BAD}.get(man.badge, look.ink))
 			look.say(to, Rect2(16, 196, wide - 32, 24), "Key stats, %d%% scouted" % man.scouted, look.label, 17 if ball else 14, look.quiet)
 			key_stats(to, Rect2(12, 224, wide - 24, high - 224 - 8), man)
 			return
 		if ball:
 			if world.college:
 				look.say(to, Rect2(16, 136, wide - 32, 22), "Development: %s" % man.tier_text(), look.label, 17, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
-			look.wheel(to, Vector2(wide / 2, 132 + (high - 180) / 2 + 2), minf(62, (high - 180) / 2 - 58), man, secret)
+			look.wheel(to, Vector2(wide / 2, 132 + (high - 180) / 2 + (12 if world.college else 2)), minf(62, (high - 180) / 2 - 58), man, secret)
 		else:
 			var y := 144.0
 			if not secret:
@@ -232,13 +232,21 @@ static func player(on: Canvas, man: Man) -> void:
 				else:
 					_ratings(to, Rect2(378, 192, 438, 404), man, secret))
 		if not (world.college and secret):
-			on.tabs(Rect2(378, 150, 438, 32), ["Overview", "All ratings"], view[0], func(i: int) -> void:
+			var picks: Array = ["Overview", "All ratings"]
+			if club and not man.raw.is_empty():
+				picks.append("Advanced")
+			var made: Array = []
+			made.assign(on.tabs(Rect2(378, 150, 438, 32), picks, view[0], func(i: int) -> void:
+				if i == 2:
+					# The advanced numbers take the whole right side. Closing them leaves the card as it was.
+					Numbers.card(on, man, func(back: int) -> void: (made[back] as Press).pressed.emit())
+					return
 				view[0] = i
-				on.queue_redraw())
+				on.queue_redraw()))
 		var plate := on.sheet(Rect2(24, 498, 330, 106))
 		plate.paint(func(to: Canvas) -> void:
 			to.draw_rect(Rect2(0, 0, 330, 106), look.box_top)
-			look.say(to, Rect2(16, 8, 300, 22), man.first, look.label, 21, look.quiet)
+			look.say(to, Rect2(16, 8 - look.lift, 300, 22), man.first, look.label, 21, look.quiet)
 			look.say(to, Rect2(16, 28, 300, 42), man.last.to_upper(), look.head, 40, look.ink)
 			look.say(to, Rect2(16, 74, 300, 22), ("#%d  " % man.number if club else "") + Sport.long_name(world.sport, man.place), look.label, 19, look.ink))
 	else:
@@ -247,7 +255,7 @@ static func player(on: Canvas, man: Man) -> void:
 			to.draw_colored_polygon(PackedVector2Array([Vector2(24, all.position.y), Vector2(420, all.position.y), Vector2(340, all.position.y + 196), Vector2(24, all.position.y + 196)]), look.deep)
 			if club:
 				Emblem.draw(to, club, Rect2(222, all.position.y + 28, 130, 130))
-			look.say(to, Rect2(436, all.position.y + 18, 500, 28), man.first, look.strong, 22, look.quiet)
+			look.say(to, Rect2(436, all.position.y + 18 - look.lift, 500, 28), man.first, look.strong, 22, look.quiet)
 			look.say(to, Rect2(436, all.position.y + 44, 520, 56), man.last.to_upper(), look.head_tilted, 46, look.ink)
 			look.say(to, Rect2(436, all.position.y + 106, 520, 24), "%s%s%s" % [Sport.long_name(world.sport, man.place), "   #%d" % man.number if club else "", "   " + club.full() if club else ""], look.strong, 17, look.mark)
 			look.say(to, Rect2(436, all.position.y + 138, 520, 24), "%s    %d lb    %s    %s" % [man.tall(), man.weight, Man.LONG_CLASSES[man.year] if world.college and club else "Age %d" % man.age, man.from()], look.label, 16, look.ink)
@@ -277,7 +285,7 @@ static func player(on: Canvas, man: Man) -> void:
 				for name: String in groups[part]:
 					var y := room.position.y + i * tall
 					if first:
-						to.draw_rect(Rect2(room.position.x, y, room.size.x, 1), Color(1, 1, 1, 0.14))
+						to.draw_rect(Rect2(room.position.x, y, room.size.x, 1), look.veil(0.14))
 						look.say(to, Rect2(room.position.x, y, 120, tall), part, look.strong, 15, look.mark)
 					var value: int = man.ratings[name]
 					look.say(to, Rect2(room.position.x + 130, y, 170, tall), name, look.label, 16, look.ink)
@@ -510,7 +518,7 @@ static func schedule(on: Canvas) -> void:
 		for i in many:
 			var cell := Rect2(32 + (shift + i) % 7 * wide, low + 58 + (shift + i) / 7 * tall, wide - 4, tall - 4)
 			var day := first + i
-			to.draw_rect(cell, look.stripe if by.has(day) else Color(1, 1, 1, 0.02))
+			to.draw_rect(cell, look.stripe if by.has(day) else look.veil(0.02))
 			if by.has(day):
 				var game: Dictionary = by[day]
 				var home: bool = game["home"] == club
@@ -583,7 +591,7 @@ static func trades(on: Canvas) -> void:
 		look.say(to, Rect2(room.position.x, y, room.size.x, 22), "Fair for them?", look.label, 17 if world.sport == Sport.BASEBALL else 14, look.quiet)
 		var share := 0.5 if one + two == 0 else one / (one + two)
 		Look.bar(to, Rect2(room.position.x, y + 28, room.size.x, 14), share, Look.GOOD if share >= 0.51 else (Look.WARN if share > 0.42 else Look.BAD))
-		to.draw_rect(Rect2(room.get_center().x - 1, y + 23, 3, 24), Color.WHITE)
+		to.draw_rect(Rect2(room.get_center().x - 1, y + 23, 3, 24), look.ink)
 		look.say(to, Rect2(room.position.x, y + 48, room.size.x, 24), "Nothing offered yet" if one + two == 0 else ("They would take this" if share >= 0.51 else ("Close, add a little" if share > 0.42 else "Not nearly enough")), look.strong, 16, look.ink, HORIZONTAL_ALIGNMENT_CENTER))
 	for i in 2:
 		var x := all.position.x + i * (all.size.x - wide)
@@ -727,12 +735,12 @@ static func club_card(on: Canvas, club: Club) -> void:
 static func _slot(to: Canvas, place: Rect2, club: Club, seed_text: String, out := false, less := 0.0, brief := false) -> void:
 	var look := to.look
 	var mine := club != null and club == to.club
-	to.draw_rect(place, look.box if club == null or not mine else look.deep)
+	to.draw_rect(place, look.box if club == null or not mine else look.mine)
 	if club == null:
 		look.say(to, place.grow_individual(-12, 0, -6, 0), seed_text, look.label, 15 if look.sport == Sport.BASEBALL else 13, look.quiet)
 		return
-	to.draw_rect(Rect2(place.position, Vector2(5, place.size.y)), Look.light_enough(club.primary if club.primary.get_luminance() > 0.12 else club.secondary, 1.8))
-	look.say(to, Rect2(place.position + Vector2(10, 0), Vector2(20, place.size.y)), seed_text, look.label, 16 if look.sport == Sport.BASEBALL else 13, look.quiet if not mine else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	to.draw_rect(Rect2(place.position, Vector2(5, place.size.y)), Look.light_enough(club.primary if club.primary.get_luminance() > 0.12 else club.secondary, 1.8) if not look.light else club.primary)
+	look.say(to, Rect2(place.position + Vector2(10, 0), Vector2(20, place.size.y)), seed_text, look.label, 16 if look.sport == Sport.BASEBALL else 13, look.quiet if not mine else look.ink, HORIZONTAL_ALIGNMENT_CENTER)
 	Emblem.draw(to, club, Rect2(place.position + Vector2(33, 2), Vector2.ONE * (place.size.y - 4)))
 	look.say(to, Rect2(place.position + Vector2(38 + place.size.y, 0), place.size - Vector2(44 + place.size.y + less, 0)), club.id if brief else (club.city if to.world.college else club.name), look.strong, 16 if look.sport == Sport.BASEBALL else 14, Color(look.ink, 0.5 if out else 1.0))
 
@@ -752,7 +760,7 @@ static func road(on: Canvas) -> void:
 	var many := 6 if ball else 7
 	on.paint(func(to: Canvas) -> void:
 		var room := look.panel(to, all, "If the season ended today", "Top seeds rest in the first round")
-		var line := Color(1, 1, 1, 0.4)
+		var line := look.veil(0.4)
 		var wide := 214.0
 		var high := 30.0
 		for group in 2:
@@ -781,7 +789,7 @@ static func road(on: Canvas) -> void:
 				var club := men[many + i]
 				var back := ((men[many - 1].won - club.won) + (club.lost - men[many - 1].lost)) / 2.0
 				var spot := Rect2(x_of.call(i * 182.0, 176), y + 26, 176, 50)
-				to.draw_rect(spot, look.deep if club == to.club else look.stripe)
+				to.draw_rect(spot, look.mine if club == to.club else look.stripe)
 				Emblem.draw(to, club, Rect2(spot.position + Vector2(6, 6), Vector2(38, 38)))
 				look.say(to, Rect2(spot.position + Vector2(50, 3), Vector2(122, 24)), club.name, look.strong, 15 if ball else 13, look.ink)
 				look.say(to, Rect2(spot.position + Vector2(50, 25), Vector2(122, 20)), "level" if back <= 0 else "%s back" % str(back).trim_suffix(".0"), look.label, 15 if ball else 13, look.quiet)
@@ -814,7 +822,7 @@ static func money(on: Canvas) -> void:
 		var room := look.panel(to, right, "Sponsor money" if world.college else ("Payroll" if ball else "Salary cap"))
 		var middle := room.position + Vector2(room.size.x / 2, 104)
 		var share := used / limit
-		to.draw_arc(middle, 82, PI * 0.78, PI * 2.22, 72, Color(1, 1, 1, 0.13), 26, true)
+		to.draw_arc(middle, 82, PI * 0.78, PI * 2.22, 72, look.veil(0.13), 26, true)
 		to.draw_arc(middle, 82, PI * 0.78, PI * 0.78 + PI * 1.44 * minf(share, 1.0), 72, look.mark if share <= 0.97 else Look.WARN, 26, true)
 		var in_millions := 1.0 if not world.college else 0.001
 		look.say(to, Rect2(middle - Vector2(70, 30), Vector2(140, 44)), "$%.*f M" % [1 if world.college else 0, used * in_millions], look.head, 33 if ball else 24, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
@@ -862,7 +870,7 @@ static func teams(on: Canvas) -> void:
 		var place := Rect2(all.position + Vector2(i % across, i / across) * cell, cell - Vector2(6, 6))
 		var one := Press.make(on, place, club.full(), func() -> void: on.app.dive(func(next: Canvas) -> void: Office.club_page(next, club), club.city), "bare")
 		on.paint(func(to: Canvas) -> void:
-			to.draw_rect(place, on.look.box if club != on.club else on.look.deep)
+			to.draw_rect(place, on.look.box if club != on.club else on.look.mine)
 			var side := minf(place.size.y - 34, 84)
 			Emblem.draw(to, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 5), Vector2(side, side)))
 			on.look.say(to, Rect2(place.position + Vector2(4, place.size.y - 27), Vector2(place.size.x - 8, 22)), club.city if world.college else club.name, on.look.strong, 14, on.look.ink, HORIZONTAL_ALIGNMENT_CENTER))
@@ -881,6 +889,6 @@ static func _school_grid(on: Canvas, schools: Array, chosen: Callable) -> void:
 			var side := minf(place.size.y - 74, 104)
 			Emblem.draw(to, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 8), Vector2(side, side)))
 			on.look.say(to, Rect2(place.position + Vector2(4, place.size.y - 62), Vector2(place.size.x - 8, 20)), club.city, on.look.strong, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			on.look.say(to, Rect2(place.position + Vector2(4, place.size.y - 43), Vector2(place.size.x - 8, 20)), club.name, on.look.label, 13, on.look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
+			on.look.say(to, Rect2(place.position + Vector2(4, place.size.y - 43), Vector2(place.size.x - 8, 20)), club.name, on.look.label, 13, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_CENTER)
 			on.look.star_row(to, place.position + Vector2(place.size.x / 2 - 33, place.size.y - 14), clampi(roundi((club.level - 45.0) / 10.0), 1, 5), 12))
 		Press.make(on, place, club.full(), chosen.bind(club), "bare")

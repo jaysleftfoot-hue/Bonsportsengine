@@ -350,10 +350,13 @@ static func _champion(w: World, club: Club) -> void:
 		(won.get_or_add(row[4], []) as Array).append(row[0])
 	for row: Array in w.first_team:
 		(won.get_or_add(row[4], []) as Array).append(first_team_name(w))
+	var deep := DeepStats.make(w) if w.sport == Sport.BASEBALL else null
 	for one in w.clubs:
 		for man in one.men:
 			if not man.raw.is_empty():
 				man.past.push_front([w.year, one.id, man.overall, line_of(w, man), won.get(man.id, [])])
+				if deep and one in deep.clubs:
+					man.past[0].append(deep.short(man))
 				if man.past.size() > 12:
 					man.past.pop_back()
 			if not w.college:

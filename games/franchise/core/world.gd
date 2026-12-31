@@ -165,7 +165,7 @@ func _read(club_id: String, data: Dictionary) -> void:
 			user = club
 		i += 1
 	if user == null:
-		var usual: String = {"baseball_pro": "MAD", "football_pro": "TAM", "baseball_college": "KEL", "football_college": "MOS", "basketball_pro": "TAM"}[edition()]
+		var usual: String = {"baseball_pro": "MAD", "football_pro": "TAM", "baseball_college": "LEX", "football_college": "MAD", "basketball_pro": "TAM"}[edition()]
 		for club in clubs:
 			if club.id == usual:
 				user = club

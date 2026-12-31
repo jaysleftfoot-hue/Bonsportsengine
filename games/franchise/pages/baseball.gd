@@ -168,7 +168,7 @@ static func diamond(to: Canvas, place: Rect2, men: Dictionary, lit: Man = null) 
 		plate.position.x = clampf(plate.position.x, place.position.x, place.end.x - 140)
 		to.draw_rect(plate.grow(1), Color(1, 1, 1, 0.35 if man != lit else 1.0))
 		to.draw_rect(plate, look.deep if man == lit else Color("101216"))
-		look.say(to, Rect2(plate.position + Vector2(7, 0), Vector2(26, 30)), spot, look.label, 16, look.quiet if man != lit else Color.WHITE)
+		look.say(to, Rect2(plate.position + Vector2(7, 0), Vector2(26, 30)), spot, look.label, 16, Color("a9b0ba") if man != lit else Color.WHITE)
 		look.say(to, Rect2(plate.position + Vector2(35, 0), Vector2(70, 30)), man.last, look.head, 18, Color.WHITE)
 		look.overall(to, Rect2(plate.end - Vector2(31, 26), Vector2(27, 22)), man.overall, 17)
 
