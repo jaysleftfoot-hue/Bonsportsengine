@@ -193,7 +193,7 @@ func _process(delta: float) -> void:
 		_puck.notice(sim)
 		_nets.notice(sim)
 		if _speed < 4:
-			_spray.notice(sim)
+			_spray.notice(sim, _figures)
 		clock.done()
 	_draw_state(delta)
 	_sound.draw(sim, delta, 0.0 if _paused else float(_speed))

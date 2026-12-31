@@ -528,6 +528,11 @@ func skeleton() -> Skeleton3D:
 	return _skeleton
 
 
+## Where his skates run over the ice.
+func edges() -> EdgeLine:
+	return _footing.edges
+
+
 ## How his shaft is bent, for a replay: see Footing.bow.
 func shaft_bow() -> Vector4:
 	return _footing.bow

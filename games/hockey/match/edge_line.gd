@@ -30,11 +30,18 @@ var stops := 0.0
 ## How far each skate is turned from where the clip has it, in radians.
 var turned := PackedFloat32Array([0.0, 0.0])
 
+## Where each skate touches the ice, in the world, or infinite when it doesn't, and whether it just came off it from a push.
+var stands: Array[Vector3] = [Vector3.INF, Vector3.INF]
+var leaves: Array[bool] = [false, false]
+var left_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+
 var _was: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _goes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 
 func forget() -> void:
+	stands.fill(Vector3.INF)
+	leaves.fill(false)
 	_was.fill(Vector3.INF)
 	turned.fill(0.0)
 
@@ -59,6 +66,12 @@ func run(skeleton: Skeleton3D, footing: SkaterFigure.Footing, delta: float) -> v
 			var up := smoothstep(ON_ICE.x, ON_ICE.y, minf(front.y, rear.y))
 			_goes[i] = body if goes.distance_to(body) > APART else _goes[i].lerp(goes, 1.0 - exp(-NOTICES * delta))
 			_was[i] = now
+			if up < 0.5:
+				stands[i] = now
+			elif up == 1.0 and stands[i].is_finite():
+				left_from[i] = stands[i]
+				stands[i] = Vector3.INF
+				leaves[i] = true
 			# In the air it is brought round to where he goes, so that it comes down gliding.
 			var way := back * _goes[i].lerp(body, up)
 			var toes := (front - rear) * Vector3(1, 0, 1)
@@ -80,5 +93,5 @@ func run(skeleton: Skeleton3D, footing: SkaterFigure.Footing, delta: float) -> v
 		# The line from hip to ankle points down, so this is the other way round about it.
 		BseLimb.turn_joint(skeleton, leg, ankle - turned[i])
 		foot.basis = Basis(Vector3.UP, turned[i]) * foot.basis
-		var stands := middle - foot.basis * ((steel[1] + steel[2]) * 0.5)
-		BseLimb.move_end(skeleton, leg, foot, stands - foot.origin)
+		var ankle_at := middle - foot.basis * ((steel[1] + steel[2]) * 0.5)
+		BseLimb.move_end(skeleton, leg, foot, ankle_at - foot.origin)
