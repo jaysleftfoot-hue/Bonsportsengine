@@ -22,6 +22,7 @@ var _shown: Callable
 var _shown_name := ""
 ## Where this franchise is saved. Empty means it isn't (only in tests).
 var path := ""
+var _worn := ""
 ## What is being played right now: how far, and where it started.
 var _playing := {}
 ## The game on screen, if one is being watched.
@@ -58,9 +59,17 @@ func title() -> void:
 	world = null
 	path = ""
 	trail.clear()
-	look = Look.make(Sport.BASEBALL, false, _nobody())
-	_paper()
+	wear("baseball_pro" if only != "football_college" else only)
 	_open(Office.title)
+
+
+## The look of a game before a team is chosen.
+func wear(edition: String) -> void:
+	if look and world == null and _worn == edition:
+		return
+	_worn = edition
+	look = Look.make(edition.get_slice("_", 0), edition.ends_with("college"), _nobody())
+	_paper()
 
 
 func _nobody() -> Club:
@@ -220,6 +229,7 @@ func _stop() -> void:
 
 
 func dress() -> void:
+	_worn = ""
 	look = Look.make(world.sport, world.college, world.user)
 	_paper()
 
@@ -231,7 +241,10 @@ func _paper() -> void:
 	paint.set_shader_parameter("kind", behind[1])
 	paint.set_shader_parameter("main", behind[2])
 	paint.set_shader_parameter("second", behind[3])
-	paint.set_shader_parameter("photo", Person.picture("backdrop"))
+	for old in _back.get_children():
+		old.queue_free()
+	var made := look.behind(_back, world)
+	paint.set_shader_parameter("photo", made if made else Person.picture("backdrop"))
 	paint.set_shader_parameter("moving", 0.0 if DisplayServer.get_name() == "headless" else 1.0)
 	_back.material = paint
 
@@ -295,6 +308,17 @@ func go(new_section: int, new_page := 0) -> void:
 	_open(sections[section][2][page][1])
 
 
+## Opens a section: its menu where the look has one, or its first page.
+func enter(new_section: int) -> void:
+	if not look.has_menus or new_section == 0 or (sections[new_section][2] as Array).size() < 2:
+		go(new_section)
+		return
+	section = new_section
+	page = -1
+	trail.clear()
+	_open(look.menu)
+
+
 ## A page on top of this one, with a way back.
 func dive(builds: Callable, called := "Player card") -> void:
 	trail.append([_shown, _shown_name])
@@ -310,7 +334,10 @@ func back() -> void:
 		_shown_name = last[1]
 		_open(last[0])
 	elif world and section != 0:
-		go(0)
+		if page >= 0:
+			enter(section) if look.has_menus else go(0)
+		else:
+			go(0)
 
 
 func top_name() -> String:
@@ -392,7 +419,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var pages: int = (sections[section][2] as Array).size()
 			go(section, posmod(page + (1 if event.keycode == KEY_E else -1), pages))
 		elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
-			go(event.keycode - KEY_1)
+			enter(event.keycode - KEY_1)
 		elif event.keycode == KEY_SPACE:
 			play()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F11:

@@ -169,7 +169,7 @@ static func _club_words(look: Look, club: Club, room: float, size_of: int) -> St
 	if room > 190:
 		tries.push_front(club.full())
 	for words: String in tries:
-		if look.width_of(words, look.strong, size_of) * 0.8 <= room - 38:
+		if look.width_of(words, look.strong, size_of) * 0.8 <= room - 42:
 			return words
 	return club.id
 

@@ -174,7 +174,7 @@ static func _name(on: Canvas, place: Rect2, man: Man) -> void:
 	var world := on.world
 	var side := place.size.y * 0.95
 	on.paint(func(to: Canvas) -> void:
-		to.draw_rect(place, look.deep)
+		look.plate(to, place)
 		var x := place.position.x + side + 20
 		var room := minf(place.end.x - x - 10, 480)
 		look.say(to, Rect2(x, place.position.y + 6 - look.lift, room, 22), man.first, look.label, _size(on, 20, 16), Color(1, 1, 1, 0.85))

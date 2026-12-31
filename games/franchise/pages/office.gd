@@ -16,6 +16,11 @@ static func _title_font(on: Canvas) -> Font:
 # Starting
 
 static func title(on: Canvas) -> void:
+	on.app.wear("football_college" if on.app.only == "football_college" else "baseball_pro")
+	on.look = on.app.look
+	if on.app.only == "football_college":
+		CoachRoom.start(on)
+		return
 	var look := on.look
 	var saves := _saves(on)
 	var editions: Array = on.app.EDITIONS
@@ -23,7 +28,7 @@ static func title(on: Canvas) -> void:
 	on.paint(func(to: Canvas) -> void:
 		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.72))
 		look.say(to, Rect2(40, 26, 900, 62), "BON SPORTS FRANCHISE" if alone.is_empty() else "BON SPORTS " + (alone[0][2] as String).to_upper(), look.head_tilted, 52, Color.WHITE)
-		look.say(to, Rect2(42, 84, 900, 28), "%s Every game is simmed, no 3D viewer yet." % ("Pick a game." if alone.is_empty() else ""), look.body, 18, look.quiet))
+		look.say(to, Rect2(42, 84, 900, 28), "Pick a game." if alone.is_empty() else "You can watch baseball games in 3D. Every other game is simmed.", look.body, 18, look.quiet))
 	for i in editions.size():
 		var one: Array = editions[i]
 		if not alone.is_empty() and one != alone[0]:
@@ -38,6 +43,11 @@ static func title(on: Canvas) -> void:
 			look.say(to, Rect2(place.position + Vector2(146, 48), Vector2(436, 26)), ["30 clubs, 162 games, farm teams and a draft", "304 schools, recruiting and the road to Bonmaha", "32 teams, 17 games, scouting and a salary cap", "158 schools, recruiting, the portal and bowls", "30 teams, 82 games, the Bon Cup and a salary cap"][i], look.body, 16, look.quiet)
 			if not mine.is_empty():
 				look.say(to, Rect2(place.position + Vector2(146, 74), Vector2(436, 26)), "%s, %d, %s" % [mine[0]["team"], mine[0]["year"], mine[0]["record"]], look.strong, 17, Color.WHITE))
+		if alone.is_empty() and _edition(one) == "football_college":
+			Press.make(on, Rect2(place.position + Vector2(24, 112), Vector2(548, 44)), "Open", func() -> void:
+				on.app.only = "football_college"
+				on.app.title(), "main")
+			continue
 		if not mine.is_empty():
 			Press.make(on, Rect2(place.position + Vector2(24, 112), Vector2(268, 44)), "Continue", func() -> void: on.app.open_file(mine[0]["path"]), "main")
 		Press.make(on, Rect2(place.position + Vector2(304 if not mine.is_empty() else 24, 112), Vector2(268, 44)), "New franchise", func() -> void: on.app.dive(func(next: Canvas) -> void: choose(next, one[0], one[1]), "New franchise"), "main" if mine.is_empty() else "plain")
@@ -61,8 +71,10 @@ static func _saves(on: Canvas) -> Array:
 
 ## Which team to run.
 static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters := {}) -> void:
-	var look := on.look
 	var edition := "%s_%s" % [sport, "college" if college else "pro"]
+	on.app.wear("football_college" if edition == "football_college" else "baseball_pro")
+	on.look = on.app.look
+	var look := on.look
 	var data: Dictionary = Mods.read(edition, pack)["data"]
 	on.paint(func(to: Canvas) -> void:
 		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.78))
@@ -330,7 +342,7 @@ static func _strip(on: Canvas) -> void:
 	var w := on.world
 	var list := stages(w)
 	var ball := w.sport == Sport.BASEBALL
-	var y := 72.0 if ball else 60.0
+	var y := 72.0 if ball else look.steps_at
 	var room := 1232.0 if ball else 900.0
 	var wide := room / list.size()
 	on.paint(func(to: Canvas) -> void:

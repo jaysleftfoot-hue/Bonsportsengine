@@ -102,7 +102,7 @@ static func side_card(on: Canvas, man: Man) -> void:
 	var ball := world.sport == Sport.BASEBALL
 	on.paint(func(to: Canvas) -> void:
 		to.draw_rect(Rect2(0, 0, wide, high), look.box)
-		to.draw_rect(Rect2(0, 0, wide, 132), look.deep if man.club or ball else look.box_top)
+		look.plate(to, Rect2(0, 0, wide, 132), look.deep if man.club or ball else look.box_top)
 		if man.club:
 			to.draw_set_transform(Vector2.ZERO)
 			Emblem.draw(to, man.club, Rect2(wide - 66, 12, 52, 52))
@@ -885,6 +885,8 @@ static func _school_grid(on: Canvas, schools: Array, chosen: Callable) -> void:
 		var club: Club = schools[i]
 		var place := Rect2(Vector2(i % 6, i / 6) * cell, cell - Vector2(6, 6))
 		on.paint(func(to: Canvas) -> void:
+			if on.look.school(to, club, place, to.club == club):
+				return
 			to.draw_rect(place, Color("12151b") if to.club != club else on.look.deep)
 			var side := minf(place.size.y - 74, 104)
 			Emblem.draw(to, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 8), Vector2(side, side)))

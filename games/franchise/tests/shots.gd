@@ -11,6 +11,18 @@ func _initialize() -> void:
 	var app: Control = load("res://main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
+	if words[1] == "menu":
+		app.only = "football_college"
+		app.title()
+		await snap("menu_football_college")
+		app.dive(func(on: Canvas) -> void: Office.choose(on, "football", true))
+		await snap("menu_choose_football_college")
+		app.back()
+		app.only = ""
+		app.title()
+		await snap("menu_all")
+		quit()
+		return
 	if words[1] == "start":
 		await snap("start_title")
 		app.dive(func(on: Canvas) -> void: Office.choose(on, "baseball", false))
@@ -49,12 +61,16 @@ func _initialize() -> void:
 		pages.append("recruit")
 	if w.sport == Sport.FOOTBALL:
 		pages.append("books")
+	if app.look.has_menus:
+		pages.append_array(["menu 1", "menu 2", "menu 3"])
 	for page: String in pages:
 		if wanted.is_empty() or page.to_lower().replace(" ", "_") in wanted:
 			if page == "recruit":
 				var mine := w.trail.board()
 				mine.sort_custom(func(a: BseRace, b: BseRace) -> bool: return w.trail.host.known(a) > w.trail.host.known(b))
 				app.card((w.trail.host as RecruitDesk).who(mine[0]))
+			elif page.begins_with("menu"):
+				app.enter(int(page.right(1)))
 			else:
 				app.visit(page)
 			await snap("%s_%s" % [edition, page.to_lower().replace(" ", "_")])

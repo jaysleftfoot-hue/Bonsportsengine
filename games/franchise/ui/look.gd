@@ -16,6 +16,12 @@ var college := false
 var narrow := false
 ## How much further a first name stands from the last name under it.
 var lift := 0.0
+## The letters on the emblems, if they aren't the big letters of the menus.
+var crest: Font
+## Where the line with the stages of the summer is.
+var steps_at := 60.0
+## Whether a section opens with a menu of its pages (menu()) and not with its first page.
+var has_menus := false
 
 
 static func worn() -> Look:
@@ -78,6 +84,30 @@ func frame(_on: Canvas) -> void:
 
 func home(_on: Canvas) -> void:
 	pass
+
+
+func menu(_on: Canvas) -> void:
+	pass
+
+
+## A picture behind the pages that has to be made for this franchise. Null means the one in art/.
+func behind(_on: Node, _world: World) -> Texture2D:
+	return null
+
+
+## What a big tile shows, for looks that have them.
+func tile(_press: Press, _on: Control, _hot: bool) -> void:
+	pass
+
+
+## The plate behind a name.
+func plate(on: CanvasItem, place: Rect2, color := deep) -> void:
+	on.draw_rect(place, color)
+
+
+## A school in a grid of schools. False means that the page draws it.
+func school(_on: CanvasItem, _club: Club, _place: Rect2, _own := false, _hot := false) -> bool:
+	return false
 
 
 ## The overall in its box, the only number on a colored ground.
