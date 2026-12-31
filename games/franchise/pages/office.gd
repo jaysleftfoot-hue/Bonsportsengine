@@ -25,19 +25,19 @@ static func title(on: Canvas) -> void:
 	var editions: Array = on.app.EDITIONS
 	for i in editions.size():
 		var one: Array = editions[i]
-		var place := Rect2(40 + (i % 2) * 606, 128 + (i / 2) * 256, 594, 244)
+		var place := Rect2(40 + (i % 2) * 606, 122 + (i / 2) * 176, 594, 168)
 		var mine := saves.filter(func(save: Dictionary) -> bool: return save["sport"] == one[0] and save["college"] == one[1])
 		on.paint(func(to: Canvas) -> void:
 			to.draw_rect(place, Color("12151b"))
-			to.draw_rect(Rect2(place.position, Vector2(6, place.size.y)), Color("2f6b3a") if one[0] == "baseball" else Color("9a5a2c"))
-			Look.icon(to, "diamond" if one[0] == "baseball" else "trophy", Rect2(place.position + Vector2(34, 34), Vector2(92, 92)), Color.WHITE)
-			look.say(to, Rect2(place.position + Vector2(158, 26), Vector2(420, 46)), one[2].to_upper(), look.head, 34, Color.WHITE)
-			look.say(to, Rect2(place.position + Vector2(158, 72), Vector2(420, 26)), ["30 clubs, 162 games, farm teams and a draft", "60 schools, recruiting and the road to Bonmaha", "32 teams, 17 games, scouting and a salary cap", "60 schools, recruiting, the portal and bowls"][i], look.body, 16, look.quiet)
+			to.draw_rect(Rect2(place.position, Vector2(6, place.size.y)), {"baseball": Color("2f8a45"), "football": Color("3f6fc4")}.get(one[0], Color("e07a2c")))
+			Look.icon(to, {"baseball": "diamond", "football": "trophy"}.get(one[0], "hoop"), Rect2(place.position + Vector2(38, 18), Vector2(78, 78)), Color.WHITE)
+			look.say(to, Rect2(place.position + Vector2(146, 8), Vector2(436, 42)), one[2].to_upper(), look.head, 34, Color.WHITE)
+			look.say(to, Rect2(place.position + Vector2(146, 48), Vector2(436, 26)), ["30 clubs, 162 games, farm teams and a draft", "304 schools, recruiting and the road to Bonmaha", "32 teams, 17 games, scouting and a salary cap", "158 schools, recruiting, the portal and bowls", "30 teams, 82 games, the Bon Cup and a salary cap"][i], look.body, 16, look.quiet)
 			if not mine.is_empty():
-				look.say(to, Rect2(place.position + Vector2(158, 102), Vector2(420, 26)), "%s, %d, %s" % [mine[0]["team"], mine[0]["year"], mine[0]["record"]], look.strong, 17, Color.WHITE))
+				look.say(to, Rect2(place.position + Vector2(146, 74), Vector2(436, 26)), "%s, %d, %s" % [mine[0]["team"], mine[0]["year"], mine[0]["record"]], look.strong, 17, Color.WHITE))
 		if not mine.is_empty():
-			Press.make(on, Rect2(place.position + Vector2(24, 176), Vector2(268, 48)), "Continue", func() -> void: on.app.open_file(mine[0]["path"]), "main")
-		Press.make(on, Rect2(place.position + Vector2(304 if not mine.is_empty() else 24, 176), Vector2(268, 48)), "New franchise", func() -> void: on.app.dive(func(next: Canvas) -> void: choose(next, one[0], one[1]), "New franchise"), "main" if mine.is_empty() else "plain")
+			Press.make(on, Rect2(place.position + Vector2(24, 112), Vector2(268, 44)), "Continue", func() -> void: on.app.open_file(mine[0]["path"]), "main")
+		Press.make(on, Rect2(place.position + Vector2(304 if not mine.is_empty() else 24, 112), Vector2(268, 44)), "New franchise", func() -> void: on.app.dive(func(next: Canvas) -> void: choose(next, one[0], one[1]), "New franchise"), "main" if mine.is_empty() else "plain")
 	Press.make(on, Rect2(40, 654, 260, 42), "Saved franchises (%d)" % saves.size(), func() -> void: on.app.dive(func(next: Canvas) -> void: files(next), "Saved franchises"), "plain")
 	Press.make(on, Rect2(1112, 654, 128, 42), "Quit", func() -> void: on.app.quit(), "plain")
 
@@ -53,7 +53,34 @@ static func choose(on: Canvas, sport: String, college: bool) -> void:
 			look.say(to, Rect2(700, 18, 540, 48), "Stars show how famous the program is", look.label, 16, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
 	Press.make(on, Rect2(40, 24, 110, 38), "Back", on.app.back)
 	var list: Array = data["clubs"]
-	var across := 10 if list.size() > 40 else 8
+	if college:
+		var schools: Array = data["groups"].map(func(_name: String) -> Array: return [])
+		for i in list.size():
+			var one: Dictionary = list[i]
+			var club := Club.new()
+			club.id = one["id"]
+			club.city = one["city"]
+			club.name = one["name"]
+			club.primary = Color(str(one["primary"]))
+			club.secondary = Color(str(one["secondary"]))
+			club.level = one["level"]
+			club.badge = i % 6
+			schools[int(one["group"])].append(club)
+		var sheet := on.sheet(Rect2(300, 118, 940, 582))
+		var at := [0]
+		var show := func(group: int) -> void:
+			at[0] = group
+			on.queue_redraw()
+			sheet.wipe()
+			Shared._school_grid(sheet, schools[group], func(club: Club) -> void: on.app.begin(sport, college, club.id))
+		on.paint(func(to: Canvas) -> void:
+			look.say(to, Rect2(300, 82, 400, 32), data["groups"][at[0]], look.head, 24, Color.WHITE)
+			look.say(to, Rect2(700, 82, 534, 32), "\"%s\"" % data["slogans"][at[0]], look.body, 16, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+		var series: Array = data.get("series", []).map(func(one: float) -> int: return int(one))
+		Shared.conferences(on, Rect2(40, 82, 248, 612), data["groups"], series, data.get("series_names", []), 0, show)
+		show.call(0)
+		return
+	var across := 8
 	var down := ceili(list.size() / float(across))
 	var cell := Vector2(1200.0 / across, 612.0 / down)
 	for i in list.size():
@@ -68,13 +95,10 @@ static func choose(on: Canvas, sport: String, college: bool) -> void:
 		var place := Rect2(Vector2(40, 82) + Vector2(i % across, i / across) * cell, cell - Vector2(6, 6))
 		on.paint(func(to: Canvas) -> void:
 			to.draw_rect(place, Color("12151b"))
-			var side := minf(place.size.y - (48 if college else 46), 80)
+			var side := minf(place.size.y - 46, 80)
 			Emblem.draw(to, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 5), Vector2(side, side)))
-			look.say(to, Rect2(place.position + Vector2(4, place.size.y - (41 if college else 44)), Vector2(place.size.x - 8, 20)), club.city, look.strong, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			if college:
-				look.star_row(to, place.position + Vector2(place.size.x / 2 - 33, place.size.y - 12), clampi(roundi((float(one["level"]) - 50.0) / 9.0), 1, 5), 12)
-			else:
-				look.say(to, Rect2(place.position + Vector2(4, place.size.y - 25), Vector2(place.size.x - 8, 20)), club.name, look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+			look.say(to, Rect2(place.position + Vector2(4, place.size.y - 44), Vector2(place.size.x - 8, 20)), club.city, look.strong, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+			look.say(to, Rect2(place.position + Vector2(4, place.size.y - 25), Vector2(place.size.x - 8, 20)), club.name, look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		Press.make(on, place, club.full(), func() -> void: on.app.begin(sport, college, club.id), "bare")
 
 
@@ -112,7 +136,7 @@ static func ahead(on: Canvas) -> void:
 	var w := on.world
 	var choices: Array = [["game", Season.button(w), "Stops at your box score."], ["week", "Sim one week", "Seven days, everybody's games."]]
 	if w.phase == "season":
-		if w.sport == Sport.BASEBALL:
+		if w.sport != Sport.FOOTBALL:
 			choices.append(["month", "Sim one month", "Four weeks. Check for injuries after."])
 		else:
 			choices.append(["month", "Sim four weeks", "Your game plan and depth chart stay as they are."])
@@ -151,7 +175,10 @@ static func box(on: Canvas, game: Dictionary) -> void:
 			heads.append_array(["R", "H"])
 		else:
 			heads = ["1", "2", "3", "4"]
-			if card["extra"]:
+			if w.sport == Sport.BASKETBALL:
+				for i in int(card["extra"]):
+					heads.append("OT" if card["extra"] == 1 else "OT%d" % (i + 1))
+			elif card["extra"]:
 				heads.append("OT")
 			heads.append("Total")
 		var wide := minf(52.0, 620.0 / heads.size())
@@ -170,7 +197,7 @@ static func box(on: Canvas, game: Dictionary) -> void:
 					values.append(str(line[side][i]) if i < line[side].size() else "x")
 				values.append_array([str(game["away_score" if side == 0 else "home_score"]), str(card["hits"][side])])
 			else:
-				for i in (5 if card["extra"] else 4):
+				for i in heads.size() - 1:
 					values.append(str(line[side][i]))
 				values.append(str(game["away_score" if side == 0 else "home_score"]))
 			for i in values.size():
@@ -182,6 +209,8 @@ static func box(on: Canvas, game: Dictionary) -> void:
 	var under := Rect2(all.position + Vector2(0, 138), all.size - Vector2(0, 138))
 	if ball:
 		_ball_box(on, card, [away, home], under)
+	elif w.sport == Sport.BASKETBALL:
+		Basketball.box(on, card, [away, home], under)
 	else:
 		_grid_box(on, card, [away, home], under)
 
@@ -310,39 +339,116 @@ static func summer(on: Canvas) -> void:
 
 
 static func bracket(on: Canvas) -> void:
-	var look := on.look
 	var w := on.world
 	var all := Shared._space(on)
-	var ball := w.sport == Sport.BASEBALL
-	var names := Season.round_names(w)
-	var sizes: Array = ([16, 8, 4, 2, 1] if ball else [4, 4, 2, 1]) if w.college else ([4, 4, 2, 1] if ball else [6, 4, 2, 1])
-	var from := 1 if sizes[0] == 16 and w.bracket.size() > 1 else 0
-	var with_bowls := not w.bowls.is_empty()
+	if w.college:
+		_college_bracket(on, all)
+		return
 	on.paint(func(to: Canvas) -> void:
-		var room := look.panel(to, Rect2(all.position, Vector2(all.size.x - (330 if with_bowls else 0), all.size.y)), "The %d playoffs" % w.year, "%s, %s" % [w.user.full(), "still in it" if w.alive(w.user) else ("champions!" if w.phase != "playoffs" and w.history[0]["finish"] == "Champion" else ("out" if w.user in w.seeding else "missed it"))])
-		var shown := sizes.size() - from
-		var wide := room.size.x / shown
-		for r in range(from, sizes.size()):
-			var x := room.position.x + (r - from) * wide
-			look.say(to, Rect2(x, room.position.y - 2, wide - 14, 24), names[r], _title_font(on), 19 if ball else 15, look.mark if r == w.bracket.size() - 1 else look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
-			var two: bool = sizes[r] == 16
-			var rows: int = 8 if two else sizes[r]
-			var step := (room.size.y - 28) / rows
-			var high := minf(32.0, step / 2.0 - 4)
-			for i in int(sizes[r]):
-				var place := Rect2(x + ((i % 2) * (wide - 10) / 2.0 if two else 0.0), room.position.y + 28 + (i / 2 if two else i) * step + step / 2 - high - 1, (wide - 14) / (2.0 if two else 1.0), high)
-				if r < w.bracket.size():
-					_pair(to, w.bracket[r][i], place)
-				else:
-					for k in 2:
-						Shared._slot(to, Rect2(place.position + Vector2(0, k * (high + 2)), place.size), null, "")
-		if with_bowls:
-			var side := look.panel(to, Rect2(all.end.x - 320, all.position.y, 320, all.size.y), "The other bowls")
-			var tall := side.size.y / w.bowls.size()
-			for i in w.bowls.size():
-				var y := side.position.y + i * tall
-				look.say(to, Rect2(side.position.x, y, side.size.x, 20), w.bowls[i]["name"], look.strong, 13, look.ink)
-				_pair(to, w.bowls[i], Rect2(side.position.x, y + 21, side.size.x, minf(28, (tall - 30) / 2))))
+		var room := on.look.panel(to, all, "The %d playoffs" % w.year, "%s, %s" % [w.user.full(), _state(w)])
+		_tree(to, room, w.bracket, {Sport.BASEBALL: [4, 4, 2, 1], Sport.FOOTBALL: [6, 4, 2, 1]}.get(w.sport, [8, 4, 2, 1]), Season.round_names(w), 0, w.seeding))
+
+
+static func _state(w: World) -> String:
+	return "still in it" if w.alive(w.user) else ("champions!" if w.phase != "playoffs" and w.history[0]["finish"] == "Champion" else ("out" if w.user in w.seeding else "missed it"))
+
+
+## The big college tournaments, also as they would look if the season ended today.
+static func _college_bracket(on: Canvas, all: Rect2) -> void:
+	var look := on.look
+	var w := on.world
+	var early := w.bracket.is_empty()
+	var mine := Campus.series_of(w, w.user)
+	var trees: Array = []
+	var fields: Array = []
+	var inside: Array = []
+	for series in Campus.many_series(w):
+		var top := Campus.field(w, series) if early else (w.seeding if series == mine else w.other_seeding)
+		inside.append_array(top)
+		fields.append(top)
+		trees.append([Campus.opening(top)] if early else (w.bracket if series == mine else w.other_bracket))
+	var names: Array = []
+	var big: bool = fields[0].size() == 64
+	if big:
+		names = ["Regionals", "Super regionals and Bonmaha"]
+	elif w.sport == Sport.FOOTBALL:
+		names = (w.series_names if trees.size() > 1 else ["Playoff"] as Array) + ["Bowls"]
+	var room := Rect2(all.position + Vector2(0, 40 if not names.is_empty() else 0), all.size - Vector2(0, 40 if not names.is_empty() else 0))
+	var sheet := on.sheet(room)
+	var show := func(at: int) -> void:
+		sheet.wipe()
+		var place := Rect2(Vector2.ZERO, room.size)
+		if big and at == 0:
+			sheet.paint(func(to: Canvas) -> void: _regionals(to, place, trees[0]))
+			return
+		if w.sport == Sport.FOOTBALL and at == trees.size():
+			sheet.paint(func(to: Canvas) -> void: look.box_strip(to, place))
+			var rows: Array = Campus.bowls(w, inside) if early else w.bowls
+			var table := DataTable.make(sheet, place.grow(-8), [["Bowl", 2.8, "strong", func(tie: Dictionary) -> String: return tie["name"]], ["School", 2.4, "club", func(tie: Dictionary) -> Club: return tie["a"]], ["Record", 0.8, "num", func(tie: Dictionary) -> String: return tie["a"].record()], ["Score", 1.0, "bold", func(tie: Dictionary) -> String:
+				if tie["games"].is_empty():
+					return "-"
+				var game: Array = tie["games"][0]
+				return "%d-%d" % ([game[1], game[3]] if game[0] == tie["a"] else [game[3], game[1]])], ["School", 2.4, "club", func(tie: Dictionary) -> Club: return tie["b"]], ["Record", 0.8, "num", func(tie: Dictionary) -> String: return tie["b"].record()]], rows, 36)
+			table.lit = func(tie: Dictionary) -> bool: return w.user in [tie["a"], tie["b"]]
+			table.at = -1
+			return
+		var series := 0 if big else at
+		var many: int = fields[series].size()
+		var sizes: Array = {64: [32, 16, 8, 4, 2, 1], 32: [16, 8, 4, 2, 1], 12: [4, 4, 2, 1]}.get(many, [4, 2, 1])
+		sheet.paint(func(to: Canvas) -> void:
+			var under := look.panel(to, place, "If the season ended today" if early else "The %d playoffs" % w.year, "" if early or series != mine else "%s, %s" % [w.user.full(), _state(w)])
+			_tree(to, under, trees[series], sizes, Campus.round_names(w, series, many), 2 if big else (1 if many == 32 and trees[series].size() > 1 else 0), fields[series]))
+	var first := 0 if not big or w.bracket.size() < 3 else 1
+	if w.sport == Sport.FOOTBALL and trees.size() > 1:
+		first = mine
+	if not names.is_empty():
+		on.tabs(Rect2(all.position, Vector2(all.size.x, 34)), names, first, show)
+	show.call(first)
+
+
+## Sixteen boxes of four schools.
+static func _regionals(to: Canvas, place: Rect2, tree: Array) -> void:
+	var look := to.look
+	var cell := Vector2(place.size.x / 4.0, place.size.y / 4.0)
+	for i in 16:
+		var spot := Rect2(place.position + Vector2(i % 4, i / 4) * cell, cell - Vector2(6, 5))
+		var one: Dictionary = tree[0][i * 2]
+		var two: Dictionary = tree[0][i * 2 + 1]
+		var last: Variant = tree[1][i] if tree.size() > 1 else null
+		var men: Array = [[one["a"], 1], [two["a"], 2], [two["b"], 3], [one["b"], 4]]
+		to.draw_rect(spot, look.deep if men.any(func(row: Array) -> bool: return row[0] == to.club) else look.box)
+		look.say(to, Rect2(spot.position + Vector2(10, 1), Vector2(spot.size.x - 20, 20)), one["a"].city, look.head, 16, look.mark)
+		var high := (spot.size.y - 24) / 4.0
+		for k in 4:
+			var club: Club = men[k][0]
+			var out: bool = [one, two].any(func(tie: Dictionary) -> bool: return tie["winner"] != null and club in [tie["a"], tie["b"]] and tie["winner"] != club) or last != null and last["winner"] != null and last["winner"] != club
+			var through: bool = last != null and last["winner"] == club
+			Shared._slot(to, Rect2(spot.position + Vector2(6, 21 + k * high), Vector2(spot.size.x - 12, high - 2)), club, str(men[k][1]), out, 64.0)
+			look.say(to, Rect2(spot.position + Vector2(6, 21 + k * high), Vector2(spot.size.x - 20, high - 2)), "Winner" if through else club.record(), look.strong if through else look.label, 13, Look.GOOD if through else look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## Rounds from left to right.
+static func _tree(to: Canvas, room: Rect2, tree: Array, sizes: Array, names: Array, from: int, seeding: Array) -> void:
+	var look := to.look
+	var ball := look.sport == Sport.BASEBALL
+	var wide := room.size.x / (sizes.size() - from)
+	for r in range(from, sizes.size()):
+		var x := room.position.x + (r - from) * wide
+		look.say(to, Rect2(x, room.position.y - 2, wide - 14, 24), names[r], look.head if ball else look.strong, 19 if ball else 15, look.mark if r == tree.size() - 1 else look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
+		var two: bool = sizes[r] == 16
+		var rows: int = 8 if two else sizes[r]
+		var step := (room.size.y - 28) / rows
+		var high := minf(32.0, step / 2.0 - 4)
+		for i in int(sizes[r]):
+			var place := Rect2(x + ((i % 2) * (wide - 10) / 2.0 if two else 0.0), room.position.y + 28 + (i / 2 if two else i) * step + step / 2 - high - 1, (wide - 14) / (2.0 if two else 1.0), high)
+			if r < tree.size():
+				_pair(to, tree[r][i], place)
+			else:
+				for k in 2:
+					# The top four wait in the second round.
+					var rests: bool = seeding.size() == 12 and r == 1 and k == 0
+					var top: int = [0, 3, 1, 2][i % 4]
+					Shared._slot(to, Rect2(place.position + Vector2(0, k * (high + 2)), place.size), seeding[top] if rests else null, str(top + 1) if rests else "")
 
 
 static func _pair(to: Canvas, tie: Dictionary, place: Rect2) -> void:
@@ -382,17 +488,20 @@ static func _awards(on: Canvas) -> void:
 		look.say(to, Rect2(you.position + Vector2(14, 32), Vector2(332, 34)), year["record"], look.head, 30 if ball else 24, Color.WHITE)
 		look.say(to, Rect2(you.position + Vector2(14, 70), Vector2(332, 26)), year["finish"], look.strong, 17 if ball else 15, Color.WHITE)
 		var room := look.panel(to, Rect2(all.position + Vector2(412, 0), Vector2(all.size.x - 412, all.size.y)), "Awards")
-		var tall := room.size.y / maxf(w.awards.size(), 1)
+		var two := 2 if w.awards.size() > 5 else 1
+		var tall := room.size.y / ceilf(maxf(w.awards.size(), 1) / two)
+		var wide := room.size.x / two
 		for i in w.awards.size():
 			var one: Array = w.awards[i]
 			var club := w.by_id(one[2])
-			var spot := Rect2(room.position + Vector2(0, i * tall), Vector2(room.size.x, tall - 8))
+			var spot := Rect2(room.position + Vector2(i % two * wide, i / two * tall), Vector2(wide - (8 if two > 1 else 0), tall - 8))
 			to.draw_rect(spot, look.deep if club == w.user else look.stripe)
-			Look.icon(to, "trophy", Rect2(spot.position + Vector2(20, spot.size.y / 2 - 22), Vector2(44, 44)), Color("ffcf4a"))
-			look.say(to, Rect2(spot.position + Vector2(86, spot.size.y / 2 - 40), Vector2(460, 24)), one[0], look.label, 18 if ball else 15, look.quiet)
-			look.say(to, Rect2(spot.position + Vector2(86, spot.size.y / 2 - 18), Vector2(460, 34)), one[1], look.head, 27 if ball else 22, look.ink)
-			look.say(to, Rect2(spot.position + Vector2(86, spot.size.y / 2 + 15), Vector2(460, 24)), "%s   %s" % [club.full(), one[3]], look.body, 16, look.ink)
-			Emblem.draw(to, club, Rect2(spot.end - Vector2(96, spot.size.y / 2 + 40), Vector2(80, 80))))
+			Look.icon(to, "trophy", Rect2(spot.position + Vector2(14 if two > 1 else 20, spot.size.y / 2 - 22), Vector2(44, 44)), Color("ffcf4a"))
+			look.say(to, Rect2(spot.position + Vector2(72 if two > 1 else 86, spot.size.y / 2 - 40), Vector2(wide - 166, 24)), one[0], look.label, 18 if ball else 15, look.quiet)
+			look.say(to, Rect2(spot.position + Vector2(72 if two > 1 else 86, spot.size.y / 2 - 18), Vector2(wide - 166, 34)), one[1], look.head, 27 if ball else 22, look.ink)
+			look.say(to, Rect2(spot.position + Vector2(72 if two > 1 else 86, spot.size.y / 2 + 15), Vector2(wide - (92 if two > 1 else 166), 24)), one[3] if two > 1 else "%s   %s" % [club.full(), one[3]], look.body, 16, look.ink)
+			var size := 56.0 if two > 1 else 80.0
+			Emblem.draw(to, club, Rect2(spot.end - Vector2(size + 14, spot.size.y / 2 + (size / 2 if two == 1 else 40.0)), Vector2(size, size))))
 
 
 static func _contracts(on: Canvas) -> void:
@@ -459,7 +568,10 @@ static func _draft_room(on: Canvas) -> void:
 	if w.prospects.is_empty() or clock == null:
 		on.paint(func(to: Canvas) -> void: look.say(to, left, "That's everybody. On to camp.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		return
-	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 8), left.size - Vector2(16, 16)), Shared.prospect_columns(w), w.prospects, Shared._row(on))
+	var first := w.pick == 0
+	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 8), left.size - Vector2(16, 66 if first else 16)), Shared.prospect_columns(w), w.prospects, Shared._row(on))
+	if first:
+		Press.make(on, Rect2(left.position + Vector2(8, left.size.y - 50), Vector2(300, 42)), "Import draft class", func() -> void: on.app.dive(ClassPages.bring, "Import draft class"), "plain")
 	table.opened.connect(on.app.card)
 	var y := side.size.y - 94.0
 	if mine:
@@ -501,17 +613,18 @@ static func _class(on: Canvas) -> void:
 	var mine := w.signed.filter(func(row: Array) -> bool: return row[1] == w.user.id)
 	mine.sort_custom(func(a: Array, b: Array) -> bool: return a[0].overall > b[0].overall)
 	var left := Rect2(all.position, Vector2(all.size.x - 432, all.size.y))
+	Press.make(on, Rect2(all.end.x - 420, all.end.y - 44, 420, 44), "Export draft class", func() -> void: on.app.dive(ClassPages.leaving, "Draft class"), "main")
 	on.paint(func(to: Canvas) -> void:
-		look.panel(to, left, "Your new players", "%d players, the number %d class in the country" % [mine.size(), spot])
-		look.panel(to, Rect2(all.end.x - 420, all.position.y, 420, all.size.y), "Best classes")
+		look.panel(to, left, "Your new players", "%d player%s, the number %d class in the country" % [mine.size(), "" if mine.size() == 1 else "s", spot])
+		look.panel(to, Rect2(all.end.x - 420, all.position.y, 420, all.size.y - 52), "Best classes")
 		if mine.is_empty():
 			look.say(to, left, "Nobody chose you this year. Put more hours into fewer players.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
-	var best := DataTable.make(on, Rect2(all.end.x - 414, all.position.y + 42, 408, all.size.y - 50), [["", 0.6, "num", func(club: Club) -> int: return order.find(club) + 1], ["School", 3, "club", func(club: Club) -> Club: return club], ["Players", 1.1, "num", func(club: Club) -> int: return w.signed.filter(func(row: Array) -> bool: return row[1] == club.id).size()]], order.slice(0, 25), 36)
+	var best := DataTable.make(on, Rect2(all.end.x - 414, all.position.y + 42, 408, all.size.y - 102), [["", 0.6, "num", func(club: Club) -> int: return order.find(club) + 1], ["School", 3, "club", func(club: Club) -> Club: return club], ["Players", 1.1, "num", func(club: Club) -> int: return w.signed.filter(func(row: Array) -> bool: return row[1] == club.id).size()]], order.slice(0, 25), 36)
 	best.lit = func(club: Club) -> bool: return club == w.user
 	best.at = -1
 	if mine.is_empty():
 		return
-	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 42), left.size - Vector2(16, 50)), [["Player", 3, "man", func(row: Array) -> Man: return row[0]], ["Plays", 0.9, "num", func(row: Array) -> String: return row[0].place], ["Stars", 1.4, "stars", func(row: Array) -> int: return row[2]], ["Overall", 1, "overall", func(row: Array) -> int: return row[0].overall], ["Potential", 1, "grade", func(row: Array) -> String: return row[0].potential], ["From", 2.2, "text", func(row: Array) -> String: return row[3]]], mine, Shared._row(on))
+	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 42), left.size - Vector2(16, 50)), [["Player", 3, "man", func(row: Array) -> Man: return row[0]], ["Plays", 0.9, "num", func(row: Array) -> String: return row[0].place], ["Stars", 1.4, "stars", func(row: Array) -> int: return row[2]], ["Overall", 1, "overall", func(row: Array) -> int: return row[0].overall], ["Development", 1.3, "text", func(row: Array) -> String: return row[0].tier_text()], ["From", 2.2, "text", func(row: Array) -> String: return row[3]]], mine, Shared._row(on))
 	table.opened.connect(func(row: Array) -> void: on.app.card(row[0]))
 
 

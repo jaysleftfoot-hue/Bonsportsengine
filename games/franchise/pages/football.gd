@@ -184,7 +184,7 @@ static func weeks(on: Canvas) -> void:
 			var other: Club = game["away"] if home else game["home"]
 			look.say(to, Rect2(place.position + Vector2(104, 0), Vector2(28, place.size.y)), "vs" if home else "at", look.label, 15, color.lerp(Color.GRAY, 0.4))
 			Emblem.draw(to, other, Rect2(place.position + Vector2(134, 3), Vector2.ONE * (place.size.y - 6)))
-			look.say(to, Rect2(place.position + Vector2(140 + place.size.y, 0), Vector2(240, place.size.y)), ("#%d " % other.rank if other.rank else "") + other.full(), look.strong, 16, color)
+			look.say(to, Rect2(place.position + Vector2(140 + place.size.y, 0), Vector2(240, place.size.y)), ("#%d " % other.rank if other.rank else "") + other.full() + ("  ·  Title game" if game.has("title") else ""), look.strong, 16, color)
 			if game["played"]:
 				var won: bool = (game["home_score"] > game["away_score"]) == home
 				look.say(to, Rect2(place.position, place.size - Vector2(16, 0)), "%s  %d-%d" % ["W" if won else "L", maxi(game["home_score"], game["away_score"]), mini(game["home_score"], game["away_score"])], look.head, 19, Look.GOOD if won else Look.BAD, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -297,9 +297,13 @@ static func plan(on: Canvas) -> void:
 		on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "No game to plan for right now.", look.strong, 20, look.ink, HORIZONTAL_ALIGNMENT_CENTER))
 		return
 	var other: Club = game["away"] if game["home"] == club else game["home"]
-	var choices: Array = [["Offense leans on", ["Running", "Balance", "Passing"]], ["Passes go", ["Short", "Middle", "Deep"]], ["Pace", ["Slow", "Normal", "Hurry up"]], ["Defense watches", ["The run", "Both", "The pass"]], ["Coverage", ["Man", "Mixed", "Zone"]], ["Blitz", ["Rarely", "Sometimes", "Often"]]]
+	var choices: Array = [["Offense leans on", ["Running", "By the book", "Passing"]], ["Passes go", ["Short", "Middle", "Deep"]], ["Pace", ["Slow", "Normal", "Hurry up"]], ["Defense watches", ["The run", "Both", "The pass"]], ["Coverage", ["Man", "Mixed", "Zone"]], ["Blitz", ["Rarely", "Sometimes", "Often"]]]
 	var now := world.plan
 	var tips: Array = _reads(other)
+	var their := Playbook.of(other)
+	var habit := Playbook.habits(other)
+	tips.push_front(["They run the %s" % their["style"], "%s playbook, runs %d%% of the time" % [their["name"], roundi(their["run"] * 100)], ""])
+	tips.push_front(["Their defense plays %s" % ["man coverage", "man and zone", "zone coverage"][habit.x], "Blitzes %s. Star plays that beat it in your playbook." % ["rarely", "sometimes", "often"][habit.y], ""])
 	on.paint(func(to: Canvas) -> void:
 		look.panel(to, Rect2(24, 104, 700, 572), "Game plan for %s" % other.full(), world.date_text(game["day"]))
 		for i in choices.size():
@@ -311,11 +315,13 @@ static func plan(on: Canvas) -> void:
 		look.say(to, Rect2(room.position + Vector2(122, 54), Vector2(350, 24)), "%s    Offense %d    Defense %d" % [other.record(), other.offense, other.defense], look.label, 16, Color.WHITE)
 		look.say(to, Rect2(room.position + Vector2(122, 76), Vector2(350, 24)), world.place_text(other), look.label, 14, Color(1, 1, 1, 0.85))
 		for i in tips.size():
-			var y := room.position.y + 122 + i * 62
-			to.draw_rect(Rect2(room.position.x, y, room.size.x, 57), look.stripe)
-			look.say(to, Rect2(room.position.x + 14, y + 5, 330, 26), tips[i][0], look.strong, 16, look.ink)
-			look.say(to, Rect2(room.position.x + 14, y + 30, 400, 22), tips[i][1], look.label, 14, look.quiet)
-			look.say(to, Rect2(room.end.x - 70, y, 56, 60), str(tips[i][2]), look.head, 25, Look.GOOD if tips[i][2] < 70 else (Look.BAD if tips[i][2] >= 82 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
+			var y := room.position.y + 114 + i * 47
+			to.draw_rect(Rect2(room.position.x, y, room.size.x, 44), look.stripe)
+			look.say(to, Rect2(room.position.x + 14, y + 2, 400, 24), tips[i][0], look.strong, 16, look.ink)
+			look.say(to, Rect2(room.position.x + 14, y + 22, 470, 20), tips[i][1], look.label, 14, look.quiet)
+			if tips[i][2] is String:
+				continue
+			look.say(to, Rect2(room.end.x - 70, y, 56, 48), str(tips[i][2]), look.head, 25, Look.GOOD if tips[i][2] < 70 else (Look.BAD if tips[i][2] >= 82 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
 		look.say(to, Rect2(room.position + Vector2(0, room.size.y - 20), Vector2(room.size.x, 22)), "Green is a soft spot to attack, red is where they hurt you.", look.label, 14, look.quiet))
 	for i in choices.size():
 		on.tabs(Rect2(250, 162 + i * 84, 454, 44), choices[i][1], now[i], func(pick: int) -> void: now[i] = pick)

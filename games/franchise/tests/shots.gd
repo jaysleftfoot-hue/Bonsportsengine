@@ -43,9 +43,16 @@ func _initialize() -> void:
 		for page: Array in section[2]:
 			pages.append(page[0])
 	pages.append_array(["player", "teams", "ahead"])
+	if w.college:
+		pages.append("recruit")
+	if w.sport == Sport.FOOTBALL:
+		pages.append("books")
 	for page: String in pages:
 		if wanted.is_empty() or page.to_lower().replace(" ", "_") in wanted:
-			app.visit(page)
+			if page == "recruit":
+				app.card(w.recruits[4])
+			else:
+				app.visit(page)
 			await snap("%s_%s" % [edition, page.to_lower().replace(" ", "_")])
 	if words.size() > 4:
 		await summer(app, w, edition)
@@ -74,9 +81,19 @@ func summer(app: Control, w: World, edition: String) -> void:
 			if w.phase == "camp":
 				Season.tidy(w, w.user)
 			Season.next(w)
-	for page: String in ["Home", "History", "player"]:
+	for page: String in ["Home", "History", "player", "Awards"]:
 		app.visit(page)
 		await snap("%s_t_%s" % [edition, page.to_lower()])
+	Season.step(w)
+	Season.step(w)
+	for i in 2:
+		app.visit("Awards")
+		await process_frame
+		for one: Button in app.find_children("*", "Button", true, false):
+			if one is Press and one.title == [Season.first_team_name(app.world), "Past winners"][i]:
+				one.pressed.emit()
+				break
+		await snap("%s_u_%d" % [edition, i])
 
 
 func snap(name: String) -> void:

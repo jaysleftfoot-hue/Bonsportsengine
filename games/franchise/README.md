@@ -1,22 +1,45 @@
-# BON SPORTS Franchise: baseball and football
+# BON SPORTS Franchise: baseball, football and basketball
 
-Four franchises you can play for as many years as you like: pro baseball, college baseball, pro football and college football.
+Five franchises you can play for as many years as you like: pro and college baseball, pro and college football, and pro basketball.
 Every game is simmed. There is no 3D viewer yet; that comes later.
 
 Start it with `Play.cmd`, pick a game and a team. It saves by itself after every step, and "Save and leave" (the round button at
-the top right) goes back to the first screen. Space plays the next game, Esc stops a long sim.
+the top right) goes back to the first screen. Space plays the next game, Esc stops a long sim. Older saves keep working.
 
-- `core/` the leagues, the games and the calendar. `ball_sim.gd` plays baseball, `grid_sim.gd` football, `season.gd` runs the year:
-  games, injuries, trades, signings, playoffs, the summer. `world.gd` makes a new league, `keeper.gd` saves and loads.
-- `ui/` the two looks, badges, portraits, buttons and lists
-- `pages/` the pages: `shared.gd`, `baseball.gd`, `football.gd`, and `office.gd` for the first screen, playoffs and summer
+## Good to know
+- **Playbooks** (football, Team > Playbook): every pro team has its own, college has 80. Each has 200 to 300 plays.
+- **Teams**: 32 in pro football, 30 in pro baseball and pro basketball, 158 in college football (138 BonsterBowlSeries and
+  20 Bonster Champion Series) and 304 in college baseball.
+- **Schedules** follow the rules of the real leagues, the basketball cup in the season included.
+- **Recruits** show four key stats as letters and how fast they develop: Normal, Impact, Star or Elite. Scouting makes both clearer.
+  A gem is Impact or better, a bust is Impact at most. Overall and the true tier show once he is on your team.
+- **Awards** are under League > Awards: the race now, the best team of the year and past winners.
+- **Draft classes**: export one in a college game (League > Draft class, or signing day), import it in the pro game (Scouting).
+  They are plain text files in the folder the button opens, so you can write your own.
+
+## Where things are
+- `core/` the leagues, the games and the calendar. `ball_sim.gd` plays baseball, `grid_sim.gd` football, `hoop_sim.gd` basketball,
+  `playbook.gd` holds the plays, `calendar.gd` makes the schedules, `season.gd` runs the year: games, injuries, trades, signings,
+  playoffs, awards, the summer. `world.gd` makes a new league, `keeper.gd` saves and loads, `draft_class.gd` reads and writes classes.
+- `ui/` the looks, badges, portraits, buttons and lists
+- `pages/` the pages: `shared.gd`, `baseball.gd`, `football.gd`, `basketball.gd`, `book_pages.gd`, `class_pages.gd`, `award_pages.gd`,
+  and `office.gd` for the first screen, playoffs and summer
 - `art/` portraits and full-size players. The `_tint` picture says where the team's colors go, so any team can wear them.
 - `data/clubs.json` every team's name and two colors, `data/names.json` the player names. Change them there and everything follows
   in the next franchise you start.
 
-Checks, all with `Godot --headless --path . --script res://tests/<file> -- <words>`:
-- `season_tests.gd -- all 5 1` plays five years of all four games and compares the numbers with real life
-- `play_tests.gd -- football_pro` plays like a person and presses every button (also baseball_pro, baseball_college, football_college)
-- `worth_tests.gd -- football` shows which ratings win games. IQ has to come out on top.
+## Checks
+All with `Godot --headless --path . --script res://tests/<file> -- <words>`. An edition is baseball_pro, baseball_college, football_pro,
+football_college or basketball_pro.
+- `season_tests.gd -- all 5 1` plays five years of every game and compares the numbers with real life
+- `play_tests.gd -- football_pro` plays like a person and presses every button (`0/2` and `1/2` share the work)
+- `worth_tests.gd -- football` shows which ratings win games
+- `schedule_tests.gd -- baseball_pro 10` checks ten schedules against the real rules
+- `books_tests.gd -- pro` compares the playbooks
+- `tier_tests.gd -- football_college` checks key stats, tiers, gems, busts and awards
+- `class_tests.gd -- football` takes a draft class from college to the pros
+- `level_tests.gd -- baseball_college 6` checks that players don't get better and better over the years
+- `slow_tests.gd -- baseball_college` times every page
+- `old_save_tests.gd -- user://franchises/<file>` opens an older save and plays on
 - `recruit_tests.gd` checks that working the recruiting board pays
 - pictures of every page: `Godot --path . --script res://tests/shots.gd -- <folder> <edition>`

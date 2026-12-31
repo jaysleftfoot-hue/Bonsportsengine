@@ -17,6 +17,11 @@ static func of(man: Man) -> Dictionary:
 		var bases: float = (n.call("h") + n.call("bb")) / maxf(n.call("pa"), 1)
 		var power: float = (n.call("h") + n.call("d") + 2 * n.call("t") + 3 * n.call("hr")) / at_bats
 		return {"AVG": snappedf(average, 0.001), "HR": n.call("hr"), "RBI": n.call("rbi"), "OPS": snappedf(bases + power, 0.001), "R": n.call("r"), "SB": n.call("sb")}
+	if man.club.sport == Sport.BASKETBALL:
+		var games := maxf(n.call("g"), 1)
+		var each := func(what: float) -> float: return snappedf(what / games, 0.1)
+		var part := func(good: String, all: String) -> float: return snappedf(n.call(good) * 100.0 / maxf(n.call(all), 1), 0.1)
+		return {"PTS": each.call(n.call("pts")), "REB": each.call(n.call("orb") + n.call("drb")), "AST": each.call(n.call("ast")), "STL": each.call(n.call("stl")), "BLK": each.call(n.call("blk")), "TO": each.call(n.call("tov")), "FG%": part.call("fgm", "fga"), "3P%": part.call("tpm", "tpa"), "FT%": part.call("ftm", "fta"), "3PM": each.call(n.call("tpm")), "MIN": each.call(n.call("sec") / 60.0), "PM": each.call(n.call("pm")), "GP": n.call("g")}
 	match Sport.kind(Sport.FOOTBALL, man.place):
 		"passer":
 			var tries := maxf(n.call("att"), 1)

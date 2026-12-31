@@ -1,9 +1,13 @@
 extends SceneTree
 ## Plays like a person: starts a franchise, sims, makes moves, leaves, comes back. Presses every button it can find too.
-## Start: --script res://tests/play_tests.gd -- <edition>
+## Start: --script res://tests/play_tests.gd -- <edition> [part/parts]
+## Parts share the button pressing, so they can run at the same time.
 
 var bad := 0
 var app: Control
+var part := 0
+var parts := 1
+var turn := 0
 
 
 func check(good: bool, words: String) -> void:
@@ -20,6 +24,9 @@ func rest() -> void:
 
 func _initialize() -> void:
 	var edition := OS.get_cmdline_user_args()[0]
+	if OS.get_cmdline_user_args().size() > 1:
+		part = int(OS.get_cmdline_user_args()[1].get_slice("/", 0))
+		parts = int(OS.get_cmdline_user_args()[1].get_slice("/", 1))
 	app = load("res://main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
@@ -58,8 +65,8 @@ func _initialize() -> void:
 		if man:
 			var said := Season.sign_him(w, man)
 			check(w.user.men.has(man) and not w.free_agents.has(man), "Signing: " + said)
-		var other: Club = w.clubs[3] if w.clubs[3] != w.user else w.clubs[4]
 		var best: Man = w.user.best()
+		var other: Club = w.clubs.filter(func(one: Club) -> bool: return one != w.user and not Season._crowded(w, one, best, [best], []))[0]
 		var get: Man = other.men.filter(func(one: Man) -> bool: return Shared.worth(one) < Shared.worth(best) * 0.7 and one.pay <= best.pay)[0]
 		var answer := Season.trade(w, other, [best], [get])
 		check(w.user.men.has(get) and other.men.has(best), "Trade: " + answer)
@@ -98,8 +105,11 @@ func _initialize() -> void:
 		app.play()
 		await rest()
 	check(w.phase == "season" and w.year == start + 1, "The summer ends and %d starts (%s)" % [w.year, ", ".join(seen.keys())])
-	app.play()
-	await rest()
+	# A team may have the first week off.
+	for i in 2:
+		if w.user_played() == 0:
+			app.play()
+			await rest()
 	check(w.user_played() == 1, "The first game of the new year is played")
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + ".bak")
@@ -109,6 +119,9 @@ func _initialize() -> void:
 
 ## Presses every button of every page once, except the ones that move time or leave.
 func _press_all(called: String) -> void:
+	turn += 1
+	if turn % parts != part:
+		return
 	var count := 0
 	for section in app.sections.size():
 		for page in app.sections[section][2].size():
@@ -117,7 +130,7 @@ func _press_all(called: String) -> void:
 				app.trail.clear()
 				app.go(section, page)
 				await process_frame
-				var all := app.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one is Press and one.is_visible_in_tree() and one.title not in ["Save and leave", "Release", "Release him", "Finish the draft", "Sim ahead", Season.button(app.world)])
+				var all := app.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one is Press and one.is_visible_in_tree() and one.title not in ["Save and leave", "Release", "Release him", "Open the folder", "Finish the draft", "Sim ahead", Season.button(app.world)])
 				if number >= all.size():
 					break
 				(all[number] as Press).pressed.emit()

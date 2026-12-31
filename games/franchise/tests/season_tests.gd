@@ -1,10 +1,10 @@
 extends SceneTree
-## Plays whole years without a window, the four games at the same time.
+## Plays whole years without a window, the games at the same time.
 ## Start: --script res://tests/season_tests.gd -- <edition or all> [years] [seed]
 
 func _initialize() -> void:
 	var words := OS.get_cmdline_user_args()
-	var editions: Array = ["baseball_pro", "baseball_college", "football_pro", "football_college"] if words[0] == "all" else [words[0]]
+	var editions: Array = ["baseball_pro", "baseball_college", "football_pro", "football_college", "basketball_pro"] if words[0] == "all" else [words[0]]
 	World.names()
 	var runs: Array[SeasonRun] = []
 	var threads: Array[Thread] = []

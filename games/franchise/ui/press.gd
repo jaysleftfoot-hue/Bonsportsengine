@@ -33,6 +33,9 @@ func _draw() -> void:
 	var all := Rect2(Vector2.ZERO, size)
 	var hot := (is_hovered() or has_focus()) and not disabled
 	var baseball := look.sport == Sport.BASEBALL
+	if look.sport == Sport.BASKETBALL and kind in ["main", "tab", "plain", "line"]:
+		_hoop(look, all, hot)
+		return
 	match kind:
 		"main":
 			var color := (look.deep if baseball else look.mark)
@@ -79,4 +82,26 @@ func _draw() -> void:
 			draw_rect(all, Color("3a4049") if hot else Color("2a2f37"))
 			look.say(self, all.grow_individual(-10, 0, -10, 0), title.to_upper() if baseball else title, look.head if baseball else look.strong, 18 if baseball else 15, Color("7c838d") if disabled else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	if has_focus() and kind != "line":
+		draw_rect(all.grow(-1), Color.WHITE, false, 2)
+
+
+## Basketball: round corners and leaning capitals. The page you are on has a line in the team's color under it.
+func _hoop(look: Look, all: Rect2, hot: bool) -> void:
+	match kind:
+		"main":
+			var color := look.mark.lightened(0.16) if hot else look.mark
+			Look.fill(self, all, color, 5)
+			look.say(self, all.grow_individual(-12, 0, -12, 0), title.to_upper(), look.head_tilted, 18 if size.y < 50 else 21, Look.ink_on(color), HORIZONTAL_ALIGNMENT_CENTER)
+		"tab":
+			if lit or hot:
+				Look.fill(self, all, Color(look.mark, 0.20) if lit else Color(1, 1, 1, 0.10), 4)
+			elif size.y < 50:
+				Look.fill(self, all, Color(0.05, 0.05, 0.06, 0.85), 4)
+			if lit:
+				draw_rect(Rect2(0, size.y - 3, size.x, 3), look.mark)
+			look.say(self, all.grow_individual(-6, 0, -6, 0), title, look.head_tilted if size.y >= 50 else look.strong, 18 if size.y >= 50 else 15, Color.WHITE if lit or hot else Color("b9bec7"), HORIZONTAL_ALIGNMENT_CENTER)
+		_:
+			Look.fill(self, all, Color("41464f") if hot else Color("2a2d34"), 5)
+			look.say(self, all.grow_individual(-8, 0, -8, 0), title, look.strong, 15, Color("7c838d") if disabled else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	if has_focus():
 		draw_rect(all.grow(-1), Color.WHITE, false, 2)

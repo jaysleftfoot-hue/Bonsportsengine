@@ -1,8 +1,8 @@
 extends Control
-## Four franchises in one window: baseball and football, pro and college. Games are simmed.
-## Start options after "--": edition=baseball_pro|baseball_college|football_pro|football_college team=<id> page=<name>.
+## Five franchises in one window: baseball and football, pro and college, and pro basketball. Games are simmed.
+## Start options after "--": edition=baseball_pro|baseball_college|football_pro|football_college|basketball_pro team=<id> page=<name>.
 
-const EDITIONS: Array = [["baseball", false, "Pro baseball"], ["baseball", true, "College baseball"], ["football", false, "Pro football"], ["football", true, "College football"]]
+const EDITIONS: Array = [["baseball", false, "Pro baseball"], ["baseball", true, "College baseball"], ["football", false, "Pro football"], ["football", true, "College football"], ["basketball", false, "Pro basketball"]]
 
 var world: World
 var look: Look
@@ -176,7 +176,7 @@ func dress() -> void:
 	var main := world.user.primary
 	if Look.shine(main) < 0.012:
 		main = main.lerp(Color("39424f"), 0.6)
-	_paper((0 if not world.college else 1) if world.sport == Sport.BASEBALL else (2 if not world.college else 3), main if world.sport == Sport.BASEBALL and not world.college else look.deep if look.deep.get_luminance() > 0.03 else main, world.user.secondary)
+	_paper(4 if world.sport == Sport.BASKETBALL else (0 if not world.college else 1) if world.sport == Sport.BASEBALL else (2 if not world.college else 3), main if world.sport == Sport.BASEBALL and not world.college else look.deep if look.deep.get_luminance() > 0.03 else main, world.user.secondary)
 
 
 func _paper(kind: int, main: Color, second: Color) -> void:
@@ -197,18 +197,23 @@ func _sections() -> Array:
 		team.append_array([["Lineup", Baseball.lineup], ["Pitchers", Baseball.pitchers]])
 		if not world.college:
 			team.append(["Farm clubs", Baseball.farm])
+	elif world.sport == Sport.BASKETBALL:
+		team.append_array([["Rotation", Basketball.rotation], ["Game plan", Basketball.plan]])
 	else:
-		team.append_array([["Depth chart", Football.depth], ["Game plan", Football.plan]])
+		team.append_array([["Depth chart", Football.depth], ["Playbook", BookPages.book], ["Game plan", Football.plan]])
 	var moves: Array = []
 	var league: Array = []
 	if world.college:
 		moves = [["My board", Shared.board], ["Find recruits", Shared.recruits], ["Transfer portal", Shared.portal], ["Sponsor money", Shared.money]]
-		league = [["Conferences", Shared.standings], ["Top 25", Shared.rankings], ["Road to the title" if ball else "Playoff", Shared.road], ["Leaders", Shared.leaders]]
+		league = [["Conferences", Shared.standings], ["Top 25", Shared.rankings], ["Postseason" if ball else "Playoff", Shared.road], ["Leaders", Shared.leaders], ["Draft class", ClassPages.leaving]]
 	else:
 		moves = [["Trades", Shared.trades], ["Free agents", Shared.free_agents], ["Draft board" if ball else "Scouting", Shared.draft], ["Budget" if ball else "Salary cap", Shared.money]]
 		league = [["Standings", Shared.standings], ["Playoff picture", Shared.road], ["Leaders", Shared.leaders]]
+	if world.sport == Sport.BASKETBALL:
+		league.insert(1, ["Bon Cup", Basketball.cup])
+	league.append(["Awards", AwardPages.awards])
 	league.append_array([["News", Office.news], ["History", Office.history]])
-	return [["Home", "home", [["Home", Baseball.home if ball else Football.home]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
+	return [["Home", "home", [["Home", Baseball.home if ball else (Basketball.home if world.sport == Sport.BASKETBALL else Football.home)]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
 		if world.last_game.is_empty():
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
@@ -226,6 +231,8 @@ func visit(wanted: String) -> void:
 		card(world.user.best())
 	elif wanted == "teams":
 		choose_team()
+	elif wanted == "books":
+		dive(BookPages.choose, "Change playbook")
 	elif wanted == "ahead":
 		dive(Office.ahead, "Sim ahead")
 
@@ -293,6 +300,8 @@ func _open(builds: Callable) -> void:
 		pass
 	elif world.sport == Sport.BASEBALL:
 		Baseball.frame(_frame)
+	elif world.sport == Sport.BASKETBALL:
+		Basketball.frame(_frame)
 	else:
 		Football.frame(_frame)
 	builds.call(here)
@@ -311,9 +320,10 @@ func say(words: String) -> void:
 		on.draw_rect(Rect2(0, 0, 600, 64), Color("0b0d11"))
 		on.draw_rect(Rect2(0, 0, 6, 64), look.mark)
 		look.say(on, Rect2(24, 0, 560, 64), words, look.strong, 17, Color.WHITE))
-	get_tree().create_timer(3.2).timeout.connect(func() -> void:
-		if is_instance_valid(mine):
-			mine.queue_free())
+	# The clock belongs to the message, so it stops when the message goes.
+	var clock := mine.create_tween()
+	clock.tween_interval(3.2)
+	clock.tween_callback(mine.queue_free)
 
 
 func choose_team() -> void:

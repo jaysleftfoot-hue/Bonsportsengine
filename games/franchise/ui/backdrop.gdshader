@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // The four backdrops: 0 pale plaster (pro baseball), 1 plaster in the school's color, 2 dark glass over a stadium
-// (pro football), 3 the school's color between torn black paper (college football).
+// (pro football), 4 a dark hall over a court (pro basketball), 3 the school's color between torn black paper (college football).
 uniform int kind = 0;
 uniform vec4 main : source_color;
 uniform vec4 second : source_color;
@@ -51,6 +51,30 @@ void fragment() {
 			color += tint * smoothstep(0.012, 0.0, abs(across - 0.5) * wide * 4.0) * 0.16 * (1.0 - uv.y * 0.6);
 		}
 		color *= 1.0 - 0.35 * smoothstep(0.35, 0.95, abs(uv.x - 0.5) * 1.4);
+	} else if (kind == 4) {
+		// A dark wall with leaning planes of light, and a wooden floor that shines below.
+		color = mix(vec3(0.010, 0.010, 0.014), main.rgb * 0.20, smoothstep(1.1, 0.0, length((uv - vec2(0.52, 0.34)) * vec2(1.25, 1.0))));
+		float t = TIME * 0.010 * moving;
+		for (int i = 0; i < 5; i++) {
+			float k = float(i);
+			float at = fract(hash(vec2(k, 13.0)) + t * (0.5 + hash(vec2(k, 19.0)))) * 2.7 - 0.45;
+			float wide = 0.10 + 0.26 * hash(vec2(k, 15.0));
+			float across = (p.x + p.y * 0.34 - at) / wide;
+			vec3 tint = i % 2 == 0 ? main.rgb : second.rgb * 0.6;
+			color += tint * smoothstep(0.5, 0.492, abs(across)) * (0.030 + 0.05 * hash(vec2(k, 17.0))) * (0.3 + 0.9 * smoothstep(-0.5, 0.5, across));
+		}
+		if (uv.y > 0.70) {
+			float far = 0.12 / (uv.y - 0.62);
+			vec2 floor_at = vec2((uv.x - 0.5) * far * 9.0, far * 7.0);
+			float plank = floor(floor_at.x * 5.0);
+			float wood = 0.75 + 0.25 * hash(vec2(plank, floor(floor_at.y * 0.8 + hash(vec2(plank, 2.0)) * 5.0)));
+			vec3 boards = vec3(0.20, 0.105, 0.045) * wood * 0.55;
+			float ring = abs(length(vec2(floor_at.x, (floor_at.y - 3.6) * 1.1)) - 1.25);
+			boards = mix(boards, main.rgb * 0.55, smoothstep(0.07, 0.05, ring));
+			boards += main.rgb * 0.10 * smoothstep(0.5, 0.0, abs(uv.x - 0.52));
+			color = mix(color, boards, 0.75 * smoothstep(0.70, 0.80, uv.y));
+		}
+		color *= 1.0 - 0.45 * smoothstep(0.35, 0.95, abs(uv.x - 0.5) * 1.4);
 	} else {
 		float grain = cloud(p * 7.0) * 0.55 + noise(p * 320.0) * 0.45;
 		vec3 seen = textureLod(photo, uv, 2.2).rgb;

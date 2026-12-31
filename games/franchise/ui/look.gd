@@ -44,6 +44,16 @@ static func make(new_sport: String, is_college: bool, club: Club) -> Look:
 		look.label = load("res://fonts/BarlowCondensed-SemiBold.ttf")
 		look.body = load("res://fonts/Barlow-Medium.ttf")
 		look.strong = load("res://fonts/Barlow-Bold.ttf")
+	elif new_sport == Sport.BASKETBALL:
+		look.head = _wide(800, 92, 0.0, "Saira")
+		look.head_tilted = _wide(850, 88, 0.0, "SairaItalic")
+		look.label = _wide(550, 88, 0.0, "Saira")
+		look.body = _wide(500, 94, 0.0, "Saira")
+		look.strong = _wide(700, 92, 0.0, "Saira")
+		look.box = Color(0.040, 0.041, 0.050, 0.93)
+		look.box_top = Color(0.016, 0.016, 0.020, 1)
+		look.stripe = Color(1, 1, 1, 0.05)
+		look.area = Rect2(24, 96, 1232, 580)
 	else:
 		look.head = _wide(840, 118)
 		look.head_tilted = _wide(860, 108, 0.16)
@@ -59,9 +69,9 @@ static func make(new_sport: String, is_college: bool, club: Club) -> Look:
 	return look
 
 
-static func _wide(weight: int, width: int, tilt := 0.0) -> Font:
+static func _wide(weight: int, width: int, tilt := 0.0, family := "Archivo-Variable") -> Font:
 	var font := FontVariation.new()
-	font.base_font = load("res://fonts/Archivo-Variable.ttf")
+	font.base_font = load("res://fonts/%s.ttf" % family)
 	var tags := TextServerManager.get_primary_interface()
 	font.variation_opentype = {tags.name_to_tag("wght"): weight, tags.name_to_tag("wdth"): width}
 	if tilt > 0.0:
@@ -82,7 +92,7 @@ func wear(club: Club) -> void:
 	if contrast(second, Color("15171b")) >= 4.0 or contrast(second, Color("15171b")) > contrast(main, Color("15171b")):
 		bright = second
 	mark = light_enough(bright, 6.0)
-	if sport == Sport.BASEBALL:
+	if sport != Sport.FOOTBALL:
 		chosen = deep
 		chosen_ink = Color.WHITE
 	else:
@@ -158,6 +168,15 @@ func tell(on: CanvasItem, place: Rect2, words: String, size: int, color: Color, 
 
 ## A box with its title. Returns the room inside.
 func panel(on: CanvasItem, place: Rect2, title := "", extra := "") -> Rect2:
+	if sport == Sport.BASKETBALL:
+		fill(on, place, box)
+		if title == "":
+			return place.grow(-14)
+		slab(on, Rect2(place.position + Vector2(10, 12), Vector2(11, 17)), mark, 0.3)
+		var used := say(on, Rect2(place.position + Vector2(28, 6), Vector2(place.size.x - 40, 29)), title.to_upper(), head_tilted, 18, ink)
+		if extra != "":
+			say(on, Rect2(place.position + Vector2(40 + used, 6), Vector2(place.size.x - 54 - used, 29)), extra, label, 14, quiet, HORIZONTAL_ALIGNMENT_RIGHT)
+		return Rect2(place.position + Vector2(14, 42), place.size - Vector2(28, 54))
 	on.draw_rect(place, box)
 	if sport == Sport.BASEBALL:
 		if title == "":
@@ -178,6 +197,20 @@ func panel(on: CanvasItem, place: Rect2, title := "", extra := "") -> Rect2:
 	return Rect2(place.position + Vector2(14, 42), place.size - Vector2(28, 54))
 
 
+static var _fills := {}
+
+
+## A box with slightly round corners.
+static func fill(on: CanvasItem, place: Rect2, color: Color, corner := 6) -> void:
+	var key := [color, corner]
+	if not _fills.has(key):
+		var style := StyleBoxFlat.new()
+		style.bg_color = color
+		style.set_corner_radius_all(corner)
+		_fills[key] = style
+	on.draw_style_box(_fills[key], place)
+
+
 ## A leaning plate.
 static func slab(on: CanvasItem, place: Rect2, color: Color, lean := 0.28) -> void:
 	var over := place.size.y * lean
@@ -189,6 +222,8 @@ func overall(on: CanvasItem, place: Rect2, value: int, size := 18) -> void:
 	var color := rating_color(value)
 	if sport == Sport.BASEBALL:
 		on.draw_rect(place, color)
+	elif sport == Sport.BASKETBALL:
+		fill(on, place, color, 4)
 	else:
 		slab(on, place.grow_individual(2, 0, 2, 0), color, 0.2)
 	say(on, place, str(value), head if sport == Sport.BASEBALL else strong, size, Color("0a0d12"), HORIZONTAL_ALIGNMENT_CENTER)
@@ -231,6 +266,7 @@ const ICONS := {
 	"roster": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 2.5-6 6.5-6s6.5 2 6.5 6M16 4.5a3.3 3.3 0 0 1 0 6.2M18 14.4c2.3.7 3.5 2.6 3.5 5.6",
 	"diamond": "M12 3l9 9-9 9-9-9zM12 10.500l1.500 1.500-1.500 1.500-1.500-1.500z",
 	"ball": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 5.500c3 4 3 9 0 13M18 5.500c-3 4-3 9 0 13",
+	"hoop": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3v18M5.600 5.600c4 3.600 4 9.200 0 12.800M18.400 5.600c-4 3.600-4 9.200 0 12.800",
 	"farm": "M12 21V9M12 13c-5 0-7-2.500-7-7 5 0 7 2.500 7 7zM12 11c0-4 2-6 6.500-6 0 4-2 6-6.500 6M6 21h12",
 	"moves": "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
 	"league": "M4 20V13h5v7M9.500 20V5h5v15M15 20V10h5v10M3 20h18",
@@ -254,6 +290,9 @@ const ICONS := {
 
 ## A plain dark box for a page that is one big list.
 func box_strip(on: CanvasItem, place: Rect2) -> void:
+	if sport == Sport.BASKETBALL:
+		fill(on, place, box)
+		return
 	on.draw_rect(place, box)
 	if sport == Sport.FOOTBALL:
 		on.draw_rect(Rect2(place.position, Vector2(place.size.x, 1)), Color(1, 1, 1, 0.16))

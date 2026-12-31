@@ -1,9 +1,10 @@
 class_name Sport
 extends RefCounted
-## What the two sports are made of: positions, how many a team has, body sizes and ratings.
+## What the three sports are made of: positions, how many a team has, body sizes and ratings.
 
 const BASEBALL := "baseball"
 const FOOTBALL := "football"
+const BASKETBALL := "basketball"
 
 ## Position: [pro roster, college roster, height, weight, spread of weight, long name].
 const PLACES := {
@@ -20,8 +21,11 @@ const PLACES := {
 		"CB": [6, 9, 71, 194, 8, "Cornerback"], "FS": [2, 3, 72, 202, 7, "Free safety"], "SS": [2, 3, 73, 210, 7, "Strong safety"],
 		"K": [1, 1, 72, 198, 9, "Kicker"], "P": [1, 1, 74, 208, 9, "Punter"],
 	},
+	BASKETBALL: {
+		"PG": [3, 3, 75, 192, 9, "Point guard"], "SG": [3, 3, 77, 204, 9, "Shooting guard"], "SF": [3, 3, 79, 218, 10, "Small forward"], "PF": [3, 3, 81, 234, 11, "Power forward"], "C": [3, 3, 83, 252, 13, "Center"],
+	},
 }
-## The eight ratings of each kind of player, grouped. IQ is always one of them and always counts most.
+## The ratings of each kind of player, grouped: eight, and 21 in basketball. IQ is always one of them and always counts most.
 const RATINGS := {
 	"hitter": {"Hitting": ["Contact", "Power", "Discipline"], "Defense": ["Fielding", "Arm"], "Legs": ["Speed"], "Mental": ["Hitting IQ", "Fielding IQ"]},
 	"pitcher": {"Stuff": ["Velocity", "Movement", "Control"], "Body": ["Stamina", "Durability"], "Mental": ["Pitching IQ", "Composure", "Holding runners"]},
@@ -33,6 +37,15 @@ const RATINGS := {
 	"backer": {"Legs": ["Speed"], "Tackling": ["Tackling", "Hit power", "Shed blocks"], "Coverage": ["Zone coverage", "Blitzing"], "Mental": ["Play recognition", "Defensive IQ"]},
 	"cover": {"Legs": ["Speed", "Acceleration"], "Coverage": ["Man coverage", "Zone coverage", "Press"], "Tackling": ["Tackling"], "Mental": ["Ball skills", "Defensive IQ"]},
 	"kicker": {"Leg": ["Kick power", "Kick accuracy", "Hang time"], "Body": ["Stamina", "Durability"], "Mental": ["Composure", "Bad weather", "Football IQ"]},
+	"hooper": {"Mental": ["Offensive IQ", "Defensive IQ"], "Finishing": ["Layup", "Dunk", "Post moves"], "Shooting": ["Mid-range", "Three-point", "Free throw"], "Playmaking": ["Ball handling", "Passing"], "Defense": ["Perimeter defense", "Interior defense", "Steal", "Block"], "Rebounding": ["Offensive rebound", "Defensive rebound"], "Physicals": ["Speed", "Strength", "Vertical", "Stamina", "Durability"]},
+}
+## What recruiters see of somebody still in high school.
+const KEYS := {
+	"hitter": ["Contact", "Power", "Fielding", "Hitting IQ"], "pitcher": ["Velocity", "Movement", "Control", "Pitching IQ"],
+	"passer": ["Throw power", "Short accuracy", "Speed", "Reading defenses"], "runner": ["Speed", "Elusiveness", "Break tackle", "Vision"],
+	"catcher": ["Speed", "Catching", "Route running", "Finding space"], "blocker": ["Strength", "Run block", "Pass block", "Assignments"],
+	"rusher": ["Strength", "Finesse moves", "Run defense", "Play recognition"], "backer": ["Speed", "Tackling", "Zone coverage", "Play recognition"],
+	"cover": ["Speed", "Man coverage", "Zone coverage", "Ball skills"], "kicker": ["Kick power", "Kick accuracy", "Hang time", "Composure"],
 }
 const KINDS := {
 	"SP": "pitcher", "RP": "pitcher", "QB": "passer", "HB": "runner", "FB": "runner", "WR": "catcher", "TE": "catcher", "LT": "blocker", "LG": "blocker", "RG": "blocker", "RT": "blocker",
@@ -43,6 +56,8 @@ const DEFENSE: Array[String] = ["LE", "DT", "RE", "LOLB", "MLB", "ROLB", "CB", "
 
 
 static func kind(sport: String, place: String) -> String:
+	if sport == BASKETBALL:
+		return "hooper"
 	if place == "C":
 		return "blocker" if sport == FOOTBALL else "hitter"
 	if place == "SS":
@@ -67,6 +82,8 @@ static func stat_columns(sport: String, place: String) -> Array:
 		if kind(sport, place) == "pitcher":
 			return [["W-L", "W-L"], ["ERA", "ERA"], ["IP", "Innings"], ["K", "Strikeouts"], ["BB", "Walks"], ["WHIP", "WHIP"], ["SV", "Saves"]]
 		return [["AVG", "Average"], ["HR", "Homers"], ["RBI", "RBI"], ["OPS", "OPS"], ["R", "Runs"], ["SB", "Steals"]]
+	if sport == BASKETBALL:
+		return [["PTS", "Points"], ["REB", "Rebounds"], ["AST", "Assists"], ["FG%", "Shooting"], ["3P%", "Threes"], ["MIN", "Minutes"]]
 	match kind(sport, place):
 		"passer": return [["YDS", "Yards"], ["TD", "Touchdowns"], ["INT", "Intercepted"], ["PCT", "Completed"], ["RTG", "Passer rating"]]
 		"runner": return [["YDS", "Yards"], ["ATT", "Carries"], ["AVG", "Per carry"], ["TD", "Touchdowns"], ["REC", "Catches"]]

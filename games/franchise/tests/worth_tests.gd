@@ -1,6 +1,7 @@
 extends SceneTree
 ## What is a rating worth? Half the clubs get 8 more points of one rating, then a season is played.
-## Start: --script res://tests/worth_tests.gd -- <baseball|football> [seasons]
+## Start: --script res://tests/worth_tests.gd -- <baseball|football|basketball> [seasons] [part/parts]
+## In parts it can run several times side by side: 1/4, 2/4 and so on.
 
 var sport := ""
 
@@ -15,13 +16,16 @@ func _initialize() -> void:
 		for name: String in man.ratings:
 			names[name] = true
 	var list := names.keys()
+	if OS.get_cmdline_user_args().size() > 2:
+		var part := OS.get_cmdline_user_args()[2].split("/")
+		list = range(int(part[0]) - 1, list.size(), int(part[1])).map(func(i: int) -> String: return list[i])
 	var found: Array = []
 	found.resize(list.size())
 	var group := WorkerThreadPool.add_group_task(func(i: int) -> void:
 		var sum := 0.0
 		for luck in seasons:
 			sum += _season(list[i], luck + 1)
-		found[i] = [sum / seasons, list[i]], list.size(), 5)
+		found[i] = [sum / seasons, list[i]], list.size(), 5 if OS.get_cmdline_user_args().size() < 3 else 3)
 	WorkerThreadPool.wait_for_group_task_completion(group)
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	print("%s: wins added to a season share by 8 points of" % sport)

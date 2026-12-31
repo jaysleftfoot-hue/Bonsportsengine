@@ -14,10 +14,15 @@ var secondary := Color.BLACK
 var level := 70.0
 ## Which of the letter shapes its emblem has.
 var badge := 0
+## Its football playbook, and how well the players know it, 0 to 100.
+var book := ""
+var known := 90.0
 
 var men: Array[Man] = []
 ## Players in the farm clubs below it (pro baseball).
 var pool: Array[Man] = []
+## Basketball: how many minutes the coach wants to give a man. Empty when he leaves it to his assistant.
+var minutes := {}
 var turn := 0
 var titles := 0
 var won := 0
@@ -216,10 +221,14 @@ func _legs(man: Man) -> int:
 func forget_orders() -> void:
 	_depth.clear()
 	_lineup.clear()
+	minutes.clear()
 
 
 ## Somebody came or went: keeps the coach's order for everybody else.
 func refresh() -> void:
+	for man: Man in minutes.keys():
+		if not man in men:
+			minutes.erase(man)
 	for place: String in _depth.keys():
 		var order: Array = (_depth[place] as Array).filter(func(man: Man) -> bool: return man in men)
 		for man in at(place):

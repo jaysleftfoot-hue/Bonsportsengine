@@ -1,7 +1,7 @@
 class_name World
 extends RefCounted
 ## One made-up league in the middle of its season. Everything comes from the seed, so the same league always looks the same.
-## Games are played by BallSim and GridSim, the calendar and the summer are in Season.
+## Games are played by BallSim, GridSim and HoopSim, the calendar and the summer are in Season.
 
 const FACES := 26
 const MONTHS: Array[String] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -13,6 +13,9 @@ var title := ""
 var short := ""
 var groups: Array[String] = []
 var slogans: Array[String] = []
+## College football: which series every conference plays in, 0 or 1, and what the two are called.
+var series: Array[int] = []
+var series_names: Array[String] = []
 var clubs: Array[Club] = []
 var user: Club
 ## { day, home, away, home_score, away_score, played, series }, in order of time. day counts from the first day of the season.
@@ -31,8 +34,16 @@ var luck := 0
 var year := 2027
 ## season, playoffs, awards, contracts, draft, market, signing.
 var phase := "season"
-## The user's choices for football games, see Football.plan().
+## The user's choices for football games, see Football.plan(), and for basketball games, see Hoops.PLAN.
 var plan: Array = [1, 1, 1, 1, 1, 1]
+## Plays the user wants to see more often.
+var stars: Array = []
+## The user's plays this season: play to [calls, yards, touchdowns].
+var calls := {}
+## The book before the last change: [day, book, how well it was known].
+var old_book: Array = []
+## News for the first day of the next season.
+var later: Array = []
 ## What happened: [day, words], newest first.
 var news: Array = []
 ## Seasons gone by: { year, champion, record, finish, best }.
@@ -42,6 +53,16 @@ var last_game := {}
 ## The playoff tree: rounds of { a, b, seed_a, seed_b, won_a, won_b, winner }.
 var bracket: Array = []
 var bowls: Array = []
+## The playoffs of the other football series.
+var other_bracket: Array = []
+var other_seeding: Array[Club] = []
+## Where every pro club finished in its division last year, from 0. The football schedule goes by it.
+var places := {}
+## College: how many conference games everybody plays, by conference.
+var conference_games: Array[int] = []
+## The conference tournaments: who is still in, by conference, and who won. In basketball the Bon Cup, see Hoops.cup().
+var finals := {}
+var crowned := {}
 var next_id := 1
 ## Draft: whose turn it is, counted from 0, and the order of clubs.
 var pick := 0
@@ -52,16 +73,22 @@ var cursor := 0
 var market_day := 1
 ## [title, player, club id, his numbers, player id]
 var awards: Array = []
+## The best man at every position: [position, name, club, his numbers, id].
+var first_team: Array = []
 ## Who is in the playoffs, best first (pro: one half after the other).
 var seeding: Array[Club] = []
 ## How many players have said yes to each school.
 var classes := {}
 ## Signing day: [player, club id, stars, where he comes from].
 var signed: Array = []
+## Everybody who left college last summer, as rows for a draft class file, and the year.
+var left: Array = []
+var left_year := 0
 ## Average and spread of every rating among men who play, and of football's units among clubs.
 var norms := {}
 var _unit_norm := {}
 var _units := {}
+var _schools: Array = []
 
 static var _names := {}
 
@@ -74,7 +101,7 @@ static func make(new_sport: String, is_college: bool, club_id := "", luck := 9) 
 	world.rng.seed = hash("%s/%s/%d" % [new_sport, is_college, luck])
 	names()
 	world._read(club_id)
-	world.year = 2026 if new_sport == Sport.FOOTBALL else 2027
+	world.year = 2027 if new_sport == Sport.BASEBALL else 2026
 	world._people()
 	world._budgets()
 	world._outsiders()
@@ -85,6 +112,7 @@ static func make(new_sport: String, is_college: bool, club_id := "", luck := 9) 
 static func names() -> void:
 	if _names.is_empty():
 		_names = JSON.parse_string(FileAccess.get_file_as_string("res://data/names.json"))
+		Playbook.read()
 
 
 func edition() -> String:
@@ -97,6 +125,10 @@ func _read(club_id: String) -> void:
 	short = data["short"]
 	groups.assign(data["groups"])
 	slogans.assign(data.get("slogans", []))
+	conference_games.assign(data.get("conference_games", []))
+	if data.has("series_names"):
+		series.assign(data["series"])
+		series_names.assign(data["series_names"])
 	var i := 0
 	for one: Dictionary in data["clubs"]:
 		var club := Club.new()
@@ -106,9 +138,10 @@ func _read(club_id: String) -> void:
 		club.group = int(one["group"])
 		club.division = one["division"]
 		club.state = one.get("state", "")
+		club.book = one.get("book", "")
 		club.primary = Color(str(one["primary"]))
 		club.secondary = Color(str(one["secondary"]))
-		club.level = float(one["level"]) if college else clampf(rng.randfn(74.0, 8.5), 56.0, 92.0)
+		club.level = float(one["level"]) if college else clampf(rng.randfn(74.0, 8.5 if sport != Sport.BASKETBALL else 6.0), 56.0, 92.0)
 		club.badge = i % 6
 		club.budget = roundi(rng.randf_range(120, 260)) if sport == Sport.BASEBALL else 255
 		clubs.append(club)
@@ -116,19 +149,56 @@ func _read(club_id: String) -> void:
 			user = club
 		i += 1
 	if user == null:
-		var usual: String = {"baseball_pro": "MAD", "football_pro": "TAM", "baseball_college": "KEL", "football_college": "MOS"}[edition()]
+		var usual: String = {"baseball_pro": "MAD", "football_pro": "TAM", "baseball_college": "KEL", "football_college": "MOS", "basketball_pro": "TAM"}[edition()]
 		for club in clubs:
 			if club.id == usual:
 				user = club
 	for club in clubs:
 		club.sport = sport
+	mend()
+
+
+## Gives clubs what an older saved franchise doesn't have yet.
+func mend() -> void:
+	if college:
+		_tiers()
+	if sport != Sport.FOOTBALL:
+		return
+	for club in clubs:
+		if Playbook.book(club.book).is_empty():
+			club.book = Playbook.first(club.id, college)
+	_unit_norm.clear()
+
+
+## Who grows fast: about half are Normal, three in ten Impact, one in seven Star and one in twenty Elite.
+func _tiers() -> void:
+	var here: Array = []
+	for club in clubs:
+		here.append_array(club.men)
+	for men: Array in [here, recruits]:
+		var new := men.filter(func(man: Man) -> bool: return man.tier < 0)
+		var worth := {}
+		for man: Man in new:
+			worth[man] = man.ceiling + rng.randfn(0, 5)
+		new.sort_custom(func(a: Man, b: Man) -> bool: return worth[a] > worth[b])
+		var luck := rng.randf_range(0.85, 1.15)
+		for i in new.size():
+			var man: Man = new[i]
+			var share := (i + 0.5) / new.size() / luck
+			man.tier = 3 if share < 0.05 else (2 if share < 0.19 else (1 if share < 0.48 else 0))
+			if men == recruits:
+				var truth := man.badge if man.badge != "" else man.truth()
+				if truth == "gem":
+					man.tier = maxi(man.tier, 1)
+				elif truth == "bust":
+					man.tier = mini(man.tier, 1)
 
 
 ## Every pro club can pay for the team it has, with some room.
 func _budgets() -> void:
 	if college:
 		return
-	if sport == Sport.FOOTBALL:
+	if sport != Sport.BASEBALL:
 		var mean := 0.0
 		for club in clubs:
 			mean += club.payroll() / clubs.size()
@@ -151,7 +221,7 @@ func _people() -> void:
 				# Starters are clearly better than the men behind them.
 				var starts := _starters(place)
 				var middle := (club.level * 0.42 + 47.0) - maxf(depth - starts + 1, 0) * (4.0 if college else 4.6) - depth * 0.8
-				club.men.append(_man(place, clampf(rng.randfn(middle, 4.4), 45, 99), club))
+				club.men.append(_man(place, clampf(rng.randfn(middle, 4.4 if sport != Sport.BASKETBALL else (5.6 if depth == 0 else 4.0)), 45, 99), club))
 		_shirts(club)
 		_rate(club)
 	if sport == Sport.BASEBALL and not college:
@@ -204,6 +274,9 @@ func _man(place: String, level: float, club: Club) -> Man:
 
 
 func _ratings(man: Man, level: float) -> void:
+	if sport == Sport.BASKETBALL:
+		Hoops.ratings(self, man, level)
+		return
 	for name in Sport.rating_names(sport, man.place):
 		var value := clampf(rng.randfn(level, 7.5), 30, 99)
 		if name == "Speed" and man.place in ["C", "1B", "DH", "QB", "TE"]:
@@ -214,6 +287,9 @@ func _ratings(man: Man, level: float) -> void:
 
 ## His overall from his ratings. IQ counts more than twice as much as anything else.
 func judge(man: Man) -> void:
+	if sport == Sport.BASKETBALL:
+		Hoops.judge(man)
+		return
 	var sum := 0.0
 	var parts := 0.0
 	for name: String in man.ratings:
@@ -228,7 +304,7 @@ func judge(man: Man) -> void:
 func _worth(man: Man) -> float:
 	if college:
 		return maxf(0.0, snappedf(pow(maxf(man.overall - 62, 0) / 30.0, 2.2) * (1500.0 if man.place == "QB" else 700.0) * rng.randf_range(0.6, 1.3), 5.0))
-	var top := 38.0 if sport == Sport.BASEBALL else (52.0 if man.place == "QB" else 27.0)
+	var top: float = {Sport.BASEBALL: 38.0, Sport.BASKETBALL: 62.0}.get(sport, 52.0 if man.place == "QB" else 27.0)
 	if man.place in ["RP", "K", "P", "FB"]:
 		top *= 0.45
 	return maxf(0.8, snappedf(pow(clampf((man.overall - 58) / 38.0, 0, 1), 2.4) * top * rng.randf_range(0.7, 1.2), 0.1))
@@ -255,7 +331,7 @@ func _state() -> String:
 func _shirts(club: Club) -> void:
 	var used := {}
 	for man in club.men:
-		var span := Vector2i(1, 65)
+		var span := Vector2i(1, 65) if sport == Sport.BASEBALL else Vector2i(0, 55)
 		if sport == Sport.FOOTBALL:
 			span = {"QB": Vector2i(1, 19), "K": Vector2i(1, 19), "P": Vector2i(1, 19), "HB": Vector2i(20, 39), "FB": Vector2i(30, 49), "WR": Vector2i(10, 19), "TE": Vector2i(80, 89), "CB": Vector2i(20, 39), "FS": Vector2i(20, 39), "SS": Vector2i(20, 49), "LOLB": Vector2i(40, 59), "MLB": Vector2i(40, 59), "ROLB": Vector2i(40, 59), "LE": Vector2i(90, 99), "RE": Vector2i(90, 99), "DT": Vector2i(90, 99)}.get(man.place, Vector2i(60, 79))
 		for attempt in 90:
@@ -270,6 +346,9 @@ func _shirts(club: Club) -> void:
 
 
 func _rate(club: Club) -> void:
+	if sport == Sport.BASKETBALL:
+		Hoops.rate(club)
+		return
 	var one := 0.0
 	var two := 0.0
 	var parts := Vector2.ZERO
@@ -295,16 +374,19 @@ func _rate(club: Club) -> void:
 
 ## Makes the schedule for this year.
 func plan_season() -> void:
-	opening = int(Time.get_unix_time_from_datetime_string({"baseball_pro": "%d-04-02", "baseball_college": "%d-02-12", "football_pro": "%d-09-13", "football_college": "%d-09-05"}[edition()] % year)) / 86400
+	opening = int(Time.get_unix_time_from_datetime_string({"baseball_pro": "%d-03-25", "baseball_college": "%d-02-12", "football_pro": "%d-09-04", "football_college": "%d-08-28", "basketball_pro": "%d-10-19"}[edition()] % year)) / 86400
 	# Always the same day of the week.
-	var wanted: int = {"baseball_pro": 5, "baseball_college": 5, "football_pro": 0, "football_college": 6}[edition()]
+	var wanted: int = {"baseball_pro": 5, "baseball_college": 5, "football_pro": 4, "football_college": 4, "basketball_pro": 2}[edition()]
 	while int(date_of(0)["weekday"]) != wanted:
 		opening += 1
 	games.clear()
 	if college:
-		_college_games()
+		Campus.schedule(self)
 	else:
-		_pro_games()
+		match sport:
+			Sport.FOOTBALL: Calendar.football(self)
+			Sport.BASEBALL: Calendar.baseball(self)
+			Sport.BASKETBALL: Calendar.basketball(self)
 	games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["day"] < b["day"])
 
 
@@ -313,106 +395,8 @@ func _add(home: Club, away: Club, day: int, series := 1) -> void:
 		games.append({"day": day + i, "home": home, "away": away, "home_score": 0, "away_score": 0, "played": false, "series": i})
 
 
-func _pro_games() -> void:
-	var met := {}
-	var rounds := 54 if sport == Sport.BASEBALL else 18
-	for number in rounds:
-		var out: Array[Club] = []
-		if sport == Sport.FOOTBALL and number >= 5 and number < 13:
-			# One of every division group rests; every club once.
-			for i in 4:
-				out.append(clubs[(number - 5) + i * 8])
-		var pairs: Array = []
-		for attempt in 400:
-			pairs = _pairs(out, met, number, attempt)
-			if not pairs.is_empty():
-				break
-		for pair: Array in pairs:
-			var key := _key(pair[0], pair[1])
-			met[key] = int(met.get(key, 0)) + 1
-			var turn: bool = (int(met[key]) + hash(key) % 2) % 2 == 0
-			var day := number * 7
-			if sport == Sport.BASEBALL:
-				day = (number / 2) * 7 + (4 if number % 2 else 0)
-			_add(pair[0 if turn else 1], pair[1 if turn else 0], day, 3 if sport == Sport.BASEBALL else 1)
-
-
 func _key(a: Club, b: Club) -> String:
 	return a.id + b.id if a.id < b.id else b.id + a.id
-
-
-func _pairs(out: Array[Club], met: Dictionary, number: int, attempt: int) -> Array:
-	var left: Array[Club] = clubs.filter(func(club: Club) -> bool: return not club in out)
-	for i in range(left.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var kept := left[i]
-		left[i] = left[j]
-		left[j] = kept
-	var pairs: Array = []
-	var often := number % 3 != 1
-	while left.size() > 1:
-		var one: Club = left.pop_back()
-		var best: Club = null
-		var best_score := -1e9
-		for other in left:
-			var near := one.group == other.group and one.division == other.division
-			var times := int(met.get(_key(one, other), 0))
-			if sport == Sport.FOOTBALL and times >= (2 if near else 1) and attempt < 380:
-				continue
-			var score := rng.randf() * 3.0 - times * (1.4 if sport == Sport.BASEBALL else 0.5) + (4.0 if near and often else 0.0) + (1.2 if one.group == other.group else 0.0)
-			if score > best_score:
-				best_score = score
-				best = other
-		if best == null:
-			return []
-		left.erase(best)
-		pairs.append([one, best])
-	return pairs
-
-
-func _college_games() -> void:
-	var weeks := 14
-	for group in groups.size():
-		var own: Array[Club] = clubs.filter(func(club: Club) -> bool: return club.group == group)
-		# Everybody in the conference meets once: the circle method.
-		var order: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-		var when: Array[int] = []
-		for number in range(5 if sport == Sport.BASEBALL else 3, weeks):
-			when.append(number)
-		if sport == Sport.FOOTBALL:
-			when.erase(5 + group % 3)
-			when.erase(9 + group % 3)
-		for number in 9:
-			for i in 5:
-				var a := own[order[i]]
-				var b := own[order[9 - i]]
-				var turn := (number + i) % 2 == 0
-				_add(a if turn else b, b if turn else a, when[number] * 7, 3 if sport == Sport.BASEBALL else 1)
-			order.insert(1, order.pop_back())
-	for number in 5 if sport == Sport.BASEBALL else 3:
-		_guests(number * 7, 3 if sport == Sport.BASEBALL else 1)
-	if sport == Sport.BASEBALL:
-		for number in weeks:
-			_guests(number * 7 + 4, 1)
-
-
-## Everybody plays somebody from another conference.
-func _guests(day: int, series: int) -> void:
-	for attempt in 60:
-		var left: Array[Club] = clubs.duplicate()
-		var pairs: Array = []
-		while left.size() > 0:
-			var one: Club = left.pop_at(rng.randi_range(0, left.size() - 1))
-			var others: Array[Club] = left.filter(func(club: Club) -> bool: return club.group != one.group)
-			if others.is_empty():
-				break
-			var other: Club = others[rng.randi_range(0, others.size() - 1)]
-			left.erase(other)
-			pairs.append([one, other])
-		if pairs.size() == clubs.size() / 2:
-			for pair: Array in pairs:
-				_add(pair[0], pair[1], day, series)
-			return
 
 
 ## Plays one game out. The user's games keep a box score.
@@ -424,13 +408,15 @@ func play(game: Dictionary, counts := true) -> void:
 	if close:
 		for man: Man in home.men + away.men:
 			before[man] = man.raw.duplicate()
-	# Playoff numbers don't go into the season's.
+	# Playoff numbers don't go into the season's, but the title games are kept for the award.
 	var kept := {}
 	if not counts:
 		for man: Man in home.men + away.men:
 			kept[man] = man.raw.duplicate()
 	if sport == Sport.BASEBALL:
 		BallSim.play(self, game, close)
+	elif sport == Sport.BASKETBALL:
+		HoopSim.play(self, game, close)
 	else:
 		GridSim.play(self, game, close)
 	game["played"] = true
@@ -448,6 +434,10 @@ func play(game: Dictionary, counts := true) -> void:
 		last_game = game
 	if not counts:
 		for man: Man in kept:
+			if game.has("did"):
+				var sums: Dictionary = game["did"].get_or_add(man, {})
+				for what: String in man.raw:
+					sums[what] = int(sums.get(what, 0)) + int(man.raw[what]) - int(kept[man].get(what, 0))
 			man.raw = kept[man]
 		return
 	var home_wins: bool = game["home_score"] > game["away_score"]
@@ -458,15 +448,18 @@ func play(game: Dictionary, counts := true) -> void:
 		club.allowed += int(game[side[3]])
 		if side[1]:
 			club.won += 1
-			club.group_won += int(home.group == away.group)
+			club.group_won += int(home.group == away.group and not game.has("title"))
 		else:
 			club.lost += 1
-			club.group_lost += int(home.group == away.group)
+			club.group_lost += int(home.group == away.group and not game.has("title"))
 
 
 ## How many games the user's club has played, playoffs too.
 func user_played() -> int:
 	var many := user.results.size()
+	if sport == Sport.BASKETBALL:
+		for i in cursor:
+			many += int(games[i].has("friendly") and user in [games[i]["home"], games[i]["away"]])
 	for ties: Array in bracket + [bowls]:
 		for tie: Dictionary in ties:
 			if user in [tie["a"], tie["b"]]:
@@ -499,7 +492,7 @@ func free_number(club: Club, man: Man) -> int:
 	if man.number > 0 and not used.has(man.number):
 		return man.number
 	for attempt in 80:
-		var number := rng.randi_range(1, 60 if sport == Sport.BASEBALL else 99)
+		var number := rng.randi_range(1, {Sport.BASEBALL: 60, Sport.BASKETBALL: 55}.get(sport, 99))
 		if not used.has(number):
 			return number
 	return rng.randi_range(1, 99)
@@ -515,18 +508,19 @@ func by_id(club_id: String) -> Club:
 func rank_clubs() -> void:
 	for club in clubs:
 		club.rank = 0
-	var order: Array[Club] = clubs.duplicate()
-	order.sort_custom(func(a: Club, b: Club) -> bool: return power(a) > power(b))
-	for i in 25:
-		order[i].rank = i + 1
+	var order := Season.by_power(self)
+	for number in Campus.many_series(self):
+		var own := order.filter(func(club: Club) -> bool: return Campus.series_of(self, club) == number)
+		for i in mini(25 if number == 0 else 10, own.size()):
+			own[i].rank = i + 1
 
 
 func power(club: Club) -> float:
 	return club.overall + club.share() * (26.0 if sport == Sport.BASEBALL else 34.0) + (club.scored - club.allowed) / maxf(club.results.size(), 1.0) * 0.4
 
 
-func ranked() -> Array[Club]:
-	var order: Array[Club] = clubs.filter(func(club: Club) -> bool: return club.rank > 0)
+func ranked(number := 0) -> Array[Club]:
+	var order: Array[Club] = clubs.filter(func(club: Club) -> bool: return club.rank > 0 and Campus.series_of(self, club) == number)
 	order.sort_custom(func(a: Club, b: Club) -> bool: return a.rank < b.rank)
 	return order
 
@@ -538,19 +532,26 @@ func table(group: int, division := "") -> Array[Club]:
 		var two := b.share() if not college else b.group_won / maxf(b.group_won + b.group_lost, 1.0)
 		if absf(one - two) > 0.0001:
 			return one > two
+		if college and absf(a.share() - b.share()) > 0.0001:
+			return a.share() > b.share()
 		return a.scored - a.allowed > b.scored - b.allowed)
 	return own
 
 
-func divisions() -> Array[String]:
+func divisions(group := 0) -> Array[String]:
 	if college:
 		return [""]
 	var names: Array[String] = []
-	names.assign(["East", "Central", "West"] if sport == Sport.BASEBALL else ["East", "North", "South", "West"])
+	match sport:
+		Sport.BASEBALL: names.assign(["East", "Central", "West"])
+		Sport.BASKETBALL: names.assign(["Atlantic", "Central", "Southeast"] if group == 0 else ["Northwest", "Pacific", "Southwest"])
+		_: names.assign(["East", "North", "South", "West"])
 	return names
 
 
 func place_text(club: Club) -> String:
+	if sport == Sport.BASKETBALL:
+		return "%s in the %s" % [ordinal(table(club.group).find(club) + 1), groups[club.group]]
 	var spot := table(club.group, club.division).find(club) + 1
 	return "%s in the %s" % [ordinal(spot), groups[club.group].trim_prefix("The ") if college else "%s %s" % [groups[club.group], club.division]]
 
@@ -610,23 +611,27 @@ func new_class() -> void:
 	recruits.clear()
 	portal.clear()
 	if not college:
-		var many := 230 if sport == Sport.FOOTBALL else 160
+		var many: int = {Sport.FOOTBALL: 230, Sport.BASKETBALL: 90}.get(sport, 160)
 		for i in many:
-			var man := _man(places[rng.randi_range(0, places.size() - (3 if sport == Sport.FOOTBALL and i > 6 else 1))], clampf(rng.randfn(66 - i * 0.075, 4), 42, 82) if sport == Sport.FOOTBALL else clampf(rng.randfn(58 - i * 0.05, 4), 40, 74), null)
+			var hoops := sport == Sport.BASKETBALL
+			var man := _man(places[rng.randi_range(0, places.size() - (3 if sport == Sport.FOOTBALL and i > 6 else 1))], clampf(rng.randfn(71 - i * 0.15, 4), 45, 84) if hoops else clampf(rng.randfn(66 - i * 0.075, 4), 42, 82) if sport == Sport.FOOTBALL else clampf(rng.randfn(58 - i * 0.05, 4), 40, 74), null)
 			man.year = rng.randi_range(1, 3)
 			man.age = 19 + man.year
-			man.ceiling = clampf(maxf(man.overall + 2, rng.randfn(84 - i * 0.10, 6.5)), 45, 99)
+			man.ceiling = clampf(maxf(man.overall + 2, rng.randfn(88 - i * 0.26 if hoops else 84 - i * 0.10, 6.5)), 45, 99)
 			man.doubt = rng.randfn(0, 9)
 			man.scouted = clampi(roundi(rng.randfn(26, 12)), 5, 55)
-			man.note = _pick(["Bat speed jumps off the tape", "Loud contact to every field", "Late life on everything he throws", "Never takes a bad route", "Raw, but the tools are real"]) if sport == Sport.BASEBALL else _pick(["Plays faster than his forty time", "First one in the film room", "Bends the edge like it's drawn for him", "Hands you can trust on third down", "Raw, but the tools are real"])
+			man.school = _school()
+			word_on(man)
 			prospects.append(man)
-		# Ranked by what everybody believes, not by the truth.
-		prospects.sort_custom(func(a: Man, b: Man) -> bool: return _hype(a) > _hype(b))
-		for i in prospects.size():
-			prospects[i].rank = i + 1
+		rank_class()
 		return
-	for i in 600 if sport == Sport.FOOTBALL else 330:
-		recruits.append(_recruit(places, i))
+	var many := roundi(clubs.size() * (10.0 if sport == Sport.FOOTBALL else 5.5))
+	var levels := clubs.map(func(club: Club) -> float: return club.level)
+	levels.sort()
+	for i in many:
+		var man := _recruit(places, i, i * (600.0 if sport == Sport.FOOTBALL else 330.0) / many)
+		Campus.suitors(self, man, levels[roundi((levels.size() - 1) * (1.0 - i / float(many)))])
+		recruits.append(man)
 	var leaving: Array[Man] = []
 	for club in clubs:
 		for man in club.men:
@@ -636,45 +641,58 @@ func new_class() -> void:
 		man.stars = 5 if man.overall >= 84 else (4 if man.overall >= 76 else 3)
 		man.note = _pick(["Wants to play more", "Coach left", "Wants a bigger stage", "Closer to home", "More sponsor money", "Better at his position group"])
 		man.scouted = 80
-		_suitors(man)
+		Campus.suitors(self, man, clampf((man.overall - 47.0) / 0.42 + 4.0, levels[0], levels[-1]))
 		portal.append(man)
 	portal.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 	for i in portal.size():
 		portal[i].rank = i + 1
+	_tiers()
+
+
+## Ranked by what everybody believes, not by the truth.
+func rank_class() -> void:
+	prospects.sort_custom(func(a: Man, b: Man) -> bool: return _hype(a) > _hype(b))
+	for i in prospects.size():
+		prospects[i].rank = i + 1
+
+
+## What the scouts say about him.
+func word_on(man: Man) -> void:
+	if sport == Sport.BASKETBALL:
+		man.note = _pick(["The ball goes in when he shoots it", "Sees the pass before it's there", "Guards three positions and enjoys it", "Lives above the rim", "Knows every coverage by name", "Long arms, quick feet", "Raw, but the tools are real"])
+		return
+	man.note = _pick(["Bat speed jumps off the tape", "Loud contact to every field", "Late life on everything he throws", "Never takes a bad route", "Raw, but the tools are real"]) if sport == Sport.BASEBALL else _pick(["Plays faster than his forty time", "First one in the film room", "Bends the edge like it's drawn for him", "Hands you can trust on third down", "Raw, but the tools are real"])
+
+
+## A college for somebody the pros look at. Famous schools have more of them.
+func _school() -> String:
+	if _schools.is_empty():
+		_schools = JSON.parse_string(FileAccess.get_file_as_string("res://data/clubs.json"))["baseball_college" if sport == Sport.BASEBALL else "football_college"]["clubs"]
+	var best := {}
+	for i in 3:
+		var one: Dictionary = _schools[rng.randi_range(0, _schools.size() - 1)]
+		if best.is_empty() or one["level"] > best["level"]:
+			best = one
+	return best["city"]
 
 
 func _hype(man: Man) -> float:
 	return man.overall * 0.55 + man.ceiling * 0.45 + man.doubt * 0.6
 
 
-func _recruit(places: Array, i: int) -> Man:
-	var level := clampf(rng.randfn(78.0 - i * 0.034, 3.4), 48, 86)
+## i is his place among all of them, spot the same on a list of ordinary length.
+func _recruit(places: Array, i: int, spot: float) -> Man:
+	var level := clampf(rng.randfn(78.0 - spot * 0.034, 3.4), 48, 86)
 	var man := _man(places[rng.randi_range(0, places.size() - 1)], level, null)
 	man.year = 0
 	man.age = 17
 	man.rank = i + 1
-	man.stars = 5 if i < 24 else (4 if i < 130 else (3 if i < 380 else 2))
-	man.ceiling = clampf(maxf(man.overall + 3, rng.randfn(94 - i * 0.036, 6.5)), 50, 99)
+	man.stars = 5 if i < 32 else (4 if spot < 130 else (3 if spot < 380 else 2))
+	man.ceiling = clampf(maxf(man.overall + 3, rng.randfn(94 - spot * 0.036, 6.5)), 50, 99)
 	man.doubt = rng.randfn(0, 9)
 	man.scouted = clampi(roundi(rng.randfn(24, 12)), 0, 55)
 	man.note = _pick(["Playing time", "Winning", "Sponsor money", "Coach's reputation", "Campus life", "Academics", "Close to home"])
-	_suitors(man)
 	return man
-
-
-## The schools he likes, best first, with how far each is along.
-func _suitors(man: Man) -> void:
-	var schools: Array[Club] = []
-	var mine := rng.randf() < 0.30
-	if mine:
-		schools.append(user)
-	while schools.size() < 6:
-		var club := clubs[rng.randi_range(0, clubs.size() - 1)]
-		if not club in schools and rng.randf() < club.level / 100.0 and club != man.club:
-			schools.append(club)
-	for club in schools:
-		man.interest.append({"club": club, "share": clampf(rng.randfn(30, 11), 5, 62)})
-	man.interest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["share"] > b["share"])
 
 
 ## Where the user's school stands with him: 1 is first, 0 is not on his list.
@@ -687,17 +705,32 @@ func standing_with(man: Man) -> int:
 
 ## The leaders of a stat among everybody at some positions.
 func leaders(stat: String, places: Array, many := 10, low_is_good := false) -> Array[Man]:
-	var found: Array[Man] = []
-	for club in clubs:
+	# Every man's numbers are worked out once: [number, man]
+	var found: Array = []
+	for club in Campus.mates(self):
 		for man in club.men:
-			if man.place in places and man.stats.has(stat):
+			if not man.place in places:
+				continue
+			var numbers := man.stats
+			if numbers.has(stat):
+				if sport == Sport.BASKETBALL and not _counts(man, stat, club.results.size()):
+					continue
 				if low_is_good and int(man.raw.get("outs", 0)) < club.results.size() * 2.4 or stat in ["AVG", "OPS"] and int(man.raw.get("pa", 0)) < club.results.size() * 2.8 or stat == "RTG" and int(man.raw.get("att", 0)) < club.results.size() * 12:
 					continue
-				if not low_is_good and float(man.stats[stat]) <= 0:
+				if not low_is_good and float(numbers[stat]) <= 0:
 					continue
-				found.append(man)
-	found.sort_custom(func(a: Man, b: Man) -> bool: return float(a.stats[stat]) < float(b.stats[stat]) if low_is_good else float(a.stats[stat]) > float(b.stats[stat]))
-	return found.slice(0, many)
+				found.append([float(numbers[stat]), man])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if low_is_good else a[0] > b[0])
+	var men: Array[Man] = []
+	for row: Array in found.slice(0, many):
+		men.append(row[1])
+	return men
+
+
+## Basketball: whether he has played and shot enough to lead the league in something.
+func _counts(man: Man, stat: String, many: int) -> bool:
+	var least: Array = {"FG%": ["fgm", 3.6], "3P%": ["tpm", 1.0], "FT%": ["ftm", 1.5]}.get(stat, ["g", 0.6])
+	return int(man.raw.get(least[0], 0)) >= many * least[1]
 
 
 # What an ordinary player and an ordinary team are
@@ -709,6 +742,8 @@ func z(man: Man, name: String) -> float:
 
 
 func unit_z(club: Club) -> Dictionary:
+	if _unit_norm.is_empty():
+		measure(false)
 	if not _units.has(club):
 		var mine := GridSim.units(club)
 		for name: String in mine:
@@ -722,14 +757,20 @@ func measure(all := true) -> void:
 	_units.clear()
 	for club in clubs:
 		_rate(club)
-	if sport == Sport.BASEBALL:
+	if sport != Sport.FOOTBALL:
 		if not all:
 			return
 		var seen := {}
 		for club in clubs:
-			var who: Array = club.lineup().map(func(row: Array) -> Man: return row[0])
-			who.append_array(club.fit("SP"))
-			who.append_array(club.fit("RP").slice(0, 5))
+			var who: Array = []
+			if sport == Sport.BASEBALL:
+				who = club.lineup().map(func(row: Array) -> Man: return row[0])
+				who.append_array(club.fit("SP"))
+				who.append_array(club.fit("RP").slice(0, 5))
+			else:
+				# Starters count twice, they play twice as much.
+				for place in Hoops.PLACES:
+					who.append_array(club.at(place).slice(0, 2) + club.at(place).slice(0, 1))
 			for man: Man in who:
 				for name: String in man.ratings:
 					if not seen.has(name):

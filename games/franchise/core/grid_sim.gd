@@ -3,7 +3,10 @@ extends RefCounted
 ## One football game, play by play. Each side is judged as units (passing, running, protection, rush, coverage, stopping the
 ## run) against the league's ordinary team. IQ is the biggest part of every unit.
 
-const PLAN := [1, 1, 1, 1, 1, 1]
+## Every kind of run: yards, how wild it is, how often it is fumbled.
+const RUNS := {"inside": [0.0, 0.92, 1.0], "outside": [-0.05, 1.2, 1.0], "option": [0.05, 1.12, 1.5], "quarterback": [0.0, 1.0, 1.15]}
+## Every kind of pass: how deep, how often sacked, more or less often caught.
+const PASSES := {"quick": [-0.85, 0.6, 0.0], "middle": [0.0, 1.0, 0.0], "deep": [1.05, 1.3, 0.0], "screen": [-1.6, 0.55, 0.02], "action": [0.45, 1.2, 0.0]}
 
 
 ## How good a club's units are, on the rating scale.
@@ -33,7 +36,8 @@ static func units(club: Club) -> Dictionary:
 	var wall: float = mean.call(front, {"Run defense": 1.5, "Strength": 1, "Play recognition": 1, "Shed blocks": 0.8, "Defensive IQ": 2.0})
 	return {"pass": quarterback * 0.58 + hands * 0.42, "run": back * 0.45 + open * 0.55, "block": block, "rush": rush, "cover": cover * 0.72 + middle * 0.28, "stop": wall * 0.6 + middle * 0.4,
 		"blitz": mean.call(backers, {"Blitzing": 1, "Speed": 0.4}), "hit": mean.call(backers + backs, {"Hit power": 1, "Tackling": 0.3}),
-		"quarterback": quarterback, "sense": mean.call([["QB", 1]], {"Pocket sense": 1, "Reading defenses": 1}), "man": mean.call([["CB", 3]], {"Man coverage": 1, "Press": 0.5}), "zone": mean.call(backs, {"Zone coverage": 1, "Defensive IQ": 1}), "deep": mean.call([["QB", 1]], {"Deep accuracy": 1, "Throw power": 1}), "short": mean.call([["QB", 1]], {"Short accuracy": 1, "Reading defenses": 1})}
+		"quarterback": quarterback, "sense": mean.call([["QB", 1]], {"Pocket sense": 1, "Reading defenses": 1}), "man": mean.call([["CB", 3]], {"Man coverage": 1, "Press": 0.5}), "zone": mean.call(backs, {"Zone coverage": 1, "Defensive IQ": 1}), "deep": mean.call([["QB", 1]], {"Deep accuracy": 1, "Throw power": 1}), "short": mean.call([["QB", 1]], {"Short accuracy": 1, "Reading defenses": 1}),
+		"power": mean.call(line, {"Strength": 1, "Run block": 1}), "burst": mean.call([["HB", 1]], {"Speed": 1, "Acceleration": 1, "Elusiveness": 0.6}), "legs": mean.call([["QB", 1]], {"Speed": 1.4, "On the run": 0.6})}
 
 
 static func play(w: World, game: Dictionary, close := false) -> void:
@@ -41,9 +45,17 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 	var clubs: Array[Club] = [game["away"], game["home"]]
 	var u: Array[Dictionary] = [w.unit_z(clubs[0]), w.unit_z(clubs[1])]
 	var plans: Array = []
+	var books: Array[Dictionary] = []
+	var decks: Array[Dictionary] = []
+	var rust: Array[float] = []
+	var ordinary: float = Playbook.ORDINARY[w.college]
 	var men: Array[Dictionary] = []
 	for side in 2:
-		plans.append(w.plan if clubs[side] == w.user else PLAN)
+		plans.append(w.plan if clubs[side] == w.user else Playbook.plan_against(w, clubs[side], clubs[1 - side]))
+		books.append(Playbook.of(clubs[side]))
+		decks.append(Playbook.decks(books[side], w.stars if clubs[side] == w.user else []))
+		# A book they don't know yet costs them a little on every play.
+		rust.append((100.0 - clubs[side].known) * 0.0075)
 		var mine := {}
 		for place: String in Sport.PLACES[Sport.FOOTBALL]:
 			mine[place] = clubs[side].fit(place)
@@ -74,7 +86,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 		var a := u[side]
 		var d := u[foe]
 		var change := -1
-		var used: float = (32.5 if not w.college else 29.5) + [5.0, 0.0, -6.0][plan[2]]
+		var used: float = (32.5 if not w.college else 29.5) + [5.0, 0.0, -6.0][plan[2]] + float(books[side]["seconds"]) * 0.8
 		var behind := score[foe] - score[side]
 		var points := 0
 		var words := ""
@@ -101,37 +113,57 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 				used = 8.0
 		if change < 0:
 			total[side]["plays"] += 1
-			var share: float = [0.55, 0.435, 0.325][plan[0]]
+			# Runs by the book, more of them with a lead and few on a long third down.
+			var shift: float = [1.6, 1.0, 0.62][plan[0]]
 			if down == 3 and need > 5 or behind > 8 and clock < 900:
-				share *= 0.42
+				shift *= 0.31
 			elif behind < -8 and clock < 900:
-				share = minf(share * 1.55, 0.8)
+				shift *= 2.4
+			var card := Playbook.call_play(rng, books[side], decks[side], shift, down, need, plan[1])
+			var kind: String = card["kind"]
+			var about: Dictionary = card["about"]
+			var lean: float = books[side]["run"] - ordinary
+			# What the defense shows on this play, and whether the play is made to beat it.
+			var alone: bool = rng.randf() < [0.70, 0.45, 0.20][guard[4]]
+			var comes: bool = rng.randf() < [0.12, 0.25, 0.42][guard[5]]
+			var trick := 0.0
+			match about["beats"]:
+				"man": trick = 1.1 if alone else -0.9
+				"zone": trick = 0.9 if not alone else -1.1
+				"blitz": trick = 1.8 if comes else -0.6
+			var strong: float = a[Playbook.NEEDS[kind]]
 			var gain := 0
 			var lost := false
-			if rng.randf() < share:
+			var ran := kind in Playbook.RUNS
+			if ran:
+				var sort: Array = RUNS[kind]
 				var carrier := _pick(rng, men[side]["HB"], [0.66, 0.24, 0.10])
-				if rng.randf() < 0.09 and not men[side]["QB"].is_empty():
+				if about["who"] == "QB" and (kind != "option" or rng.randf() < 0.5) or rng.randf() < 0.05:
 					carrier = men[side]["QB"][0]
+				elif about["who"] in ["FB", "WR"] and not men[side][about["who"]].is_empty():
+					carrier = _pick(rng, men[side][about["who"]], [0.5, 0.3, 0.2])
 				var watch: float = [-0.55, 0.0, 0.50][guard[3]]
-				var mean: float = (3.95 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"]) + edge + watch
-				gain = roundi(mean - 1.6 + rng.randfn(0, 2.4) + (-log(maxf(rng.randf(), 0.0001)) * 1.6))
-				if rng.randf() < 0.022:
+				# Doing one thing all day makes a team very good at it, and the other thing a surprise.
+				var mean: float = (4.0 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"] - rust[side]) + edge + watch + float(sort[0]) + 0.13 * strong + 0.22 * trick + 1.9 * maxf(lean, 0.0)
+				gain = roundi(mean - 1.6 + rng.randfn(0, 2.4) * float(sort[1]) + (-log(maxf(rng.randf(), 0.0001)) * 1.6))
+				if rng.randf() < 0.022 * float(sort[1]):
 					gain += rng.randi_range(8, 45)
 				gain = clampi(gain, -5, 100 - spot)
 				carrier.add("car", 1)
 				carrier.add("ryds", gain)
 				total[side]["run"] += gain
-				lost = rng.randf() < 0.0085 * exp(0.16 * float(d["hit"])) * (1.3 - (float(carrier.ratings.get("Carrying", 60)) - 60) * 0.012)
+				lost = rng.randf() < 0.0085 * float(sort[2]) * exp(0.16 * float(d["hit"])) * (1.3 - (float(carrier.ratings.get("Carrying", 60)) - 60) * 0.012)
 				if gain >= 100 - spot:
 					carrier.add("rtd", 1)
 					words = "%s runs it in from %d yard%s" % [carrier.full(), gain, "" if gain == 1 else "s"]
 				_tackle(w, rng, men[foe], gain, "run")
 			else:
 				var thrower: Man = men[side]["QB"][0]
+				var sort: Array = PASSES[kind]
 				var blitz: int = guard[5]
 				# A blitz hurts a passer who can't feel it and feeds one who can.
 				var heat: float = [-0.013, 0.0, 0.020][blitz] - (0.010 * a["sense"] - 0.008 * d["blitz"] if blitz == 2 else 0.0)
-				var sacked: float = clampf(0.066 + heat + 0.016 * (d["rush"] - a["block"]) * reach - 0.006 * a["sense"], 0.012, 0.18)
+				var sacked: float = clampf((0.066 + heat + 0.016 * (d["rush"] - a["block"]) * reach - 0.006 * a["sense"]) * float(sort[1]) - 0.004 * trick, 0.008, 0.2)
 				if rng.randf() < sacked:
 					gain = -rng.randi_range(4, 10)
 					gain = maxi(gain, 1 - spot)
@@ -141,12 +173,12 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					lost = rng.randf() < 0.05
 				else:
 					thrower.add("att", 1)
-					var depth: float = [-1.0, 0.0, 1.0][plan[1]]
-					var skill: float = a["deep"] if depth > 0 else (a["short"] if depth < 0 else 0.0)
+					var depth: float = sort[0]
+					var skill: float = a["run"] if kind == "action" else (a["deep"] if depth > 0 else (a["short"] if depth < 0 else 0.0))
 					var match_up: float = ([d["man"], 0.0, d["zone"]][guard[4]] as float) * 0.012
 					var watch: float = [0.030, 0.0, -0.022][guard[3]]
-					var worth: float = (a["pass"] - d["cover"]) * reach + edge
-					var caught: float = clampf(0.645 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + watch - match_up + (0.022 if blitz == 2 else 0.0), 0.35, 0.86)
+					var worth: float = (a["pass"] - d["cover"] - rust[side]) * reach + edge + 0.35 * trick + (3.6 if lean > 0.0 else 0.9) * lean
+					var caught: float = clampf(0.645 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + float(sort[2]) + watch - match_up + (0.022 if blitz == 2 else 0.0), 0.35, 0.86)
 					var stolen: float = clampf(0.0235 * exp(-0.22 * worth + 0.18 * depth) * (1.45 if behind > 8 and clock < 600 else 1.0), 0.004, 0.10)
 					var roll := rng.randf()
 					if roll < stolen:
@@ -158,14 +190,16 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					elif roll < stolen + caught:
 						var pool: Array = []
 						var shares: Array = []
-						for one: Array in [["WR", [0.27, 0.22, 0.15, 0.03]], ["TE", [0.16, 0.03]], ["HB", [0.10, 0.04]]]:
-							for i in mini(one[1].size(), men[side][one[0]].size()):
-								var man: Man = men[side][one[0]][i]
+						for one: Array in card["to"]:
+							if one[1] < men[side][one[0]].size():
+								var man: Man = men[side][one[0]][one[1]]
+								if man in pool:
+									continue
 								pool.append(man)
-								shares.append(float(one[1][i]) * exp((float(man.ratings.get("Offensive IQ", 70)) + float(man.ratings.get("Catching", 70)) - 150.0) * 0.012))
-						var target := _pick(rng, pool, shares)
-						var long := (11.9 if not w.college else 12.1) + 2.2 * depth + 0.42 * worth
-						if target.place == "HB":
+								shares.append(float(one[2]) * exp((float(man.ratings.get("Offensive IQ", 70)) + float(man.ratings.get("Catching", 70)) - 150.0) * 0.012))
+						var target := _pick(rng, pool, shares) if not pool.is_empty() else men[side]["WR"][0] as Man
+						var long := (11.3 if not w.college else 12.1) + 2.2 * depth + 0.42 * worth
+						if target.place == "HB" and kind != "screen":
 							long *= 0.68
 						gain = clampi(roundi(-log(maxf(rng.randf(), 0.00001)) * long * 0.62 + long * 0.38 + rng.randfn(0, 2.0)), -3, 100 - spot)
 						thrower.add("cmp", 1)
@@ -183,6 +217,12 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 						if rng.randf() < 0.07:
 							_pick(rng, men[side]["WR"], [0.4, 0.3, 0.2, 0.1]).add("drop", 1)
 						_defend(rng, men[foe])
+			if clubs[side] == w.user:
+				var line: Array = w.calls.get_or_add(card["play"], [0, 0, 0])
+				line[0] += 1
+				if not (lost and not ran and gain > 0):
+					line[1] += gain
+					line[2] += int(gain >= 100 - spot and not lost)
 			spot += gain
 			if lost:
 				total[side]["lost"] += 1
