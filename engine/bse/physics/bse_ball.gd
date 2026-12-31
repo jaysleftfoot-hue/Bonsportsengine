@@ -10,8 +10,10 @@ var heavy_rim := 0.4
 ## Its drag in the air, and what 1,000 turns a minute add.
 var drag := 0.3
 var drag_spin := 0.0
-## How spin bends its way: x * s / (y + z * s), with s the speed of its skin as a share of its own. x = 0 for not at all.
-var lifts := Vector3(0, 1, 0)
+## How spin bends its way: lift * s / (lift_starts + lift_ends * s), with s the speed of its skin as a share of its own. 0 for not at all.
+var lift := 0.0
+var lift_starts := 1.0
+var lift_ends := 0.0
 ## The weight of the air in kg/m³, and in how many seconds most of its spin is gone.
 var air := 1.2
 var spins_for := 20.0
@@ -34,9 +36,9 @@ func push() -> Vector3:
 	var rate := across.length()
 	var press := 0.5 * air * (PI * radius * radius) * fast * fast / weight
 	var made := Vector3(0, -BseFlight.PULL, 0) - way * (press * (drag + drag_spin * spin.length() / TAU * 60.0 / 1000.0))
-	if rate > 0.1 and lifts.x != 0.0:
+	if rate > 0.1 and lift != 0.0:
 		var s := rate * radius / fast
-		made += (across / rate).cross(way) * (press * lifts.x * s / (lifts.y + lifts.z * s))
+		made += (across / rate).cross(way) * (press * lift * s / (lift_starts + lift_ends * s))
 	return made
 
 
