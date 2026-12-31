@@ -184,3 +184,12 @@ Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6
 - **Ratings.** Hockey 0 differences; basketball 0 of 21,440 players different, and the same 6 differences in code as before.
 - **Speed.** A step of the puck went from about 4.6 to 5.2 millionths of a second, one of the ball near a basket stayed at 8 to 9. A game step takes far longer than either.
 - `fall_tests` needs `--fixed-fps 60`, as its first lines say. Without it, on a busy computer, "without a jump" failed in 2 of 3 runs after and 0 of 3 before; with it both pass and are the same.
+
+## Shared body (feature/shared-body, 2026-12-31)
+
+- **Same games.** Hockey seeds 1 and 2 (12,001 steps each) and basketball seeds 1, 2 and 3 (18,001 each) against the recordings: the same in every step.
+- **Same drawing.** A print of every bone as drawn is the same before and after: hockey 1,200 pictures of play and 900 of a fall, basketball 1,200 pictures.
+- **Shared code alone.** `launcher/tests/body_tests.gd`: bones keep their length, hands get to what is in reach, shoulders, elbows and wrists stop where real ones do, planted feet don't slide. One known exception, from before: in a sprint a foot drags up to 6 cm in the last sixtieth of a second before it comes up.
+- **Suites.** Hockey's figure suites (motion, grip, one hand, hit force, goalie, goalie room, shot, faceoff, stick, handedness, rig, deke, official, blade, fall) and basketball's live, court and players passed. `test_live` depends on how busy the computer is: with nine Godots running it failed twice on hands; side by side afterwards the new version passed and the old one failed on the same check.
+- **Ratings.** Hockey 0 differences; basketball 0 of 21,440 players different, and the same 6 accepted differences in code.
+- **Not measured:** speed on another computer.
