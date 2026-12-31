@@ -495,7 +495,7 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 			foot.yaw = rotate_toward(foot.yaw, now.foot_yaw[i], time * 9.0)
 			var swings := motion.swing(i, clampf(u, 0.0, 1.0))
 			var step := sin(PI * u) * clampf(0.03 + maxf(now.foot_far[i], _apart[i].length()) * 0.13, 0.03, 0.11)
-			var stride := maxf(swings.y * LiveBody.LEG * shape().legs * sqrt(clampf(fast / 3.5, 0.5, 1.4)), 0.028 * sin(PI * u)) * smoothstep(1.0, 0.86, u)
+			var stride := _lifted(swings.y, fast, foot.tip, u)
 			var up := lerpf(step, stride, motion.weight)
 			if down:
 				up = minf(_apart[i].length() * 0.4, 0.06)
@@ -507,6 +507,24 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 	var leg := LiveBody.LEG * shape().legs
 	var needs := leg - sqrt(maxf(leg * leg - widest * widest, 0.2)) - 0.05
 	spread = lerpf(spread, clampf(needs, 0.0, 0.22) * (1.0 - motion.weight), 1.0 - exp(-time * 14.0))
+
+
+## The time of a quick step in between, in seconds.
+const CATCH_TIME := 0.20
+
+
+## How high a shoe is in a step, u from 0 to 1. The recordings have the ankle, and that is already up when the toes leave the floor.
+## Never lower than a shoe needs, and down again as he lands.
+func _lifted(ankle: float, fast: float, tip: float, u: float) -> float:
+	var up := ankle * LiveBody.LEG * shape().legs * sqrt(clampf(fast / 3.5, 0.5, 1.4)) - LiveBody.risen(tip)
+	return maxf(up, 0.028 * sin(PI * u)) * smoothstep(0.0, 0.38, u) * smoothstep(1.0, 0.86, u)
+
+
+## The shoe came down this far from where it was meant to. There it stays, no shoe slides the rest of the way.
+func landed(i: int, off: Vector2) -> void:
+	feet[i].at += off
+	if _follows:
+		_apart[i] += off
 
 
 func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
@@ -572,7 +590,8 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 	var reach_out := lerpf(0.34, 0.66, clampf(absf(ahead), 0.0, 1.0))
 	# How many double steps he takes a second, and how much of one each foot is on the floor: no longer than his legs reach.
 	var pace := motion.pace
-	var stands := minf(motion.stand, reach_out * 1.55 * pace / fast)
+	# A foot is off the floor again before the leg is too short for it.
+	var stands := minf(motion.stand, reach_out * minf(1.55, 0.92 / maxf(1.0 - motion.land, 0.3)) * pace / fast)
 	if not stepped:
 		# The foot that is further behind goes first.
 		var behind := 0 if feet[0].at.dot(speed) < feet[1].at.dot(speed) else 1
@@ -587,8 +606,21 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 	phase = fposmod(phase + pace * time, 1.0)
 	for i in 2:
 		var foot := feet[i]
-		foot.step = -1.0
 		var q := fposmod(phase - motion.gap * i, 1.0)
+		if foot.step >= 0.0 and not foot.is_down and stepped:
+			# A quick step in between, because he turned or changed his speed. Then he goes on in time.
+			foot.step += time / CATCH_TIME
+			var c := minf(foot.step, 1.0)
+			var goes := _home(i, wide) + speed * ((1.0 - c) * CATCH_TIME + stands / pace * 0.35)
+			foot.at = foot.from.lerp(goes, c * c * (3.0 - 2.0 * c))
+			foot.yaw = lerp_angle(foot.from_yaw, hips + (0.12 if i == 0 else -0.12), c)
+			foot.lift = sin(PI * c) * minf(0.03 + foot.from.distance_to(goes) * 0.12, 0.10)
+			foot.tip = move_toward(foot.tip, 0.25 * sin(PI * c), time * 9.0)
+			if c >= 1.0:
+				foot.step = -1.0
+				foot.is_down = true
+			continue
+		foot.step = -1.0
 		if q < stands:
 			if not foot.is_down:
 				foot.is_down = true
@@ -596,10 +628,12 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 			foot.lift = move_toward(foot.lift, 0.0, time * 3.0)
 			# The heel comes up as he goes past it.
 			foot.tip = move_toward(foot.tip, clampf(motion.rolls(i, q / stands), -0.15, 0.85), time * 11.0)
-			# He can't leave it behind for ever.
-			var gap := foot.at - _home(i, wide)
-			if gap.length() > reach_out:
-				foot.at = _home(i, wide) + gap.limit_length(reach_out)
+			# He can't leave it behind for ever: then he takes a step with it, and never drags it.
+			if foot.at.distance_to(_home(i, wide)) > reach_out:
+				foot.is_down = false
+				foot.from = foot.at
+				foot.from_yaw = foot.yaw
+				foot.step = 0.0
 		else:
 			if foot.is_down:
 				foot.is_down = false
@@ -612,8 +646,7 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 			foot.at = foot.from.lerp(lands, swings.x)
 			foot.at = _home(i, wide) + (foot.at - _home(i, wide)).limit_length(lerpf(0.36, 0.72, clampf(absf(ahead), 0.0, 1.0)))
 			foot.yaw = lerp_angle(foot.from_yaw, hips + (0.12 if i == 0 else -0.12), minf(u * 1.4, 1.0))
-			# Never lower than a shoe needs, and down again as he lands.
-			foot.lift = maxf(swings.y * LiveBody.LEG * legs * sqrt(clampf(fast / 3.5, 0.5, 1.4)), 0.028 * sin(PI * u)) * smoothstep(1.0, 0.86, u)
+			foot.lift = _lifted(swings.y, fast, foot.tip, u)
 			foot.tip = move_toward(foot.tip, clampf(swings.z, -0.25, 1.15), time * 16.0)
 
 
@@ -671,7 +704,7 @@ func _shuffle(time: float, wide: float, now: LiveFrame.Pose) -> void:
 		var u := foot.step
 		foot.at = foot.from.lerp(home, u * u * (3.0 - 2.0 * u))
 		foot.yaw = lerp_angle(foot.from_yaw, turned, u)
-		foot.lift = maxf(sin(PI * u) * minf(0.03 + foot.from.distance_to(home) * 0.12, 0.10), 0.0)
+		foot.lift = move_toward(foot.lift, maxf(sin(PI * u) * minf(0.03 + foot.from.distance_to(home) * 0.12, 0.10), 0.0), time * 1.8)
 		foot.tip = move_toward(foot.tip, 0.12 * sin(PI * u), time * 6.0)
 		if u >= 1.0:
 			foot.step = -1.0

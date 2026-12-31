@@ -8,6 +8,24 @@ const ALONG := 0.088
 const OUT := 0.034
 ## From the hip to the ankle, in metres.
 const LEG := 0.98
+## The way of a foot. When it lands it can be a little off, and that much it gives to the place where the foot stands.
+class FootEase extends BseEase:
+	func hand_over() -> Vector3:
+		var off := Vector3(_off.x, 0, _off.z).limit_length(0.16)
+		_off -= off
+		_off_speed = Vector3(0, _off_speed.y, 0)
+		_was += off
+		return off
+
+
+## A leg is never quite straight on the floor: this much of its length at most. A locked knee snaps when it bends again.
+const LEG_LONG := 0.988
+## The hardest a foot in the air speeds up, in metres per second, per second.
+const STEP_PUSH := 110.0
+## From under the ankle to the ball of the foot, and back to the heel, in metres. And how far up a heel goes, in radians.
+const BALL_AHEAD := 0.1325
+const HEEL_BEHIND := 0.055
+const TIP_MOST := 0.95
 ## The middle of a held ball is at least this far in front of his shoulders.
 const HELD_AHEAD := 0.30
 ## Half as wide and half as deep as his trunk with a wrist beside it, and how near a wrist gets to its shoulder.
@@ -69,6 +87,8 @@ var _front: Array[float] = [1.0, 1.0]
 var _slides: Array[BseEase] = [BseEase.new(), BseEase.new()]
 var _hands: Array[BseEase] = [BseEase.new(), BseEase.new()]
 var _elbows: Array[BseEase] = [BseEase.new(), BseEase.new()]
+var _feet: Array[FootEase] = [FootEase.new(), FootEase.new()]
+var _stood := [true, true]
 
 ## Every joint in degrees after the last picture, for tests that ask for it.
 var measures: BseJoints
@@ -90,6 +110,7 @@ var pace := 1.0
 var solid: LiveSolid
 var _time := 0.016
 var _head_turn := 0.0
+var _sunk := 0.0
 var _shoulder := 1.4
 
 
@@ -109,6 +130,8 @@ func set_up(skeleton: Skeleton3D, _rest: Dictionary) -> void:
 			"upper_basis": BseLimb.frame((knee - hip).normalized(), Vector3.RIGHT).inverse() * rest.call("thigh").basis,
 			"lower_basis": BseLimb.frame((ankle - knee).normalized(), Vector3.RIGHT).inverse() * rest.call("shin").basis,
 			"end_basis": rest.call("foot").basis,
+			"toe": skeleton.find_bone("toe" + side), "toe_rest": skeleton.get_bone_rest(skeleton.find_bone("toe" + side)).basis,
+			"toe_axis": (rest.call("toe").basis.inverse() * Vector3.RIGHT).normalized(),
 		})
 		var shoulder: Vector3 = rest.call("upper_arm").origin
 		var elbow: Vector3 = rest.call("forearm").origin
@@ -142,6 +165,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var into := out.affine_inverse()
 	_time = delta * pace
 	_trunk(skeleton, size, delta)
+	_sink_to_feet(skeleton, size)
 	for i in 2:
 		_leg(skeleton, i, into, size)
 	_room_in_front(skeleton, into)
@@ -312,24 +336,47 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 	var a := (skeleton.get_bone_rest(parts["lower"]).origin).length()
 	var b := (skeleton.get_bone_rest(parts["end"]).origin).length()
 	var forward := Vector3(sin(foot.yaw), 0, cos(foot.yaw))
-	# Up on the toes the ankle rises and comes forward.
-	var up := BodyShape.ANKLE * size + sin(maxf(foot.tip, 0.0)) * 0.145 * size + foot.lift
-	var ahead := (1.0 - cos(foot.tip)) * 0.145 * size
-	var goal := into * (Vector3(foot.at.x, figure.high + up, foot.at.y) + forward * ahead)
+	var flat := Vector3(foot.at.x, figure.high + foot.lift, foot.at.y)
+	var tip := foot.tip
 	var aside := into.basis * solid.aside[2 + i]
-	goal += aside
+	var goal := into * (flat + _ankle(tip, forward) * size) + aside
+	var most := (a + b) * LEG_LONG
+	var behind := (start - goal).dot((into.basis * forward).normalized()) > 0.05
+	if not figure.aloft and tip < TIP_MOST and foot.lift < 0.06 and (behind or foot.is_down) and start.distance_to(goal) > most:
+		# What the leg is too short for the heel does: it comes up as far as it has to, and the ball of the foot stays where it is.
+		var least := tip
+		var enough := TIP_MOST
+		for turn in 6:
+			tip = (least + enough) * 0.5
+			if start.distance_to(into * (flat + _ankle(tip, forward) * size) + aside) > most:
+				least = tip
+			else:
+				enough = tip
+		tip = enough
+		goal = into * (flat + _ankle(tip, forward) * size) + aside
 	if figure.knee > 0.0 and i != figure.pose.off_foot:
 		goal = goal.lerp(start + Vector3(0, -0.52, 0.10) * figure.shape().legs, figure.knee * 0.85)
 	var own := (into.basis * forward).normalized()
 	var pole := (own + Vector3(0, 0, 0.6) + aside * 6.0).normalized()
-	var found := BseLimb.solve(start, goal, a, b, pole, FOLDS)
+	# A foot in the air gets nowhere in a jump, and its leg never quite straight: a knee snaps at the end of its way.
+	var flies := foot.lift > 0.004 or figure.aloft
+	if foot.is_down and not _stood[i] and not figure.aloft:
+		var off := into.basis.inverse() * _feet[i].hand_over()
+		figure.landed(i, Vector2(off.x, off.z))
+		goal += into.basis * Vector3(off.x, 0, off.z)
+	_stood[i] = foot.is_down
+	goal = start + _feet[i].step(goal - start, _time, STEP_PUSH if flies else 500.0, 24.0)
+	if flies:
+		var gap := goal - start
+		var soft := (a + b) * 0.94
+		var room := (a + b) * 0.050
+		if gap.length() > soft:
+			var eased := soft + room * (1.0 - exp((soft - gap.length()) / room))
+			goal = start + gap.normalized() * lerpf(gap.length(), eased, clampf(foot.lift * 25.0, float(figure.aloft), 1.0))
+	var found := BseLimb.solve(start, goal, a, b, pole, FOLDS, 0.997 if figure.aloft else LEG_LONG)
 	_aim(skeleton, parts["upper"], BseLimb.frame((found[0] - start).normalized(), found[2]) * (parts["upper_basis"] as Basis))
 	_aim(skeleton, parts["lower"], BseLimb.frame((found[1] - found[0]).normalized(), found[2]) * (parts["lower_basis"] as Basis))
 	# The foot is flat on the floor or points its toes down.
-	var tip := foot.tip
-	var short := goal.distance_to(found[1])
-	if short > 0.01:
-		tip = maxf(tip, minf(short * 4.0, 0.9))
 	var shin := (found[1] - found[0]).normalized()
 	var turned := Basis(Vector3.UP, atan2(own.x, own.z)) * Basis(Vector3.RIGHT, tip) * (parts["end_basis"] as Basis)
 	# An ankle only bends so far from the shin.
@@ -338,6 +385,48 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 	if angle < 1.05:
 		turned = Basis(found[2], 1.05 - angle) * turned
 	_aim(skeleton, parts["end"], turned.orthonormalized())
+	# On the floor the toes stay flat while the heel comes up.
+	var flexes := maxf(tip, 0.0) * smoothstep(0.07, 0.01, foot.lift) * float(not figure.aloft)
+	skeleton.set_bone_pose_rotation(parts["toe"], ((parts["toe_rest"] as Basis) * Basis(parts["toe_axis"], -flexes)).get_rotation_quaternion())
+
+
+## Where the ankle is over the place it has on a flat foot, for a foot that rolls over its ball (tip above 0) or on its heel.
+static func _ankle(tip: float, forward: Vector3) -> Vector3:
+	var out := BALL_AHEAD if tip > 0.0 else -HEEL_BEHIND
+	return Vector3.UP * (BodyShape.ANKLE * cos(tip) + out * sin(tip)) + forward * (out * (1.0 - cos(tip)) + BodyShape.ANKLE * sin(tip))
+
+
+## How much higher than on a flat foot the ankle is, with the heel this far up.
+static func risen(tip: float) -> float:
+	return BALL_AHEAD * sin(maxf(tip, 0.0)) - BodyShape.ANKLE * (1.0 - cos(tip))
+
+
+## Legs are only so long. Where a foot is too far away for them his hips come down, never the leg off its foot.
+func _sink_to_feet(skeleton: Skeleton3D, size: float) -> void:
+	var needs := 0.0
+	if not figure.aloft and figure.sits <= 0.0:
+		var into := skeleton.global_transform.affine_inverse()
+		for i in 2:
+			var foot := figure.feet[i]
+			if foot.lift > 0.03:
+				continue
+			var parts := _thigh[i]
+			var most := (skeleton.get_bone_rest(parts["lower"]).origin.length() + skeleton.get_bone_rest(parts["end"]).origin.length()) * LEG_LONG
+			var start := skeleton.get_bone_global_pose(parts["upper"]).origin
+			# A foot behind him may come up on its toes for that.
+			var forward := Vector3(sin(foot.yaw), 0, cos(foot.yaw))
+			var tip := foot.tip
+			var there := into * (Vector3(foot.at.x, figure.high + foot.lift, foot.at.y) + _ankle(tip, forward) * size)
+			var behind := smoothstep(0.02, 0.20, -(there - start).dot((into.basis * forward).normalized()))
+			if behind > 0.0:
+				there = there.lerp(into * (Vector3(foot.at.x, figure.high + foot.lift, foot.at.y) + _ankle(maxf(tip, 0.75), forward) * size), behind)
+			var gap := there - start
+			var flat := Vector2(gap.x, gap.z).length()
+			needs = maxf(needs, -gap.y - sqrt(maxf(most * most - flat * flat, 0.04)))
+	_sunk = lerpf(_sunk, clampf(needs, 0.0, 0.16), 1.0 - exp(-_time * (22.0 if needs > _sunk else 9.0)))
+	if _sunk > 0.0005:
+		var bone: int = _bone["pelvis"]
+		skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) - Vector3(0, _sunk, 0))
 
 
 ## The hand to where the engine has it, the palm to the ball or to where it is going.
