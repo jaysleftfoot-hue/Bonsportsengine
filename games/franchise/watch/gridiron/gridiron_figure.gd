@@ -20,7 +20,7 @@ func _outfit() -> String:
 
 
 func _shape() -> BodyShape:
-	return GridironShape.new(player)
+	return GridironShape.new(player, _role)
 
 
 ## job is his place on the team: line, end, back, wide, passer, backer or cover.

@@ -79,6 +79,9 @@ func _ready() -> void:
 	_waiting.clear()
 
 
+var _taken := {}
+
+
 func _dressed(body: BseAthlete, id: int, clubs: Array[Team]) -> GridironFigure:
 	var who := Player.new()
 	who.id = 701 + id * 37
@@ -86,6 +89,10 @@ func _dressed(body: BseAthlete, id: int, clubs: Array[Team]) -> GridironFigure:
 	who.last_name = ["Holloway", "Fontaine", "Kowalski", "Munro", "Reed", "Brandt", "Marsh", "Rowe", "Vale", "Banks", "Price", "Cole", "Tuala", "Grady", "Shaw", "Ferris", "Mills", "Dunn", "Lowe", "Ash", "Quinn", "Parrish"][id % 22]
 	var place: String = (body as Man).place
 	who.number = _number(place, id)
+	# Nobody on the field wears a teammate's number.
+	while _taken.has([body.team, who.number]):
+		who.number += 1
+	_taken[[body.team, who.number]] = true
 	who.height = roundi(body.size * 1.93 / 0.0254)
 	who.wingspan = who.height + 1
 	who.weight = roundi(body.pounds())
