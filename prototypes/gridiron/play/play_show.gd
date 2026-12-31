@@ -1,6 +1,6 @@
 class_name PlayShow
 extends Node3D
-## Plays a football play of the physics with the real models, live. After "--": play run|pass [seed=N] [slow=N] [side|wide|close|behind|low|game] [seconds=N] [measure]
+## Plays a football play of the physics with the real models, live. After "--": play run|pass [seed=N] [slow=N] [side|wide|close|behind|low|game] [seconds=N] [follow=WR] [measure]
 
 var _snap: Snap
 var _crew: PlayCrew
@@ -17,6 +17,8 @@ var _picture := PackedFloat64Array()
 var _frames := PackedFloat64Array()
 var _last := 0
 var _measure := false
+## The camera runs beside this man instead of the ball.
+var _follow := ""
 
 
 func _init(words: PackedStringArray) -> void:
@@ -28,6 +30,7 @@ func _init(words: PackedStringArray) -> void:
 		elif text.begins_with("seed="): number = int(text.trim_prefix("seed="))
 		elif text.begins_with("slow="): _slow = float(text.trim_prefix("slow="))
 		elif text.begins_with("seconds="): _ends = float(text.trim_prefix("seconds="))
+		elif text.begins_with("follow="): _follow = text.trim_prefix("follow=")
 		elif text == "measure": _measure = true
 	_snap = Snap.new(number, kind)
 	_crew = PlayCrew.new(_snap)
@@ -72,6 +75,12 @@ func _process(delta: float) -> void:
 	_camera.fov = from[0]
 	_camera.position = _look + (from[1] as Vector3)
 	_camera.look_at(_look + (Vector3(3.0, 0.0, 0) if _view == "game" else Vector3.ZERO))
+	if _follow:
+		var man: Man = _snap.man_at(_follow)
+		var at := man.hips() * Vector3(1, 0, 1) + Vector3.UP * 0.95
+		_camera.fov = 32.0
+		_camera.position = at + Vector3(1.2, 0.25, 5.2)
+		_camera.look_at(at)
 	if _since >= _ends:
 		for one: Array in [["physics step", _physics], ["models", _picture], ["whole frame", _frames]]:
 			var all: PackedFloat64Array = one[1]
