@@ -41,6 +41,8 @@ var close_call := false
 ## Where the ball meets the bat, as the batter's body has it.
 var meets := Vector3(0, 0.80, -0.45)
 var bat_at := Vector3(-0.8, 0, 0.12)
+## Where this pitcher lets go of the ball. INF for a usual one.
+var lets_go := Vector3.INF
 
 
 static func rate(man: Man, name: String) -> float:
@@ -106,7 +108,7 @@ func throw_pitch(what: String) -> void:
 	var row: Array = PITCHES[name]
 	var mph := (83.0 + rate(arm, "Velocity") / 99.0 * 16.0) * float(row[0]) + rng.randf_range(-1.0, 1.0)
 	var hand := 1.0 if lefty else -1.0
-	var from := Vector3(hand * 0.52, 1.86, -16.55)
+	var from := lets_go if lets_go.is_finite() else Vector3(hand * 0.52, 1.86, -16.55)
 	var to := Vector3.ZERO
 	match what:
 		"strike", "miss", "foul":
@@ -128,7 +130,7 @@ func throw_pitch(what: String) -> void:
 	var over := time * ((from.z - to.z) / (from.z - ends_at.z)) if does in ["take", "swing"] and what != "wild" else time
 	pitch = {"name": name, "mph": mph, "to": to, "what": what, "from": -over}
 	starts = -over - 2.6
-	men["P"].act(-over, "pitch")
+	men["P"].act(-over, "pitch", {"hard": clampf(mph / 91.0, 0.8, 1.15)})
 	men["P"].hop(-over + HOP, BallMoves.TRAVEL["pitch"])
 	men["P"].face(-over + 0.6, Vector3.INF)
 	men["P"].stand(-over + 0.8, "field")
@@ -145,7 +147,7 @@ func throw_pitch(what: String) -> void:
 	if does == "take":
 		men["B"].act(0.0, "take")
 	elif does in ["swing", "foul", "contact"]:
-		men["B"].act(0.0, "swing", {"meets": to if does != "swing" else Vector3.INF})
+		men["B"].act(0.0, "swing", {"meets": to if does != "swing" else Vector3.INF, "hard": 0.92 + rate(who["B"], "Power vs L" if lefty else "Power vs R") / 99.0 * 0.16})
 	else:
 		men["B"].act(0.0, "bunt", {"meets": to})
 
@@ -256,6 +258,95 @@ func _leave(time: float) -> void:
 		if key != "C" and (men[key].legs.is_empty() or men[key].legs[-1]["to"] < time):
 			men[key].stand(time, "stand")
 			men[key].go(time + rng.randf_range(0.0, 0.5), PackedVector3Array([Vector3(26, 0, 6)]), 3.4)
+
+
+## How far the middles of two men stay from each other, and who never minds: the catcher and the umpire behind him, and who bats.
+const APART := 0.95
+const RUNS_BY := 0.72
+
+
+## Nobody walks through anybody. Who has less to do steps aside in time and comes back.
+func keep_apart() -> void:
+	var keys := men.keys()
+	for go in 4:
+		var moved := false
+		for a in keys.size():
+			for b in range(a + 1, keys.size()):
+				if _part(keys[a], keys[b]):
+					moved = true
+		if not moved:
+			return
+
+
+func _part(a: String, b: String) -> bool:
+	var one: ManTrack = men[a]
+	var two: ManTrack = men[b]
+	var pair := [a, b]
+	if "U0" in pair and "C" in pair and one.legs.is_empty() and two.legs.is_empty() or one.legs.is_empty() and two.legs.is_empty():
+		return false
+	var runs := a in ["B", "R1", "R2", "R3"] or b in ["B", "R1", "R2", "R3"]
+	var need := RUNS_BY if runs else APART
+	var from := INF
+	var to := 0.0
+	var least := INF
+	var worst := 0.0
+	var time := starts
+	while time < ends + 0.3:
+		var off := one.place(time) - two.place(time)
+		off.y = 0.0
+		var far := off.length()
+		if far < need - 0.01 and one.gone > time and two.gone > time:
+			from = minf(from, time)
+			to = time
+			if far < least:
+				least = far
+				worst = time
+		elif from < INF:
+			break
+		# Nobody comes nearer faster than this.
+		time += clampf((far - need) / 17.0, 0.04, 0.8)
+	if from == INF:
+		return false
+	var yields := b if _busy(a, worst) >= _busy(b, worst) else a
+	var other := a if yields == b else b
+	var track: ManTrack = men[yields]
+	var off := track.place(worst) - (men[other] as ManTrack).place(worst)
+	var goes := (men[other] as ManTrack).pace(worst) - track.pace(worst)
+	off.y = 0.0
+	goes.y = 0.0
+	# Out of the way of the other: to the side he is on already.
+	var side := off
+	if goes.length() > 0.8:
+		var along := goes.normalized()
+		side = off - along * off.dot(along)
+		if side.length() < 0.03:
+			side = Vector3(-along.z, 0, along.x) * (1.0 if off.x * -along.z + off.z * along.x >= 0.0 else -1.0)
+	if side.length() < 0.01:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	# As far as it takes to have the distance at the closest moment.
+	var now := off.dot(side)
+	var rest := off - side * now
+	var step := sqrt(maxf(need * need - rest.length_squared(), 0.0)) - now + 0.03
+	step = minf(step, 1.1)
+	var takes := 0.35 + step * 0.65
+	track.asides.append([from - takes, from + 0.02, to, to + takes + 0.2, side * step])
+	return true
+
+
+## How much it matters that he stays on his way at that moment.
+func _busy(key: String, time: float) -> int:
+	if key.begins_with("U"):
+		return 0
+	var track: ManTrack = men[key]
+	for act in track.acts:
+		if time > float(act["at"]) - 0.9 and time < float(act["at"]) + 0.5:
+			return 4 if key in SPOTS else 5
+	if key == "C" and time < 0.6 or key == "B" and time < 0.6:
+		return 6
+	if key in SPOTS:
+		return 2
+	return 3
 
 
 # ---------------------------------------------------------------- balls in play
@@ -577,7 +668,7 @@ func _throw_at(by: String, leaves: float, to_key: String, to: Vector3, move := "
 	var way_there := BallFlight.thrown(from, to, _throws(by), 1700.0)
 	var there: float = leaves + float(way_there["time"])
 	track.face(leaves - 0.55, to)
-	track.act(leaves, "throw")
+	track.act(leaves, "throw", {"hard": clampf(_throws(by) / 37.0, 0.85, 1.15)})
 	track.hop(leaves + HOP, way * (BallMoves.TRAVEL["throw"] as Vector3).z)
 	ball.append({"at": leaves - 0.42, "by": by, "how": "hand"})
 	ball.append({"at": leaves, "points": way_there["points"]})

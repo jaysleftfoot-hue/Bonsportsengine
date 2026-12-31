@@ -103,6 +103,7 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	for name: String in looks._headgear:
 		(looks._headgear[name] as MeshInstance3D).visible = false
 	mover.measure()
+	mover.girth = clampf(1.0 + _grip.shape.heavy * 0.085, 0.85, 1.4)
 	mover.glove_side = "R" if player.hand == "L" else "L"
 	if role in ["umpire", "coach"]:
 		for print: String in ["word", "number", "last_name"]:

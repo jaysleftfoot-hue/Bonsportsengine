@@ -208,6 +208,8 @@ func _ask() -> void:
 		var at := Basis(Vector3.UP, -PI / 2.0 if bats == "L" else PI / 2.0) * actor.sweet()
 		var x := clampf(absf(at.x), 0.64, 1.02) * (1.0 if bats == "L" else -1.0)
 		places[man] = [Vector3(x, 0, 0.12), Vector3(0, at.y, 0.12 + at.z)]
+	var arm := _actor(step["arm"], "P", 1 - side)
+	places["P"] = Vector3(0, BallFlight.high(PlayPlan.RUBBER), PlayPlan.RUBBER.z) + arm.lets_go("pitch")
 	var seeds := _rng.randi()
 	_task = WorkerThreadPool.add_task(_plan.bind(step, fielders, next, places, seeds, pace))
 
@@ -236,6 +238,7 @@ func _plan(step: Dictionary, fielders: Dictionary, next: Man, places: Dictionary
 		var plan := PlayPlan.new()
 		plan.bat_at = places[batter][0]
 		plan.meets = places[batter][1]
+		plan.lets_go = places["P"]
 		plan.set_up(about, fielders, batter, men_on, luck.randi())
 		return plan
 	# How the count went.
@@ -283,6 +286,8 @@ func _plan(step: Dictionary, fielders: Dictionary, next: Man, places: Dictionary
 		var plan: PlayPlan = fresh.call(step["on_hit"], next, about)
 		plan.steal(int(step["steal"]) > 0)
 		plans.append({"plan": plan, "count": [0, 0], "steal": true, "say": "Stolen base" if int(step["steal"]) > 0 else "Caught stealing"})
+	for made: Dictionary in plans:
+		(made["plan"] as PlayPlan).keep_apart()
 	_worked_out = {"step": step, "plans": plans}
 
 

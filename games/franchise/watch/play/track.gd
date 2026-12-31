@@ -15,6 +15,8 @@ var faces: Array = []
 ## How he stands: [time, name of a still].
 var stands: Array = []
 var hidden := false
+## Steps aside for somebody: [begins, is there, stays until, is back, how far].
+var asides: Array[Array] = []
 ## No longer there from this time on.
 var gone := INF
 
@@ -65,6 +67,18 @@ func _leg_at(time: float) -> Dictionary:
 
 
 func place(time: float) -> Vector3:
+	return _way(time) + _aside(time)
+
+
+func _aside(time: float) -> Vector3:
+	var off := Vector3.ZERO
+	for row in asides:
+		if time > row[0] and time < row[3]:
+			off += (row[4] as Vector3) * (smoothstep(row[0], row[1], time) - smoothstep(row[2], row[3], time))
+	return off
+
+
+func _way(time: float) -> Vector3:
 	var leg := _leg_at(time)
 	if leg.is_empty():
 		return home
@@ -79,6 +93,11 @@ static func _along(leg: Dictionary, far: float) -> Vector3:
 
 
 func pace(time: float) -> Vector3:
+	var step := Vector3.ZERO if asides.is_empty() else (_aside(time + 0.02) - _aside(time - 0.02)) / 0.04
+	return _pace(time) + step
+
+
+func _pace(time: float) -> Vector3:
 	var leg := _leg_at(time)
 	if leg.is_empty() or leg.has("hop"):
 		return Vector3.ZERO

@@ -63,6 +63,10 @@ var _hidden := [false, false]
 var _hand_frame: Array[Basis] = []
 var _curls: Array = [[], []]
 var _fingers: BseFingers
+## How far each hand is held away from his own body.
+var _pushes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## How thick his middle and his thighs are next to those of a man of 200 pounds.
+var girth := 1.0
 var _thumb := [[], []]
 var _held: Array[Transform3D] = [Transform3D(), Transform3D()]
 var _run := BodyPose.make({})
@@ -187,6 +191,22 @@ func advance(delta: float) -> void:
 	costs = Time.get_ticks_usec() - started
 
 
+## Everything that goes on from one picture to the next, to look at another pose in between and come back.
+const LASTING: Array[StringName] = [&"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean"]
+
+
+func keep() -> Array:
+	return LASTING.map(func(name: StringName) -> Variant:
+		var now: Variant = get(name)
+		return now.duplicate() if now is Array else now)
+
+
+func put_back(held: Array) -> void:
+	for i in LASTING.size():
+		set(LASTING[i], held[i])
+	_shut = [-1.0, -1.0]
+
+
 ## After a cut: nothing is left of where he was.
 func reset() -> void:
 	_fresh = true
@@ -268,7 +288,7 @@ func _feet(delta: float) -> void:
 		elif up:
 			_down[i] = false
 			_gaps[i] *= exp(-9.0 * delta)
-			_gap_yaws[i] *= exp(-9.0 * delta)
+			_gap_yaws[i] *= exp(-lerpf(9.0, 20.0, runs) * delta)
 			spot = want + _gaps[i]
 			yaw += _gap_yaws[i]
 		else:
@@ -463,7 +483,7 @@ func _build() -> void:
 ## Where a knee points.
 func _knee_way(i: int, line: Vector3, v: PackedFloat32Array) -> Vector3:
 	var foot := v[[BodyPose.FOOT_L, BodyPose.FOOT_R][i] + 3]
-	var yaw := v[3] + clampf(foot - v[3], -1.1, 1.1) * 0.6 + float([1.0, -1.0][i]) * v[BodyPose.KNEES + i]
+	var yaw := v[3] + clampf(foot - v[3], -1.1, 1.1) * lerpf(0.6, 0.15, runs) + float([1.0, -1.0][i]) * v[BodyPose.KNEES + i]
 	# With the leg up in front the knee points up as well.
 	return Vector3(sin(yaw), 0.12 + clampf(Vector2(line.x, line.z).length() / maxf(-line.y, 0.15) - 0.6, 0.0, 1.5), cos(yaw))
 
@@ -563,6 +583,11 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			palm = palm.lerp(f.z, glove).normalized()
 			fingers = fingers.lerp(f.y, glove).normalized()
 			target = target.lerp(spot - f.y * 0.140 - f.z * 0.058 + f.x * x * 0.028, glove)
+		if not batting:
+			# The way out may change from one side to the other: the hand goes there, it doesn't jump.
+			var push := _clear(target, (fingers.normalized() if fingers.length_squared() > 0.01 else Vector3.DOWN), catches) - target
+			_pushes[i] = _pushes[i].lerp(push, 1.0 - exp(-20.0 * _time)) if _time > 0.0 else push
+			target += _pushes[i]
 		if batting:
 			if turn == 0:
 				target += bat_off
@@ -624,6 +649,42 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			_held[i] = there
 			_shut[i] = GRIPS
 			_grip(i, fist, along)
+
+
+## Hands stay outside of his own hips, belly and thighs. The wrist and the middle of the hand are looked at.
+func _clear(target: Vector3, fingers: Vector3, gloved: bool) -> Vector3:
+	var pelvis: int = _bone["pelvis"]
+	var spine: int = _bone["spine"]
+	for go in 4:
+		var first := target
+		for part: Array in [[0.0, 0.034], [0.10, 0.052 if not gloved else 0.070]]:
+			var spot := target + fingers * float(part[0])
+			var size: float = part[1]
+			var was := spot
+			for leg in 2:
+				var side: String = ["_L", "_R"][leg]
+				var hip := _at[_bone["thigh" + side]]
+				var line := _at[_bone["shin" + side]] - hip
+				var along := clampf((spot - hip).dot(line) / line.length_squared(), 0.0, 1.0)
+				var out := spot - hip - line * along
+				var thick := lerpf(0.105, 0.066, along) * girth + size
+				if out.length() < thick:
+					spot += (out.normalized() if out.length() > 0.01 else _turned[pelvis].z) * (thick - out.length())
+			# The middle is wider than it is deep.
+			var turned := _turned[pelvis] if spot.y < _at[spine].y else _turned[spine] * _rest[spine].inverse()
+			var in_him := turned.inverse() * (spot - _at[pelvis])
+			if in_him.y > -0.12 and in_him.y < 0.58:
+				var wide := lerpf(0.168, 0.200, smoothstep(0.05, 0.40, in_him.y)) * girth + size
+				var deep := lerpf(0.122, 0.142, smoothstep(0.05, 0.40, in_him.y)) * girth + size
+				var share := Vector2(in_him.x / wide, in_him.z / deep).length()
+				if share < 1.0 and share > 0.05:
+					var fades := smoothstep(-0.12, -0.04, in_him.y) * (1.0 - smoothstep(0.48, 0.58, in_him.y))
+					var more := lerpf(1.0, 1.0 / share, fades)
+					spot = _at[pelvis] + turned * Vector3(in_him.x * more, in_him.y, in_him.z * more)
+			target += spot - was
+		if first.distance_squared_to(target) < 0.00001:
+			break
+	return target
 
 
 ## Closes a hand on the handle. The thumb moves over it instead of jumping.
