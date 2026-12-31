@@ -24,6 +24,8 @@ const RUB := 0.45
 
 var men: Array[Man] = []
 var holds: Array[Hold] = []
+## Things in hands that weigh something, such as a bat: act(h), hold(h) and settle(h).
+var things: Array = []
 ## Cleats on turf hold more than their load; an estimate. Shoes that turn are not modelled.
 var grip := 1.3
 var rough := 0.75
@@ -63,12 +65,16 @@ func tick(step: float, extra := Callable()) -> void:
 		for man in men:
 			man.act(h, grip)
 			man.move(h)
+		for thing in things:
+			thing.act(h)
 		cost[1] += Time.get_ticks_usec() - t
 		for r in ROUNDS:
 			t = Time.get_ticks_usec()
 			for man in men:
 				man.hold()
 				man.limit()
+			for thing in things:
+				thing.hold(h)
 			cost[2] += Time.get_ticks_usec() - t
 			t = Time.get_ticks_usec()
 			for hold in holds:
@@ -79,6 +85,8 @@ func tick(step: float, extra := Callable()) -> void:
 			cost[3] += Time.get_ticks_usec() - t
 		for man in men:
 			man.settle(h)
+		for thing in things:
+			thing.settle(h)
 		for i in range(holds.size() - 1, -1, -1):
 			holds[i].steady = lerpf(holds[i].steady, holds[i].pull, minf(h * 20.0, 1.0))
 			if holds[i].steady > holds[i].most:

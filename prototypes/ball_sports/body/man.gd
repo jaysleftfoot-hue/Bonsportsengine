@@ -7,9 +7,9 @@ extends RefCounted
 enum { BACK, BREAST, HEAD, SHO_L, SHO_R, ELB_L, ELB_R, HAND_L, HAND_R, HIP_L, HIP_R, KNEE_L, KNEE_R, ANK_L, ANK_R }
 const POINTS := 15
 const G := 9.81
-## What hips and back can turn, in newton metres for each kilogram he weighs. About twice 4 or 5: he has two of each.
 ## A neck bends about 45 degrees any way before it is hurt: 1 / tan of that.
 const NECK := 1.0
+## What hips and back can turn, in newton metres for each kilogram he weighs. About twice 4 or 5: he has two of each.
 const STRONG_BACK := 6.0
 ## Where the points are on somebody of 1.93 m who stands straight, from the shared player model's bones.
 const STAND: Array[Vector3] = [Vector3(0, 1.10, -0.09), Vector3(0, 1.52, 0.07), Vector3(0, 1.80, 0.02), Vector3(0.193, 1.577, 0), Vector3(-0.193, 1.577, 0),
@@ -53,12 +53,16 @@ var face := 0.0
 var lean := 0.12
 var low := 0.94
 var pose := "run"
+## Both hands are round something heavy that his arms move together; then the arms work on that, not each on its own.
+var grips := false
 ## Where the hands want to be in the world, INF for wherever the pose has them.
 var hand_to: Array[Vector3] = [Vector3.INF, Vector3.INF]
 ## Speed ahead of the hands' goals.
 var hand_speed := Vector3.ZERO
 ## Whether he works against somebody with his legs.
 var drives := false
+## How fast hips and shoulders turn when they turn for a swing or a throw, in radians a second; 0 for an ordinary turn.
+var whips := 0.0
 
 # --- What he is able to do ---
 var top := 8.5
@@ -71,6 +75,7 @@ var strong := 1.0
 var limp := false
 var down_at := -1.0
 var knee_down := false
+var _hips_then := Vector3.ZERO
 var facing := Basis.IDENTITY
 var middle := Vector3.ZERO
 var speed := Vector3.ZERO
@@ -223,6 +228,8 @@ func work(other: Man, way: Vector3, fast: float) -> void:
 func make_pose(step: float) -> void:
 	# He turns round first, as fast as feet can.
 	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
+	if whips > 0.0:
+		most = whips * step
 	_yaw = wrapf(_yaw + clampf(angle_difference(_yaw, face), -most, most), -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
@@ -275,6 +282,7 @@ func make_pose(step: float) -> void:
 		foot += Vector3(_feet.x, 0, _feet.y)
 		_leg(i, foot)
 	_arms(turn, pace, tips)
+	_hips_then = hips()
 	_goal_high = 0.0
 	_trunk_goal = turn * tips
 	var unturn := tips.inverse()
@@ -356,14 +364,30 @@ func act(h: float, grip: float) -> void:
 	moved.resize(POINTS)
 	var most_kick := 420.0 * h
 	var hip_goal := (_goal[9] + _goal[10]) * 0.5
+	# A hand that has a place to go to goes to that place, however far his trunk is behind with turning.
+	var arms := PackedVector3Array()
+	for i in 2:
+		if hand_to[i].is_finite() and not grips:
+			var from := x[3 + i]
+			var way := facing.inverse() * (hand_to[i] + root - _hips_then - from)
+			way.z = maxf(way.z, -0.30)
+			arms.append_array(_bend(from, from + facing * way, long[15 + i], long[17 + i], facing * Vector3((1.0 - 2.0 * i) * 0.6, -0.8, -0.45)))
+		else:
+			arms.append_array([Vector3.INF, Vector3.INF])
 	for i in POINTS:
 		var by := _goal[i] - hip_goal
 		var to := root + (by if on_feet and i >= 11 else hung * by)
+		if i >= 5 and i <= 8:
+			var placed := arms[((i - 5) % 2) * 2 + (i - 5) / 2]
+			if placed.is_finite():
+				to = placed
 		var kick := ((to - x[i]) * 16.0 + _goal_speed[i] + speed + (Vector3.ZERO if on_feet and i >= 11 else trunk_spin.cross(x[i] - middle)) - v[i]) * 0.35
 		if kick.length_squared() > most_kick * most_kick:
 			kick = kick.normalized() * most_kick
 		if i >= 11 and tied[(i - 11) % 2]:
 			kick *= 0.2
+		if grips and i >= 5 and i <= 8:
+			kick *= 0.12
 		moved[i] = kick
 		sum += kick * SHARE[i]
 	var twist := Vector3.ZERO
@@ -433,7 +457,13 @@ func _straighten(h: float) -> void:
 	# A trunk with arms and head turns about as hard as a rod of 0.6 of his weight that stands on the hips.
 	var heavy := weight * 0.6 * 0.16 * size * size
 	var most := weight * STRONG_BACK * (0.2 if dazed > 0.0 else 1.0) / heavy * h
-	var change := (((off * 10.0).limit_length(7.0) - trunk_spin) * minf(20.0 * h, 1.0)).limit_length(most)
+	var change := (((off * (10.0 if whips == 0.0 else 22.0)).limit_length(maxf(7.0, whips)) - trunk_spin) * minf(20.0 * h, 1.0)).limit_length(most)
+	if whips > 0.0:
+		# Round his own long axis he is far lighter, and hips and trunk together turn him there with about 4 Nm for each kilogram.
+		var long_way := facing.y
+		var round_most := weight * 4.0 / (weight * 0.6 * 0.035 * size * size) * h
+		change -= long_way * change.dot(long_way)
+		change += long_way * clampf((clampf(off.dot(long_way) * 22.0, -whips, whips) - trunk_spin.dot(long_way)) * minf(60.0 * h, 1.0), -round_most, round_most)
 	var about := hips()
 	var sum := Vector3.ZERO
 	for i in 11:
@@ -586,6 +616,8 @@ func check_fall(now: float, step: float) -> void:
 		limp = true
 		down_at = now
 		hand_to = [Vector3.INF, Vector3.INF]
+		whips = 0.0
+		grips = false
 
 
 # --- Checks that know nothing of how he is solved ---
