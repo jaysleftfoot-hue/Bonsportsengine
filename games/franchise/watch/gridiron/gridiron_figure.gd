@@ -43,8 +43,12 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 			_show(name, false)
 	_show("trousers_short", true)
 	_under.albedo_color = BLACK if who.id % 3 else club.primary
-	_belt_leather.albedo_color = BLACK if (kit["shorts"] as Color).get_luminance() > 0.3 else WHITE
+	# Never the color of the shirt: a belt that goes into the fold of the hip would look like a shirt that hangs out.
+	_belt_leather.albedo_color = WHITE if (kit["shorts"] as Color).get_luminance() < 0.04 else BLACK
 	_socks.albedo_color = club.primary
+	# The long sock goes into the short white one, not half through it.
+	_socks.grow = true
+	_socks.grow_amount = -0.005
 	_skin_material.set_shader_parameter("shirt", -1.0)
 	_skin_material.set_shader_parameter("sock", 2.0)
 	_worn["shoe"].set_shader_parameter("color", WHITE if who.id % 3 else BLACK)

@@ -28,10 +28,12 @@ func foot_set(i: int) -> Vector3:
 func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) -> Vector3:
 	match pose:
 		"three":
-			return Vector3(side * 0.10, 0.10, 0.54) if i == 1 else Vector3(0.22, 0.52, 0.18)
+			return Vector3(side * 0.10, 0.10, 0.54) if i == 1 else Vector3(0.24, 0.40, 0.50)
 		"wait":
 			# Hands on the thighs above the knees, like a defender waits for the snap.
-			return Vector3(side * 0.19, 0.64, 0.27)
+			var thigh := _goal[11 + i] - _goal[9 + i]
+			var over := Vector3(side * 0.25, 1.0, 0.35).slide(thigh.normalized()).normalized()
+			return _goal[9 + i] + thigh * 0.74 + over * (0.160 * wide)
 		"block":
 			return from + tips * Vector3(-side * 0.02, -0.26, 0.36)
 		"carry":

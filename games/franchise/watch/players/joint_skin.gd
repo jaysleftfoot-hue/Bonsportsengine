@@ -37,6 +37,9 @@ static func fix(part: MeshInstance3D) -> void:
 			for side: String in ["_L", "_R"]:
 				if binds.has(joint["above"] + side) and binds.has(joint["end"] + side):
 					_turn(data, points, each, joint, side, binds, starts)
+		if str(part.name).begins_with("pants") and binds.has("pelvis"):
+			for side: String in ["_L", "_R"]:
+				_seat(data, points, each, side, binds, starts)
 		RenderingServer.mesh_surface_update_skin_region(part.mesh.get_rid(), surface, 0, data)
 
 
@@ -106,4 +109,56 @@ static func _turn(data: PackedByteArray, points: PackedVector3Array, each: int, 
 				data.encode_u16(at + bones * 2 + k * 2, part)
 				given += part
 		data.encode_u16(at + bones * 2 + second * 2, lower - given)
+		data.encode_u16(at + bones * 2 + first * 2, total - lower)
+
+
+## Hips. In front the cloth folds in the groin and the belly stays where it is; behind it stretches over the whole seat; at the side
+## it turns round the joint. `CREASE` is how far under the joint the middle of the turn lies in front, at the side and behind, and
+## `SPREAD` how far it is spread each way, in metres.
+const CREASE := Vector3(0.045, 0.030, 0.060)
+const SPREAD := Vector3(0.060, 0.095, 0.150)
+
+
+static func _seat(data: PackedByteArray, points: PackedVector3Array, each: int, side: String, binds: Dictionary, starts: Dictionary) -> void:
+	var bones := each / 4
+	var pelvis: int = binds["pelvis"]
+	var thigh: int = binds["thigh" + side]
+	var middle: Vector3 = starts["thigh" + side]
+	for i in points.size():
+		if signf(points[i].x) != signf(middle.x):
+			continue
+		var at := i * each
+		var total := 0
+		var first := -1
+		var second := -1
+		var free: Array[int] = []
+		for k in bones:
+			var bone := data.decode_u16(at + k * 2)
+			var weight := data.decode_u16(at + bones * 2 + k * 2)
+			if weight == 0:
+				free.append(k)
+			elif bone == pelvis:
+				first = k
+				total += weight
+			elif bone == thigh:
+				second = k
+				total += weight
+		if total < 6000:
+			continue
+		var ahead := clampf((points[i].z - middle.z) / 0.075, -1.0, 1.0)
+		var crease := lerpf(CREASE.y, CREASE.x if ahead > 0.0 else CREASE.z, absf(ahead))
+		var spread := lerpf(SPREAD.y, SPREAD.x if ahead > 0.0 else SPREAD.z, absf(ahead))
+		var share := smoothstep(-spread, spread, middle.y - points[i].y - crease)
+		if first < 0:
+			if share > 0.999 or free.is_empty():
+				continue
+			first = free.pop_back()
+			data.encode_u16(at + first * 2, pelvis)
+		if second < 0:
+			if share < 0.001 or free.is_empty():
+				continue
+			second = free.pop_back()
+			data.encode_u16(at + second * 2, thigh)
+		var lower := int(total * share)
+		data.encode_u16(at + bones * 2 + second * 2, lower)
 		data.encode_u16(at + bones * 2 + first * 2, total - lower)

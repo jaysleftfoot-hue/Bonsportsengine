@@ -214,6 +214,10 @@ void fragment() {
 		// The legs of the trousers are drawn with the skin.
 		discard;
 	}
+	if (!is_shorts && football && at.y < 1.088) {
+		// Under the belt.
+		discard;
+	}
 	if (!is_shorts && !tailored && at.y < 1.112) {
 		// Tucked in, and never seen even when he bends down.
 		discard;
@@ -244,7 +248,7 @@ void fragment() {
 	vec3 meshed = NORMAL;
 	vec2 real = cover(meshed, VERTEX, vec3(at.x, at.y, depth));
 	NORMAL = normalize(mix(meshed, NORMAL, 0.8 * ink.a));
-	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * mix(0.96, 1.03, crease) * (inside ? (baseball && is_shorts ? 0.85 : 0.45) : 1.0);
+	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * mix(0.96, 1.03, crease) * (inside ? (baseball && is_shorts ? 0.85 : (football ? 0.75 : 0.45)) : 1.0);
 	ROUGHNESS = mix(0.72, 0.50, ink.a);
 	SPECULAR = 0.35;
 	RIM = 0.25;

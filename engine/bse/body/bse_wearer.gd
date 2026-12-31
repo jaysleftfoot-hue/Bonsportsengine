@@ -97,9 +97,16 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 	var leans := atan2(Vector3(trunk.y.x, 0, trunk.y.z).dot(Vector3(trunk.z.x, 0, trunk.z.z).normalized()), maxf(trunk.y.y, 0.05)) if not limp else 0.0
 	var stride := clampf((p[13] - p[14]).dot(trunk.z) * 0.22, -0.16, 0.16) if not limp else 0.0
 	var bends := clampf(leans, -0.4, 1.0) * 0.16
-	var pelvis := trunk * Basis(Vector3.UP, -stride) * Basis(Vector3.RIGHT, -bends)
+	# Far over, more and more of it comes from the small of the back: a hip only folds so far before the thigh meets the belly.
+	var deep := 0.0
+	if not limp:
+		var folds := 0.0
+		for i in 2:
+			folds += clampf(trunk.y.angle_to(p[11 + i] - p[9 + i]), 0.0, PI) * 0.5
+		deep = clampf((PI - folds - FOLDS) * 0.75, 0.0, SMALL_OF_BACK)
+	var pelvis := trunk * Basis(Vector3.UP, -stride) * Basis(Vector3.RIGHT, -bends - deep)
 	var spine := trunk * Basis(Vector3.UP, -stride * 0.2)
-	var breast := trunk * Basis(Vector3.UP, stride * 0.5) * Basis(Vector3.RIGHT, bends)
+	var breast := trunk * Basis(Vector3.UP, stride * 0.5) * Basis(Vector3.RIGHT, bends + deep * 0.35)
 	var root := hips * small - pelvis * (((_off["thigh_L"] as Vector3) + (_off["thigh_R"] as Vector3)) * 0.5)
 	skeleton.set_bone_pose_position(_bone["pelvis"], root)
 	_turn("pelvis", pelvis, Basis.IDENTITY)
@@ -112,6 +119,11 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 		_leg(i, p, root, pelvis, small, limp)
 		if absf(shut[i] - _shut_now[i]) > 0.02:
 			_fingers(i, delta)
+
+
+## How far a hip folds before the back helps, and how much the back can do, in radians.
+const FOLDS := 0.75
+const SMALL_OF_BACK := 0.80
 
 
 func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta: float) -> void:
