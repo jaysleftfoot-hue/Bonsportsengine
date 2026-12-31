@@ -811,6 +811,7 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 	_balance.shown = _motion.x * (1.0 - _easy) + _easy_motion.x * 0.5 * _easy
 	_balance.hips = lerpf(_balance.hips, _hips_for(skater, speed), 1.0 - exp(-12.0 * time))
 	_balance.carriage = _carriage.now(_easy, _stride_left / (STRIDE_TIME * _carriage.lasts), clampf(speed - 0.8, 0.0, 1.0)) if skater.down <= 0.0 else Vector2.ZERO
+	_balance.rises = _rises_for(skater)
 	_balance.press = Vector2.ZERO
 	if sim.phase == MatchDirector.Phase.PLAY and not _is_goalie:
 		for other in sim.skaters:
@@ -829,6 +830,17 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 		if impact.is_new():
 			impact.hips_were = _balance.hips
 		impact.advance(time)
+
+
+## How much higher than in the clips his hips are, in metres: while he glides or just stands there, and while he pushes. The clips sit as
+## deep as a man does at full stretch, and nobody holds that for a whole shift. In a turn, a stop, a shot and a battle he does sit down.
+const RISES := Vector2(0.120, 0.075)
+
+func _rises_for(skater: MatchDirector.Skater) -> float:
+	if _is_goalie or skater.down > 0.0 or _mood != "":
+		return 0.0
+	var sits := maxf(maxf(absf(_motion.x) * 0.6, _stop * 0.8), 0.7 if _shot_left > 0.0 else 0.0)
+	return lerpf(RISES.x, RISES.y, _push) * (1.0 - sits) * (1.0 - smoothstep(0.0, 1.0, _easy))
 
 
 ## Whether his skates run backwards just now, and how far past straight across he goes before they change over, in radians.
