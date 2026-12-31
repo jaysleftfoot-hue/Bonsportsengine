@@ -86,6 +86,11 @@ func _run() -> void:
 			if last[2].y > one.global_position.y + 1.75:
 				print("HIGH elbows (out, up, front, degrees bent) ", last[6], last[7])
 			print("%.1f #%d angle %.0f, hands %.2f m apart, ball %.2f and %.2f m from them, share %.2f | drawn hands late by %.2f and %.2f m, meant %.2f and %.2f from the ball, %.1f" % [view.sim.time, one.player.id, angles[-1], wides[-1], last[0].distance_to(last[2]), last[1].distance_to(last[2]), share, last[0].distance_to(last[3]), last[1].distance_to(last[4]), last[3].distance_to(last[2]), last[4].distance_to(last[2]), last[5]])
+			var who: LiveMan = view.sim.holder
+			if who:
+				var turned: float = rad_to_deg(absf(angle_difference(atan2(who.face.x, who.face.y), one.hips + one.twist)))
+				var off: Vector3 = last[2] - (one.global_position + Vector3(0, who.tall * 0.82, 0))
+				print("   ball %.2f high (he is %.2f), %.2f of his arm from his shoulders, %.2f flat; chest %.0f degrees off" % [last[2].y, who.tall, off.length() / who.arm, Vector2(off.x, off.z).length(), turned])
 		var chest := Vector3(sin(one.hips + one.twist), 0, cos(one.hips + one.twist))
 		from_side = chest if from_side == Vector3.ZERO else from_side.slerp(chest, 0.06).normalized()
 		var middle := one.global_position + Vector3(0, 1.45, 0)

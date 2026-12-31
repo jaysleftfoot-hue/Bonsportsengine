@@ -7,7 +7,7 @@ extends RefCounted
 ## How far in front of him a man catches a ball.
 const CATCHES := 0.36
 ## And this far when he meets it with his arms out.
-const MEETS := 0.50
+const MEETS := 0.60
 ## A ball over his shoulders he takes at this share of his arms' length: reached for, not waited for with bent arms.
 const LONG := 0.90
 ## From the middle of the ball to each palm, waiting for it and on it.
@@ -1079,7 +1079,9 @@ func hands_out(man: LiveMan) -> bool:
 	var now := man.ball_ahead(game.ball, 0.0)
 	var to_ball := Vector2(now.x, now.z) - man.at
 	var ahead := to_ball.normalized() if to_ball.length() > 0.5 else man.face
-	for i in range(0, 11):
+	# A hard pass goes 40 cm in a step, so he looks at four moments within each.
+	for k in range(0, 41):
+		var i := k * 0.25
 		var there := man.ball_ahead(game.ball, i * LiveGame.STEP)
 		if not man.faces(there):
 			# He turns to it first.
@@ -1087,7 +1089,7 @@ func hands_out(man: LiveMan) -> bool:
 		var moved := Vector3(man.speed.x, 0, man.speed.y) * i * LiveGame.STEP
 		var chest := man.place() + moved + Vector3(ahead.x * MEETS, man.tall * 0.76, ahead.y * MEETS)
 		var far := chest.distance_to(there) + absf(i - 3) * 0.02
-		var high := smoothstep(man.tall * 0.84, man.tall * 0.98, there.y)
+		var high := smoothstep(man.tall * 0.80, man.tall * 0.90, there.y)
 		if high > 0.0:
 			var reach := there - (man.place() + moved + Vector3(0, man.tall * 0.82, 0))
 			var front := reach.x * ahead.x + reach.z * ahead.y

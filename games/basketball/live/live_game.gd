@@ -503,7 +503,8 @@ func _finishing(man: LiveMan) -> void:
 		# Strong with both hands in front of his chest, on the side he finishes with, and up with the last push.
 		var chest := man.shoulder(hand).y - man.high
 		_both_hands(man, man.from_him(0.39, 0.05 * strong, chest - 0.38 + 0.08 * smoothstep(0.12, 0.0, left)))
-		if man.since >= up:
+		# Whoever caught it in the air lands first: nobody jumps off nothing.
+		if man.since >= up and not man.is_up():
 			man.plan["jumped"] = true
 			man.jump(man.plan["share"])
 			if dunk:
