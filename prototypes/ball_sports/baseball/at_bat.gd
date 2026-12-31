@@ -217,13 +217,16 @@ func _decide() -> void:
 	# He tries to hit it a little under its middle.
 	var goal := plate
 	var wrong := Vector3(0, luck.randfn(-0.018, off), luck.randfn(0, off))
-	for round in 2:
+	batter.part = 0.0
+	for round in 5:
 		batter.aim_at(goal + wrong)
 		for i in way.size():
 			if way[i].x < batter.meets.x:
 				goal = way[i]
 				t = i / 480.0
 				break
+		# A swing starts when it has to, also between two ticks: he moves as he has practised it for that.
+		batter.part = fposmod(time + t - batter.takes + late, STEP)
 	batter.aim_at(goal + wrong)
 	_swings_at = time + t - batter.takes + late
 
@@ -358,6 +361,9 @@ func _think() -> void:
 	if not hit.is_empty() and tick % 6 == 0 and not about_to and holder == null and over < 0.0 and _thrown < hit_at:
 		_judge()
 	for man in crowd.men:
+		# Whoever fell gets up again once he lies still.
+		if man.limp and time > man.down_at + 0.4:
+			man.get_up()
 		if gloves.has(man.id) and not man.limp and (man != pitcher or released > 0.0 and time > released + 0.25):
 			_field(man)
 
@@ -488,7 +494,8 @@ func _field(man: Man) -> void:
 		man.lean = 0.12 if far > 1.5 else 0.35
 		man.low = 0.94 if far > 1.5 else 0.88
 		if ball.speed.length() < 2.0:
-			stands = ball.at - ball_way.limit_length(0.35)
+			# A ball that lies there he takes in front of him, not from between his feet.
+			stands = ball.at - (ball_way.normalized() if ball_way.length() > 0.30 else man.ahead()) * 0.45
 		_go(man, stands, maxf(far / maxf(left - 0.45, 0.1), 4.0), ball.at if far < 1.5 else null)
 		if _meet_at.y < 0.9 and close and far < 2.2:
 			man.lean = lerpf(1.35, 0.5, clampf(_meet_at.y / 0.9, 0, 1))
@@ -649,7 +656,8 @@ func _after() -> void:
 			_done("safe at first")
 	elif holder and _flat(holder.middle - SECOND).length() < 3.0 and _safe_at > 0.0:
 		_done("single, held at first by the throw")
-	if time > hit_at + 14.0:
+	# As long as somebody has the ball or it is on its way, the play goes on.
+	if time > hit_at + (20.0 if holder or ball.speed.length() > 4.0 else 14.0):
 		_done("nobody finishes the play")
 
 

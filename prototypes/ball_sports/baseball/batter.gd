@@ -72,6 +72,11 @@ func swing(late := 0.0) -> void:
 const HIGH: Array[float] = [0.45, 0.68, 0.90, 1.12]
 const WIDE: Array[float] = [-0.26, 0.0, 0.26]
 var _knows: Array = []
+## What it does to the swing when he starts between two ticks: the bat gets this far from where it does on a whole one, by quarters
+## of a tick.
+var _between: Array[Vector3] = []
+## He starts this much after a tick, from 0 to just under one tick.
+var part := 0.0
 
 
 ## Tries his swing before the game at every part of the zone, and corrects himself until the bat gets there.
@@ -96,6 +101,12 @@ func learn() -> void:
 				with.y = clampf(with.y, -0.5, 0.6)
 				with.z = clampf(with.z, -0.5, 0.5)
 			_knows.append(best)
+	_between.clear()
+	for quarter in 5:
+		var sum := Vector3.ZERO
+		for cell: int in [4, 7]:
+			sum += (practise(man, _knows[cell]["shift"], quarter * STEP / 4.0)["at"] - _knows[cell]["at"]) * 0.5
+		_between.append(sum)
 	var middle: Dictionary = _knows[4]
 	takes = middle["time"]
 	meets = middle["at"]
@@ -104,6 +115,17 @@ func learn() -> void:
 
 ## For a ball at this place: what he does, how long it takes, and how far in front he meets it.
 func aim_at(place: Vector3) -> void:
+	var quarter := clampf(part / STEP * 4.0, 0.0, 3.999)
+	var drift := _between[int(quarter)].lerp(_between[int(quarter) + 1], quarter - int(quarter)) if not _between.is_empty() else Vector3.ZERO
+	# Where practice didn't get him all the way he knows by how much, and goes that much further.
+	var ask := place - drift
+	for round in 6:
+		_look_up(ask)
+		ask += (place - drift - meets) * Vector3(0, 0.7, 0.7)
+	meets += drift
+
+
+func _look_up(place: Vector3) -> void:
 	var i := clampf((place.y - HIGH[0]) / (HIGH[1] - HIGH[0]), 0.0, HIGH.size() - 1.001)
 	var k := clampf((place.z - WIDE[0]) / (WIDE[1] - WIDE[0]), 0.0, WIDE.size() - 1.001)
 	var low := int(i) * WIDE.size() + int(k)
@@ -157,17 +179,18 @@ func think() -> void:
 
 
 ## Swings on his own until he knows where and when the bat gets there.
-static func practise(who: Man, with := Vector3.ZERO) -> Dictionary:
+static func practise(who: Man, with := Vector3.ZERO, after := 0.0) -> Dictionary:
 	var crowd := Crowd.new()
 	var one := Batter.new(crowd.add(Man.new(who.place, who.size * 1.93 / 0.0254, who.pounds(), who.ratings)))
 	one.ready_up()
 	one.bat.men = crowd.men
 	crowd.things.append(one.bat)
-	for i in 40:
+	# Long enough to stand as he does in the game.
+	for i in 80:
 		one.think()
 		crowd.tick(STEP)
 	one.shift = with
-	one.swing()
+	one.swing(-after)
 	var made := {"time": 0.15, "at": Vector3.ZERO, "fast": 0.0, "top": 0.0}
 	var before := one.bat.dir()
 	for i in 24:
@@ -179,7 +202,7 @@ static func practise(who: Man, with := Vector3.ZERO) -> Dictionary:
 		# A little past square to the pitch, so that the ball goes to the middle or to his own side.
 		if before.x < AHEAD and now.x >= AHEAD and i > 3 and made["fast"] == 0.0:
 			var share := (AHEAD - before.x) / (now.x - before.x)
-			made["time"] = (i + share) * STEP
+			made["time"] = (i + share) * STEP - after
 			made["at"] = was.lerp(one.bat.spot(Bat.SWEET), share)
 			made["fast"] = one.bat.spot_speed(Bat.SWEET).length()
 			made["climbs"] = rad_to_deg(asin(one.bat.spot_speed(Bat.SWEET).normalized().y))

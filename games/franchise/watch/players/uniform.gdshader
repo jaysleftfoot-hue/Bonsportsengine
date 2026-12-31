@@ -203,7 +203,7 @@ void fragment() {
 		float made = print_at(maker, at, vec2(-0.082, 1.442), vec2(0.034), 1.0).a;
 		ink = made > ink.a && !baseball ? vec4(maker_ink, made) : ink;
 	} else {
-		ink = print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
+		ink = football ? print_at(last_name, at, vec2(0.0, 1.476), vec2(0.350, 0.050), -1.0) : print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
 		vec4 own = football ? print_at(number, at, vec2(0.0, 1.280), vec2(0.390, 0.341), -1.0) : print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
 		ink = own.a > ink.a ? own : ink;
 	}

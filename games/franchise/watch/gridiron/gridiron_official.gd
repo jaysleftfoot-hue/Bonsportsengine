@@ -33,6 +33,11 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 const STRIPES := 14
 
 
+## A cap hides neither.
+func _under_helmet() -> void:
+	pass
+
+
 func _helmet_of(_club: Team) -> void:
 	var own := PlayerLooks.size_of(player)
 	var white := Color("f2f2ee")

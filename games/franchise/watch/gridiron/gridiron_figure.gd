@@ -66,8 +66,16 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_skin_material.set_shader_parameter("glove_trim", club.primary)
 	_skin_material.set_shader_parameter("glove_palm", Color(0.10, 0.10, 0.11) if who.id % 2 else club.secondary)
 	_together(func() -> void: _helmet_of(club))
+	_under_helmet()
 	_model.position = Vector3.ZERO
 	wearer = BseWearer.new(skeleton, _model.scale.y)
+
+
+## Hair and a modelled beard can't be seen inside a helmet, and cost more than all the rest of him. The painted beard stays.
+func _under_helmet() -> void:
+	for hidden: MeshInstance3D in [looks._hair_mesh, looks._beard_mesh]:
+		if hidden:
+			hidden.visible = false
 
 
 func _helmet_of(club: Team) -> void:

@@ -4,8 +4,8 @@ extends BodyShape
 ## the way it does in football: a lineman's belly, hips and thighs, and a back's or receiver's thighs and shoulders.
 
 const FOOTBALL := {
-	"pelvis": Vector2(0.020, 0.020), "spine": Vector2(0.0, 0.0), "chest": Vector2(0.045, 0.040), "clavicle": Vector2(0.05, 0.05), "upper": Vector2(0.165, 0.165),
-	"forearm": Vector2(0.085, 0.085), "thigh": Vector2(0.135, 0.135), "shin": Vector2(0.085, 0.085),
+	"pelvis": Vector2(0.020, 0.020), "spine": Vector2(0.0, 0.0), "chest": Vector2(0.090, 0.075), "clavicle": Vector2(0.12, 0.12), "upper": Vector2(0.185, 0.185),
+	"forearm": Vector2(0.085, 0.085), "thigh": Vector2(0.165, 0.165), "shin": Vector2(0.125, 0.125),
 }
 
 

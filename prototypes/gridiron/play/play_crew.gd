@@ -13,31 +13,93 @@ func _init(its: Snap) -> void:
 	snap = its
 	var clubs := clubs()
 	for body in snap.crowd.men:
-		var who := Player.new()
-		who.id = 701 + body.id * 37
-		who.first_name = "A"
-		who.last_name = ["Holloway", "Fontaine", "Kowalski", "Munro", "Reed", "Brandt", "Marsh", "Rowe", "Vale", "Banks", "Price", "Cole", "Tuala", "Grady", "Shaw", "Ferris", "Mills", "Dunn", "Lowe", "Ash", "Quinn", "Parrish"][body.id % 22]
-		var place: String = (body as Man).place
-		who.number = _number(place, body.id)
-		who.height = roundi(body.size * 1.93 / 0.0254)
-		who.wingspan = who.height + 1
-		who.weight = roundi(body.pounds())
-		who.age = 22 + body.id % 11
-		who.hand = "R"
-		PlayerRandomizer.fill(who, "gridiron/%d" % who.id)
-		who.looks["hair_style"] = ["buzz cut", "bald", "crew cut"][body.id % 3]
-		for part: String in ["headband", "eyewear", "shooting_sleeve", "leg_sleeve", "undershirt"]:
-			who.gear[part] = "none"
-		who.gear["socks"] = "crew"
-		var man: GridironFigure = GridironOfficial.new() if body.team == 2 else GridironFigure.new()
-		add_child(man)
-		man.dress(who, clubs[body.team % 2], "home" if body.team == 0 else "away", _job(place))
+		var man := _dressed(body, body.id, clubs)
 		men.append(man)
 		_then.append(body.x.duplicate())
 	ball = GridironFigure.football()
 	add_child(ball)
 	_ball_then = _ball_now()
 	draw(1.0, 0.0)
+	_line_up(clubs)
+
+
+## The rest of both teams on the sidelines, each standing his own way.
+func _line_up(clubs: Array[Team]) -> void:
+	for team in 2:
+		var crowd := BseCrowd.new()
+		for k in GridironSideline.KINDS:
+			var place: String = ["LT", "HB", "WR", "MLB", "CB"][k]
+			var body := Man.new(place, [77, 71, 73, 74, 71][k], [308, 212, 198, 240, 192][k], {})
+			crowd.add(body)
+			body.team = team
+			body.pose = ["ready", "wait", "ready", "ready", "ready"][k]
+			body.lean = [0.04, 0.50, 0.03, 0.06, 0.05][k]
+			body.low = [0.99, 0.91, 0.99, 0.98, 0.99][k]
+			body.stand_at(Vector3(0, 0, k * 4.0), 0.0)
+		for k in 50:
+			for body in crowd.men:
+				# Hands on the hips, on the thighs, hanging, folded, or one on the hip.
+				for i in 2:
+					var side := 1.0 - 2.0 * i
+					var rests: Vector3 = [Vector3(0.21, 1.04, 0.06), Vector3.INF, Vector3(0.31, 0.83, 0.06), Vector3(-0.11, 1.26 - 0.05 * i, 0.25), Vector3(0.21, 1.04, 0.06) if i == 0 else Vector3(0.30, 0.83, 0.05)][body.id]
+					if rests.is_finite():
+						body.hand_to[i] = Vector3(0, 0, body.id * 4.0) + Vector3(rests.x * side, rests.y, rests.z) * body.size
+			crowd.tick(1.0 / 60)
+		var posed: Array[GridironFigure] = []
+		var lies: Array[PackedVector3Array] = []
+		for body in crowd.men:
+			var man := _dressed(body, 40 + team * 5 + body.id, clubs)
+			var p := body.x.duplicate()
+			for i in p.size():
+				p[i] -= Vector3(0, 0, body.id * 4.0)
+			man.wearer.eyes = Vector3.INF
+			lies.append(p)
+			# Under the turf until his model is frozen.
+			man.position.y = -20.0
+			posed.append(man)
+		_waiting.append([posed, -1.0 if team == 0 else 1.0, lies])
+
+
+var _waiting := []
+
+
+func _ready() -> void:
+	# The models take their poses when a frame is drawn, not before.
+	for one: Array in _waiting:
+		for k in one[0].size():
+			one[0][k].wearer.lay(one[2][k], false, 0.0)
+	for k in 2:
+		await get_tree().process_frame
+	for one: Array in _waiting:
+		var line := GridironSideline.new()
+		add_child(line)
+		line.line_up(one[0], one[1], 5 + int(one[1]))
+		for man: GridironFigure in one[0]:
+			man.queue_free()
+	_waiting.clear()
+
+
+func _dressed(body: BseAthlete, id: int, clubs: Array[Team]) -> GridironFigure:
+	var who := Player.new()
+	who.id = 701 + id * 37
+	who.first_name = "A"
+	who.last_name = ["Holloway", "Fontaine", "Kowalski", "Munro", "Reed", "Brandt", "Marsh", "Rowe", "Vale", "Banks", "Price", "Cole", "Tuala", "Grady", "Shaw", "Ferris", "Mills", "Dunn", "Lowe", "Ash", "Quinn", "Parrish"][id % 22]
+	var place: String = (body as Man).place
+	who.number = _number(place, id)
+	who.height = roundi(body.size * 1.93 / 0.0254)
+	who.wingspan = who.height + 1
+	who.weight = roundi(body.pounds())
+	who.age = 22 + id % 11
+	who.hand = "R"
+	PlayerRandomizer.fill(who, "gridiron/%d" % who.id)
+	who.looks["hair_style"] = ["buzz cut", "bald", "crew cut"][id % 3]
+	for part: String in ["headband", "eyewear", "shooting_sleeve", "leg_sleeve", "undershirt"]:
+		who.gear[part] = "none"
+	who.gear["socks"] = "crew"
+	var man: GridironFigure = GridironOfficial.new() if body.team == 2 else GridironFigure.new()
+	add_child(man)
+	man.dress(who, clubs[body.team % 2], "home" if body.team == 0 else "away", _job(place))
+	return man
 
 
 func _ball_now() -> Transform3D:
