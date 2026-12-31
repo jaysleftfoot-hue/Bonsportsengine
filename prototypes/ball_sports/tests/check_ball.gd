@@ -61,7 +61,7 @@ func _init() -> void:
 	var ball := Baseball.new()
 	ball.throw_it(Vector3.ZERO, Vector3(-40, 3, 2), Vector3(0, 100, 50))
 	var before := ball.speed * Baseball.WEIGHT
-	var gave := ball._meet(Vector3(0.9, 0.3, 0.1).normalized(), Vector3(5, 0, 0), 1.0 / 0.9, 0.5, 0.55)
+	var gave := ball.meet(Vector3(0.9, 0.3, 0.1).normalized(), Vector3(5, 0, 0), 1.0 / 0.9, 0.5, 0.55)
 	print("momentum lost in a meeting: ", (ball.speed * Baseball.WEIGHT - before - gave).length())
 	for dirt in [false, true]:
 		var roller := Baseball.new()

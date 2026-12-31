@@ -143,7 +143,7 @@ func _meet(one: Man, a: int, two: Man, b: int, h: float) -> void:
 	var q := one.x[j]
 	var r := two.x[k]
 	var s := two.x[l]
-	var at := nearest(p, q, r, s)
+	var at := BseSolid.nearest(p, q, r, s)
 	var u := at.x
 	var w := at.y
 	var way := r.lerp(s, w) - p.lerp(q, u)
@@ -173,32 +173,6 @@ func _meet(one: Man, a: int, two: Man, b: int, h: float) -> void:
 		var key := one.id * 100 + two.id
 		pushes[key] = pushes.get(key, 0.0) + push / h
 		hardest = maxf(hardest, pushes[key])
-
-
-## Where two lines come nearest: the share along the first and along the second.
-static func nearest(p: Vector3, q: Vector3, r: Vector3, s: Vector3) -> Vector2:
-	var d1 := q - p
-	var d2 := s - r
-	var c := p - r
-	var a := d1.dot(d1)
-	var e := d2.dot(d2)
-	var f := d2.dot(c)
-	if a < 0.000001:
-		return Vector2(0, clampf(f / e, 0, 1) if e > 0.000001 else 0.0)
-	var g := d1.dot(c)
-	if e < 0.000001:
-		return Vector2(clampf(-g / a, 0, 1), 0)
-	var b := d1.dot(d2)
-	var den := a * e - b * b
-	var u := clampf((b * f - g * e) / den, 0, 1) if den > 0.0000001 else 0.5
-	var w := (b * u + f) / e
-	if w < 0.0:
-		w = 0.0
-		u = clampf(-g / a, 0, 1)
-	elif w > 1.0:
-		w = 1.0
-		u = clampf((b - g) / a, 0, 1)
-	return Vector2(u, w)
 
 
 # --- Holding on ---
@@ -281,7 +255,7 @@ func deepest() -> Dictionary:
 					var q := one.x[Man.PARTS[a * 2 + 1]]
 					var r := two.x[Man.PARTS[b * 2]]
 					var s := two.x[Man.PARTS[b * 2 + 1]]
-					var at := nearest(p, q, r, s)
+					var at := BseSolid.nearest(p, q, r, s)
 					var deep := one.thick[a] + two.thick[b] - p.lerp(q, at.x).distance_to(r.lerp(s, at.y))
 					if deep > worst["deep"]:
 						worst = {"deep": deep, "what": "%s %s / %s %s" % [one.place, Man.PART_NAMES[a], two.place, Man.PART_NAMES[b]]}

@@ -66,7 +66,7 @@ func meet(ball: Baseball, h: float) -> String:
 	var out := way * (1.0 if from_front else -1.0)
 	if from_front:
 		out = (out + aside / maxf(r, 0.001) * 0.7).normalized()
-	var gave := ball._meet(out, man.v[7], 1.0 / hand, 0.25, 0.5)
+	var gave := ball.meet(out, man.v[7], 1.0 / hand, 0.25, 0.5)
 	man.v[7] -= gave / hand
 	ball.at = p + out * 0.002 + ball.speed * (h * (1.0 - share))
 	return "rim" if from_front else "back"

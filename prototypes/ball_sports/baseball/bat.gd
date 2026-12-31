@@ -142,7 +142,7 @@ func _off_bodies() -> void:
 			var k := Man.PARTS[part * 2 + 1]
 			var a := spot(0.0)
 			var b := spot(LONG - 0.03)
-			var at := Crowd.nearest(a, b, one.x[i], one.x[k])
+			var at := BseSolid.nearest(a, b, one.x[i], one.x[k])
 			var from_knob := at.x * (LONG - 0.03)
 			var way := a.lerp(b, at.x) - one.x[i].lerp(one.x[k], at.y)
 			var far := way.length()
@@ -169,7 +169,7 @@ func deep_in(one: Man) -> float:
 			continue
 		var p := one.x[Man.PARTS[part * 2]]
 		var q := one.x[Man.PARTS[part * 2 + 1]]
-		var at := Crowd.nearest(spot(0.0), spot(LONG - 0.03), p, q)
+		var at := BseSolid.nearest(spot(0.0), spot(LONG - 0.03), p, q)
 		var deep := thick(at.x * (LONG - 0.03)) + one.thick[part] - spot(at.x * (LONG - 0.03)).distance_to(p.lerp(q, at.y))
 		if deep > most:
 			most = deep
@@ -211,7 +211,7 @@ func meet(ball: Baseball, h: float) -> Dictionary:
 		var came := ball.speed
 		# Measured on wooden bats: 0.54 at 60 mph, 1/895 less for each mph more (arXiv 0803.4357).
 		var back := clampf(0.54 - (into * 2.237 - 60.0) / 895.0, 0.35, 0.6)
-		var push := ball._meet(out, its, free, back, 0.55)
+		var push := ball.meet(out, its, free, back, 0.55)
 		ball.at = p + out * 0.001 + ball.speed * (h * (1.0 - share))
 		v[0] -= push * ((1.0 - w) * light[0])
 		v[1] -= push * (w * light[1])

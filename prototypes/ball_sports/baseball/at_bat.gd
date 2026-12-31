@@ -311,7 +311,7 @@ func _fence() -> void:
 				over = time
 			return
 		var out := -Vector3(ball.at.x, 0, ball.at.z).normalized()
-		ball._meet(out, Vector3.ZERO, 0.0, 0.35, 0.4)
+		ball.meet(out, Vector3.ZERO, 0.0, 0.35, 0.4)
 		ball.at = ball.at + out * (from_home - fence(ball.at) + 0.05)
 		_note("off the wall")
 
@@ -665,7 +665,7 @@ func _check() -> void:
 		worst["neck"] = maxf(worst["neck"], man.neck())
 		if holder == null and man.middle.distance_squared_to(ball.at) < 4.0:
 			for part in Man.THICK.size():
-				var deep := man.thick[part] + Baseball.ROUND - Baseball._gap(ball.at, man.x[Man.PARTS[part * 2]], man.x[Man.PARTS[part * 2 + 1]])
+				var deep := man.thick[part] + Baseball.ROUND - BseSolid.gap(ball.at, man.x[Man.PARTS[part * 2]], man.x[Man.PARTS[part * 2 + 1]])
 				if deep > worst["ball"] and not (gloves.has(man.id) and part == 6):
 					worst["ball"] = deep
 		var deep := batter.bat.deep_in(man)
