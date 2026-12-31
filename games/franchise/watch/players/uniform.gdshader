@@ -206,17 +206,18 @@ void fragment() {
 			ink = vec4(maker_ink, print_at(maker, at, vec2(0.112, 0.742), vec2(0.044), 1.0).a);
 		}
 	} else if (front) {
-		ink = baseball ? print_at(word, at, vec2(0.0, 1.400), vec2(0.285, 0.1074), 1.0) : print_at(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0);
+		ink = baseball ? print_at(word, at, vec2(0.0, 1.452), vec2(0.285, 0.1074), 1.0) : print_at(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0);
 		vec4 own = print_at(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0);
 		if (baseball) {
-			own = print_at(number, at, vec2(0.078, 1.300), vec2(0.100, 0.087), 1.0);
+			own = print_at(number, at, vec2(0.078, 1.348), vec2(0.100, 0.087), 1.0);
 		}
 		ink = own.a > ink.a ? own : ink;
 		float made = print_at(maker, at, vec2(-0.082, 1.442), vec2(0.034), 1.0).a;
 		ink = made > ink.a && !baseball ? vec4(maker_ink, made) : ink;
 	} else {
-		ink = print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
-		vec4 own = print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
+		// On a baseball shirt the name goes right under the yoke, in letters as tall as on real ones, and the number close below it.
+		ink = baseball ? print_at(last_name, at, vec2(0.0, 1.512), vec2(0.370, 0.052), -1.0) : print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
+		vec4 own = print_at(number, at, vec2(0.0, baseball ? 1.370 : 1.315), vec2(0.245, 0.214), -1.0);
 		ink = own.a > ink.a ? own : ink;
 	}
 	if (tailored && !is_shorts) {
