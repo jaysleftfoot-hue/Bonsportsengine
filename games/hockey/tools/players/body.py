@@ -7,6 +7,7 @@ import math
 
 import numpy as np
 from mathutils import Vector, noise
+from mathutils.kdtree import KDTree
 
 import gloves
 import goalie_gear
@@ -263,7 +264,39 @@ def jersey(bulk):
         middle = (SHOULDER + np.outer(far * 0.57, ARM)) * side
         tight = 0.40 * smoothstep(0.78, 0.90, far) * (np.abs(draped[:, 0]) > 0.3)
         draped = draped + (middle - draped) * tight[:, None]
-    return draped, faces, verts, neck
+    return draped, faces, evened_print(draped, verts, faces), neck
+
+
+def evened_print(draped, flat, faces):
+    """Where the print of each point belongs, with the small crumples of the settled cloth taken out, so stripes and numbers
+    keep clean edges. The hem and the ends of the sleeves keep their own lines, and stripes run along them."""
+    rim = with_only(flat, faces, faces)[2]
+    moved = flat - draped
+    lines = nearby_mean(draped[rim], moved[rim], 0.03, draped)
+    inside = nearby_mean(draped, moved, 0.045)
+    tree = KDTree(len(rim))
+    for i, p in enumerate(draped[rim]):
+        tree.insert(p, i)
+    tree.balance()
+    away = np.array([tree.find(p)[2] for p in draped])
+    share = smoothstep(0.02, 0.14, away)[:, None]
+    return draped + lines * (1 - share) + inside * share
+
+
+def nearby_mean(points, values, reach, at=None):
+    """Evens values out over everything close by in the room, not just along the cloth: both sides of a fold get the same, so
+    nothing drawn across it, or bending with it, breaks into steps."""
+    tree = KDTree(len(points))
+    for i, p in enumerate(points):
+        tree.insert(p, i)
+    tree.balance()
+    result = []
+    for p in points if at is None else at:
+        found = tree.find_range(p, 2 * reach)
+        near = [i for _, i, _ in found] or [tree.find(p)[1]]
+        share = np.exp(-(np.array([d for _, _, d in found] or [0.0]) / reach) ** 2 * 1.5)
+        result.append(share @ values[near] / share.sum())
+    return np.array(result)
 
 
 def pants(bulk):

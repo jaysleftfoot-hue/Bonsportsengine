@@ -100,7 +100,11 @@ def drape_hem(points, faces, bones, weights, pants):
             np.add.at(total, edges[:, a], combined[edges[:, b]])
             np.add.at(count, edges[:, a], 1)
         combined[low] = 0.5 * combined[low] + 0.5 * (total / np.maximum(count, 1)[:, None])[low]
-    return names, four_bones(combined)
+    # The two sides of a fold hang together.
+    gentle = body.nearby_mean(points, combined, 0.04)
+    across = smoothstep(0.24, 0.18, np.abs(points[:, 0])) * smoothstep(1.52, 1.44, points[:, 2])
+    share = np.maximum(np.clip(follow, 0, 1), across)[:, None]
+    return names, four_bones(combined * (1 - share) + gentle * share)
 
 
 def tuck_in(points, weights, bones, jersey):
