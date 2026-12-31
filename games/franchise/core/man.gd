@@ -103,7 +103,7 @@ func key_stats() -> Array:
 
 
 func sport_of() -> String:
-	return Sport.BASEBALL if ratings.has("Hitting IQ") or ratings.has("Pitching IQ") else Sport.FOOTBALL
+	return Sport.BASEBALL if ratings.has("Plate vision") or ratings.has("BB/9") else Sport.FOOTBALL
 
 
 func full() -> String:

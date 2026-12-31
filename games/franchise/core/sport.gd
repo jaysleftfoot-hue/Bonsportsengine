@@ -25,10 +25,12 @@ const PLACES := {
 		"PG": [3, 3, 75, 192, 9, "Point guard"], "SG": [3, 3, 77, 204, 9, "Shooting guard"], "SF": [3, 3, 79, 218, 10, "Small forward"], "PF": [3, 3, 81, 234, 11, "Power forward"], "C": [3, 3, 83, 252, 13, "Center"],
 	},
 }
-## The ratings of each kind of player, grouped: eight, and 21 in basketball. IQ is always one of them and always counts most.
+## The ratings of each kind of player, grouped. In football IQ is always one of them and always counts most.
+## Baseball has the ratings of MLB The Show, see Ballplayer.
 const RATINGS := {
-	"hitter": {"Hitting": ["Contact", "Power", "Discipline"], "Defense": ["Fielding", "Arm"], "Legs": ["Speed"], "Mental": ["Hitting IQ", "Fielding IQ"]},
-	"pitcher": {"Stuff": ["Velocity", "Movement", "Control"], "Body": ["Stamina", "Durability"], "Mental": ["Pitching IQ", "Composure", "Holding runners"]},
+	"hitter": {"Hitting": ["Contact vs R", "Contact vs L", "Power vs R", "Power vs L", "Plate vision", "Plate discipline", "Batting clutch"], "Fielding": ["Fielding", "Reaction", "Arm strength", "Arm accuracy"], "Running": ["Speed", "Stealing", "Baserunning"], "Bunting": ["Bunting", "Drag bunting"], "Body": ["Durability"]},
+	"backstop": {"Hitting": ["Contact vs R", "Contact vs L", "Power vs R", "Power vs L", "Plate vision", "Plate discipline", "Batting clutch"], "Fielding": ["Fielding", "Reaction", "Arm strength", "Arm accuracy", "Blocking", "Pop time"], "Running": ["Speed", "Stealing", "Baserunning"], "Bunting": ["Bunting", "Drag bunting"], "Body": ["Durability"]},
+	"pitcher": {"Results": ["H/9 vs R", "H/9 vs L", "K/9 vs R", "K/9 vs L", "BB/9", "HR/9", "Pitching clutch"], "Stuff": ["Velocity", "Control", "Break"], "Body": ["Stamina", "Durability"]},
 	"passer": {"Arm": ["Throw power", "Short accuracy", "Deep accuracy", "On the run"], "Legs": ["Speed"], "Mental": ["Reading defenses", "Pocket sense", "Offensive IQ"]},
 	"runner": {"Legs": ["Speed", "Acceleration", "Elusiveness"], "Power": ["Break tackle", "Carrying"], "Hands": ["Catching"], "Mental": ["Vision", "Offensive IQ"]},
 	"catcher": {"Legs": ["Speed", "Acceleration"], "Hands": ["Catching", "In traffic"], "Routes": ["Route running", "Release"], "Mental": ["Finding space", "Offensive IQ"]},
@@ -41,7 +43,7 @@ const RATINGS := {
 }
 ## What recruiters see of somebody still in high school.
 const KEYS := {
-	"hitter": ["Contact", "Power", "Fielding", "Hitting IQ"], "pitcher": ["Velocity", "Movement", "Control", "Pitching IQ"],
+	"hitter": ["Contact vs R", "Power vs R", "Plate vision", "Fielding"], "pitcher": ["Velocity", "Control", "Break", "K/9 vs R"],
 	"passer": ["Throw power", "Short accuracy", "Speed", "Reading defenses"], "runner": ["Speed", "Elusiveness", "Break tackle", "Vision"],
 	"catcher": ["Speed", "Catching", "Route running", "Finding space"], "blocker": ["Strength", "Run block", "Pass block", "Assignments"],
 	"rusher": ["Strength", "Finesse moves", "Run defense", "Play recognition"], "backer": ["Speed", "Tackling", "Zone coverage", "Play recognition"],
@@ -65,13 +67,18 @@ static func kind(sport: String, place: String) -> String:
 	return KINDS.get(place, "hitter")
 
 
+## His ratings in their groups. A catcher has two more than other hitters.
+static func groups(sport: String, place: String) -> Dictionary:
+	return RATINGS["backstop" if sport == BASEBALL and place == "C" else kind(sport, place)]
+
+
 static func long_name(sport: String, place: String) -> String:
 	return PLACES[sport][place][5]
 
 
 static func rating_names(sport: String, place: String) -> Array[String]:
 	var names: Array[String] = []
-	for group: Array in (RATINGS[kind(sport, place)] as Dictionary).values():
+	for group: Array in groups(sport, place).values():
 		names.append_array(group)
 	return names
 

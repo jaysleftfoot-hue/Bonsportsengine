@@ -110,6 +110,8 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 	if not (Sport.PLACES[w.sport] as Dictionary).has(place):
 		return null
 	var given: Dictionary = row["ratings"] if row.get("ratings") is Dictionary else {}
+	if w.sport == Sport.BASEBALL and Ballplayer.is_old(given):
+		given = Ballplayer.modern(given, place)
 	var man := w._man(place, clampf(_number(row, "overall", 62), 35, 99), null)
 	for name: String in man.ratings:
 		if given.has(name):

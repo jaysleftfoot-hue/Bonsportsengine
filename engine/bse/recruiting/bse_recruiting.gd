@@ -1157,6 +1157,6 @@ static func from_dict(data: Dictionary, new_host: BseRecruitHost) -> BseRecruiti
 			var one := BseRace.from_dict(entry)
 			(made.done if list == "done" else made.races).append(one)
 	made._index()
-	for school: String in data["classes"]:
+	for school: String in data.get("classes", {}):
 		made.classes[school] = (data["classes"][school] as Array).map(func(id: Variant) -> BseRace: return made.race(int(id)))
 	return made

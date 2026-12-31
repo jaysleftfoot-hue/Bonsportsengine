@@ -166,6 +166,7 @@ Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6
 - **Suites.** Basketball: test_menus, test_season, test_league, test_mods, test_players, test_recruiting and two old saves passed on the last code. Football and baseball: season, tier and play tests and old saves passed. No script errors.
 - **Is it worth doing oneself?** Football, three years: planned weeks 4.5 stars a recruit and class places 1, 1, 2; the staff 3.8 stars and places 20, 9, 14. Baseball: 4.4 stars and 1, 1, 1 against 3.8 and 4, 1, 69. Basketball: about 3.0 stars against 2.65.
 - **Is it too tame?** Basketball: 11 to 16 recruits a year change their mind, 3 to 8 of about 26 five-stars go outside the best 15 % of schools.
+- **After the merge with the ratings of The Show:** pro baseball and college baseball season tests, tier and play tests, and four saves from before the merge passed; football and basketball games are the same as the recordings. Baseball over three years with other luck: planned weeks 4.6 stars and class places 52, 33, 36, the staff 4.0 stars and 65, 26, 71. That school had only three to seven free places a year.
 - Seen in pictures, not played by hand.
 
 ## Not tested

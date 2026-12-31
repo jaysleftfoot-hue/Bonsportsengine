@@ -210,6 +210,8 @@ static func player(on: Canvas, man: Man) -> void:
 	var club := man.club
 	var row := _facts(world, man)
 	var pose := ("star_%d" % (1 if man.place in ["SP", "RP"] else (2 if man.place in ["SS", "2B", "3B", "CF"] else (0 if man.overall % 2 == 0 else 3)))) if ball else "face"
+	# Which of the two rating pages is open.
+	var view := [0]
 	if ball:
 		# The Show's card: him on the left, the wheel in the middle, the numbers on the right.
 		on.paint(func(to: Canvas) -> void:
@@ -225,7 +227,14 @@ static func player(on: Canvas, man: Man) -> void:
 				look.say(to, Rect2(540, 162, 274, 28), "%d%% scouted" % man.scouted, look.label, 18, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
 				key_stats(to, Rect2(380, 206, 434, 384), man)
 			else:
-				look.wheel(to, Vector2(597, 372), 88, man, secret))
+				if view[0] == 0:
+					look.wheel(to, Vector2(597, 384), 84, man, secret)
+				else:
+					_ratings(to, Rect2(378, 192, 438, 404), man, secret))
+		if not (world.college and secret):
+			on.tabs(Rect2(378, 150, 438, 32), ["Overview", "All ratings"], view[0], func(i: int) -> void:
+				view[0] = i
+				on.queue_redraw())
 		var plate := on.sheet(Rect2(24, 498, 330, 106))
 		plate.paint(func(to: Canvas) -> void:
 			to.draw_rect(Rect2(0, 0, 330, 106), look.box_top)
@@ -255,7 +264,7 @@ static func player(on: Canvas, man: Man) -> void:
 			look.say(to, Rect2(1144, all.position.y + 34, 100, 90), man.potential, look.head, 48, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, Rect2(1144, all.position.y + 134, 100, 22), "Potential", look.label, 16, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		Person.face(on, man, Rect2(28, all.position.y + 4, 176, 192), club)
-		var groups: Dictionary = Sport.RATINGS[Sport.kind(world.sport, man.place)]
+		var groups: Dictionary = Sport.groups(world.sport, man.place)
 		on.paint(func(to: Canvas) -> void:
 			var room := look.panel(to, Rect2(24, all.position.y + 208, 700, all.size.y - 208), "Key stats" if world.college and secret else "Ratings", "%d%% scouted" % man.scouted if world.college and secret else "")
 			if world.college and secret:
@@ -313,6 +322,32 @@ static func player(on: Canvas, man: Man) -> void:
 				to.draw_rect(line, look.stripe)
 			look.say(to, line.grow_individual(-10, 0, -10, 0), row[i][0], look.label, 18 if ball else 15, look.quiet)
 			look.say(to, line.grow_individual(-140, 0, -10, 0), row[i][1], look.strong, 17 if ball else 15, look.ink, HORIZONTAL_ALIGNMENT_RIGHT))
+
+
+## Every rating of a baseball player, in two columns of groups.
+static func _ratings(to: Canvas, room: Rect2, man: Man, secret: bool) -> void:
+	var look := to.look
+	var groups := Sport.groups(Sport.BASEBALL, man.place)
+	var right: Array = ["Running", "Bunting", "Body"] if not Ballplayer.pitches(man.place) else ["Stuff", "Body"]
+	if man.place == "C":
+		right = ["Fielding", "Running"]
+	elif not Ballplayer.pitches(man.place):
+		right.push_front("Fielding")
+	var wide := (room.size.x - 14) / 2.0
+	var y := [room.position.y, room.position.y]
+	for group: String in groups:
+		var side := int(group in right)
+		var x := room.position.x + side * (wide + 14)
+		to.draw_rect(Rect2(x, y[side], wide, 24), Color(look.mark, 0.18))
+		look.say(to, Rect2(x + 8, y[side], wide - 16, 24), group.to_upper(), look.label, 17, look.ink)
+		y[side] += 26.0
+		for name: String in groups[group]:
+			var value: int = man.ratings.get(name, 50)
+			look.say(to, Rect2(x + 8, y[side], wide - 50, 20), name, look.label, 17, look.ink)
+			look.say(to, Rect2(x, y[side], wide - 8, 24), Man.grade(value) if secret else str(value), look.head, 21, Look.GOOD if value >= 85 else (Look.BAD if value < 58 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
+			Look.bar(to, Rect2(x + 8, y[side] + 20, wide - 52, 4), value / 99.0, look.mark)
+			y[side] += 28.0
+		y[side] += 6.0
 
 
 static func _facts(world: World, man: Man) -> Array:

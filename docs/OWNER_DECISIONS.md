@@ -19,6 +19,8 @@ Durability was on the list by mistake. It already decided in watched games who g
 
 **The ratings checks of the four older franchise games also differ since pro basketball came in (`feature/pro-basketball`).** This comes from what the owner asked for: more schools, tiers, draft classes. Compared player by player with the baseline of 2026-12-30: in pro baseball and pro football every player of a club is the same, and only the made-up draft classes differ (636 of 10,240 and 916 of 7,944). College baseball went from 9,000 to 45,600 players and college football from 23,040 to 60,672, so those leagues are made anew. The old baselines are kept. Pro basketball has a first baseline of its own.
 
+**Baseball has the ratings of MLB The Show since 2026-12-31**, asked for by the owner in another session and installed there. Old baseball ratings are turned into the new ones when a save is opened, so the baseball baselines of 2026-12-30 no longer fit. They are kept, and a new one has not been made.
+
 **Playbooks in pro football:** `books_tests -- pro` finds two that win too often, Read and Throw (.557) and Wide Zone (.545), where .545 is the most allowed. It is the same in the version as delivered.
 
 ## Later

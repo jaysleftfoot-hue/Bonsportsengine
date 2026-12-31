@@ -180,6 +180,14 @@ func _read(club_id: String, data: Dictionary) -> void:
 
 ## Gives clubs what an older saved franchise doesn't have yet.
 func mend() -> void:
+	if sport == Sport.BASEBALL:
+		# A franchise from before the ratings of The Show.
+		var old := everybody().filter(func(man: Man) -> bool: return Ballplayer.is_old(man.ratings))
+		for man: Man in old:
+			Ballplayer.renew(man)
+		if not old.is_empty():
+			norms.clear()
+			measure()
 	if college:
 		_tiers()
 		if trail == null and phase in ["season", "playoffs", "awards"] and not recruits.is_empty():
@@ -304,6 +312,9 @@ func _ratings(man: Man, level: float) -> void:
 	if sport == Sport.BASKETBALL:
 		Hoops.ratings(self, man, level)
 		return
+	if sport == Sport.BASEBALL:
+		Ballplayer.ratings(self, man, level)
+		return
 	for name in Sport.rating_names(sport, man.place):
 		var value := clampf(rng.randfn(level, 7.5), 30, 99)
 		if name == "Speed" and man.place in ["C", "1B", "DH", "QB", "TE"]:
@@ -316,6 +327,9 @@ func _ratings(man: Man, level: float) -> void:
 func judge(man: Man) -> void:
 	if sport == Sport.BASKETBALL:
 		Hoops.judge(man)
+		return
+	if sport == Sport.BASEBALL:
+		Ballplayer.judge(man)
 		return
 	var sum := 0.0
 	var parts := 0.0
@@ -841,6 +855,9 @@ func measure(all := true) -> void:
 					who.append_array(club.at(place).slice(0, 2) + club.at(place).slice(0, 1))
 			for man: Man in who:
 				for name: String in man.ratings:
+					# A reliever is never asked for stamina, or a designated hitter for his glove.
+					if man.place == "RP" and name == "Stamina" or man.place == "DH" and Ballplayer.FIELD.has(name):
+						continue
 					if not seen.has(name):
 						seen[name] = []
 					seen[name].append(float(man.ratings[name]))
