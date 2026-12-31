@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- College recruiting is new in basketball, football and baseball, with one shared core (`engine/bse/recruiting`). Every recruit cuts his list from eight schools to three and decides in his own way. Weekly points go into calls, scouting, home and campus visits and work in a state; sponsor deals, promises of playing time, friends, flips, gems and busts and coaches with habits of their own do the rest. The staff recruits until the user takes over. Pages: My board, Find recruits, Battles, Pipelines, Classes. Saves from before still open.
+- College basketball: recruits show four key stats as letters instead of overall and potential, and every player has a development tier (Normal, Impact, Star, Elite) that decides how fast he gets better. A gem is Impact or better, a bust Impact at most. New fields of a player: `tier` and `pay`. No old field has changed.
+- Football: kickers, punters and fullbacks are no longer among the top recruits.
 - Every game has its own `mods` folder, in the game's folder beside the project or the program, hockey too. Before, it was hidden among Godot's own data; mods there are still found. Logos people add go in there as well. The engine holds no mods, only the code that reads them (`engine/bse/leagues`).
 - Pro basketball, 304 college baseball and 158 college football schools, playbooks, real-life schedules, draft classes, awards and recruit tiers are in the build, as delivered. Recordings: `recordings/franchise-basketball-2026-12-30`. The older recordings and ratings baselines are kept as they were.
 - An imported team that is short at a position moves somebody of its own there, so that real rosters can play at once.

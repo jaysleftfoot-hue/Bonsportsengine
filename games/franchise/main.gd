@@ -204,7 +204,7 @@ func _sections() -> Array:
 	var moves: Array = []
 	var league: Array = []
 	if world.college:
-		moves = [["My board", Shared.board], ["Find recruits", Shared.recruits], ["Transfer portal", Shared.portal], ["Sponsor money", Shared.money]]
+		moves = [["My board", RecruitPages.board], ["Find recruits", RecruitPages.find], ["Battles", RecruitPages.battles], ["Pipelines", RecruitPages.states], ["Classes", RecruitPages.classes], ["Sponsor money", Shared.money]]
 		league = [["Conferences", Shared.standings], ["Top 25", Shared.rankings], ["Postseason" if ball else "Playoff", Shared.road], ["Leaders", Shared.leaders], ["Draft class", ClassPages.leaving]]
 	else:
 		moves = [["Trades", Shared.trades], ["Free agents", Shared.free_agents], ["Draft board" if ball else "Scouting", Shared.draft], ["Budget" if ball else "Salary cap", Shared.money]]
@@ -267,7 +267,11 @@ func top_name() -> String:
 
 
 func card(man: Man) -> void:
-	dive(func(on: Canvas) -> void: Shared.player(on, man))
+	# Somebody who can still be recruited has a page of his own.
+	if world.college and world.race_of(man) and (man in world.recruits or man in world.portal):
+		dive(func(on: Canvas) -> void: RecruitPages.one_man(on, man), "Recruit")
+	else:
+		dive(func(on: Canvas) -> void: Shared.player(on, man))
 
 
 func again() -> void:

@@ -2,11 +2,11 @@ class_name Office
 extends RefCounted
 ## Everything that moves a franchise on: starting and loading one, playing ahead, box scores, the playoffs and the summer.
 
-const STAGES := {"playoffs": "Playoffs", "awards": "Awards", "contracts": "Contracts", "market": "Free agents", "draft": "Draft", "signing": "Signing day", "camp": "Camp"}
+const STAGES := {"playoffs": "Playoffs", "awards": "Awards", "contracts": "Contracts", "market": "Free agents", "draft": "Draft", "signing": "Signing day", "portal": "Transfer portal", "camp": "Camp"}
 
 
 static func stages(w: World) -> Array:
-	return ["playoffs", "awards", "signing", "camp"] if w.college else ["playoffs", "awards", "contracts", "market", "draft", "camp"]
+	return ["playoffs", "awards", "signing", "portal", "camp"] if w.college else ["playoffs", "awards", "contracts", "market", "draft", "camp"]
 
 
 static func _title_font(on: Canvas) -> Font:
@@ -341,6 +341,7 @@ static func summer(on: Canvas) -> void:
 		"market": Shared.free_agents(on)
 		"draft": _draft_room(on)
 		"signing": _class(on)
+		"portal": RecruitPages.find(on)
 		_: Shared.roster(on)
 
 
@@ -624,7 +625,7 @@ static func _class(on: Canvas) -> void:
 		look.panel(to, left, "Your new players", "%d player%s, the number %d class in the country" % [mine.size(), "" if mine.size() == 1 else "s", spot])
 		look.panel(to, Rect2(all.end.x - 420, all.position.y, 420, all.size.y - 52), "Best classes")
 		if mine.is_empty():
-			look.say(to, left, "Nobody chose you this year. Put more hours into fewer players.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+			look.say(to, left, "Nobody chose you this year. Work fewer players harder, and offer early.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 	var best := DataTable.make(on, Rect2(all.end.x - 414, all.position.y + 42, 408, all.size.y - 102), [["", 0.6, "num", func(club: Club) -> int: return order.find(club) + 1], ["School", 3, "club", func(club: Club) -> Club: return club], ["Players", 1.1, "num", func(club: Club) -> int: return w.signed.filter(func(row: Array) -> bool: return row[1] == club.id).size()]], order.slice(0, 25), 36)
 	best.lit = func(club: Club) -> bool: return club == w.user
 	best.at = -1

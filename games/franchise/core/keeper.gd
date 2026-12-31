@@ -3,7 +3,7 @@ extends RefCounted
 ## Saves a franchise and brings it back. Every franchise has its own file, and the save before the last is kept as .bak.
 
 const FOLDER := "user://franchises"
-const SKIP: Array[String] = ["rng", "stats", "potential", "_units", "_schools", "_names", "opened"]
+const SKIP: Array[String] = ["rng", "stats", "potential", "_units", "_schools", "_names", "opened", "trail"]
 
 
 static func _fields(thing: Object) -> Array[String]:
@@ -43,6 +43,7 @@ static func save(w: World, path: String) -> bool:
 	for name in _fields(w):
 		if name != "clubs":
 			world[name] = _pack(w.get(name), men)
+	world["trail_kept"] = w.trail.to_dict() if w.trail else {}
 	var file := FileAccess.open_compressed(path + ".new", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return false
@@ -107,6 +108,12 @@ static func load(path: String) -> World:
 		_put(w, name, _unpack(all["world"][name], men, clubs))
 	for club in w.clubs:
 		club.home = w.edition()
+	var kept: Dictionary = all["world"].get("trail_kept", {})
+	if not kept.is_empty():
+		var desk := RecruitDesk.new()
+		desk.w = w
+		w.trail = BseRecruiting.from_dict(kept, desk)
+		desk.meet()
 	w.mend()
 	# The same day never plays out the same way twice.
 	w.rng.randomize()

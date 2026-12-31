@@ -3,8 +3,8 @@ extends RefCounted
 ## The calendar: game days, the playoffs, and everything between two seasons.
 ## Pro summers go awards, contracts, market, draft, camp. College ones go awards, signing, camp.
 
-const HOURS := 60
-const MOST_HOURS := 20
+## Weeks in which players can change schools, after signing day.
+const PORTAL_WEEKS := 4
 const DRAFT_ROUNDS := {"baseball": 5, "football": 7, "basketball": 2}
 const MARKET_DAYS := 5
 
@@ -21,7 +21,7 @@ static func start(w: World) -> void:
 		club.turn = 0
 		club.dead = 0.0
 		if w.college:
-			club.budget = roundi(club.payroll() * 1.18 + 200)
+			club.budget = maxi(club.budget, roundi(club.payroll()))
 		club.results.clear()
 		for man in club.men + club.pool:
 			man.raw = {}
@@ -67,6 +67,8 @@ static func step(w: World) -> void:
 			var game := w.games[w.cursor]
 			w.play(game, not game.has("friendly"))
 			_injuries(w, game)
+			if w.college and game["home"] == w.user:
+				w.trail.game_over(game["day"], w.user.results[-1] if not w.user.results.is_empty() else true, (game["away"] as Club).rank > 0)
 			w.cursor += 1
 		if w.sport == Sport.BASKETBALL:
 			Hoops.cup(w)
@@ -143,12 +145,14 @@ static func _weekly(w: World) -> void:
 		return
 	_scout(w)
 	if w.college:
-		_recruit_week(w)
+		var desk: RecruitDesk = w.trail.host
+		desk.forget()
+		w.trail.step(minf(float(w.today) / maxf(w.games[-1]["day"], 1), 0.99))
 
 
 ## Scouts spend their week on the players on the user's board.
 static func _scout(w: World) -> void:
-	var list: Array = (w.prospects + w.recruits).filter(func(man: Man) -> bool: return man.wanted and man.scouted < 100)
+	var list: Array = w.prospects.filter(func(man: Man) -> bool: return man.wanted and man.scouted < 100)
 	var each := minf(14.0, 110.0 / maxf(list.size(), 1))
 	if w.sport == Sport.BASEBALL and not w.college:
 		each *= 0.6
@@ -167,64 +171,6 @@ static func badge(w: World, man: Man) -> void:
 	elif man.truth() == "bust":
 		man.badge = "bust"
 		w.tell("Careful: your scouts think %s is overrated." % man.full())
-
-
-# Recruiting
-
-static func hours_left(w: World) -> int:
-	return HOURS - (w.recruits + w.portal).reduce(func(sum: int, man: Man) -> int: return sum + (man.effort if man.wanted and man.promised == null else 0), 0)
-
-
-## How well the user's school fits what he cares about, 0.6 to 1.4.
-static func fit(w: World, man: Man) -> float:
-	var club := w.user
-	match man.note:
-		"Winning", "Wants a bigger stage": return clampf((0.6 if Campus.series_of(w, club) == 0 else 0.45) + club.share() * 0.5 + (0.3 if club.rank else 0.0), 0.6, 1.4)
-		"Playing time", "Wants to play more", "Better at his position group":
-			var men := club.at(man.place)
-			return 1.35 if men.is_empty() or men[0].overall < man.overall + 6 else (1.0 if men[0].overall < man.overall + 14 else 0.7)
-		"Close to home", "Closer to home": return 1.4 if man.state == club.state else 0.8
-		"Coach's reputation": return clampf(0.7 + club.titles * 0.2 + (0.3 if club.rank and club.rank <= 10 else 0.0), 0.7, 1.4)
-		"Sponsor money", "More sponsor money": return clampf(0.5 + club.level / 110.0, 0.6, 1.3)
-	return 1.0
-
-
-static func room(w: World, club: Club) -> bool:
-	var limit := (22 if w.sport == Sport.FOOTBALL else 12) if club == w.user else (15 if w.sport == Sport.FOOTBALL else 8)
-	return int(w.classes.get(club, 0)) < limit
-
-
-static func _recruit_week(w: World) -> void:
-	# A baseball season is as long, so both sports can use the same pace.
-	for man: Man in w.recruits + w.portal:
-		if man.promised != null or man.interest.is_empty():
-			continue
-		for one: Dictionary in man.interest:
-			var club: Club = one["club"]
-			var more := 0.0
-			if club != w.user:
-				more = w.rng.randf_range(0.6, 5.2) * club.level / 78.0
-			elif man.wanted:
-				more = man.effort * 0.42 * fit(w, man) * (0.75 + club.level / 300.0)
-			one["share"] = clampf(one["share"] + more, 0, 100)
-		man.interest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["share"] > b["share"])
-		var lead: float = man.interest[0]["share"] - (man.interest[1]["share"] if man.interest.size() > 1 else 0.0)
-		if man.interest[0]["share"] >= 74 and lead >= 5 or man.interest[0]["share"] >= 96:
-			_promise(w, man)
-
-
-static func _promise(w: World, man: Man) -> void:
-	while not man.interest.is_empty() and not room(w, man.interest[0]["club"]):
-		man.interest.remove_at(0)
-	if man.interest.is_empty():
-		return
-	man.promised = man.interest[0]["club"]
-	w.classes[man.promised] = int(w.classes.get(man.promised, 0)) + 1
-	man.effort = 0
-	if man.promised == w.user:
-		w.tell("%s says yes! The %s chooses %s." % [man.full(), Sport.long_name(w.sport, man.place).to_lower(), w.user.city])
-	elif man.wanted:
-		w.tell("%s chooses %s." % [man.full(), man.promised.city])
 
 
 # The playoffs
@@ -584,7 +530,8 @@ static func button(w: World) -> String:
 		"contracts": return "To the market"
 		"market": return "Next market day" if w.market_day < MARKET_DAYS else "To the draft"
 		"draft": return "To camp" if draft_over(w) else ("Your pick" if on_clock(w) == w.user else "Sim to my pick")
-		"signing": return "To camp"
+		"signing": return "Open the portal"
+		"portal": return "Next week" if w.market_day < PORTAL_WEEKS else "Close the portal"
 	return "Start %d" % (w.year + 1)
 
 
@@ -625,7 +572,9 @@ static func next(w: World) -> String:
 				while not draft_over(w) and on_clock(w) != w.user:
 					take(w, _choice(w, on_clock(w)))
 		"signing":
-			w.phase = "camp"
+			_open_portal(w)
+		"portal":
+			_portal_week(w)
 		"camp":
 			var wrong := trouble(w, w.user)
 			if wrong != "":
@@ -856,9 +805,20 @@ static func _close_draft(w: World) -> void:
 # Signing day in college
 
 static func _signing_day(w: World) -> void:
-	for man: Man in w.recruits + w.portal:
-		if man.promised == null and not man.interest.is_empty():
-			_promise(w, man)
+	var trail := w.trail
+	(trail.host as RecruitDesk).forget()
+	# Did those who were promised playing time last year get it?
+	var here := {}
+	for club in w.clubs:
+		for man in club.men:
+			here[man.id] = man
+	w.lied_to = trail.check_promises(func(id: int, school: String) -> Variant:
+		var man: Man = here.get(id)
+		if man == null or man.club.id != school:
+			return null
+		return int(man.raw.get("g", 0)) >= man.club.results.size() * (0.4 if w.sport == Sport.FOOTBALL else 0.2) or w.trail_depth(man) < w._starters(man.place) + 1)
+	trail.signing_day()
+	trail.sign_the_rest()
 	# Seniors finish, and the very best juniors go to the pros.
 	var gone: Array[Man] = []
 	for club in w.clubs:
@@ -872,27 +832,16 @@ static func _signing_day(w: World) -> void:
 				man.year += 1
 				man.age += 1
 				grow(w, man)
+				# Sponsors notice who got better.
+				man.pay = maxf(man.pay, snappedf(lerpf(man.pay, w._worth(man), 0.6), 5.0))
 	gone.sort_custom(func(a: Man, b: Man) -> bool: return w._hype(a) > w._hype(b))
 	w.left = gone.slice(0, DraftClass.MANY[w.sport]).map(func(man: Man) -> Dictionary: return DraftClass.describe(w, man))
 	w.left_year = w.year
 	w.signed.clear()
-	for man in w.portal:
-		if man.promised == null or man.promised == man.club or man.club == null or not man in man.club.men:
-			man.promised = null
-			man.interest.clear()
-			man.wanted = false
-			continue
-		var from := man.club
-		from.men.erase(man)
-		_enter(w, man, "From %s" % from.city)
-		if from == w.user:
-			w.tell("%s transfers to %s." % [man.full(), man.club.city])
 	for man in w.recruits:
 		if man.promised:
 			_enter(w, man, man.from())
-	w.portal.clear()
 	w.recruits.clear()
-	w.classes.clear()
 	for club in w.clubs:
 		club.refresh()
 	w.phase = "signing"
@@ -903,13 +852,52 @@ static func _enter(w: World, man: Man, from: String) -> void:
 	man.promised = null
 	man.club.men.append(man)
 	man.number = w.free_number(man.club, man)
-	man.interest.clear()
 	man.wanted = false
 	man.badge = ""
-	man.effort = 0
 	man.mood = 74
-	man.pay = w._worth(man)
+	man.pay = maxf(float(w.race_of(man).side(man.club.id)["money"]), snappedf(w._worth(man) * 0.4, 5.0))
 	w.signed.append([man, man.club.id, man.stars, from])
+
+
+# The portal, in the weeks after signing day
+
+static func _open_portal(w: World) -> void:
+	w.phase = "portal"
+	w.market_day = 1
+	if w.trail == null:
+		w.trail = RecruitDesk.make(w)
+	w.open_portal(w.lied_to)
+	w.lied_to = []
+	var own := w.portal.filter(func(man: Man) -> bool: return man.club == w.user)
+	w.tell("The transfer portal is open: %d players look for a new school." % w.portal.size())
+	for man: Man in own:
+		w.tell("%s wants to leave: %s." % [man.full(), man.note.to_lower()])
+
+
+static func _portal_week(w: World) -> void:
+	var trail := w.trail
+	(trail.host as RecruitDesk).forget()
+	trail.step(minf(w.market_day / float(PORTAL_WEEKS + 1), 0.99))
+	w.market_day += 1
+	if w.market_day <= PORTAL_WEEKS:
+		return
+	trail.signing_day()
+	for man in w.portal:
+		if man.promised == null or man.club == null or man.promised == man.club:
+			man.promised = null
+			if man.club == w.user:
+				w.tell("%s found nothing better and stays." % man.full())
+			continue
+		var from := man.club
+		from.men.erase(man)
+		_enter(w, man, "From %s" % from.city)
+		if from == w.user:
+			w.tell("%s transfers to %s." % [man.full(), man.club.city])
+	w.portal.clear()
+	trail.close_year(w.year)
+	for club in w.clubs:
+		club.refresh()
+	w.phase = "camp"
 
 
 # Rosters
@@ -1134,7 +1122,9 @@ static func _new_year(w: World) -> void:
 		w._rate(club)
 		if w.college:
 			# A program's fame follows what it does.
+			var before := club.level
 			club.level = clampf(club.level + (club.share() - 0.5) * 4.0 - (club.level - 70.0) * 0.03, 50, 98)
+			club.budget = roundi(club.budget * pow(club.level / before, 3.0))
 	if w.sport == Sport.FOOTBALL:
 		Playbook.summer(w)
 	w.year += 1

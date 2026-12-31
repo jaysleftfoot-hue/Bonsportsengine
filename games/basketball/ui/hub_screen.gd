@@ -507,11 +507,6 @@ func _phase_changed() -> void:
 
 
 func _on_start_season() -> void:
-	if league.board.is_empty() and not league.staff_recruits:
-		UiKit.confirm(self, "No recruits on your board", "Nobody will be recruited for you while the season runs. Your staff can fill the board now, and you can change it whenever you like.", "Let the staff fill it", func() -> void:
-			Recruiting.fill_board(league)
-			_advance())
-		return
 	_advance()
 
 
@@ -524,7 +519,7 @@ func _on_open_portal() -> void:
 
 
 func _on_skip_portal() -> void:
-	UiKit.confirm(self, "Skip to next season", "The remaining weeks go by with the points as they are now.", "Skip", func() -> void:
+	UiKit.confirm(self, "Skip to next season", "The remaining weeks go by with your plan as it is now.", "Skip", func() -> void:
 		while league.phase == League.PORTAL:
 			league.advance()
 		refresh()

@@ -159,6 +159,15 @@ Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6
 - hit_force, motion, live_ratings, rig, one_hand, live_rules, stick, size_age: all passed. Only the drawing changed: seeds 1 and 2 are the same as the recordings of live-ratings for all 12,001 steps, and seed 1 is the same watched. Ratings: 0 differences.
 - Reported by that session, not measured again here: 8 to 11 ms per picture on an RTX 5070, with and without it.
 
+## College recruiting (feature/pro-basketball), 2026-12-31
+
+- **Stored ratings.** Basketball: 21,440 players, 0 different; the check still reports 6 differences, all code (three new tables in `player.gd`, three edited files). Franchise, compared player by player with the commit before: pro football (7,944 rows) and pro baseball (10,240) the same; pro basketball checked against its baseline, only two code files differ. College football and baseball: ratings, overall and ceiling of every player on a team are the same. Two notes on some of them differ, stars and how well he is scouted (1,650 of 54,352 rows in football, 1,064 of 38,912 in baseball, two leagues before and after saving), because players who leave are now marked when the portal opens and not on the first day. The recruits are made anew. No baseline was touched.
+- **Games.** Pro baseball, football and basketball (seeds 1, 3, 5, 331 steps) are the same as the recordings, and so is college basketball (seed 1, 18,001 steps). The college seeds 2 and 4 have new recordings: `recordings/recruiting-2026-12-31`.
+- **Suites.** Basketball: test_menus, test_season, test_league, test_mods, test_players, test_recruiting and two old saves passed on the last code. Football and baseball: season, tier and play tests and old saves passed. No script errors.
+- **Is it worth doing oneself?** Football, three years: planned weeks 4.5 stars a recruit and class places 1, 1, 2; the staff 3.8 stars and places 20, 9, 14. Baseball: 4.4 stars and 1, 1, 1 against 3.8 and 4, 1, 69. Basketball: about 3.0 stars against 2.65.
+- **Is it too tame?** Basketball: 11 to 16 recruits a year change their mind, 3 to 8 of about 26 five-stars go outside the best 15 % of schools.
+- Seen in pictures, not played by hand.
+
 ## Not tested
 
 - Another computer or operating system. Nothing is claimed about the same game coming out there.

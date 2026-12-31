@@ -7,7 +7,7 @@ const SPOTS: Array[String] = ["PG", "SG", "SF", "PF", "C"]
 ## How much worse, in overall, the coach thinks a player is one, two, three or four places away from his own position.
 const MISFIT: Array[float] = [0.0, 1.5, 6.0, 14.0, 25.0]
 
-const TOPICS := {"playing_time": "Playing time", "winning": "Winning", "home": "Close to home", "coach": "Coach", "campus": "Campus life", "facilities": "Facilities", "spotlight": "Spotlight", "development": "Player development"}
+const TOPICS := {"playing_time": "Playing time", "winning": "Winning", "money": "Sponsor money", "home": "Close to home", "coach": "Coach", "campus": "Campus life", "facilities": "Facilities", "spotlight": "Spotlight", "development": "Player development"}
 
 var id := ""
 var school := ""

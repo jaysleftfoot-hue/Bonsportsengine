@@ -3,7 +3,7 @@ extends BseReader
 ## Lets the Bon Sports Engine look at a franchise that is being played, one day or week at a time. It only reads.
 ## There are thousands of players, so each club's are put together into one number. If that differs, somebody in it does.
 
-const PHASES: Array[String] = ["season", "playoffs", "awards", "contracts", "market", "draft", "signing", "camp"]
+const PHASES: Array[String] = ["season", "playoffs", "awards", "contracts", "market", "draft", "signing", "camp", "portal"]
 
 ## Leaves out what a player is and keeps only what he did, for finding out whether a rating reaches the games.
 var only_results := false
@@ -34,9 +34,7 @@ func _people(men: Array[Man]) -> int:
 	for man in men:
 		all.append_array([man.id, man.raw, man.weeks_out, man.last_day])
 		if not only_results:
-			all.append_array([man.place, man.ratings, man.overall, man.ceiling, man.doubt, man.age, man.year, man.mood, man.pay, man.years, man.number, man.scouted, man.effort, man.wanted, man.badge])
-			for one in man.interest:
-				all.append_array([(one["club"] as Club).id, one["share"]])
+			all.append_array([man.place, man.ratings, man.overall, man.ceiling, man.doubt, man.age, man.year, man.mood, man.pay, man.years, man.number, man.scouted, 0, man.wanted, man.badge])
 	return hash(all)
 
 

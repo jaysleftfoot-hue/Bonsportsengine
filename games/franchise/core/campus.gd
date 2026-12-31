@@ -462,20 +462,3 @@ static func bowls(w: World, inside: Array) -> Array:
 	return made
 
 
-# Recruiting
-
-## The schools he likes, best first, with how far each is along. Good players look at big schools.
-static func suitors(w: World, man: Man, want: float) -> void:
-	var schools: Array[Club] = []
-	var near := func(club: Club, wide: float) -> float: return exp(-pow((club.level - want) / wide, 2))
-	if w.rng.randf() < 0.05 + 0.32 * near.call(w.user, 13.0) and w.user != man.club:
-		schools.append(w.user)
-	var tries := 0
-	while schools.size() < 6:
-		tries += 1
-		var club := w.clubs[w.rng.randi_range(0, w.clubs.size() - 1)]
-		if not club in schools and club != man.club and club != w.user and w.rng.randf() < near.call(club, 8.0 + tries * 0.1):
-			schools.append(club)
-	for club in schools:
-		man.interest.append({"club": club, "share": clampf(w.rng.randfn(30, 11), 5, 62)})
-	man.interest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["share"] > b["share"])

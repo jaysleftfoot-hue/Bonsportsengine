@@ -78,7 +78,11 @@ var first_team: Array = []
 ## Who is in the playoffs, best first (pro: one half after the other).
 var seeding: Array[Club] = []
 ## How many players have said yes to each school.
-var classes := {}
+var trail: BseRecruiting
+## News from recruiting everywhere, the newest first: [day, words, who, school].
+var wire: Array = []
+## Those who were promised playing time and didn't get it.
+var lied_to: Array = []
 ## Signing day: [player, club id, stars, where he comes from].
 var signed: Array = []
 ## Everybody who left college last summer, as rows for a draft class file, and the year.
@@ -178,6 +182,13 @@ func _read(club_id: String, data: Dictionary) -> void:
 func mend() -> void:
 	if college:
 		_tiers()
+		if trail == null and phase in ["season", "playoffs", "awards"] and not recruits.is_empty():
+			# Saved before recruiting was made anew. Who had said yes stays with his word.
+			portal.clear()
+			open_trail()
+			for man in recruits:
+				if man.promised:
+					trail.commit(race_of(man), man.promised.id)
 	if sport != Sport.FOOTBALL:
 		return
 	for club in clubs:
@@ -611,6 +622,9 @@ func _outsiders() -> void:
 			man.note = _pick(["Wants to win now", "Wants the most money", "Wants to start", "Wants to stay near home", "Wants a long contract"])
 			free_agents.append(man)
 		sort_market()
+	else:
+		for club in clubs:
+			club.budget = roundi(club.payroll() * 1.18 + 200)
 	new_class()
 
 
@@ -618,6 +632,11 @@ func sort_market() -> void:
 	free_agents.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 	for i in free_agents.size():
 		free_agents[i].rank = i + 1
+
+
+## How many are ahead of him at his position.
+func trail_depth(man: Man) -> int:
+	return man.club.at(man.place).filter(func(other: Man) -> bool: return other.overall > man.overall).size()
 
 
 ## The next draft class, or the next recruits and the players who want to leave their school.
@@ -642,27 +661,59 @@ func new_class() -> void:
 		rank_class()
 		return
 	var many := roundi(clubs.size() * (10.0 if sport == Sport.FOOTBALL else 5.5))
-	var levels := clubs.map(func(club: Club) -> float: return club.level)
-	levels.sort()
 	for i in many:
-		var man := _recruit(places, i, i * (600.0 if sport == Sport.FOOTBALL else 330.0) / many)
-		Campus.suitors(self, man, levels[roundi((levels.size() - 1) * (1.0 - i / float(many)))])
-		recruits.append(man)
-	var leaving: Array[Man] = []
-	for club in clubs:
-		for man in club.men:
-			if man.year < 3 and rng.randf() < (0.045 if man.overall < club.overall else 0.014) * (0.6 if club == user else 1.0):
-				leaving.append(man)
-	for man in leaving:
-		man.stars = 5 if man.overall >= 84 else (4 if man.overall >= 76 else 3)
-		man.note = _pick(["Wants to play more", "Coach left", "Wants a bigger stage", "Closer to home", "More sponsor money", "Better at his position group"])
-		man.scouted = 80
-		Campus.suitors(self, man, clampf((man.overall - 47.0) / 0.42 + 4.0, levels[0], levels[-1]))
-		portal.append(man)
-	portal.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
-	for i in portal.size():
-		portal[i].rank = i + 1
+		recruits.append(_recruit(places, i, i * (600.0 if sport == Sport.FOOTBALL else 330.0) / many))
 	_tiers()
+	signed.clear()
+	wire.clear()
+	open_trail()
+
+
+## Every recruit gets his race.
+func open_trail() -> void:
+	if trail == null:
+		trail = RecruitDesk.make(self)
+	var desk: RecruitDesk = trail.host
+	desk.meet()
+	trail.open(desk.races_of(recruits, trail))
+
+
+## After signing day: who wants to leave. Those who sit, those who are unhappy, and those who were lied to.
+func open_portal(wronged: Array) -> void:
+	portal.clear()
+	var new := {}
+	for row: Array in signed:
+		new[row[0]] = true
+	for club in clubs:
+		var here: Array[Man] = []
+		for man in club.men:
+			if new.has(man):
+				continue
+			var better := club.at(man.place).filter(func(other: Man) -> bool: return other.overall > man.overall).size()
+			var sits := better >= _starters(man.place)
+			var chance := 0.008 + (0.05 if sits and man.year >= 1 and man.overall > club.overall - 9 else 0.0) + maxf(52.0 - man.mood, 0.0) * 0.004
+			if man.id in wronged:
+				chance = 0.6
+			if rng.randf() < chance:
+				man.note = "You broke your word" if man.id in wronged else ("Wants to play more" if sits and rng.randf() < 0.75 else _pick(["Coach left", "Wants a bigger stage", "Closer to home", "More sponsor money"]))
+				here.append(man)
+		portal.append_array(here)
+	var quiet := func(man: Man) -> float: return 12.0 if man.place in RecruitDesk.QUIET else 0.0
+	portal.sort_custom(func(a: Man, b: Man) -> bool: return _hype(a) - quiet.call(a) > _hype(b) - quiet.call(b))
+	for i in portal.size():
+		var man := portal[i]
+		man.rank = i + 1
+		man.stars = 5 if man.overall - quiet.call(man) >= 84 else (4 if man.overall - quiet.call(man) >= 76 else 3)
+		man.scouted = maxi(man.scouted, 70)
+	var desk: RecruitDesk = trail.host
+	desk.meet()
+	trail.reopen(desk.races_of(portal, trail), desk.visits() / 3)
+	desk.forget()
+
+
+## His race, or null for somebody nobody recruits.
+func race_of(man: Man) -> BseRace:
+	return trail.race(man.id) if trail else null
 
 
 ## Ranked by what everybody believes, not by the truth.
@@ -699,7 +750,11 @@ func _hype(man: Man) -> float:
 ## i is his place among all of them, spot the same on a list of ordinary length.
 func _recruit(places: Array, i: int, spot: float) -> Man:
 	var level := clampf(rng.randfn(78.0 - spot * 0.034, 3.4), 48, 86)
-	var man := _man(places[rng.randi_range(0, places.size() - 1)], level, null)
+	var place: String = places[rng.randi_range(0, places.size() - 1)]
+	# Nobody makes headlines as a kicker or a fullback.
+	while spot < 130 and place in RecruitDesk.QUIET:
+		place = places[rng.randi_range(0, places.size() - 1)]
+	var man := _man(place, level, null)
 	man.year = 0
 	man.age = 17
 	man.rank = i + 1
@@ -707,16 +762,13 @@ func _recruit(places: Array, i: int, spot: float) -> Man:
 	man.ceiling = clampf(maxf(man.overall + 3, rng.randfn(94 - spot * 0.036, 6.5)), 50, 99)
 	man.doubt = rng.randfn(0, 9)
 	man.scouted = clampi(roundi(rng.randfn(24, 12)), 0, 55)
-	man.note = _pick(["Playing time", "Winning", "Sponsor money", "Coach's reputation", "Campus life", "Academics", "Close to home"])
 	return man
 
 
 ## Where the user's school stands with him: 1 is first, 0 is not on his list.
 func standing_with(man: Man) -> int:
-	for i in man.interest.size():
-		if man.interest[i]["club"] == user:
-			return i + 1
-	return 0
+	var race := race_of(man)
+	return trail.leaders(race, 99).find(user.id) + 1 if race else 0
 
 
 ## The leaders of a stat among everybody at some positions.
