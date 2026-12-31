@@ -2,11 +2,16 @@ class_name Football
 extends RefCounted
 ## The football pages, and the frame around them: wide tabs along the top, a news line along the bottom.
 
-## Where everybody stands on the depth chart, in seven columns and three rows.
+## Where everybody stands on the depth chart: column and row. The pictures of the players were taken with the same places, by
+## prototypes/football/field/depth_pictures.gd, so change both together.
 const FORMATIONS := {
-	"Offense": {"WR 1": Vector2(0, 0), "LT 1": Vector2(1, 0), "LG 1": Vector2(2, 0), "C 1": Vector2(3, 0), "RG 1": Vector2(4, 0), "RT 1": Vector2(5, 0), "TE 1": Vector2(6, 0), "WR 3": Vector2(1, 1), "QB 1": Vector2(3, 1), "WR 2": Vector2(6, 1), "FB 1": Vector2(2, 2), "HB 1": Vector2(3, 2)},
-	"Defense": {"FS 1": Vector2(2, 0), "SS 1": Vector2(4, 0), "LOLB 1": Vector2(1, 1), "MLB 1": Vector2(3, 1), "ROLB 1": Vector2(5, 1), "CB 1": Vector2(0, 2), "LE 1": Vector2(1.5, 2), "DT 1": Vector2(2.5, 2), "DT 2": Vector2(3.5, 2), "RE 1": Vector2(4.5, 2), "CB 2": Vector2(6, 2)},
+	"Offense": {"HB 1": Vector2(3, 2), "FB 1": Vector2(2, 2), "WR 3": Vector2(1, 1), "QB 1": Vector2(3, 1), "WR 2": Vector2(6, 1), "WR 1": Vector2(0, 0), "LT 1": Vector2(1, 0), "LG 1": Vector2(2, 0), "C 1": Vector2(3, 0), "RG 1": Vector2(4, 0), "RT 1": Vector2(5, 0), "TE 1": Vector2(6, 0)},
+	"Defense": {"FS 1": Vector2(2, 2), "SS 1": Vector2(4, 2), "LOLB 1": Vector2(1, 1), "MLB 1": Vector2(3, 1), "ROLB 1": Vector2(5, 1), "CB 1": Vector2(0, 0), "LE 1": Vector2(1.5, 0), "DT 1": Vector2(2.5, 0), "DT 2": Vector2(3.5, 0), "RE 1": Vector2(4.5, 0), "CB 2": Vector2(6, 0)},
 }
+## For each row: where its players' feet are, how high above them the picture starts, and how far below them his name is.
+const ROWS: Array = [[500, 130, 22], [336, 112, 19], [177, 84, 13]]
+## Which of the four skin tones in the pictures goes with each portrait.
+const TONES: Array[int] = [2, 3, 2, 1, 2, 3, 0, 0, 0, 2, 0, 0, 3, 0, 2, 0, 1, 0, 2, 3, 1, 0, 0, 0, 3, 3]
 
 
 static func frame(on: Canvas) -> void:
@@ -187,7 +192,7 @@ static func weeks(on: Canvas) -> void:
 				look.say(to, Rect2(place.position, place.size - Vector2(16, 0)), "%s   %s" % [world.date_text(game["day"]), other.record()], look.label, 15, color.lerp(Color.GRAY, 0.3), HORIZONTAL_ALIGNMENT_RIGHT))
 
 
-## The field with everybody where he lines up. Click a man to change the order behind him.
+## The field with everybody where he lines up. Click a man to see who is behind him and to change the order.
 static func depth(on: Canvas) -> void:
 	var look := on.look
 	var club := on.club
@@ -198,10 +203,9 @@ static func depth(on: Canvas) -> void:
 	var side := on.sheet(Rect2(874, 104, 382, 572))
 	var build := [Callable()]
 	on.paint(func(to: Canvas) -> void:
-		to.draw_rect(field, Color("10201a"))
-		for i in 3:
-			to.draw_rect(Rect2(field.position + Vector2(0, 48 + i * 174), Vector2(field.size.x, 1)), Color(1, 1, 1, 0.10))
-		look.say(to, Rect2(field.position + Vector2(300, 8), Vector2(field.size.x - 314, 32)), "Under each starter: who's next in line", look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+		to.draw_texture_rect(Person.picture("depth_%s_field" % side_name[0].to_lower()), field, false, Color(0.72, 0.74, 0.78))
+		to.draw_rect(Rect2(field.position, Vector2(field.size.x, 44)), Color(0.02, 0.03, 0.045, 0.82))
+		look.say(to, Rect2(field.position + Vector2(300, 6), Vector2(field.size.x - 314, 32)), "Pick a player to see who's behind him", look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
 	var columns: Array = [["", 0.5, "num", func(man: Man) -> int: return club.depth(spot[0].get_slice(" ", 0)).find(man) + 1], ["Player", 3, "man", func(man: Man) -> Man: return man], ["Overall", 1, "overall", func(man: Man) -> int: return man.overall]]
 	build[0] = func() -> void:
 		plates.wipe()
@@ -211,30 +215,33 @@ static func depth(on: Canvas) -> void:
 			var men := club.depth(key.get_slice(" ", 0))
 			if men.size() < int(key.get_slice(" ", 1)):
 				continue
-			var number := int(key.get_slice(" ", 1))
-			var man: Man = men[number - 1]
-			# With two or three starters at a place, the backups are shared out in order.
-			var starts := spots.keys().filter(func(other: String) -> bool: return other.get_slice(" ", 0) == key.get_slice(" ", 0)).size()
-			var next: Man = men[number - 1 + starts] if men.size() >= number + starts else null
-			var plate := Rect2(Vector2(10, 58) + (spots[key] as Vector2) * Vector2(118, 174), Vector2(110, 154))
+			var man: Man = men[int(key.get_slice(" ", 1)) - 1]
+			var place: Vector2 = spots[key]
+			var row: Array = ROWS[int(place.y)]
+			var feet := Vector2(65 + place.x * 118, row[0])
+			var plate := Rect2(feet + Vector2(-55, row[2]), Vector2(110, 41))
 			var lit: bool = key == spot[0]
 			plates.paint(func(to: Canvas) -> void:
-				to.draw_rect(plate, Color("eef1f4") if lit else Color("1a1f27"))
-				to.draw_rect(Rect2(plate.position + Vector2(0, 126), Vector2(110, 28)), Color("d3d9e0") if lit else Color("12161c"))
-				var ink := Color("0a0d12") if lit else look.ink
-				var soft := Color("394150") if lit else look.quiet
-				look.say(to, Rect2(plate.position + Vector2(8, 6), Vector2(50, 20)), man.place, look.label, 14, soft)
-				look.overall(to, Rect2(plate.position + Vector2(72, 7), Vector2(30, 19)), man.overall, 14)
-				look.say(to, Rect2(plate.position + Vector2(6, 101), Vector2(98, 22)), man.last, look.strong, 15, ink, HORIZONTAL_ALIGNMENT_CENTER)
+				if lit:
+					to.draw_set_transform(feet - Vector2(0, 14), 0.0, Vector2(1.0, 0.42))
+					to.draw_circle(Vector2.ZERO, 52 - place.y * 7, Color(look.mark, 0.35), true, -1, true)
+					to.draw_arc(Vector2.ZERO, 52 - place.y * 7, 0, TAU, 64, look.mark, 4, true)
+					to.draw_set_transform(Vector2.ZERO)
+				to.draw_rect(plate, Color("eef1f4") if lit else Color(0.03, 0.04, 0.06, 0.88))
+				look.say(to, Rect2(plate.position + Vector2(6, 1), Vector2(98, 21)), man.last, look.strong, 15, Color("0a0d12") if lit else look.ink, HORIZONTAL_ALIGNMENT_CENTER)
+				look.say(to, Rect2(plate.position + Vector2(8, 21), Vector2(46, 18)), man.place, look.label, 13, Color("394150") if lit else look.quiet)
 				if man.weeks_out > 0:
-					Look.icon(to, "hurt", Rect2(plate.position + Vector2(80, 32), Vector2(16, 16)), Look.BAD if not lit else Color("d3302a"))
-				if next:
-					look.say(to, Rect2(plate.position + Vector2(8, 126), Vector2(68, 28)), next.last, look.label, 13, soft)
-					look.say(to, Rect2(plate.position + Vector2(78, 126), Vector2(24, 28)), str(next.overall), look.strong, 13, ink, HORIZONTAL_ALIGNMENT_RIGHT)
-				else:
-					look.say(to, Rect2(plate.position + Vector2(8, 126), Vector2(94, 28)), "No backup", look.label, 13, soft))
-			Person.face(plates, man, Rect2(plate.position + Vector2(20, 30), Vector2(70, 70)))
-			Press.make(plates, plate, man.full(), func() -> void:
+					Look.icon(to, "hurt", Rect2(plate.position + Vector2(54, 23), Vector2(14, 14)), Look.BAD if not lit else Color("d3302a"))
+				look.overall(to, Rect2(plate.position + Vector2(73, 22), Vector2(29, 16)), man.overall, 13))
+			# His part of the big picture, twice as fine as the page.
+			var seen := Rect2(feet - Vector2(59, row[1]), Vector2(118, float(row[1]) + 22)).intersection(Rect2(Vector2.ZERO, field.size))
+			var body := Person.make(plates, "depth_%s_%d" % [side_name[0].to_lower(), TONES[man.face % TONES.size()]], club, seen)
+			var part := AtlasTexture.new()
+			part.atlas = body.texture
+			part.region = Rect2(seen.position * 2.0, seen.size * 2.0)
+			body.texture = part
+			body.show_behind_parent = false
+			Press.make(plates, Rect2(seen.position + Vector2(4, 0), Vector2(110, plate.end.y - seen.position.y)), man.full(), func() -> void:
 				spot[0] = key
 				build[0].call(), "bare")
 		plates.tabs(Rect2(8, 6, 260, 32), ["Offense", "Defense"], 0 if side_name[0] == "Offense" else 1, func(i: int) -> void:

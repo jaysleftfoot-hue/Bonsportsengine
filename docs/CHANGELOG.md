@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Football: the depth chart shows both units in 3D, in their stances and in the team's colors. The pictures come from `prototypes/football/field/depth_pictures.gd`.
 - Baseball and football, pro and college, are in the build: `games/franchise`, one program with four games, with the game code exactly as it was. New around it: a reader, read-only ratings, a ratings baseline for each of the four, a year of each recorded in `recordings/franchise-2026-12-30`, and a card in the launcher. A card can say `simmed=true`: then the game has no stage and no trials yet, and `check_shared.sh` says so.
 - `prototypes/`: the looks of a ballpark and a football stadium.
 - Hockey: a goalie's butterfly, stand-up, post play, decisions and nerve count in a watched game, as much as in a simmed one (`GoalieMind`). A tough skater shakes a check off sooner. `live_ratings_tests` checks each of them.
