@@ -592,6 +592,8 @@ func _outside() -> void:
 		var made := MultiMeshInstance3D.new()
 		made.multimesh = trees
 		made.material_override = foliage
+		# They stand behind the park: nobody sees their shadows, and these are most of what a picture had to draw.
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(made)
 	_city()
 

@@ -109,6 +109,33 @@ vec3 pattern(vec2 at, float side, bool front) {
 	return vec3(0.0);
 }
 
+// Folds that run along one way and die out at both ends. at is in folds across and along.
+float folds(vec2 at, float seed) {
+	float bends = sin(at.y * 2.3 + at.x * 0.9 + seed * 31.0) * 0.30 + sin(at.y * 1.1 - at.x * 1.7 + seed * 57.0) * 0.28;
+	float wave = sin((at.x + bends) * 6.2832) * 0.5 + 0.5;
+	float lives = smoothstep(-0.5, 0.9, sin(at.x * 2.1 + at.y * 1.9 + seed * 43.0) + sin(at.x * 0.9 - at.y * 2.7 + seed * 71.0) * 0.8);
+	return wave * wave * lives;
+}
+
+// How cut and sewn cloth hangs, as a height in metres: gathered over the belt, drawn from the arms, stacked at knee and shoe.
+float drape(vec2 at, float depth, float across, bool front) {
+	float high = 0.0;
+	if (!is_shorts) {
+		float round_him = at.x + (front ? 0.0 : 0.6);
+		high += folds(vec2(round_him / 0.034, at.y / 0.12), 0.13) * smoothstep(1.27, 1.10, at.y) * 0.0060;
+		float out_from = abs(at.x) - 0.17;
+		vec2 slant = vec2(at.y * 0.80 + out_from * (front ? 0.95 : 0.6), out_from);
+		high += folds(slant / vec2(0.052, 0.16), 0.41) * smoothstep(0.02, 0.10, abs(at.x)) * smoothstep(1.16, 1.25, at.y) * smoothstep(1.47, 1.38, at.y) * 0.0055;
+	} else {
+		float leg = at.x + depth;
+		// From the crotch outwards, across the front and the back of the knee, and above the shoe.
+		high += folds(vec2((at.y - abs(leg) * 0.55) / 0.042, leg / 0.12), 0.23) * smoothstep(0.74, 0.84, at.y) * smoothstep(0.99, 0.90, at.y) * 0.0036;
+		high += folds(vec2((at.y + leg * 0.35) / 0.036, leg / 0.10), 0.57) * smoothstep(0.38, 0.45, at.y) * smoothstep(0.62, 0.54, at.y) * 0.0036;
+		high += folds(vec2((at.y - leg * 0.25) / 0.028, leg / 0.09), 0.77) * smoothstep(0.30, 0.16, at.y) * 0.0045;
+	}
+	return high;
+}
+
 void vertex() {
 	if (is_shorts && baseball && !tailored) {
 		// Trousers don't flare like shorts do: around each thigh they are as wide as the leg, and their end goes inside it.
@@ -232,6 +259,7 @@ void fragment() {
 		color = mix(color, horn, smoothstep(0.0066, 0.0056, button));
 		color *= 1.0 - 0.5 * smoothstep(0.0012, 0.0006, abs(button - 0.0068));
 	}
+	// The inside of a shirt is dark at its openings. Anywhere else it is a fold under the arm.
 	bool inside = !FRONT_FACING;
 	// Where the numbering jumps from one side to the other, everything would be squeezed into one triangle.
 	bool jumps = fwidth(UV.x) > 4.0 * (length(dFdx(VERTEX)) + length(dFdy(VERTEX)));
@@ -244,11 +272,12 @@ void fragment() {
 	color = mix(color, color * 0.78, sewn * 0.6);
 
 	float crease = texture(grain, vec2(at.x * 1.5 + depth, at.y * 0.8)).r;
-	NORMAL = raise(NORMAL, VERTEX, crease * 0.0022 + ink.a * 0.0005 - seam * 0.0010 + sewn * 0.0003 + max(sewn_on.x, sewn_on.y) * 0.0008);
+	float hangs = tailored ? drape(at, depth, across, front) : 0.0;
+	NORMAL = raise(NORMAL, VERTEX, hangs + crease * 0.0022 + ink.a * 0.0005 - seam * 0.0010 + sewn * 0.0003 + max(sewn_on.x, sewn_on.y) * 0.0008);
 	vec3 meshed = NORMAL;
 	vec2 real = cover(meshed, VERTEX, vec3(at.x, at.y, depth));
 	NORMAL = normalize(mix(meshed, NORMAL, 0.8 * ink.a));
-	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * mix(0.96, 1.03, crease) * (inside ? (baseball && is_shorts ? 0.85 : (football ? 0.75 : 0.45)) : 1.0);
+	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * (baseball && !is_shorts ? mix(0.55, 1.0, smoothstep(0.42, 0.80, COLOR.r)) : 1.0) * mix(0.96, 1.03, crease) * (tailored ? 0.90 + min(hangs * 26.0, 0.12) : 1.0) * (inside ? (baseball ? (is_shorts ? 0.85 : mix(0.45, 0.92, smoothstep(0.025, 0.060, edge))) : (football ? 0.75 : 0.45)) : 1.0);
 	ROUGHNESS = mix(0.72, 0.50, ink.a);
 	SPECULAR = 0.35;
 	RIM = 0.25;

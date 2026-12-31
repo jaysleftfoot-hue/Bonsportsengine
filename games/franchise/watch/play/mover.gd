@@ -9,6 +9,12 @@ const HANDLE := 0.0125
 const GRIPS := 99.0
 const WRIST := 1.05
 const WRIST_TURN := 1.45
+## As far as an ankle bends with the foot flat and to the side, a thigh goes back behind the hips, and an upper arm behind the chest.
+const ANKLE := 0.66
+const ANKLE_ROLL := 0.36
+const ANKLE_DOWN := 0.88
+const HIP_BACK := 0.50
+const ARM_BACK := 0.80
 const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
 const CURL: Array[float] = [0.75, 1.0, 0.7]
 
@@ -40,6 +46,8 @@ var in_hand := Vector3.ZERO
 var in_glove := Vector3.ZERO
 var phase := 0.0
 var costs := 0
+## Only for tests/bake_thumbs.gd: gets how the bat lies in a hand.
+var grips := Callable()
 
 var _on: Skeleton3D
 var _bone := {}
@@ -56,9 +64,51 @@ var _hidden := [false, false]
 var _hand_frame: Array[Basis] = []
 var _curls: Array = [[], []]
 var _fingers: BseFingers
+## How far each hand is held away from his own body.
+var _pushes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## How thick his middle and his thighs are next to those of a man of 200 pounds.
+var girth := 1.0
+## How much a chest protector adds to him in front, in metres.
+var padded := 0.0
+## Where his chest is above his hips when he stands.
+var _chest_up := Vector3(0, 0.31, 0)
+## His back at the moment: the hips, the way from there to the chest, the height of the waist and how each part is turned.
+var _low := Vector3.ZERO
+var _back := Vector3.UP
+var _waist := 0.0
+var _by_hips := Basis()
+var _by_spine := Basis()
+var _by_chest := Basis()
+var _thumb := [[], []]
 var _held: Array[Transform3D] = [Transform3D(), Transform3D()]
 var _run := BodyPose.make({})
+## Feet in the world: whether it is down, where its ball is and which way it points, how far off the pose it is while it is up,
+## and how far a step to a new place is, from 0 to 1.
+var _down := [false, false]
+var _spots: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _spot_yaws := [0.0, 0.0]
+var _gaps: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _gap_yaws := [0.0, 0.0]
+var _steps := [-1.0, -1.0]
+var _fresh := true
+var _strides := [false, false]
+## How far the hips came down to reach both feet.
+var _sag := 0.0
+## How much the forearms are rolled and where the elbows are, so that neither flips from one side to the other.
+var _rolls := [0.0, 0.0]
+var _rolled := [0.0, 0.0]
+var _asides: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _aside_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _last_going := Vector3.ZERO
+var _lean := Vector3.ZERO
+var _time := 0.0
 var _now := BodyPose.make({})
+var _batted := false
+var _eases := 0.0
+# How far he bends for a ball, and how far he did a moment ago.
+var _bends := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _bent := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _unbent := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 
 
 ## Once he is dressed and has his build.
@@ -84,6 +134,7 @@ func measure() -> void:
 		_sizes["forearm" + side] = long.call("forearm" + side, "hand" + side)
 	_legs = (_sizes["thigh_L"] + _sizes["shin_L"]) / 0.979
 	_arms = (_sizes["upper_arm_L"] + _sizes["forearm_L"]) / 0.592
+	_chest_up = _on.get_bone_global_rest(_bone["chest"]).origin - _on.get_bone_global_rest(_bone["pelvis"]).origin
 	_fingers = BseFingers.new(_on)
 	_hand_frame.clear()
 	_curls = [[], []]
@@ -134,6 +185,7 @@ func advance(delta: float) -> void:
 	if _on == null:
 		return
 	var started := Time.get_ticks_usec()
+	_time = delta
 	for i in BodyPose.SIZE:
 		_now[i] = pose[i]
 	if runs > 0.001:
@@ -143,6 +195,8 @@ func advance(delta: float) -> void:
 			_now[i] += (_run[i] - _now[i]) * runs
 		for i in range(BodyPose.FOOT_L, BodyPose.HAND_L):
 			_now[i] += (_run[i] - _now[i]) * runs
+		# Who bends for a ball on the run stays bent.
+		_now[BodyPose.PELVIS + 1] = maxf(_now[BodyPose.PELVIS + 1], lerpf(_now[BodyPose.PELVIS + 1], pose[BodyPose.PELVIS + 1], glove * 0.75))
 		if arms_run > 0.001:
 			if bat_piece != null and bat_piece.visible:
 				# What he carries he swings only a little.
@@ -152,29 +206,244 @@ func advance(delta: float) -> void:
 				for i in 3:
 					_run[with + i] += (pose[with + i] - _run[with + i]) * 0.65
 			BodyPose.mix_top(_now, _run, arms_run)
+	_leans(delta)
+	_reaches(delta)
+	if runs > 0.0:
+		# Bent low he runs with flat steps: a foot doesn't come up to his seat.
+		var room := maxf(BodyPose.HIP_HIGH + _now[BodyPose.HIPS + 1] - 0.40, 0.03)
+		for i: int in [BodyPose.FOOT_L + 1, BodyPose.FOOT_R + 1]:
+			if _now[i] > room * 0.7:
+				_now[i] = lerpf(_now[i], room * (1.0 - 0.3 * exp(-(_now[i] / room - 0.7) / 0.3)), runs)
+	_feet(delta)
 	_build()
 	costs = Time.get_ticks_usec() - started
+
+
+## Everything that goes on from one picture to the next, to look at another pose in between and come back.
+const LASTING: Array[StringName] = [&"_bends", &"_batted", &"_eases", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean"]
+
+
+func keep() -> Array:
+	return LASTING.map(func(name: StringName) -> Variant:
+		var now: Variant = get(name)
+		return now.duplicate() if now is Array or now is PackedFloat32Array else now)
+
+
+func put_back(held: Array) -> void:
+	for i in LASTING.size():
+		set(LASTING[i], held[i])
+	_shut = [-1.0, -1.0]
+
+
+## After a cut: nothing is left of where he was.
+func reset() -> void:
+	_fresh = true
+	_last_going = global_transform.basis.orthonormalized() * going
+	_lean = Vector3.ZERO
+	_asides = [Vector3.ZERO, Vector3.ZERO]
+	_thumb = [[], []]
+
+
+## He leans into a start and a turn and sits back to stop. Who gets faster has his weight ahead of his feet.
+func _leans(delta: float) -> void:
+	var frame := global_transform.basis.orthonormalized()
+	if delta <= 0.0:
+		return
+	var world := frame * going
+	var push := (world - _last_going) / delta
+	_last_going = world
+	push = frame.inverse() * push.limit_length(9.0) / 9.81
+	_lean = _lean.lerp(push * runs, 1.0 - exp(-7.0 * delta))
+	var z := clampf(_lean.z, -0.55, 0.62)
+	var x := clampf(_lean.x, -0.5, 0.5)
+	_now[BodyPose.PELVIS + 1] += z * (0.30 if z > 0.0 else 0.10)
+	_now[BodyPose.TRUNK + 1] += z * (0.28 if z > 0.0 else 0.22)
+	_now[BodyPose.HEAD + 1] -= z * 0.40
+	_now[BodyPose.HIPS + 2] += z * (0.10 if z > 0.0 else 0.22)
+	_now[BodyPose.HIPS + 1] -= absf(z) * 0.07 + absf(x) * 0.06
+	_now[BodyPose.PELVIS + 2] += x * 0.42
+	_now[BodyPose.TRUNK + 2] += x * 0.10
+	_now[BodyPose.HIPS] += x * 0.16
+
+
+## What of him gets the glove nearer to a ball that his arm alone doesn't reach: the part of the pose, how gladly he uses it, and
+## as far as it goes.
+const REACHES := [
+	[BodyPose.HIPS + 1, 0.95, -0.56, 0.02], [BodyPose.PELVIS + 1, 0.9, -0.15, 0.75], [BodyPose.TRUNK + 1, 0.6, -0.15, 0.60], [BodyPose.PELVIS + 2, 0.35, -0.30, 0.30],
+	[BodyPose.TRUNK + 2, 0.7, -0.35, 0.35], [BodyPose.TRUNK, 1.0, -0.70, 0.70],
+]
+
+
+## He bends down, leans or turns to a ball, also on the run.
+func _reaches(delta: float) -> void:
+	var v := _now
+	if glove < 0.001 or glove_piece == null or not glove_piece.visible:
+		_bend(v, delta, false)
+		return
+	for i in REACHES.size():
+		_unbent[i] = v[REACHES[i][0]]
+	var spot := global_transform.affine_inverse() * glove_at
+	var side := Vector3(0.19 if glove_side == "L" else -0.19, 0.20, 0)
+	var most: float = (_sizes["upper_arm_" + glove_side] + _sizes["forearm_" + glove_side]) * 0.93 + 0.10
+	var pitch := v[BodyPose.PELVIS + 1]
+	for go in 9:
+		var at := _shoulder(v, side)
+		var off := spot - at
+		var short: float = off.length() - most
+		if short < 0.005:
+			break
+		off = off.normalized()
+		var sum := 0.0
+		var steps: Array[float] = []
+		for part: Array in REACHES:
+			var was := v[part[0]]
+			v[part[0]] = was + 0.02
+			var gain := (_shoulder(v, side) - at).dot(off) / 0.02 * float(part[1])
+			v[part[0]] = was
+			if was <= part[2] and gain < 0.0 or was >= part[3] and gain > 0.0:
+				gain = 0.0
+			steps.append(gain)
+			sum += gain * gain
+		if sum < 0.0001:
+			break
+		for i in REACHES.size():
+			var part: Array = REACHES[i]
+			var was := v[part[0]]
+			var to := was + clampf(steps[i] * float(part[1]) / sum * short, -0.35, 0.35)
+			v[part[0]] = clampf(to, minf(part[2], was), maxf(part[3], was))
+	_bend(v, delta, true)
+	# His seat goes back as he bends, so that he doesn't fall on his nose.
+	v[BodyPose.HIPS + 2] -= (v[BodyPose.PELVIS + 1] - pitch) * 0.22
+
+
+## Nobody bends in no time: how far he does grows and falls at a pace a body has.
+func _bend(v: PackedFloat32Array, delta: float, wants: bool) -> void:
+	for i in REACHES.size():
+		var at: int = REACHES[i][0]
+		var to := 0.0
+		if wants:
+			to = (v[at] - _unbent[i]) * glove
+			v[at] = _unbent[i]
+		if delta > 0.0 and not _fresh:
+			_bends[i] = move_toward(lerpf(_bends[i], to, 1.0 - exp(-22.0 * delta)), to, delta * 0.3)
+			_bends[i] = clampf(_bends[i], _bent[i] - delta * (3.0 if i == 0 else 6.5), _bent[i] + delta * (3.0 if i == 0 else 6.5))
+			_bent[i] = _bends[i]
+		elif _fresh:
+			_bends[i] = to
+			_bent[i] = to
+		v[at] += _bends[i]
+
+
+func _shoulder(v: PackedFloat32Array, side: Vector3) -> Vector3:
+	var chest := BodyPose.chest(v)
+	return chest * side + Vector3(0, (_legs - 1.0) * (BodyPose.HIP_HIGH + v[1]), 0)
+
+
+## A foot that is down stays on its spot in the world. When the body has moved on or turned away from it, he takes a step, one
+## foot after the other.
+func _feet(delta: float) -> void:
+	var here := global_transform
+	var own := here.affine_inverse()
+	var body := here.basis.get_euler().y
+	var v := _now
+	if delta <= 0.0 and not _fresh:
+		# Only looking what a pose would be.
+		return
+	for i in 2:
+		var at: int = [BodyPose.FOOT_L, BodyPose.FOOT_R][i]
+		var up: bool = v[at + 1] > 0.012 or runs > 0.5 and _strides[i]
+		var yaw := body + v[at + 3]
+		# The ball of the foot, which he turns on.
+		var want := here * (Vector3(v[at], 0, v[at + 2]) * _legs)
+		want.y = 0.0
+		want += Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.10)
+		var spot := want
+		if _fresh:
+			_down[i] = not up
+			_spots[i] = want
+			_spot_yaws[i] = yaw
+			_gaps[i] = Vector3.ZERO
+			_gap_yaws[i] = 0.0
+			_steps[i] = -1.0
+			continue
+		if _steps[i] >= 0.0 and up:
+			# He lifts it anyway.
+			_steps[i] = -1.0
+			_down[i] = false
+		if _steps[i] >= 0.0:
+			var off := want - _spots[i]
+			_steps[i] = minf(_steps[i] + delta / lerpf(0.30, 0.17, clampf(off.length() * 1.6 + absf(angle_difference(_spot_yaws[i], yaw)) * 0.5, 0.0, 1.0)), 1.0)
+			var share := smoothstep(0.08, 1.0, _steps[i])
+			spot = _spots[i].lerp(want, share)
+			yaw = lerp_angle(_spot_yaws[i], yaw, share)
+			var high := sin(PI * smoothstep(0.0, 0.92, _steps[i]))
+			v[at + 1] += high * (0.035 + minf(off.length() * 0.14, 0.09))
+			v[at + 4] += high * (1.0 - _steps[i]) * 0.55
+			_gaps[i] = spot - want
+			_gap_yaws[i] = angle_difference(body + v[at + 3], yaw)
+			if _steps[i] >= 1.0:
+				_steps[i] = -1.0
+				_spots[i] = spot
+				_spot_yaws[i] = yaw
+				_down[i] = true
+		elif up:
+			_down[i] = false
+			_gaps[i] *= exp(-9.0 * delta)
+			_gap_yaws[i] *= exp(-lerpf(9.0, 20.0, runs) * delta)
+			spot = want + _gaps[i]
+			yaw += _gap_yaws[i]
+		else:
+			if not _down[i]:
+				_down[i] = true
+				_spots[i] = want + _gaps[i]
+				_spot_yaws[i] = yaw + _gap_yaws[i]
+			var off := want - _spots[i]
+			# On the ball of the foot he can turn.
+			if v[at + 4] > 0.12:
+				_spot_yaws[i] = rotate_toward(_spot_yaws[i], yaw, 12.0 * delta)
+			var round := absf(angle_difference(_spot_yaws[i], yaw))
+			var most := lerpf(0.085, 0.40, runs)
+			var other: bool = _steps[1 - i] < 0.0 and (_down[1 - i] or runs > 0.5)
+			# Farther than this no leg reaches without sitting down.
+			var far := (own * _spots[i] - Vector3(v[0], 0, v[2]) * _legs) * Vector3(1, 0, 1)
+			var crosses := far.x * float([1.0, -1.0][i]) < -0.14 and off.length() > 0.10
+			if crosses or far.length() > 0.70 and off.length() > 0.12 or (off.length() > most or round > lerpf(0.45, 0.8, runs)) and (other or off.length() > most * 3.0 or round > 1.3):
+				_steps[i] = 0.0
+			spot = _spots[i]
+			yaw = _spot_yaws[i]
+			_gaps[i] = spot - want
+			_gap_yaws[i] = angle_difference(body + v[at + 3], yaw)
+		var foot := spot - Basis(Vector3.UP, yaw) * Vector3(0, 0, 0.10)
+		foot = own * Vector3(foot.x, here.origin.y, foot.z)
+		v[at] = foot.x / _legs
+		v[at + 2] = foot.z / _legs
+		v[at + 3] = angle_difference(body, yaw)
+	_fresh = false
 
 
 ## One moment of walking or running. The foot on the ground goes back exactly as fast as he goes on.
 func _stride(delta: float) -> void:
 	var fast := going.length()
 	var way := going / fast if fast > 0.05 else Vector3.BACK
-	var cycle := (0.95 + 0.38 * fast) * lerpf(0.62, 1.0, absf(way.z))
+	# Slowly he takes short steps instead of slow ones.
+	var cycle := maxf(minf(0.95 + 0.38 * fast, fast / 0.80), 0.12) * lerpf(0.62, 1.0, absf(way.z))
+	if runs < 0.04:
+		# He starts with the foot that is behind.
+		phase = 0.62 if pose[BodyPose.FOOT_L + 2] * way.z < pose[BodyPose.FOOT_R + 2] * way.z else 0.12
 	phase = fposmod(phase + fast * delta / cycle, 1.0)
 	var hard := clampf((fast - 1.4) / 6.5, 0.0, 1.0)
 	var on_ground := lerpf(0.60, 0.25, pow(hard, 0.55))
 	var long := on_ground * cycle / _legs
 	var front := long * 0.42
 	var back := long - front
-	var lift := lerpf(0.10, 0.52, hard) * lerpf(0.45, 1.0, maxf(way.z, 0.0))
-	var swing := sin(phase * TAU)
+	var lift := lerpf(0.065, 0.52, hard) * lerpf(0.45, 1.0, maxf(way.z, 0.0))
 	var r := _run
 	for i in 2:
 		var u := fposmod(phase + i * 0.5, 1.0)
 		var along := 0.0
 		var high := 0.0
 		var heel := 0.0
+		_strides[i] = u >= on_ground
 		if u < on_ground:
 			var s := u / on_ground
 			along = front - long * s
@@ -182,7 +451,9 @@ func _stride(delta: float) -> void:
 		else:
 			var s := (u - on_ground) / (1.0 - on_ground)
 			var e := s * s * (3.0 - 2.0 * s)
-			along = lerpf(-back, front, e) + sin(s * PI) * 0.06
+			# It leaves the ground with some of the speed it had there.
+			var left := cycle * (1.0 - on_ground) / _legs * 0.35
+			along = lerpf(-back, front, e) + sin(s * PI) * 0.06 - left * (s * (1.0 - s) * (1.0 - 2.0 * s))
 			high = lift * pow(sin(PI * pow(s, 0.72)), 1.3)
 			heel = lerpf(lerpf(0.55, 0.85, hard), -0.12 * (1.0 - hard), smoothstep(0.35, 1.0, s)) + hard * 0.55 * sin(PI * minf(s * 1.3, 1.0))
 		var side: float = [1.0, -1.0][i]
@@ -194,15 +465,17 @@ func _stride(delta: float) -> void:
 		r[at + 3] = side * 0.08
 		r[at + 4] = heel
 	var mid := fposmod(phase * 2.0 - on_ground, 1.0)
-	r[0] = 0.0
+	# The hips go over the foot that carries him, and drop a little on the other side.
+	var over := cos((phase - on_ground * 0.5) * TAU) * (1.0 - hard)
+	r[0] = over * 0.028
 	r[1] = lerpf(-0.025, -0.085, hard) + cos(mid * TAU) * lerpf(0.018, 0.034, hard) * -1.0
 	r[2] = hard * 0.06 * way.z
 	r[BodyPose.PELVIS] = -cos(phase * TAU) * lerpf(0.06, 0.14, hard)
 	r[BodyPose.PELVIS + 1] = lerpf(0.02, 0.14, hard) * way.z
-	r[BodyPose.PELVIS + 2] = 0.0
+	r[BodyPose.PELVIS + 2] = over * 0.05
 	r[BodyPose.TRUNK] = cos(phase * TAU) * lerpf(0.14, 0.36, hard)
 	r[BodyPose.TRUNK + 1] = lerpf(0.02, 0.10, hard)
-	r[BodyPose.TRUNK + 2] = 0.0
+	r[BodyPose.TRUNK + 2] = -over * 0.055
 	r[BodyPose.HEAD] = -r[BodyPose.PELVIS] - r[BodyPose.TRUNK]
 	r[BodyPose.HEAD + 1] = -lerpf(0.02, 0.18, hard)
 	r[BodyPose.KNEES] = 0.03
@@ -237,6 +510,7 @@ func _build() -> void:
 	_at[pelvis] = Vector3(hips.x, hips.y + _step[pelvis].y + under, hips.z + _step[pelvis].z)
 	_turned[pelvis] = BodyPose.turned(v[3], v[4], v[5])
 	# A leg never has to be longer than it is: the hips come down to both feet.
+	var high_up := _at[pelvis].y
 	var ankles: Array[Vector3] = []
 	var heels: Array[Basis] = []
 	for i in 2:
@@ -246,20 +520,57 @@ func _build() -> void:
 		if floors:
 			foot.y += (float(ground.call(here * Vector3(foot.x, 0, foot.z))) - here.origin.y) / size
 		var turn := Basis(Vector3.UP, v[at + 3])
-		var rolled := turn * Basis(Vector3.RIGHT, v[at + 4])
-		var ball := foot + turn * Vector3(0, 0.034, 0.100)
-		var ankle := ball + rolled * Vector3(0, 0.065, -0.132)
-		if v[at + 4] < 0.0:
-			ankle = foot + turn * Vector3(0, 0, -0.07) + rolled * Vector3(0, 0.099, 0.038)
+		var rolled := Basis()
+		var ankle := Vector3.ZERO
+		var hip := _at[pelvis] + _turned[pelvis] * _step[_bone["thigh" + side]]
+		var tilt := 0.0
+		for go in 3:
+			rolled = turn * Basis(Vector3.RIGHT, v[at + 4]) * Basis(Vector3.BACK, tilt)
+			var ball := foot + turn * Vector3(0, 0.034 + absf(sin(tilt)) * 0.035, 0.100)
+			ankle = ball + rolled * Vector3(0, 0.065, -0.132)
+			if v[at + 4] < 0.0:
+				ankle = foot + turn * Vector3(0, 0, -0.07) + rolled * Vector3(0, 0.099, 0.038)
+			if go == 2:
+				break
+			# When the shin leans on farther than the ankle bends, the heel comes up, or he stands on the side of his shoe.
+			var knee := _joint(hip, ankle, _sizes[&"thigh" + side], _sizes[&"shin" + side], _knee_way(i, ankle - hip, v), 0.30)
+			var shin := rolled.inverse() * (knee - _end)
+			var ahead := atan2(shin.z, maxf(shin.y, 0.01)) - ANKLE
+			var over := atan2(shin.x, maxf(shin.y, 0.01))
+			if ahead > 0.0:
+				v[at + 4] = minf(v[at + 4] + ahead, 1.2)
+			elif ahead < -ANKLE - ANKLE_DOWN:
+				v[at + 4] = maxf(v[at + 4] + ahead + ANKLE + ANKLE_DOWN, minf(v[at + 4], -0.2))
+			if absf(over) > ANKLE_ROLL:
+				tilt = clampf(tilt - (over - signf(over) * ANKLE_ROLL), -0.45, 0.45)
 		ankles.append(ankle)
 		heels.append(rolled)
-		var hip := _at[pelvis] + _turned[pelvis] * _step[_bone["thigh" + side]]
 		var reach: float = (_sizes["thigh" + side] + _sizes["shin" + side]) * 0.992
 		var flat := Vector2(ankle.x - hip.x, ankle.z - hip.z).length()
 		if flat < reach:
 			var most := ankle.y + sqrt(reach * reach - flat * flat)
 			if hip.y > most:
 				_at[pelvis].y -= hip.y - most
+	# They come up again at their own pace.
+	var sag := high_up - _at[pelvis].y
+	if _time > 0.0:
+		_sag = maxf(sag, move_toward(_sag, sag, (0.25 + _sag * 6.0) * _time))
+	else:
+		_sag = sag
+	_at[pelvis].y = high_up - _sag
+	# A thigh goes only so far back: the hips tip forward with it, and the chest stays where it is.
+	var tips := 0.0
+	for i in 2:
+		var side: String = ["_L", "_R"][i]
+		var hip := _at[pelvis] + _turned[pelvis] * _step[_bone["thigh" + side]]
+		var knee := _joint(hip, ankles[i], _sizes[&"thigh" + side], _sizes[&"shin" + side], _knee_way(i, ankles[i] - hip, v), 0.30)
+		var leg := _turned[pelvis].inverse() * (knee - hip)
+		tips = maxf(tips, atan2(-leg.z, maxf(-leg.y, 0.01)) - HIP_BACK)
+	tips = minf(tips, 0.55)
+	if tips > 0.0:
+		v[BodyPose.PELVIS + 1] += tips
+		v[BodyPose.TRUNK + 1] -= tips
+		_turned[pelvis] = BodyPose.turned(v[3], v[4], v[5])
 	_on.set_bone_pose_position(pelvis, _at[pelvis])
 	_on.set_bone_pose_rotation(pelvis, _turned[pelvis].get_rotation_quaternion())
 	_put(_bone["spine"], BodyPose.turned(v[3] + v[6] * 0.4, v[4] + v[7] * 0.5, v[5] + v[8] * 0.5) * _rest[_bone["spine"]])
@@ -272,18 +583,23 @@ func _build() -> void:
 	_hands(high, own, size, v)
 
 
+## Where a knee points.
+func _knee_way(i: int, line: Vector3, v: PackedFloat32Array) -> Vector3:
+	var foot := v[[BodyPose.FOOT_L, BodyPose.FOOT_R][i] + 3]
+	var yaw := v[3] + clampf(foot - v[3], -1.1, 1.1) * lerpf(0.6, 0.15, runs) + float([1.0, -1.0][i]) * v[BodyPose.KNEES + i]
+	# With the leg up in front the knee points up as well, and with the foot up behind him down.
+	var out := (line.x * sin(yaw) + line.z * cos(yaw)) / maxf(-line.y, 0.15)
+	return Vector3(sin(yaw), 0.12 + clampf(out - 0.6, 0.0, 1.5) + clampf(out + 0.6, -1.5, 0.0), cos(yaw))
+
+
 func _leg(i: int, ankle: Vector3, heel: Basis, v: PackedFloat32Array) -> void:
 	var side: String = ["_L", "_R"][i]
-	var way: float = [1.0, -1.0][i]
 	var thigh: int = _bone["thigh" + side]
 	var shin: int = _bone["shin" + side]
 	var foot: int = _bone["foot" + side]
 	var hip := _at[_above[thigh]] + _turned[_above[thigh]] * _step[thigh]
-	var yaw := v[[BodyPose.FOOT_L, BodyPose.FOOT_R][i] + 3] * 0.6 + v[3] * 0.4 + way * v[BodyPose.KNEES + i]
-	var out := Vector3(sin(yaw), 0.12, cos(yaw))
-	# With the leg up in front the knee points up as well.
 	var line := ankle - hip
-	out += Vector3.UP * clampf(Vector2(line.x, line.z).length() / maxf(-line.y, 0.15) - 0.6, 0.0, 1.5)
+	var out := _knee_way(i, line, v)
 	var one: float = _sizes[&"thigh" + side]
 	var two: float = _sizes[&"shin" + side]
 	var knee := _joint(hip, ankle, one, two, out, 0.30)
@@ -334,6 +650,13 @@ func _head(high: Basis, own: Transform3D, v: PackedFloat32Array) -> void:
 
 func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -> void:
 	var chest: int = _bone["chest"]
+	var spine: int = _bone["spine"]
+	_low = _at[_bone["pelvis"]]
+	_back = _at[chest] - _low
+	_waist = _at[spine].y
+	_by_hips = _turned[_bone["pelvis"]]
+	_by_spine = _turned[spine] * _rest[spine].inverse()
+	_by_chest = _turned[chest] * _rest[chest].inverse()
 	var bat := Vector3.ZERO
 	var batting := bat_piece != null and bat_piece.visible
 	if batting:
@@ -342,6 +665,14 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 	var both := v[BodyPose.BOTH] if batting else 0.0
 	# The hand at the knob is the one towards the pitcher.
 	var first := (1 if bats_left else 0) if batting else (0 if glove_side == "L" else 1)
+	for i in 2:
+		_rolled[i] = _rolls[i]
+		_aside_was[i] = _asides[i]
+	var both_off := Vector3.ZERO
+	var first_target := Vector3.ZERO
+	var first_hint := Vector3.ZERO
+	var first_palm := Vector3.ZERO
+	var first_fingers := Vector3.ZERO
 	for turn in 2:
 		var i := turn if first == 0 else 1 - turn
 		var side: String = ["_L", "_R"][i]
@@ -361,20 +692,52 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			var aim := Vector3(x * 0.15, up, 0.25 * (1.0 - absf(up)) + 0.10)
 			var f := _frame(aim - from * aim.dot(from), from)
 			palm = palm.lerp(f.z, glove).normalized()
+			if fingers.length_squared() < 0.01:
+				# Nothing said: from where the hand points now.
+				fingers = (_turned[_bone["hand" + side]] * _hand_frame[i]).y
 			fingers = fingers.lerp(f.y, glove).normalized()
 			target = target.lerp(spot - f.y * 0.140 - f.z * 0.058 + f.x * x * 0.028, glove)
+		if not batting:
+			# The way out may change from one side to the other: the hand goes there, it doesn't jump.
+			var push := _clear(target, (fingers.normalized() if fingers.length_squared() > 0.01 else Vector3.DOWN), catches) - target
+			if _batted and _time > 0.0:
+				# The bat is gone: the hands go on from where they held it.
+				_pushes[i] = (_at[_bone["hand" + side]] - target).limit_length(0.6)
+				_eases = 1.0
+			_pushes[i] = _pushes[i].lerp(push, 1.0 - exp(-20.0 * (1.0 - _eases) * _time)) if _time > 0.0 else push
+			target += _pushes[i]
 		if batting:
 			if turn == 0:
 				target += bat_off
+				first_target = target
+				first_hint = hint
+				first_palm = palm
+				first_fingers = fingers
 			else:
 				# His other fist goes on the handle right above the first one, wherever that puts the wrist.
-				var fist := low + bat * v[BodyPose.CHOKE]
 				var free := target
-				target = free.lerp(fist - _grip_off, both)
-				_arm(i, high, target, hint, palm, fingers, bat, both)
-				_grip_off = _fist(i) - _at[_bone["hand" + side]]
-				target = free.lerp(fist - _grip_off, both)
+				for go in 3:
+					var fist := low + bat * v[BodyPose.CHOKE]
+					target = free.lerp(fist - _grip_off, both)
+					_arm(i, high, target, hint, palm, fingers, bat, both)
+					_grip_off = _fist(i) - _at[_bone["hand" + side]]
+					# Where this arm doesn't reach the handle, both hands come nearer to it.
+					var short := (fist - _fist(i)) * both
+					if short.length() < 0.004:
+						break
+					if go > 0:
+						both_off -= short
+						_arm(1 - i, high, first_target + both_off, first_hint, first_palm, first_fingers, bat, 1.0)
+						low = _fist(1 - i)
+				target = free.lerp(low + bat * v[BodyPose.CHOKE] - _grip_off, both)
 		_arm(i, high, target, hint, palm, fingers, bat, 0.0 if not batting else (1.0 if turn == 0 else both))
+		if catches and glove > 0.3:
+			# The wrist doesn't turn as far as asked everywhere: the arm makes up for it, so that the pocket is where the ball is.
+			for go in 2:
+				var turned := _turned[_bone["hand" + side]] * _hand_frame[i]
+				var pocket := _at[_bone["hand" + side]] + turned.y * 0.140 + turned.z * 0.050 - turned.x * x * 0.028
+				target += (own * glove_at - pocket).limit_length(0.15) * smoothstep(0.3, 1.0, glove)
+				_arm(i, high, target, hint, palm, fingers, bat, 0.0)
 		if batting and turn == 1:
 			_grip_off = _fist(i) - _at[_bone["hand" + side]]
 		var hand: int = _bone["hand" + side]
@@ -389,12 +752,14 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			in_glove = _at[hand] + f.y * 0.140 + f.z * 0.050 - f.x * x * 0.028
 		elif not batting:
 			in_hand = _at[hand] + f.y * 0.105 + f.z * 0.048
+	_batted = batting
+	_eases = move_toward(_eases, 0.0, _time * 1.6)
 	if batting:
 		var fist := _fist(first)
 		var above := _fist(1 - first)
 		var along := above - fist
-		along = along.normalized() if along.length() > 0.06 else bat
-		along = along.lerp(bat, 1.0 - 0.65 * both).normalized()
+		var clear := smoothstep(0.045, 0.080, along.dot(bat))
+		along = (along.normalized() * clear + bat * (1.0 - clear)).lerp(bat, 1.0 - 0.25 * both).normalized()
 		bat_piece.transform = Transform3D(Build.along(along), fist - along * 0.060)
 		for i in 2:
 			# The fingers close on the handle where it really is. They only move again when it has moved in the hand.
@@ -410,7 +775,92 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 				_close(i, 0.0, false)
 			_held[i] = there
 			_shut[i] = GRIPS
-			_fingers.grip(_on, i, fist, along, HANDLE)
+			_grip(i, fist, along)
+
+
+## Hands stay outside of his own hips, belly and thighs. The wrist and the middle of the hand are looked at.
+func _clear(target: Vector3, fingers: Vector3, gloved: bool) -> Vector3:
+	var pelvis: int = _bone["pelvis"]
+	for go in 4:
+		var first := target
+		for part: Array in [[0.0, 0.034], [0.10, 0.052 if not gloved else 0.070]]:
+			var spot := target + fingers * float(part[0])
+			var size: float = part[1]
+			var was := spot
+			for leg in 2:
+				var side: String = ["_L", "_R"][leg]
+				var hip := _at[_bone["thigh" + side]]
+				var line := _at[_bone["shin" + side]] - hip
+				var along := clampf((spot - hip).dot(line) / line.length_squared(), 0.0, 1.0)
+				var out := spot - hip - line * along
+				var thick := lerpf(0.105, 0.066, along) * girth + size
+				if out.length() < thick:
+					spot += (out.normalized() if out.length() > 0.01 else _turned[pelvis].z) * (thick - out.length())
+			spot += _out_of_him(spot, size)
+			target += spot - was
+		if first.distance_squared_to(target) < 0.00001:
+			break
+	return target
+
+
+## The way out of his hips, belly and chest for a spot in them. The middle is wider than it is deep.
+func _out_of_him(spot: Vector3, size: float) -> Vector3:
+	# Most spots are nowhere near him.
+	var off := spot - _low
+	off -= _back * clampf(off.dot(_back) / _back.length_squared(), 0.0, 1.0)
+	if off.length_squared() > (0.25 * girth + size + padded) ** 2:
+		return Vector3.ZERO
+	# Seen from the part of the back it is at, so that it turns and leans with him.
+	var turned := _by_hips if spot.y < _waist else _by_spine
+	var in_him := (spot - _low) * turned
+	var up := (spot - _low - _back) * _by_chest + _chest_up
+	var high := smoothstep(0.18, 0.34, up.y)
+	if high > 0.0:
+		in_him = in_him.lerp(up, high)
+		turned = turned.slerp(_by_chest, high)
+	if in_him.y <= -0.12 or in_him.y >= 0.58:
+		return Vector3.ZERO
+	var wide := lerpf(0.180, 0.190, smoothstep(0.05, 0.40, in_him.y)) * girth + size
+	var deep := (lerpf(0.150, 0.136, smoothstep(0.20, 0.40, in_him.y)) if in_him.z > 0.0 else 0.128) * girth + size + (padded if in_him.z > 0.0 else 0.0)
+	# Flatter in front than an ellipse.
+	var share := pow(pow(absf(in_him.x) / wide, 2.5) + pow(absf(in_him.z) / deep, 2.5), 0.4)
+	if share >= 1.0 or share <= 0.05:
+		return Vector3.ZERO
+	var fades := smoothstep(-0.12, -0.04, in_him.y) * (1.0 - smoothstep(0.48, 0.58, in_him.y))
+	var more := lerpf(1.0, 1.0 / share, fades) - 1.0
+	return turned * Vector3(in_him.x * more, 0.0, in_him.z * more)
+
+
+## The longest way out of him anywhere between an elbow and a wrist.
+func _forearm_out(elbow: Vector3, wrist: Vector3) -> Vector3:
+	var most := Vector3.ZERO
+	for part: float in [0.0, 0.33, 0.66]:
+		var out := _out_of_him(elbow.lerp(wrist, part), 0.036)
+		if out.length_squared() > most.length_squared():
+			most = out
+	return most
+
+
+## Closes a hand on the handle. The thumb moves over it instead of jumping.
+func _grip(i: int, fist: Vector3, along: Vector3) -> void:
+	var hand := Transform3D(_turned[_bone["hand" + ["_L", "_R"][i]]], _at[_bone["hand" + ["_L", "_R"][i]]])
+	var spot := hand.affine_inverse() * fist
+	var way := (hand.basis.inverse() * along).normalized()
+	if grips.is_valid():
+		grips.call(i, spot, way)
+	else:
+		HandThumbs.ready(i, spot, way)
+	_fingers.grip(_on, i, fist, along, HANDLE)
+	var share := 1.0 - exp(-22.0 * _time) if _time > 0.0 and not _thumb[i].is_empty() else 1.0
+	var now: Array = []
+	for part in 3:
+		var bone: int = _bone["thumb_%d%s" % [part + 1, ["_L", "_R"][i]]]
+		var turn := _on.get_bone_pose_rotation(bone)
+		if share < 1.0:
+			turn = (_thumb[i][part] as Quaternion).slerp(turn, share)
+			_on.set_bone_pose_rotation(bone, turn)
+		now.append(turn)
+	_thumb[i] = now
 
 
 ## Where a stick goes through a closed hand.
@@ -438,7 +888,41 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	var ahead := clampf((from_chest.z - 0.30) / 0.35, 0.0, 1.0) * 0.30 - clampf((-from_chest.z - 0.05) / 0.3, 0.0, 1.0) * 0.18
 	_put(clavicle, high * Basis(Vector3.BACK, x * lift) * Basis(Vector3.UP, -x * ahead) * _rest[clavicle])
 	var shoulder := _at[clavicle] + _turned[clavicle] * _step[upper]
-	var elbow := _joint(shoulder, target, _sizes[&"upper_arm" + side], _sizes[&"forearm" + side], hint, 0.24)
+	var one: float = _sizes[&"upper_arm" + side]
+	var two: float = _sizes[&"forearm" + side]
+	# Where the hint says little, the elbow stays on the side where it was.
+	var to_hand := (target - shoulder).normalized()
+	var aside := hint.normalized() - to_hand * hint.normalized().dot(to_hand)
+	if _aside_was[i] != Vector3.ZERO and _time > 0.0:
+		var was := high * _aside_was[i]
+		aside += (was - to_hand * was.dot(to_hand)) * 0.22
+	aside = aside.normalized()
+	_asides[i] = high.inverse() * aside
+	var elbow := _joint(shoulder, target, one, two, aside, 0.24)
+	for go in 3:
+		# The forearm goes round his belly, not through it: the elbow swings out, and a free hand comes along.
+		var out := _forearm_out(elbow, _end)
+		if out.length() < 0.002:
+			break
+		if go > 0 and holds <= 0.0:
+			target += out
+			to_hand = (target - shoulder).normalized()
+		var wide := elbow + out * 1.4 - shoulder
+		wide -= to_hand * wide.dot(to_hand)
+		if wide.length() > 0.01:
+			aside = wide.normalized()
+		elbow = _joint(shoulder, target, one, two, aside, 0.24)
+	for go in 2:
+		# No upper arm goes far behind the chest: the elbow comes round to the front instead.
+		var from_side := high.inverse() * (elbow - shoulder)
+		var back := atan2(-from_side.z, maxf(from_side.x * x, 0.02))
+		if from_side.y > one * 0.8 or back < ARM_BACK or -from_side.z < one * 0.55:
+			break
+		var flat := Vector2(from_side.x, from_side.z).length()
+		var most := maxf(flat * sin(ARM_BACK), one * 0.55)
+		var better := Vector3(x * sqrt(maxf(flat * flat - most * most, 0.0)), from_side.y, -most)
+		aside = high * better - to_hand * (high * better).dot(to_hand)
+		elbow = _joint(shoulder, target, one, two, aside, 0.24)
 	var end := _end
 	var line := end - shoulder
 	var out := elbow - shoulder - line * ((elbow - shoulder).dot(line) / maxf(line.length_squared(), 0.0001))
@@ -451,8 +935,7 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	var fore := _frame(end - elbow, out) * _frame(rl.y, Vector3.FORWARD).inverse() * rl
 	_put(lower, fore)
 	var y := fore.y
-	if fingers.length_squared() < 0.25:
-		fingers = fingers + y
+	fingers += y * (1.0 - smoothstep(0.35, 0.95, fingers.length()))
 	if holds > 0.0:
 		# The handle lies across the fingers, thumbs towards the barrel, and the wrist stays as straight as it can.
 		var straight := y - bat * y.dot(bat)
@@ -467,11 +950,19 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	var axis := (resting.inverse() * y).normalized()
 	var part := Vector3(bend.x, bend.y, bend.z)
 	var along := axis * part.dot(axis)
-	var roll := Quaternion(along.x, along.y, along.z, bend.w)
-	roll = roll.normalized() if roll.length_squared() > 0.0001 else Quaternion.IDENTITY
-	var bent := bend * roll.inverse()
+	var turns := 2.0 * atan2(part.dot(axis), bend.w)
+	var bent := bend * Quaternion(axis, turns).inverse()
 	bent = _within(bent, WRIST)
-	roll = _within(roll, WRIST_TURN)
+	# He goes on rolling the same way rather than all the way round, and no faster than a forearm can.
+	if _time > 0.0:
+		turns = float(_rolled[i]) + angle_difference(_rolled[i], turns)
+		if absf(turns) > PI + 0.6:
+			turns -= signf(turns) * TAU
+		turns = move_toward(_rolled[i], turns, 60.0 * _time)
+	else:
+		turns = wrapf(turns, -PI, PI)
+	_rolls[i] = turns
+	var roll := Quaternion(axis, clampf(turns, -WRIST_TURN, WRIST_TURN))
 	# The bone in the forearm takes most of the roll, so that the skin doesn't wring.
 	var world_roll := Quaternion(resting * Basis(roll) * resting.inverse())
 	var half := Quaternion.IDENTITY.slerp(world_roll, 0.65)
