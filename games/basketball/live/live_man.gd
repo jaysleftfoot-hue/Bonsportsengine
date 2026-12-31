@@ -21,6 +21,8 @@ const VIEW := 1.95
 const NOTICES := 0.10
 ## How far a chest is from the middle of the body.
 const THICK := 0.27
+## The hardest two hands speed up a ball that they hold, in metres per second, per second.
+const HAND_PUSH := 45.0
 
 var player: Player
 var line: GameSim.Man
@@ -58,6 +60,9 @@ var hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var hand_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Where each hand is going, or nothing when it just hangs.
 var goes: Array = [null, null]
+## How fast each hand moves, seen from his body. With a ball in both hands he speeds them up and slows them down like a real arm does.
+var hand_pace: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var holds := false
 ## Knees bent for a jump, from 0 to 1, and low in a stance.
 var crouch := 0.0
 ## How far up on his toes he is, from 0 to 1.
@@ -370,6 +375,8 @@ func _move_hands(time: float, turned: float) -> void:
 	for i in 2:
 		hand_was[i] = hands[i]
 		if turned != 0.0:
+			var paced := Vector2(hand_pace[i].x, hand_pace[i].z).rotated(turned)
+			hand_pace[i] = Vector3(paced.x, hand_pace[i].y, paced.y)
 			var arm_out := (Vector2(hands[i].x, hands[i].z) - at).rotated(turned)
 			hands[i] = Vector3(at.x + arm_out.x, hands[i].y, at.y + arm_out.y)
 		if goes[i] == null:
@@ -377,8 +384,16 @@ func _move_hands(time: float, turned: float) -> void:
 			var right := 0.33 if i == 1 else -0.33
 			hands[i] = hands[i] + carried
 			hands[i] = hands[i].move_toward(from_him(0.12 + 0.30 * low, right * (1.0 + 0.6 * low), tall * (0.48 + 0.12 * low)), 3.0 * time)
+		elif holds:
+			var way: Vector3 = goes[i] - hands[i] - carried
+			var push_most := HAND_PUSH if act == Do.NOTHING else HAND_PUSH * 1.6
+			var most := minf(minf(fast, 3.4) if act == Do.NOTHING else fast, minf(sqrt(1.5 * push_most * way.length()), way.length() / time))
+			hand_pace[i] = hand_pace[i].move_toward(way.normalized() * most, push_most * time)
+			hands[i] = beside(hands[i] + carried + hand_pace[i] * time, 0.17)
 		else:
 			hands[i] = beside((hands[i] + carried).move_toward(goes[i], fast * time), 0.17)
+		if not holds or goes[i] == null:
+			hand_pace[i] = (hands[i] - hand_was[i] - carried).limit_length(4.0 * time) / time
 		var from := shoulder(i)
 		var gap := hands[i] - from
 		if gap.length_squared() > arm * arm:

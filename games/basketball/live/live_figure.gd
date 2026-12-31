@@ -209,8 +209,8 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	if _slide != Vector2.ZERO:
 		speed -= _slide.normalized() * 1.2
 	var face := before.face.slerp(after.face, share) if before.face.dot(after.face) > -0.98 else after.face
-	hand_at[0] = before.left.lerp(after.left, share)
-	hand_at[1] = before.right.lerp(after.right, share)
+	hand_at[0] = LiveFrame.between(before.left, before.left_pace, after.left, after.left_pace, share)
+	hand_at[1] = LiveFrame.between(before.right, before.right_pace, after.right, after.right_pace, share)
 	ball_at = ball_now
 	dangles = before.swing.lerp(after.swing, share)
 	dunk = lerpf(before.dunk, after.dunk, share) if before.dunk >= 0.0 and after.dunk >= before.dunk else after.dunk
@@ -238,6 +238,10 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		var goes := after.goes_left if i == 0 else after.goes_right
 		hand_share[i] = move_toward(hand_share[i], 1.0 if goes else 0.0, time * (9.0 if goes else 4.0))
 		var on := after.on_left if i == 0 else after.on_right
+		if on and hand_ball[i] < 1.0 and not after.dribbles:
+			# The nearer hand has it first. The other one is on it when it got there.
+			var away := body.palms[i].distance_to(ball_at + body.ahead)
+			on = away < 0.24 or away <= body.palms[1 - i].distance_to(ball_at + body.ahead) or hand_ball[i] < 0.5
 		hand_ball[i] = move_toward(hand_ball[i], 1.0 if on else 0.0, time * 10.0)
 	var near := INF
 	for i in 2:

@@ -29,6 +29,8 @@ var fives: Array = [[], []]
 ## Players on their way to the bench, only for show.
 var leaving: Array[LiveMan] = []
 var holder: LiveMan
+## Where the ball was a step ago.
+var ball_was := Vector3.ZERO
 var dribbling := false
 ## The dribble is on its way to the floor and back, and not in the hand.
 var bouncing := false
@@ -147,6 +149,7 @@ func step() -> void:
 	if phase == Phase.OVER:
 		return
 	time += STEP
+	ball_was = ball.at
 	for man in men:
 		# A bump counts for one step, whether anybody takes a picture of it or not.
 		man.knock = Vector2.ZERO
@@ -168,6 +171,7 @@ func step() -> void:
 				mind.ready_hands(man)
 		if man.steps and man.steps.on:
 			man.steps.guide()
+		man.holds = holder == man and not dribbling and man.act != LiveMan.Do.SHOOT and not (man.act == LiveMan.Do.DUNK and man.is_up())
 		man.move(STEP, holder == man and dribbling)
 		man.watch(ball.at, STEP)
 		man.note(ball, holder)

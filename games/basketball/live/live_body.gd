@@ -8,6 +8,8 @@ const ALONG := 0.088
 const OUT := 0.034
 ## From the hip to the ankle, in metres.
 const LEG := 0.98
+## The middle of a held ball is at least this far in front of his shoulders.
+const HELD_AHEAD := 0.30
 ## Half as wide and half as deep as his trunk with a wrist beside it, and how near a wrist gets to its shoulder.
 const TRUNK := Vector2(0.23, 0.19)
 const SHOULDER_ROOM := 0.24
@@ -19,7 +21,7 @@ const HIPS := Vector3(0, 1.075, -0.03)
 const ARM_FAST := 19.0
 ## The hardest a wrist, a hand and an elbow speed up (metres or radians per second, per second), and how fast jumps fade.
 const WRIST_PUSH := 60.0
-const WRIST_PUSH_BALL := 100.0
+const WRIST_PUSH_BALL := 80.0
 const FADES_BALL := 26.0
 const HAND_PUSH := 420.0
 const ELBOW_PUSH := 260.0
@@ -48,6 +50,8 @@ var lifted: Array[float] = [0.0, 0.0]
 var elbows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
 ## How far each hand is from where the engine has it.
 var missed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## How much further out in front of his chest a ball in both hands is drawn than the engine has it: he leans over it, and arms need room.
+var ahead := Vector3.ZERO
 
 ## How far the finger bones of a hand on the ball are off its surface, at the nearest. Below 0 they would be in it.
 var clear: Array[float] = [1.0, 1.0]
@@ -140,6 +144,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_trunk(skeleton, size, delta)
 	for i in 2:
 		_leg(skeleton, i, into, size)
+	_room_in_front(skeleton, into)
 	for i in 2:
 		_reach(skeleton, i, out, into, size)
 	_out_of_ball()
@@ -582,7 +587,23 @@ func ball_off() -> Vector3:
 		off += missed[i] * much
 		held += much
 		most += on
-	return off / held * minf(most, 1.0) if held > 0.0 else Vector3.ZERO
+	return (ahead + off / held) * minf(most, 1.0) if held > 0.0 else Vector3.ZERO
+
+
+## A ball that he holds is never under his chin or against his ribs, wherever his back leans. It moves there without a jump.
+func _room_in_front(skeleton: Skeleton3D, into: Transform3D) -> void:
+	var one := figure
+	var wants := Vector3.ZERO
+	if one.pose.has_ball and not one.pose.dribbles and not one.pose.up and one.sits <= 0.0 and one.pose.act != LiveMan.Do.SHOOT:
+		var chest := skeleton.get_bone_global_pose(_bone["chest"])
+		var front := chest.basis.orthonormalized() * _chest_rest * Vector3.BACK
+		front = Vector3(front.x, 0, front.z).normalized()
+		var top := (skeleton.get_bone_global_pose(_arm[0]["upper"]).origin + skeleton.get_bone_global_pose(_arm[1]["upper"]).origin) * 0.5
+		var gap := into * one.ball_at - top
+		# In front of his face it is a little further away.
+		var least := (HELD_AHEAD + 0.07 * smoothstep(-0.10, 0.15, gap.y)) * smoothstep(0.75, 0.45, gap.y)
+		wants = into.basis.inverse() * front * clampf(least - gap.dot(front), 0.0, 0.18)
+	ahead = ahead.move_toward(wants, _time * 1.2)
 
 
 ## The elbow goes where it is easiest on the shoulder, the forearm and the wrist, and never where a real one can't.
@@ -665,8 +686,8 @@ func _collar(skeleton: Skeleton3D, i: int, chest: Basis, goal: Vector3, share: f
 ## Which way the palm looks and where its middle goes, in the skeleton's space.
 func _wish(i: int, forward: Vector3, outward: Vector3, into: Transform3D, hand: Vector3) -> Array[Vector3]:
 	var one := figure
-	var ball := into * one.ball_at
-	var goal := into * hand
+	var ball := into * (one.ball_at + ahead)
+	var goal := into * (hand + ahead)
 	var round := Ball.RADIUS / one.shape().even + 0.004 + _room[i]
 	var strong := i == one.pose.main_hand
 	var on := one.hand_ball[i]

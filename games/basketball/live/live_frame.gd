@@ -10,6 +10,9 @@ class Pose:
 	var face := Vector2.RIGHT
 	var left := Vector3.ZERO
 	var right := Vector3.ZERO
+	## How fast each hand moves, in the world.
+	var left_pace := Vector3.ZERO
+	var right_pace := Vector3.ZERO
 	## Whether each hand is on its way to something, and whether it is on the ball.
 	var goes_left := false
 	var goes_right := false
@@ -70,8 +73,17 @@ class Pose:
 var time := 0.0
 var ball := Vector3.ZERO
 var spin := Vector3.ZERO
+## Somebody has the ball in his hands, and how fast it moves with them.
+var held := false
+var pace := Vector3.ZERO
 ## By the player's id.
 var men := {}
+
+
+## Between two places without a corner at either of them, for how fast it was at both. A step is too long for straight lines.
+static func between(from: Vector3, from_pace: Vector3, to: Vector3, to_pace: Vector3, share: float) -> Vector3:
+	var back := share - 1.0
+	return (from * (1.0 + 2.0 * share) + from_pace * LiveGame.STEP * share) * back * back + (to * (3.0 - 2.0 * share) + to_pace * LiveGame.STEP * back) * share * share
 
 
 static func take(game: LiveGame) -> LiveFrame:
@@ -79,6 +91,8 @@ static func take(game: LiveGame) -> LiveFrame:
 	made.time = game.time
 	made.ball = game.ball.at
 	made.spin = game.ball.spin
+	made.held = game.holder != null and not game.bouncing
+	made.pace = (game.ball.at - game.ball_was) / LiveGame.STEP
 	for man: LiveMan in game.men + game.leaving:
 		var pose := Pose.new()
 		pose.at = man.at
@@ -87,6 +101,8 @@ static func take(game: LiveGame) -> LiveFrame:
 		pose.face = man.face
 		pose.left = man.hands[0]
 		pose.right = man.hands[1]
+		pose.left_pace = man.hand_velocity(0, LiveGame.STEP)
+		pose.right_pace = man.hand_velocity(1, LiveGame.STEP)
 		pose.goes_left = man.goes[0] != null
 		pose.goes_right = man.goes[1] != null
 		pose.crouch = man.crouch
