@@ -175,7 +175,7 @@ func wear(new_player: Player, new_team: Team, which := "home") -> void:
 	player = new_player
 	team = new_team if new_team else nobodys_team()
 	PlayerRandomizer.fill(player, "%d/%s" % [player.id, player.full_name()])
-	var shape := _shape()
+	var shape := BodyShape.new(player)
 	shape.apply(_model, skeleton, _rest)
 	_grip.shape = shape
 	for name: String in _parts:
@@ -187,11 +187,6 @@ func wear(new_player: Player, new_team: Team, which := "home") -> void:
 	_skin_material.set_shader_parameter("luck", Vector2(fmod(player.id * 0.618, 1.0), fmod(player.id * 0.414, 1.0)))
 	_wear_uniform(Uniforms.kit(team, which))
 	_wear_gear(Uniforms.kit(team, which))
-
-
-## The build he gets.
-func _shape() -> BodyShape:
-	return BodyShape.new(player)
 
 
 ## Players without a team wear a plain grey practice uniform.

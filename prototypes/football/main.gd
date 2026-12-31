@@ -23,11 +23,6 @@ var _free := false
 
 func _ready() -> void:
 	add_child(Stadium.new())
-	var words := OS.get_cmdline_user_args()
-	if "play" in words:
-		add_child(PlayShow.new(words))
-		set_process(false)
-		return
 	add_child(Lineup.new())
 	_camera.near = 0.1
 	_camera.far = 1800.0

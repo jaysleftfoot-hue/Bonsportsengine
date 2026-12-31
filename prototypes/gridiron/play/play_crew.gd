@@ -3,7 +3,7 @@ extends Node3D
 ## Draws a football play of the physics with the player models. Every bone comes from the bodies there, and nothing goes back.
 
 var snap: Snap
-var men: Array[Footballer] = []
+var men: Array[GridironFigure] = []
 var ball: Node3D
 var _then: Array[PackedVector3Array] = []
 var _ball_then := Transform3D.IDENTITY
@@ -11,13 +11,14 @@ var _ball_then := Transform3D.IDENTITY
 
 func _init(its: Snap) -> void:
 	snap = its
-	var clubs := Lineup.clubs()
+	var clubs := clubs()
 	for body in snap.crowd.men:
 		var who := Player.new()
 		who.id = 701 + body.id * 37
 		who.first_name = "A"
 		who.last_name = ["Holloway", "Fontaine", "Kowalski", "Munro", "Reed", "Brandt", "Marsh", "Rowe", "Vale", "Banks", "Price", "Cole", "Tuala", "Grady", "Shaw", "Ferris", "Mills", "Dunn", "Lowe", "Ash", "Quinn", "Parrish"][body.id % 22]
-		who.number = 1 + (body.id * 37 + 11) % 98
+		var place: String = (body as Man).place
+		who.number = _number(place, body.id)
 		who.height = roundi(body.size * 1.93 / 0.0254)
 		who.wingspan = who.height + 1
 		who.weight = roundi(body.pounds())
@@ -28,12 +29,12 @@ func _init(its: Snap) -> void:
 		for part: String in ["headband", "eyewear", "shooting_sleeve", "leg_sleeve", "undershirt"]:
 			who.gear[part] = "none"
 		who.gear["socks"] = "crew"
-		var man := Footballer.new()
+		var man := GridironFigure.new()
 		add_child(man)
-		man.dress(who, clubs[body.team], "home" if body.team == 0 else "away", "play")
+		man.dress(who, clubs[body.team], "home" if body.team == 0 else "away", _job(place))
 		men.append(man)
 		_then.append(body.x.duplicate())
-	ball = Footballer.football()
+	ball = GridironFigure.football()
 	add_child(ball)
 	_ball_then = _ball_now()
 	draw(1.0, 0.0)
@@ -92,3 +93,44 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			wearer.palms[i] = ball_at - p[7 + i]
 			wearer.tips[i] = Vector3.UP + (p[7 + i] - p[5 + i]).normalized() * 0.7
 			wearer.shut[i] = 0.25
+
+
+## What he does, for his gear.
+static func _job(place: String) -> String:
+	if place in ["C", "LG", "RG", "LT", "RT", "OL", "DT", "NT"]: return "line"
+	if place in ["DE", "LE", "RE", "TE"]: return "end"
+	return {"QB": "passer", "HB": "back", "FB": "back", "WR": "wide"}.get(place, "backer" if place.ends_with("LB") else "cover")
+
+
+## Numbers go with the place, like in the professional league.
+static func _number(place: String, id: int) -> int:
+	match _job(place):
+		"passer": return 7 + id % 9
+		"back": return 20 + id % 15
+		"wide": return 10 + (id * 7) % 10
+		"line": return (50 if id < 11 else 90) + (id * 7) % (29 if id < 11 else 9)
+		"end": return 81 + (id * 3) % 9 if place == "TE" else 90 + (id * 3) % 10
+		"backer": return 50 + (id * 5) % 9
+	return 20 + (id * 7) % 20
+
+
+## Two made-up teams.
+static func clubs() -> Array[Team]:
+	return [_club("MAD", "Madison", "Curds", Color("12294f"), Color("f2a922"), ["#152f5b", "#eceae2", "#f4f2ea", "#f2a922", "#f2a922"]), _club("TAM", "Tampa", "Sunburns", Color("a8231c"), Color("f4efe2"), ["#eeece6", "#a8231c", "#a8231c", "#f4efe2", "#2a0a08"])]
+
+
+## paint: shirt, trousers, number, stripe and the other stripe.
+static func _club(id: String, town: String, name: String, main: Color, second: Color, paint: Array) -> Team:
+	var club := Team.new()
+	club.id = id
+	club.school = town
+	club.name = name
+	club.primary = main
+	club.secondary = second
+	var kit := {"design": "classic", "neck": "vee", "base": paint[0], "shorts": paint[1], "word": " ", "lines": 0, "font": "college", "shape": "straight", "trim": paint[3], "accent": paint[4], "ink": paint[2]}
+	if id == "MAD":
+		kit["accent"] = "#eceae2"
+	else:
+		kit["trim"] = "#a8231c"
+	club.uniform = {"home": kit, "away": kit}
+	return club

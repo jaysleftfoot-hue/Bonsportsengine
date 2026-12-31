@@ -6,24 +6,13 @@ extends PlayerFigure
 const HAT := Vector3(0, 0.108, 0.004)
 
 var stance: FootballStance
-## Lays him over a body of the physics, when he plays instead of standing.
-var wearer: BseWearer
-var _plays := false
 
 
 func dress(who: Player, club: Team, which: String, role: String) -> void:
-	if role != "play":
-		stance = FootballStance.new()
-		stance.role = role
-		skeleton.add_child(stance)
-	else:
-		animations.active = false
-		_grip.active = false
-	_plays = role == "play"
+	stance = FootballStance.new()
+	stance.role = role
+	skeleton.add_child(stance)
 	wear(who, club, which)
-	if _plays:
-		_model.position = Vector3.ZERO
-		wearer = BseWearer.new(skeleton, _model.scale.y)
 	ball.visible = false
 	_grip.picture = null
 	var judge := club.id == "OFF"
@@ -64,10 +53,6 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 		_skin_material.set_shader_parameter("arm_color", club.primary if who.id % 2 else Color("15171b"))
 		_helmet(club)
 		_pads(kit["base"], kit["trim"])
-
-
-func _shape() -> BodyShape:
-	return GridironShape.new(player) if _plays else super()
 
 
 func _on(bone: String) -> BoneAttachment3D:

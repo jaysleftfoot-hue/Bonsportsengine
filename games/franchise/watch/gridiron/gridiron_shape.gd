@@ -16,6 +16,8 @@ func _init(player: Player) -> void:
 	var size := player.height * 0.0254 / 1.93
 	legs = size / even * 0.988
 	arms = size / even
+	upper_arms = arms
+	forearms = arms
 	trunk = size / even
 	heavy = clampf((sqrt(player.weight / 200.0 / (player.height / MODEL_HEIGHT)) - 1.0) / HEAVY_BUILD, -1.2, 3.6)
 	shoulders = 0.012 + 0.004 * heavy + SHOULDER * (size / even - 1.0)

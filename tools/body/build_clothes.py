@@ -310,7 +310,9 @@ def jersey(figure, sleeve=0.31):
     points = under.outside(points, 0.0035)
     tris = body.triangles(faces)
     outward = neck_line(shoulder, points) - points[:, 2] - 0.010
-    outward = np.maximum(outward, (np.abs(points[:, 0]) - 0.100) * 1.5)
+    # On top of the pads the opening is round and close to the neck.
+    middle = figure.bones["neck"][1]
+    outward = np.maximum(outward, (np.hypot(points[:, 0] / 0.074, (points[:, 1] - middle[1] + 0.012) / 0.100) - 1) * 0.074)
     points, tris, flat, along, on_arm = body.clip(points, tris, outward, flat, along, on_arm.astype(float))
     points, tris, flat, along, on_arm = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, sleeve - along[:, 0], 0.1), flat, along, on_arm)
     points, tris, flat, along, on_arm = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, 0.1, points[:, 2] - (waist - 0.032)), flat, along, on_arm)

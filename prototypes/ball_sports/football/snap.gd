@@ -72,8 +72,9 @@ func _init(seed_used := 1, play := "run") -> void:
 			match group:
 				"OL", "DL":
 					man.pose = "three" if place != "C" else "ready"
-					man.lean = 1.05
-					man.low = 0.66
+					# Back level and the weight over the hand, like a lineman waits for the snap.
+					man.lean = 1.60
+					man.low = 0.69
 				"QB", "HB", "LB", "DB":
 					man.pose = "ready"
 					man.lean = 0.45

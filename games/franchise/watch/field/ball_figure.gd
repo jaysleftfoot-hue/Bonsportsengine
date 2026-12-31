@@ -22,7 +22,7 @@ var _worn_as := {}
 
 func _init() -> void:
 	super()
-	var made: Node3D = load("res://bse/body/clothes/ball.glb").instantiate()
+	var made: Node3D = load(_outfit()).instantiate()
 	for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
 		var name: String = CLOTHES.get(str(part.name), "")
 		if name == "":
@@ -37,6 +37,11 @@ func _init() -> void:
 		_skins[name] = part.skin
 		part.material_override = {"shirt": _jersey, "trousers_long": _shorts, "trousers_short": _shorts, "belt": _belt_leather, "arms": _skin_material, "crew": _under}.get(name, _socks)
 	made.free()
+
+
+## The sewn clothes he puts on, from the shared body's wardrobe.
+func _outfit() -> String:
+	return "res://bse/body/clothes/ball.glb"
 
 
 ## Cloth or leather of one color.

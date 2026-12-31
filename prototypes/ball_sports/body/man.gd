@@ -27,7 +27,7 @@ func foot_set(i: int) -> Vector3:
 func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) -> Vector3:
 	match pose:
 		"three":
-			return Vector3(side * 0.10, 0.06, 0.52) if i == 1 else Vector3(0.22, 0.52, 0.18)
+			return Vector3(side * 0.10, 0.10, 0.54) if i == 1 else Vector3(0.22, 0.52, 0.18)
 		"block":
 			return from + tips * Vector3(-side * 0.02, -0.26, 0.36)
 		"carry":

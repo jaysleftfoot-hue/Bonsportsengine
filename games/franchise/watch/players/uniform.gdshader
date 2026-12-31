@@ -14,6 +14,8 @@ uniform bool baseball = false;
 uniform bool piped = true;
 // Real cut and sewn clothes instead of the ones made for another sport.
 uniform bool tailored = false;
+// A football shirt over shoulder pads: a big number in front, stripes on the sleeves, no buttons.
+uniform bool football = false;
 uniform vec3 belt_color : source_color = vec3(0.02);
 uniform int lines = 2;
 uniform vec3 base : source_color = vec3(0.9);
@@ -155,7 +157,7 @@ void fragment() {
 	}
 	if (baseball && !is_shorts) {
 		// Piping round the collar and the sleeves.
-		sewn_on = tailored ? vec2(max(band(COLOR.g * 0.1, 0.004, 0.012), band(COLOR.b * 0.1, 0.012, 0.022)) * (piped ? 1.0 : 0.0), 0.0) : vec2(0.0);
+		sewn_on = football ? vec2(band(COLOR.g * 0.1, -1.0, 0.013), 0.0) : tailored ? vec2(max(band(COLOR.g * 0.1, 0.004, 0.012), band(COLOR.b * 0.1, 0.012, 0.022)) * (piped ? 1.0 : 0.0), 0.0) : vec2(0.0);
 	}
 	color = mix(color, trim, sewn_on.x);
 	color = mix(color, accent, sewn_on.y);
@@ -164,7 +166,14 @@ void fragment() {
 	if (baseball && is_shorts) {
 		color = base;
 		color = mix(color, belt_color, tailored ? 0.0 : band(COLOR.b * 0.1, -1.0, 0.040));
-		color = mix(color, trim, band(side, -1.0, 0.007) * (piped ? 1.0 : 0.0));
+		color = mix(color, trim, band(side, -1.0, football ? 0.024 : 0.007) * (piped ? 1.0 : 0.0));
+		color = mix(color, accent, football && piped ? band(side, -1.0, 0.009) : 0.0);
+	}
+	if (football && !is_shorts) {
+		// Three rings round the sleeve.
+		float ringed = 1.0 - UV2.y;
+		color = mix(color, trim, band(ringed, 0.205, 0.275));
+		color = mix(color, accent, band(ringed, 0.228, 0.252));
 	}
 	if (!is_shorts && max(look.x, look.y) > 0.02) {
 		float ring = front ? max(near(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0), near(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0)) : near(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
@@ -185,11 +194,14 @@ void fragment() {
 			own = print_at(number, at, vec2(0.078, 1.300), vec2(0.100, 0.087), 1.0);
 		}
 		ink = own.a > ink.a ? own : ink;
+		if (football) {
+			ink = print_at(number, at, vec2(0.0, 1.290), vec2(0.355, 0.310), 1.0);
+		}
 		float made = print_at(maker, at, vec2(-0.082, 1.442), vec2(0.034), 1.0).a;
 		ink = made > ink.a && !baseball ? vec4(maker_ink, made) : ink;
 	} else {
 		ink = print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
-		vec4 own = print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
+		vec4 own = football ? print_at(number, at, vec2(0.0, 1.280), vec2(0.390, 0.341), -1.0) : print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
 		ink = own.a > ink.a ? own : ink;
 	}
 	if (tailored && !is_shorts) {
@@ -203,7 +215,7 @@ void fragment() {
 		// Tucked in, and never seen even when he bends down.
 		discard;
 	}
-	if (baseball && !is_shorts && front) {
+	if (baseball && !football && !is_shorts && front) {
 		// The strip with the buttons, sewn on both sides, with piping where the team has it.
 		color = mix(color, trim, piped ? band(abs(at.x), 0.0175, 0.0225) : 0.0);
 		color *= 1.0 - 0.38 * band(abs(at.x - 0.0165), -1.0, 0.0011);

@@ -101,6 +101,13 @@ var load := 0.0
 var dazed := 0.0
 ## Legs that somebody has his arms round: they hardly step.
 var tied: Array[bool] = [false, false]
+## Where each foot stands on the ground, or INF while it is in the air. It stays there until its step is over.
+var plant: Array[Vector3] = [Vector3.INF, Vector3.INF]
+## A small step of somebody who stands: how far it is, below 0 for none, and where it began.
+var _shift: Array[float] = [-1.0, -1.0]
+var _shift_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## How far each foot was from its usual place when it left the ground.
+var _late: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _speed_before := Vector3.ZERO
 ## How tilted he is from how he wants to be, in radians.
 var tilt := 0.0
@@ -167,6 +174,8 @@ func stand_at(spot: Vector3, yaw: float) -> void:
 		v[i] = Vector3.ZERO
 	look()
 	_feet = Vector2.ZERO
+	# Both feet go straight to their places.
+	_shift = [1.0, 1.0]
 	make_pose(1.0 / 60.0)
 	# Straight into the pose that he starts in.
 	var low_point := INF
@@ -274,15 +283,26 @@ func make_pose(step: float) -> void:
 	var hip := Vector3(0, high, 0)
 	for i: int in [0, 1, 2, 3, 4, 9, 10]:
 		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
-	_goal[2] = _goal[1] + Basis(Vector3.RIGHT, leans * 0.45) * ((STAND[2] - STAND[1]) * size)
+	# He keeps his eyes ahead as far as a neck goes back.
+	_goal[2] = _goal[1] + Basis(Vector3.RIGHT, maxf(leans * 0.45, leans - 0.70)) * ((STAND[2] - STAND[1]) * size)
 	# Legs: one foot stands still on the ground while the body goes over it, the other swings.
 	var rate := clampf(1.15 + pace * 0.115, 1.15, 2.25)
 	var stands := clampf(0.62 - pace * 0.043, 0.24, 0.62)
 	var moves := smoothstep(0.25, 1.0, pace)
+	# Whoever stops or cuts hard chops his steps: low, quick, and a foot on the ground nearly all the time.
+	var chops := 0.0
+	if pace > 1.0 and not drives:
+		var against := -(_into.x * way.x + _into.y * way.z) / pace
+		chops = smoothstep(0.10, 0.40, against)
+		rate = lerpf(rate, 2.9, chops)
+		stands = lerpf(stands, 0.50, chops)
 	if drives:
 		rate = 2.6
 		stands = 0.55
 		moves = 1.0
+	var stands_still := pace < 0.5 and not drives
+	if stands_still:
+		moves = 0.0
 	phase = fposmod(phase + rate * step, 1.0)
 	for i in 2:
 		var at := fposmod(phase + i * 0.5, 1.0)
@@ -295,13 +315,13 @@ func make_pose(step: float) -> void:
 		else:
 			var k := (at - stands) / (1.0 - stands)
 			along = lerpf(-half, half, smoothstep(0.0, 1.0, k))
-			lift = sin(k * PI) * (0.05 + 0.030 * pace) * (0.5 if drives else 1.0)
+			lift = sin(k * PI) * (0.05 + 0.030 * pace) * (0.5 if drives else 1.0 - 0.6 * chops)
 		var dir := way / pace if pace > 0.2 else Vector3(0, 0, 1)
 		var apart := (0.10 if pace > 4.0 else 0.17) + (0.05 if low < 0.85 else 0.0)
 		var foot := Vector3((1.0 - 2.0 * i) * apart * size, 0.09, 0) + (dir * along + Vector3(0, lift, 0)) * moves
 		foot += foot_set(i)
 		foot += Vector3(_feet.x, 0, _feet.y)
-		_leg(i, foot)
+		_leg(i, _stood(i, foot, turn, step, stands_still, at < stands, clampf((at - stands) / (1.0 - stands), 0.0, 1.0)))
 	_arms(turn, pace, tips)
 	_hips_then = hips()
 	_goal_high = 0.0
@@ -316,6 +336,52 @@ func make_pose(step: float) -> void:
 		_goal[i] = turn * _goal[i]
 
 
+## Where a foot goes that would like to be at `foot` in his own space. One on the ground stays where it came down.
+func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: bool, swung: float) -> Vector3:
+	var under := Vector3(hips().x, 0, hips().z)
+	if _shift[i] >= 0.0:
+		_shift[i] += step / (SHIFT if still else CATCH_UP)
+		_late[i] = Vector3.ZERO
+		if _shift[i] >= 1.0:
+			_shift[i] = -1.0
+			if still:
+				plant[i] = under + turn * foot
+			return foot
+		return (turn.inverse() * (_shift_from[i] - under)).lerp(foot, smoothstep(0.0, 1.0, _shift[i])) + Vector3(0, sin(_shift[i] * PI) * 0.07, 0)
+	if still:
+		_late[i] = Vector3.ZERO
+		if not plant[i].is_finite():
+			plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
+		var stays := turn.inverse() * (plant[i] - under)
+		stays.y = foot.y
+		if stays.distance_to(foot) > 0.12 * size and _shift[1 - i] < 0.0:
+			_shift[i] = 0.0
+			_shift_from[i] = plant[i]
+			plant[i] = Vector3.INF
+		return stays
+	if not down:
+		plant[i] = Vector3.INF
+		return foot + _late[i] * (1.0 - smoothstep(0.0, 0.7, swung))
+	if not plant[i].is_finite():
+		if x[13 + i].y > 0.125:
+			return foot
+		plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
+	var off := turn.inverse() * (plant[i] - under) - foot
+	off.y = 0.0
+	if off.length() > FAR_OFF * size or x[9 + i].distance_to(plant[i]) > (long[19 + i] + long[21 + i]) * 1.02:
+		# Too far for his leg: he takes a quick step, or slips when the other foot isn't down either.
+		if plant[1 - i].is_finite() or _shift[1 - i] < 0.0:
+			_shift[i] = 0.0
+			_shift_from[i] = plant[i]
+			plant[i] = Vector3.INF
+			return foot + off
+		off = off.limit_length(FAR_OFF * size)
+		plant[i] = under + turn * (foot + off)
+		plant[i].y = 0.09
+	_late[i] = off
+	return foot + off
+
+
 func _leg(side: int, foot: Vector3) -> void:
 	var from := _goal[9 + side]
 	var one := long[19 + side]
@@ -323,6 +389,13 @@ func _leg(side: int, foot: Vector3) -> void:
 	var knee := _bend(from, foot, one, two, Vector3((0.25 if low < 0.85 else 0.1) * (1 - 2 * side), 0.1, 1.0))
 	_goal[11 + side] = knee[0]
 	_goal[13 + side] = knee[1]
+
+
+## How long a standing man takes to move one foot.
+const SHIFT := 0.24
+## The same for a quick step of somebody whose foot got too far from under him, and how far that is.
+const CATCH_UP := 0.15
+const FAR_OFF := 0.40
 
 
 ## A limb of two bones from `from` to `to`, with the joint towards `out`: [joint, end].
@@ -453,9 +526,18 @@ func act(h: float, grip: float) -> void:
 		var force := Vector3.ZERO
 		if carry > weight * 1.0:
 			var feet := Vector2(x[13].x + x[14].x, x[13].z + x[14].z) * 0.5 - Vector2(middle.x, middle.z)
+			# A planted foot stays behind while he passes it. What carries him is where his steps go, over the whole stride.
+			for i in 2:
+				if plant[i].is_finite():
+					var passed := _late[i].rotated(Vector3.UP, _yaw) * 0.5
+					feet -= Vector2(passed.x, passed.z)
 			var under_him := Vector2(-change.x, -change.z) * (from_feet / rise)
-			_step_to(under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
+			var propped := hand_down and minf(x[7].y, x[8].y) < 0.30
+			_step_to(Vector2.ZERO if propped else under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
 			var place_at := feet + (under_him - feet).limit_length(base * _sure * (0.35 if dazed > 0.0 or caught else 1.0))
+			if propped:
+				# His hand on the ground carries what his feet don't.
+				place_at = under_him
 			force = Vector3(-place_at.x, 0, -place_at.y) * (carry / from_feet)
 			if drives:
 				force *= strong * _power
@@ -633,6 +715,16 @@ func land(rough: float) -> void:
 		var far := slid.length()
 		if far > 0.0001:
 			x[i] -= slid * minf(holds / far, 1.0)
+		if not limp and i >= 13 and plant[i - 13].is_finite():
+			# Cleats, soles and skates hold: the foot is brought back to where it stands.
+			var back := plant[i - 13] - x[i]
+			back.y = 0.0
+			back = back.limit_length(0.02) * 0.6
+			x[i] += back
+			# His leg does that, not the ground: his middle stays where it is.
+			back *= SHARE[i]
+			for k in POINTS:
+				x[k] -= back
 		if not limp and i in [0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12] and not hand_down:
 			knee_down = true
 
@@ -778,6 +870,10 @@ func breathe(step: float) -> void:
 func settle(h: float) -> void:
 	for i in POINTS:
 		v[i] = (x[i] - prev[i]) / h
+		# The ground is solid too, however hard somebody lies on him.
+		if x[i].y < ground[i]:
+			x[i].y = ground[i]
+			v[i].y = maxf(v[i].y, 0.0)
 
 
 ## Whether he has lost his feet. Called once a tick.

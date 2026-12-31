@@ -30,7 +30,7 @@ const HOME := 0.0138
 const QUICK_BY_PACE: Array[float] = [1.13, 1.06, 1.0, 0.94, 0.87]
 
 
-class OnCourt:
+class Man:
 	var player: Player
 	var index := 0
 	var side := 0
@@ -83,8 +83,8 @@ class OnCourt:
 
 class Squad:
 	var team: Team
-	var men: Array[OnCourt] = []
-	var five: Array[OnCourt] = []
+	var men: Array[Man] = []
+	var five: Array[Man] = []
 	var points := 0
 	var fouls := 0
 	var possessions := 0
@@ -216,8 +216,8 @@ func _side(team: Team, index: int) -> Squad:
 	return side
 
 
-func _man(player: Player, index: int, side: int) -> OnCourt:
-	var man := OnCourt.new()
+func _man(player: Player, index: int, side: int) -> Man:
+	var man := Man.new()
 	man.player = player
 	man.index = index
 	man.side = side
@@ -280,7 +280,7 @@ func _choose_fives(all_new: bool) -> void:
 		var bigs := 0
 		var guards := 0
 		for entry: Array in rated:
-			var man: OnCourt = entry[1]
+			var man: Man = entry[1]
 			var spots := 5 - side.five.size()
 			if spots == 0:
 				break
@@ -296,7 +296,7 @@ func _choose_fives(all_new: bool) -> void:
 				break
 			if not entry[1] in side.five:
 				side.five.append(entry[1])
-		side.five.sort_custom(func(a: OnCourt, b: OnCourt) -> bool: return a.player.height < b.player.height)
+		side.five.sort_custom(func(a: Man, b: Man) -> bool: return a.player.height < b.player.height)
 		side.iq = 0.0
 		side.defense_iq = 0.0
 		side.handle = 0.0
@@ -479,7 +479,7 @@ func _shot(at: int, fast: bool, last_shot: bool) -> bool:
 	var them := _sides[1 - at]
 	var man := _pick_shooter(us)
 	var place := us.five.find(man)
-	var guard: OnCourt = them.five[mini(place, them.five.size() - 1)]
+	var guard: Man = them.five[mini(place, them.five.size() - 1)]
 	var lead := us.points - them.points
 	var three_share := man.three_share
 	var middle_share := man.middle_share
@@ -578,7 +578,7 @@ func _shot(at: int, fast: bool, last_shot: bool) -> bool:
 	return _rebound(at, 0.0)
 
 
-func _score(at: int, man: OnCourt, points: int, kind: int, way: int) -> void:
+func _score(at: int, man: Man, points: int, kind: int, way: int) -> void:
 	man.fgm += 1
 	man.fga += 1
 	man.pts += points
@@ -592,7 +592,7 @@ func _score(at: int, man: OnCourt, points: int, kind: int, way: int) -> void:
 	_say(at, "%s %s" % [man.player.short_name(), words[rng.randi() % words.size()]])
 
 
-func _assist(at: int, man: OnCourt, kind: int) -> void:
+func _assist(at: int, man: Man, kind: int) -> void:
 	var us := _sides[at]
 	if rng.randf() > [0.0, 0.43, 0.28, 0.77][kind] * exp(0.012 * us.passing + 0.004 * us.iq):
 		return
@@ -609,7 +609,7 @@ func _assist(at: int, man: OnCourt, kind: int) -> void:
 
 
 ## Free throws in the bonus. True when the shooting team has the ball again.
-func _bonus(at: int, man: OnCourt, them: Squad) -> bool:
+func _bonus(at: int, man: Man, them: Squad) -> bool:
 	if them.fouls < 7:
 		return false
 	if them.fouls < 10:
@@ -619,7 +619,7 @@ func _bonus(at: int, man: OnCourt, them: Squad) -> bool:
 	return _free_throws(at, man, 2)
 
 
-func _throw(at: int, man: OnCourt) -> bool:
+func _throw(at: int, man: Man) -> bool:
 	man.fta += 1
 	if rng.randf() < man.free - (1.0 - man.energy) * 0.04:
 		man.ftm += 1
@@ -632,7 +632,7 @@ func _throw(at: int, man: OnCourt) -> bool:
 	return false
 
 
-func _free_throws(at: int, man: OnCourt, count: int) -> bool:
+func _free_throws(at: int, man: Man, count: int) -> bool:
 	for i in count:
 		if not _throw(at, man) and i == count - 1:
 			return _rebound(at, -0.14)
@@ -666,7 +666,7 @@ func _rebound(at: int, extra: float) -> bool:
 	return ours
 
 
-func _foul(side: Squad, man: OnCourt) -> void:
+func _foul(side: Squad, man: Man) -> void:
 	side.fouls += 1
 	man.pf += 1
 	if man.pf >= FOUL_LIMIT:
@@ -674,7 +674,7 @@ func _foul(side: Squad, man: OnCourt) -> void:
 		_choose_fives(false)
 
 
-func _pick_shooter(side: Squad) -> OnCourt:
+func _pick_shooter(side: Squad) -> Man:
 	var total := 0.0
 	var weights: Array[float] = []
 	for man in side.five:
@@ -684,7 +684,7 @@ func _pick_shooter(side: Squad) -> OnCourt:
 	return side.five[_draw(weights, total)]
 
 
-func _pick_defender(side: Squad) -> OnCourt:
+func _pick_defender(side: Squad) -> Man:
 	var total := 0.0
 	var weights: Array[float] = []
 	for man in side.five:

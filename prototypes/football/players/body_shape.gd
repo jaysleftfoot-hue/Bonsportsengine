@@ -60,9 +60,6 @@ var shoulders := 0.0
 ## From lean below 0 to heavy above it.
 var heavy := 0.0
 var fit := 0.0
-## How his frame differs from the model's, and how far his hips are moved in. Another sport has other builds.
-var frame := FRAME
-var hips_in := HIPS_IN
 
 
 func _init(player: Player) -> void:
@@ -110,7 +107,7 @@ func apply(model: Node3D, skeleton: Skeleton3D, rest: Dictionary) -> void:
 		elif kind == "upper":
 			start.x += signf(start.x) * shoulders
 		elif kind == "thigh":
-			start.x -= signf(start.x) * hips_in
+			start.x -= signf(start.x) * HIPS_IN
 		elif kind in ["forearm", "twist", "hand"]:
 			start *= arms
 		elif kind in ["shin", "foot"]:
@@ -133,7 +130,7 @@ func fitted(skin: Skin) -> Skin:
 		var start: Vector3 = starts[bone]
 		var size := Basis()
 		var kind := bone.get_slice("_", 0)
-		var thicker: Vector2 = THICKER.get(kind, Vector2.ZERO) * heavy + (frame.get(kind, Vector2.ZERO) as Vector2) + Vector2.ONE * float(LOOSER.get(kind, 0.0)) * fit
+		var thicker: Vector2 = THICKER.get(kind, Vector2.ZERO) * heavy + FRAME.get(kind, Vector2.ZERO) + Vector2.ONE * float(LOOSER.get(kind, 0.0)) * fit
 		if bone in ["pelvis", "spine", "chest"]:
 			size = Basis.from_scale(Vector3(1.0 + thicker.x, trunk, 1.0 + thicker.y))
 			if bone == "chest":

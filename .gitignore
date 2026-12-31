@@ -16,3 +16,6 @@ games/*/mods/*
 !games/*/mods/.gdignore
 !games/*/mods/README.txt
 prototypes/football/physics/
+prototypes/gridiron/physics/
+prototypes/gridiron/watch
+prototypes/gridiron/fonts

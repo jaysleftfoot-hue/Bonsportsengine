@@ -23,7 +23,7 @@ var men: Array[Footballer] = []
 
 func _init() -> void:
 	seed(11)
-	var clubs := clubs()
+	var clubs: Array[Team] = [_club("MAD", "Madison", "Curds", Color("12294f"), Color("f2a922")), _club("TAM", "Tampa", "Sunburns", Color("a8231c"), Color("f4efe2")), _club("OFF", " ", " ", Color("15161a"), Color("e9e8e4"))]
 	for i in SPOTS.size():
 		var spot: Array = SPOTS[i]
 		var who := Player.new()
@@ -61,12 +61,7 @@ func _init() -> void:
 	add_child(ball)
 
 
-## The two teams and the officials.
-static func clubs() -> Array[Team]:
-	return [_club("MAD", "Madison", "Curds", Color("12294f"), Color("f2a922")), _club("TAM", "Tampa", "Sunburns", Color("a8231c"), Color("f4efe2")), _club("OFF", " ", " ", Color("15161a"), Color("e9e8e4"))]
-
-
-static func _club(id: String, town: String, name: String, main: Color, second: Color) -> Team:
+func _club(id: String, town: String, name: String, main: Color, second: Color) -> Team:
 	var club := Team.new()
 	club.id = id
 	club.school = town
