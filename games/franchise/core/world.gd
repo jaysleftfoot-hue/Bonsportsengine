@@ -202,8 +202,8 @@ func mend() -> void:
 		if not old.is_empty():
 			_unit_norm.clear()
 			measure()
+	Coaches.mend(self)
 	if college:
-		Coaches.mend(self)
 		_tiers()
 		if trail == null and phase in ["season", "playoffs", "awards"] and not recruits.is_empty():
 			# Saved before recruiting was made anew. Who had said yes stays with his word.
@@ -700,7 +700,7 @@ func new_class() -> void:
 			man.age = 19 + man.year
 			man.ceiling = clampf(maxf(man.overall + 2, rng.randfn(88 - i * 0.26 if hoops else 84 - i * 0.10, 6.5)), 45, 99)
 			man.doubt = rng.randfn(0, 9)
-			man.scouted = clampi(roundi(rng.randfn(26, 12)), 5, 55)
+			man.scouted = clampi(roundi(rng.randfn(26, 12)), 5, 55) + clampi(roundi(Coaches.gives(user, "looks")), 0, 40)
 			man.school = _school()
 			word_on(man)
 			prospects.append(man)

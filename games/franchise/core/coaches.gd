@@ -1,10 +1,14 @@
 class_name Coaches
 extends RefCounted
-## The coaches of the schools: a head coach and two assistants each, who get better by winning, learn skills (see BseCoachTree
-## and data/coaches_*.json) and change jobs in the summer. The user is the head coach of his school. His assistants learn on
+## The coaches of the teams: a head coach and two assistants each, who get better by winning, learn skills (see BseCoachTree
+## and data/coaches_*.json, the pros have their own) and change jobs in the summer. The user is the head coach of his team. His assistants learn on
 ## their own, and so does everybody else.
 
-const PLAYED := {"football": 12, "baseball": 56}
+const PLAYED := {"football_college": 12, "baseball_college": 56, "football_pro": 17, "baseball_pro": 162, "basketball_pro": 82}
+## Pros: who counts as a top team.
+const BEST := 10
+## Basketball: which ratings a skill makes grow.
+const LEARNS := {"learn_shot": ["Layup", "Post moves", "Mid-range", "Three-point", "Free throw"], "learn_ball": ["Ball handling", "Passing"], "learn_guard": ["Perimeter defense", "Interior defense", "Steal", "Block", "Offensive rebound", "Defensive rebound"], "learn_mind": ["Offensive IQ", "Defensive IQ"], "learn_body": ["Dunk", "Strength", "Vertical", "Speed", "Stamina"]}
 const WIN := 600.0
 const LOSS := 200.0
 const RANKED := 60.0
@@ -16,17 +20,18 @@ const YOUNG := 12
 const OLD := 66
 
 static var _trees := {}
+static var _taught := {}
 
 
 static func tree(w: World) -> BseCoachTree:
-	var key := w.sport + "/" + w.pack
+	var key := w.edition() + "/" + w.pack
 	if not _trees.has(key):
 		var own := "" if w.pack == "" or BseMods.is_file(w.pack) else w.pack.path_join("coaches.json")
-		_trees[key] = BseCoachTree.read("res://data/coaches_%s.json" % w.sport, own)
+		_trees[key] = BseCoachTree.read("res://data/coaches_%s.json" % (w.sport if w.college else w.edition()), own)
 	return _trees[key]
 
 
-## What a school's coaches add to something. 0 in the pros.
+## What a team's coaches add to something, next to the others.
 static func gives(club: Club, effect: String) -> float:
 	return float(club.gives.get(effect, 0.0)) if club else 0.0
 
@@ -35,7 +40,12 @@ static func gives(club: Club, effect: String) -> float:
 static func edge(club: Club, other: Club, at_home: bool, game: Dictionary) -> float:
 	if club.gives.is_empty():
 		return 0.0
-	return gives(club, "home" if at_home else "road") + (gives(club, "prep") if other.rank > 0 else 0.0) + (gives(club, "big") if is_big(game) else 0.0)
+	return gives(club, "home" if at_home else "road") + (gives(club, "prep") if is_top(other) else 0.0) + (gives(club, "big") if is_big(game) else 0.0) + (gives(club, "rival") if club.division != "" and club.division == other.division and club.group == other.group else 0.0)
+
+
+## A ranked team in college, one of the best ten in the pros.
+static func is_top(club: Club) -> bool:
+	return club.rank > 0 and (club.rank <= BEST or club.home.ends_with("college"))
 
 
 static func is_big(game: Dictionary) -> bool:
@@ -47,12 +57,31 @@ static func learning(w: World, man: Man) -> float:
 	var club := man.club
 	if club == null or club.gives.is_empty():
 		return 1.0
-	var sum := 1.0 + gives(club, "learn") + gives(club, "learn_new" if man.year <= 1 else "learn_old")
+	var sum := 1.0 + gives(club, "learn")
+	if w.college:
+		sum += gives(club, "learn_new" if man.year <= 1 else "learn_old")
+	elif man.age < 25:
+		sum += gives(club, "learn_new")
+	elif man.age > 30:
+		sum += gives(club, "learn_old")
+	if not w.college and man in club.pool:
+		sum += gives(club, "learn_farm")
 	if w.sport == Sport.FOOTBALL:
 		sum += gives(club, "learn_def" if man.place in Sport.DEFENSE else ("learn_off" if not man.place in ["K", "P"] else ""))
-	else:
+	elif w.sport == Sport.BASEBALL:
 		sum += gives(club, "learn_arm" if man.place in ["SP", "RP"] else "learn_bat")
 	return clampf(sum, 0.6, 1.5)
+
+
+## Basketball: the same for one rating, on top of it.
+static func practice(club: Club, rating: String) -> float:
+	if club == null or club.gives.is_empty():
+		return 1.0
+	if _taught.is_empty():
+		for effect: String in LEARNS:
+			for name: String in LEARNS[effect]:
+				_taught[name] = effect
+	return clampf(1.0 + gives(club, _taught.get(rating, "")), 0.6, 1.5)
 
 
 # Who coaches where
@@ -65,6 +94,8 @@ static func mend(w: World) -> void:
 				club.staff.append(_someone(w, club, job))
 	if w.coach_goals.is_empty():
 		_goals(w)
+		# In the middle of a season what has been won already counts.
+		w.coach_goals[0][3] = mini(w.user.won, w.coach_goals[0][2])
 	if w.coach_market.is_empty():
 		_market(w)
 	measure(w)
@@ -86,7 +117,8 @@ static func _someone(w: World, club: Club, job: int, fresh := false) -> Dictiona
 		mean += other.level / w.clubs.size()
 	var at := roundi(w.rng.randfn(26.0 + (club.level - mean) * 0.35 - (4.0 if job > 0 else 0.0) - (9.0 if fresh else 0.0), 5.0))
 	if club == w.user and job == 0:
-		return tree(w).new_coach(_name(w), 34, YOUNG, 0, w.rng)
+		# Who has run his team for years already has learned something.
+		return tree(w).new_coach(_name(w), 34, YOUNG + mini(w.history.size() * 3, 12), 0, w.rng)
 	at = clampi(at, 4, 46)
 	return tree(w).grown_coach(_name(w), clampi(roundi(31.0 + at * 0.55 + w.rng.randfn(0, 5)), 27, 63), at, job, w.rng)
 
@@ -111,12 +143,15 @@ const SEASON := "Coaches change jobs between seasons. You can hire again after t
 
 ## Why nobody can be hired right now, or "".
 static func closed(w: World) -> String:
-	return SEASON if w.phase == "playoffs" or (w.phase == "season" and w.trail and w.trail.week > 0) else ""
+	return SEASON if w.phase == "playoffs" or (w.phase == "season" and (w.trail.week > 0 if w.trail else w.cursor > 0)) else ""
 
 
-## What the school can pay its assistants a year, in thousands. Famous schools have more.
+## What the team can pay its assistants a year, in thousands. Famous schools and rich ball clubs have more.
 static func budget(w: World) -> int:
-	var usual := {"xp": BseCoachTree.xp_for(roundi(remap(w.user.level, 55.0, 95.0, 20.0, 38.0))), "name": "", "face": 0}
+	var at := remap(w.user.level, 55.0, 95.0, 20.0, 38.0)
+	if not w.college:
+		at = remap(clampf(w.user.budget, 120.0, 260.0), 120.0, 260.0, 26.0, 34.0) if w.sport == Sport.BASEBALL else 30.0
+	var usual := {"xp": BseCoachTree.xp_for(roundi(at)), "name": "", "face": 0}
 	return roundi(tree(w).pay(usual) * 1.9 * (1.0 + maxf(gives(w.user, "money"), 0.0)) / 10.0) * 10
 
 
@@ -186,12 +221,12 @@ static func _market(w: World) -> void:
 				var one: Dictionary = club.staff[job].duplicate(true)
 				if not list.any(func(other: Dictionary) -> bool: return other["name"] == one["name"]):
 					one["at"] = club.id
-					one["was"] = "Works at %s" % club.city
+					one["was"] = "Works at %s" % club.city if w.college else "Coaches the %s" % club.name
 					list.append(one)
 				continue
 			var at := clampi(roundi(w.rng.randfn(24.0 + (w.user.level - mean) * 0.35, 8.0)), 3, 45)
 			var one := tree(w).grown_coach(_name(w), clampi(roundi(29.0 + at * 0.6 + w.rng.randfn(0, 6)), 25, 64), at, job, w.rng)
-			one["was"] = ["Between jobs", "Was on TV last year", "High school coach", "Back from retirement" if one["age"] > 55 else "Played pro ball", "Ran a summer camp"][w.rng.randi_range(0, 4)]
+			one["was"] = ["Between jobs", "Was on TV last year", "High school coach" if w.college else "College coach", "Back from retirement" if one["age"] > 55 else "Played pro ball", "Ran a summer camp" if w.college else "Worked for the league"][w.rng.randi_range(0, 4)]
 			list.append(one)
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["xp"] > b["xp"])
 		w.coach_market.append(list)
@@ -202,19 +237,20 @@ static func _market(w: World) -> void:
 static func after_game(w: World, game: Dictionary, post: bool) -> void:
 	if game["home_score"] == game["away_score"]:
 		return
-	var played: float = PLAYED[w.sport]
+	var played: float = PLAYED[w.edition()]
 	var home: bool = game["home_score"] > game["away_score"]
 	var won: Club = game["home"] if home else game["away"]
 	var lost: Club = game["away"] if home else game["home"]
 	var done := {"wins": 1}
 	# A season of baseball has many more games, so each one is worth less.
 	var xp := WIN / played
-	if lost.rank > 0:
+	if is_top(lost):
 		done["ranked"] = 1
 		xp += RANKED * minf(12.0 / played, 1.0)
 	if post:
 		done["post"] = 1
-		xp += POST * (1.0 if w.sport == Sport.FOOTBALL else 0.4)
+		# The pros play best of seven, so there are many more of these.
+		xp += POST * (1.0 if w.sport == Sport.FOOTBALL else (0.4 if w.college else 0.25))
 	won.staff[0]["won"] = int(won.staff[0]["won"]) + 1
 	lost.staff[0]["beaten"] = int(lost.staff[0]["beaten"]) + 1
 	_reward(w, won, xp, done)
@@ -272,8 +308,11 @@ static func signed(w: World) -> void:
 
 # Goals
 
-## What the school wants this season. Each one that is reached brings experience.
+## What the team wants this season. Each one that is reached brings experience.
 static func _goals(w: World) -> void:
+	if not w.college:
+		_pro_goals(w)
+		return
 	var order := w.clubs.duplicate()
 	order.sort_custom(func(a: Club, b: Club) -> bool: return a.level > b.level)
 	var fame := 1.0 - order.find(w.user) / float(order.size())
@@ -285,6 +324,20 @@ static func _goals(w: World) -> void:
 		w.coach_goals.append(["Win a postseason game", "post", 1, 0])
 	else:
 		w.coach_goals.append(["Sign a recruit with four stars", "stars", 1, 0])
+
+
+static func _pro_goals(w: World) -> void:
+	var fame := 1.0 - Season.by_power(w).find(w.user) / float(w.clubs.size())
+	var most: Array = {Sport.FOOTBALL: [5.0, 11.0, 1.0, 4.0], Sport.BASEBALL: [68.0, 94.0, 14.0, 28.0], Sport.BASKETBALL: [24.0, 53.0, 6.0, 14.0]}[w.sport]
+	var wins := roundi(lerpf(most[0], most[1], fame))
+	var top := roundi(lerpf(most[2], most[3], fame))
+	w.coach_goals = [["Win %d games" % wins, "wins", wins, 0], ["Beat top ten teams" if top > 1 else "Beat a top ten team", "ranked", top, 0]]
+	if fame > 0.7:
+		w.coach_goals.append(["Win a playoff game", "post", 1, 0])
+	elif fame > 0.35:
+		w.coach_goals.append(["Make the playoffs", "seeded", 1, 0])
+	else:
+		w.coach_goals.append(["Fully scout 10 prospects", "eyes", 10, 0])
 
 
 static func _toward(w: World, what: String, many: int) -> void:
@@ -339,7 +392,7 @@ static func summer(w: World) -> void:
 		club.staff[0] = row[1]
 		club.staff[0]["years"] = 0
 		if from == w.user:
-			w.later.append("%s leaves your staff to be the head coach of %s." % [row[1]["name"], club.full()])
+			w.later.append("%s leaves your staff to be the %s of %s%s." % [row[1]["name"], title(w, 0).to_lower(), "" if w.college else "the ", club.full()])
 		_hire(w, from, job)
 	_goals(w)
 	_market(w)

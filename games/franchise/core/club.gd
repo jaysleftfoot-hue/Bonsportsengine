@@ -31,7 +31,7 @@ var group_won := 0
 var group_lost := 0
 var scored := 0
 var allowed := 0
-## College: the head coach and his two assistants (see BseCoachTree), and what they give next to other staffs.
+## The head coach and his two assistants (see BseCoachTree), and what they give next to the other staffs.
 var staff: Array = []
 var gives := {}
 ## True for a win, oldest first.

@@ -29,6 +29,11 @@ Players
 names.json, or "names" in league.json
   { "first": [ ... ], "last": [ ... ], "towns": [ ... ] } for the made-up players of your league.
 
+coaches.json
+  Changes the coaches and their skill trees. It is made like the game's own data/coaches_<sport>.json, and you only write what
+  you want to change. A coach kind with an id the game knows replaces ours, and a new id is added. Jobs, tastes, natures and
+  the wage list can be changed too.
+
 Logos
   "Team logos" makes a folder for every team. Put a logo.png (or .webp or .jpg) in it.
 

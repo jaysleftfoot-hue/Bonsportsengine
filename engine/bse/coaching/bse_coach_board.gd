@@ -123,7 +123,7 @@ func _card() -> void:
 		var main := tree.main_kind(one)
 		say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), "%s, age %d" % [tree.kind(main)["name"] if main != "" else "No style yet", int(one["age"])], "strong", small + 1, Color(str(tree.kind(main)["color"])).lightened(0.25) if main != "" else quiet, HORIZONTAL_ALIGNMENT_LEFT)
 		y += 28
-		var points_ := 32.0 if _tight else 46.0
+		var points_ := 27.0 if _tight else 46.0
 		sheet.draw_rect(Rect2(room.position.x, y, room.size.x, points_), Color(mark, 0.16 if free > 0 else 0.0))
 		sheet.draw_rect(Rect2(room.position.x, y, 4, points_), mark if free > 0 else faint)
 		say.call(sheet, Rect2(room.position.x + 14, y, 64, points_), str(free), "head", small + (10 if _tight else 16), mark if free > 0 else quiet, HORIZONTAL_ALIGNMENT_LEFT)
@@ -138,7 +138,7 @@ func _card() -> void:
 		for fact: Array in facts:
 			say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), fact[0], "label", small, quiet, HORIZONTAL_ALIGNMENT_LEFT)
 			say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), fact[1], "strong", small, ink, HORIZONTAL_ALIGNMENT_RIGHT)
-			y += 22
+			y += 20 if _tight else 22
 		y += 2 if _tight else 8
 		if at > 0:
 			var like := tree.nature(one)
@@ -149,15 +149,16 @@ func _card() -> void:
 		if goals.is_empty():
 			return
 		say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), "Season goals", "strong", small + 1, ink, HORIZONTAL_ALIGNMENT_LEFT)
-		y += 24
+		y += 21 if _tight else 24
+		# All of them always fit: closer together, and without the bars where the page is full.
+		var step := clampf((room.end.y - y) / goals.size(), 17.0, 33.0)
 		for goal: Array in goals:
-			if y + 32 > room.end.y:
-				break
 			var done: bool = goal[1] >= goal[2]
 			say.call(sheet, Rect2(room.position.x, y, room.size.x, 20), goal[0], "label", small, ink if not done else good, HORIZONTAL_ALIGNMENT_LEFT)
 			say.call(sheet, Rect2(room.position.x, y, room.size.x, 20), "Done" if done else "%d of %d" % [goal[1], goal[2]], "strong", small, good if done else quiet, HORIZONTAL_ALIGNMENT_RIGHT)
-			_bar(sheet, Rect2(room.position.x, y + 21, room.size.x, 5), goal[1] / maxf(goal[2], 1.0), good if done else mark)
-			y += 33)
+			if step >= 27.0:
+				_bar(sheet, Rect2(room.position.x, y + 21, room.size.x, 5), goal[1] / maxf(goal[2], 1.0), good if done else mark)
+			y += step)
 	if face.is_valid():
 		face.call(sheet, one, Rect2(10, top + 6, 140 if _tight else 158, 117 if _tight else 132))
 

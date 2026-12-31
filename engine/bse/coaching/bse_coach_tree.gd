@@ -84,6 +84,9 @@ static func read(path: String, own := "") -> BseCoachTree:
 	tree.jobs = data.get("jobs", tree.jobs)
 	tree.tastes = data.get("tastes", [])
 	tree.natures = data.get("natures", NATURES)
+	# A league can say in its own words what somebody is like.
+	var said: Dictionary = data.get("nature_words", {})
+	tree.natures = tree.natures.map(func(one: Dictionary) -> Dictionary: return one.merged({"words": said[one["id"]]}, true) if said.has(one["id"]) else one)
 	tree.wage = float(data.get("wage", tree.wage))
 	for effect: String in data.get("against", []):
 		tree.against[effect] = true

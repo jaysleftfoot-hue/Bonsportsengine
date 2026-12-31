@@ -1,6 +1,6 @@
 extends SceneTree
-## Checks the coaches of the college games: their skills, that a good staff wins more, and that levels stay sound over years.
-##   --headless --script res://tests/coach_tests.gd -- football|baseball [years]
+## Checks the coaches of the games: their skills, that a good staff wins more, and that levels stay sound over years.
+##   --headless --script res://tests/coach_tests.gd -- football|baseball|football_pro|baseball_pro|basketball_pro [years]
 
 var bad := 0
 
@@ -12,13 +12,14 @@ func check(fine: bool, words: String) -> void:
 
 func _initialize() -> void:
 	var words := OS.get_cmdline_user_args()
-	var sport: String = words[0]
+	var sport: String = words[0].get_slice("_", 0)
+	var pro := words[0].ends_with("pro")
 	var years := int(words[1]) if words.size() > 1 else 3
-	var w := World.make(sport, true, "", 21)
+	var w := World.make(sport, not pro, "", 21)
 	var tree := Coaches.tree(w)
-	print("== coaches, " + sport)
+	print("== coaches, " + words[0])
 	check(tree.problems.is_empty() and tree.kinds.size() == 8 and tree.kinds.all(func(kind: Dictionary) -> bool: return kind["skills"].size() == 4), "Eight kinds with four skills %s" % [tree.problems])
-	check(w.clubs.all(func(club: Club) -> bool: return club.staff.size() == 3), "Every school has three coaches")
+	check(w.clubs.all(func(club: Club) -> bool: return club.staff.size() == 3), "Every team has three coaches")
 	_levels(w, "at the start")
 	var me: Dictionary = w.user.staff[0]
 	check(BseCoachTree.level(me) == Coaches.YOUNG and tree.points(me) == BseCoachTree.points_at(Coaches.YOUNG), "The user starts with %d points" % tree.points(me))
@@ -30,7 +31,8 @@ func _initialize() -> void:
 	for club in w.clubs:
 		sum += Coaches.gives(club, "learn")
 	check(absf(sum) < 0.01, "What counts against others adds up to nothing (%.4f)" % sum)
-	check((w.trail.host as RecruitDesk).points_of(w.user.id) == w.trail.host.points(), "Recruiting points: %d, looks %d" % [w.trail.host.points(), w.trail.host.looks()])
+	if not pro:
+		check((w.trail.host as RecruitDesk).points_of(w.user.id) == w.trail.host.points(), "Recruiting points: %d, looks %d" % [w.trail.host.points(), w.trail.host.looks()])
 	tree.start_over(me)
 	check(tree.points(me) == BseCoachTree.points_at(Coaches.YOUNG), "Starting over is free once")
 	tree.start_over(me)
@@ -40,6 +42,8 @@ func _initialize() -> void:
 			check(not tree.open(me, one["id"]), "%s is locked: %s" % [one["name"], tree.shut(me, one["id"])])
 	_hiring(w)
 	_worth(w)
+	if pro:
+		_front_office(w)
 	# Years.
 	var path := "user://coach_test.bon"
 	for year in years:
@@ -52,8 +56,10 @@ func _initialize() -> void:
 		while w.phase != "season":
 			if w.phase == "camp":
 				Season.tidy(w, w.user)
+			if w.phase == "draft" and not Season.draft_over(w) and Season.on_clock(w) == w.user:
+				Season.take(w, Season.advice(w))
 			if Season.next(w) != "":
-				print("  stuck in " + w.phase)
+				check(false, "Stuck in " + w.phase)
 				break
 		_levels(w, "after year %d (%.0f s), yours is %d, %d of 3 goals" % [year + 1, (Time.get_ticks_msec() - began) / 1000.0, BseCoachTree.level(w.user.staff[0]), goals])
 	check(Keeper.save(w, path), "Saved")
@@ -94,30 +100,76 @@ func _hiring(w: World) -> void:
 func _worth(w: World) -> void:
 	var a := w.clubs[20]
 	var b := w.clubs[21]
+	if not w.college:
+		# The two most even teams of different divisions, so that nobody is a rival.
+		var least := INF
+		for one in w.clubs:
+			for two in w.clubs:
+				if one.group != two.group and absf(one.overall - two.overall) < least:
+					least = absf(one.overall - two.overall)
+					a = one
+					b = two
 	var tree := Coaches.tree(w)
 	var kept := [a.gives, b.gives]
-	var games := 3000 if w.sport == Sport.FOOTBALL else 1500
+	var games := 3000 if w.sport == Sport.FOOTBALL else (1500 if w.college else 4000)
 	var staffs := {}
 	for club in w.clubs:
 		staffs[club.id] = club.staff
+	# Many staffs of every level, because no two know the same.
+	var many := 40
+	var shares: Array[float] = []
 	for at: int in [0, 25, 50]:
-		var staff: Array = []
-		for job in 3:
-			staff.append(tree.grown_coach("Test", 50, maxi(at, 1), job, w.rng))
-			if at == 0:
-				staff[-1]["owned"] = {}
-			elif job == 0:
-				staff[-1] = tree.new_coach("Test", 50, at, 0, w.rng)
-				staff[-1]["kind"] = "caller" if w.sport == Sport.FOOTBALL else "swing"
-				staff[-1]["second"] = "stopper" if w.sport == Sport.FOOTBALL else "arm"
-				tree.spend_own(staff[-1], w.rng)
-		staffs[a.id] = staff
-		a.gives = tree.compare(staffs)[a.id]
 		var won := 0
+		var sums := {}
 		for i in games:
+			if i % (games / many) == 0:
+				staffs[a.id] = _staff(w, at)
+				a.gives = tree.compare(staffs)[a.id]
+				for effect: String in a.gives:
+					sums[effect] = sums.get(effect, 0.0) + a.gives[effect] / many
 			var game := {"day": 0, "home": a if i % 2 == 0 else b, "away": b if i % 2 == 0 else a, "home_score": 0, "away_score": 0, "played": false}
 			w.play(game, false)
 			won += int((game["home_score"] > game["away_score"]) == (game["home"] == a))
-		print("  A staff of level %d on game day: %.1f%% of %d games won" % [at, won * 100.0 / games, games])
+		shares.append(won * 100.0 / games)
+		print("  Staffs of level %d on game day: %.1f%% of %d games won. %s" % [at, shares[-1], games, " ".join(sums.keys().map(func(effect: String) -> String: return "%s %.2f" % [effect, sums[effect]]))])
+	check(shares[2] > shares[0] + 1.0 and shares[2] < shares[0] + 14.0, "A great staff wins more games than one that knows nothing, but not all of them")
 	a.gives = kept[0]
 	b.gives = kept[1]
+
+
+## The skills of running a franchise change what they say they change.
+func _front_office(w: World) -> void:
+	var club := w.user
+	var kept := club.gives
+	var man: Man = club.men[0]
+	var young: Man = club.men.filter(func(one: Man) -> bool: return one.age < 25)[0]
+	var old: Man = club.men.filter(func(one: Man) -> bool: return one.age > 30)[0]
+	club.gives = {}
+	var plain := [Coaches.learning(w, young), Coaches.learning(w, old), Coaches.practice(club, "Three-point")]
+	club.gives = {"learn_new": 0.15, "learn_old": 0.18, "learn_shot": 0.18}
+	check(is_equal_approx(Coaches.learning(w, young) - plain[0], 0.15) and is_equal_approx(Coaches.learning(w, old) - plain[1], 0.18), "Young players and veterans learn from the right skill")
+	check(Coaches.practice(club, "Three-point") > plain[2] and Coaches.practice(club, "Block") == 1.0, "Shooting practice helps shooting only")
+	var top: Club = w.clubs.filter(func(one: Club) -> bool: return one.rank > 0 and one.rank <= 10 and one != club)[0]
+	var low: Club = w.clubs.filter(func(one: Club) -> bool: return one.rank > 10 and one != club and one.division != club.division)[0]
+	club.gives = {"prep": 0.5}
+	check(Coaches.edge(club, top, true, {}) > Coaches.edge(club, low, true, {}), "Preparation counts against the top ten")
+	var near: Club = w.clubs.filter(func(one: Club) -> bool: return one != club and one.division == club.division and one.group == club.group)[0]
+	club.gives = {"rival": 0.5}
+	check(Coaches.edge(club, near, true, {}) > Coaches.edge(club, low, true, {}), "And the other one against division rivals")
+	club.gives = kept
+	check(man.club == club, "Nobody has moved")
+
+
+func _staff(w: World, at: int) -> Array:
+	var tree := Coaches.tree(w)
+	var staff: Array = []
+	for job in 3:
+		staff.append(tree.grown_coach("Test", 50, maxi(at, 1), job, w.rng))
+		if at == 0:
+			staff[-1]["owned"] = {}
+		elif job == 0:
+			staff[-1] = tree.new_coach("Test", 50, at, 0, w.rng)
+			staff[-1]["kind"] = {"football": "caller", "baseball": "swing", "basketball": "shot"}[w.sport]
+			staff[-1]["second"] = {"football": "stopper", "baseball": "arm", "basketball": "lock"}[w.sport]
+			tree.spend_own(staff[-1], w.rng)
+	return staff

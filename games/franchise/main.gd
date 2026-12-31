@@ -263,8 +263,7 @@ func _sections() -> Array:
 		team.append_array([["Rotation", Basketball.rotation], ["Game plan", Basketball.plan]])
 	else:
 		team.append_array([["Depth chart", Football.depth], ["Playbook", BookPages.book], ["Game plan", Football.plan]])
-	if world.college:
-		team.append(["Coaches", StaffPage.page])
+	team.append(["Coaches", StaffPage.page])
 	var moves: Array = []
 	var league: Array = []
 	if world.college:

@@ -139,7 +139,7 @@ static func fact(w: World, name: String) -> Dictionary:
 		"Coaches":
 			var coach: Dictionary = club.staff[0]
 			var free := Coaches.tree(w).points(coach)
-			return {"words": "%d points to spend" % free if free > 0 else "Level %d head coach" % int(coach["level"]), "coach": coach}
+			return {"words": "%d points to spend" % free if free > 0 else "Level %d %s" % [BseCoachTree.level(coach), Coaches.title(w, 0).to_lower()], "coach": coach}
 		"Rotation", "Depth chart":
 			var second := _by_overall(club.men)[1]
 			return {"words": "Who plays, and who is behind them", "man": second}

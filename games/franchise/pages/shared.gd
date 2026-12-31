@@ -43,11 +43,10 @@ static func desk(world: World, club: Club) -> Array:
 			if not soon.is_empty():
 				notes.append(["%s decides next week" % trail.host.name_of(soon[0]), "%s. One more push could settle it." % trail.outlook(soon[0]), "star", func(app: Control) -> void: app.visit("My board")])
 			notes.append(["%d recruits on your board" % close.size(), "%d said yes. %s" % [trail.class_of(club.id).size(), "%d scouting points left before the season." % trail.looks_left() if trail.before_season() else "You have %d points left this week." % trail.points_left()] if not trail.by_staff() else "%d said yes. Your staff does the work." % trail.class_of(club.id).size(), "recruit", func(app: Control) -> void: app.visit("My board")])
-		var free := Coaches.tree(world).points(club.staff[0])
-		if free >= 4 and not world.coach_decides:
-			notes.append(["%d coach points to spend" % free, "Teach your head coach something new.", "star", func(app: Control) -> void: app.visit("Coaches")])
+		_coach_note(notes, world, club)
 		notes.append(["The new Top 25 is out", "You are %s." % ("number %d" % club.rank if club.rank else "not in it yet"), "star", func(app: Control) -> void: app.visit("Top 25")])
 	else:
+		_coach_note(notes, world, club)
 		var ending := club.men.filter(func(man: Man) -> bool: return man.years == 1)
 		ending.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 		notes.append(["%d contracts end this year" % ending.size(), "%s is the biggest name." % (ending[0] as Man).full() if not ending.is_empty() else "Nobody has to be signed again.", "money", func(app: Control) -> void: app.visit("Budget" if world.sport == Sport.BASEBALL else "Salary cap")])
@@ -58,6 +57,12 @@ static func desk(world: World, club: Club) -> Array:
 	sad.sort_custom(func(a: Man, b: Man) -> bool: return a.mood < b.mood)
 	notes.append(["%s isn't happy" % (sad[0] as Man).full(), "Morale %d. A talk or more playing time could help." % (sad[0] as Man).mood, "bust", func(app: Control) -> void: app.card(sad[0])])
 	return notes.slice(0, 5)
+
+
+static func _coach_note(notes: Array, world: World, club: Club) -> void:
+	var free := Coaches.tree(world).points(club.staff[0])
+	if free >= 4 and not world.coach_decides:
+		notes.append(["%d coach points to spend" % free, "Teach your %s something new." % Coaches.title(world, 0).to_lower(), "star", func(app: Control) -> void: app.visit("Coaches")])
 
 
 ## The parts of the screen a page can use, by look.

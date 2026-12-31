@@ -52,6 +52,8 @@ static func start(w: World) -> void:
 	w.plan_season()
 	w.measure()
 	w.rank_clubs()
+	if not w.college:
+		Coaches._goals(w)
 	for words: String in w.later:
 		w.tell(words)
 	w.later.clear()
@@ -67,7 +69,7 @@ static func step(w: World) -> void:
 			var game := w.games[w.cursor]
 			w.play(game, not game.has("friendly"))
 			_injuries(w, game)
-			if w.college and not game.has("friendly"):
+			if not game.has("friendly"):
 				Coaches.after_game(w, game, false)
 			if w.college and game["home"] == w.user:
 				w.trail.game_over(game["day"], w.user.results[-1] if not w.user.results.is_empty() else true, (game["away"] as Club).rank > 0)
@@ -137,14 +139,13 @@ static func _weekly(w: World) -> void:
 					if club == w.user:
 						w.tell("%s is healthy again." % man.full())
 			# Winning helps, and a good player who never plays gets unhappy.
-			var aim := 48.0 + club.share() * 38.0
+			var aim := 48.0 + club.share() * 38.0 + (0.0 if w.college else Coaches.gives(club, "mood") * 60.0)
 			if man.overall >= club.overall and int(man.raw.get("g", 0)) * 4 < club.results.size():
 				aim -= 24.0
 			man.mood = clampi(roundi(lerpf(man.mood, aim, 0.06) + w.rng.randfn(0, 1.5)), 5, 99)
 	w.measure(false)
 	w.rank_clubs()
-	if w.college:
-		Coaches.measure(w)
+	Coaches.measure(w)
 	if w.sport == Sport.FOOTBALL:
 		Playbook.week(w)
 	if w.phase != "season":
@@ -159,17 +160,19 @@ static func _weekly(w: World) -> void:
 ## Scouts spend their week on the players on the user's board.
 static func _scout(w: World) -> void:
 	var list: Array = w.prospects.filter(func(man: Man) -> bool: return man.wanted and man.scouted < 100)
-	var each := minf(14.0, 110.0 / maxf(list.size(), 1))
+	var each := minf(14.0, 110.0 * (1.0 + Coaches.gives(w.user, "board")) / maxf(list.size(), 1)) * (1.0 + (0.0 if w.college else Coaches.gives(w.user, "scouting")))
 	if w.sport == Sport.BASEBALL and not w.college:
 		each *= 0.6
 	for man: Man in list:
 		man.scouted = mini(100, man.scouted + ceili(each))
+		if man.scouted == 100:
+			Coaches._toward(w, "eyes", 1)
 		badge(w, man)
 
 
 ## Fully watched: the truth about him comes out.
 static func badge(w: World, man: Man) -> void:
-	if man.scouted < 85 or man.badge != "":
+	if man.scouted < 85 - roundi(Coaches.gives(w.user, "eye") * 100.0) or man.badge != "":
 		return
 	if man.truth() == "gem":
 		man.badge = "gem"
@@ -218,8 +221,7 @@ static func _one(w: World, tie: Dictionary) -> void:
 	var away: bool = game["home"] == tie["b"]
 	w.play(game, false)
 	_injuries(w, game)
-	if w.college:
-		Coaches.after_game(w, game, true)
+	Coaches.after_game(w, game, true)
 	var home_wins: bool = game["home_score"] > game["away_score"]
 	var first: bool = home_wins != away
 	tie["won_a" if first else "won_b"] += 1
@@ -360,8 +362,7 @@ static func _champion(w: World, club: Club) -> void:
 			if w.user in [bowl["a"], bowl["b"]]:
 				finish = "%s the %s" % ["Won" if bowl["winner"] == w.user else "Lost", bowl["name"]]
 	_finals_award(w, club)
-	if w.college:
-		Coaches.season_over(w, club)
+	Coaches.season_over(w, club)
 	var best := w.user.best()
 	var second: Club = null
 	if not w.other_bracket.is_empty():
@@ -642,19 +643,22 @@ static func grow(w: World, man: Man) -> void:
 	if w.college:
 		change = gap * minf(w.rng.randf_range(0.24, 0.66) * Man.GROWS[maxi(man.tier, 0)] * Coaches.learning(w, man), 0.95) + w.rng.randfn(0, 1.2)
 	else:
+		var learns := Coaches.learning(w, man)
 		man.age += 1
 		var late := 3 if man.place in ["QB", "K", "P"] else 0
 		if man.age <= 27:
-			change = gap * w.rng.randf_range(0.10, 0.40 if w.sport == Sport.BASEBALL else 0.50) + w.rng.randfn(0, 1.4)
+			change = gap * w.rng.randf_range(0.10, 0.40 if w.sport == Sport.BASEBALL else 0.50) * learns + w.rng.randfn(0, 1.4)
 		elif man.age <= 30 + late:
-			change = w.rng.randfn(0.2, 1.5)
+			change = w.rng.randfn(0.2 + (learns - 1.0) * 1.5, 1.5)
 		else:
-			change = -(man.age - 29 - late) * w.rng.randf_range(0.15, 0.75)
+			change = -(man.age - 29 - late) * w.rng.randf_range(0.15, 0.75) * clampf(2.0 - learns, 0.6, 1.4)
 	for name: String in man.ratings:
 		var more := change + w.rng.randfn(0, 1.3)
 		if w.sport == Sport.FOOTBALL:
 			# Nobody learns to be fast, and a healthy body is a matter of luck.
 			more = w.rng.randfn(0, 1.0) if name in ["Injury", "Toughness"] else change * Gridder.REACH * (0.5 if name in Gridder.GIFTS else 1.15) + w.rng.randfn(0, 1.3)
+		elif w.sport == Sport.BASKETBALL and change > 0:
+			more += change * (Coaches.practice(man.club, name) - 1.0)
 		if change < 0:
 			more = change * (0.25 if "IQ" in name or name in ["Vision", "Plate vision", "Plate discipline", "Batting clutch", "Pitching clutch", "BB/9", "Bunting", "Composure", "Play recognition", "Awareness", "Ball carrier vision", "Play action", "Short throw accuracy", "Medium throw accuracy", "Kick accuracy", "Toughness", "Discipline", "Control", "Passing", "Three-point", "Free throw", "Post moves"] else (1.5 if name in ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping", "Velocity", "Stamina", "Vertical", "Dunk", "Stealing", "Drag bunting", "Pop time"] else 1.0)) + w.rng.randfn(0, 1.0)
 		man.ratings[name] = clampi(roundi(man.ratings[name] + more), 25, 99)
@@ -689,7 +693,7 @@ static func _offers(w: World) -> void:
 		var ending: Array = club.men.filter(func(man: Man) -> bool: return man.years <= 0)
 		ending.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 		for man: Man in ending:
-			man.pay = w._worth(man)
+			man.pay = maxf(0.8, snappedf(w._worth(man) * clampf(1.0 - Coaches.gives(club, "deal"), 0.8, 1.2), 0.1))
 			if club == w.user:
 				# An unhappy player asks for more, or won't stay at all.
 				man.pay = snappedf(man.pay * (1.0 + maxf(60 - man.mood, 0) * 0.008), 0.1)
@@ -785,7 +789,8 @@ static func _choice(w: World, club: Club) -> Man:
 				need -= 14.0
 		elif w.sport == Sport.BASKETBALL and not own.is_empty():
 			need = clampf((78.0 - own[0].overall) * 0.12, -1.5, 2.0)
-		var value := w._hype(man) + need + w.rng.randfn(0, 2.2)
+		# Good scouts see through what everybody says about him.
+		var value := w._hype(man) - man.doubt * 0.6 * clampf(Coaches.gives(club, "scouting") * 1.2, 0.0, 0.7) + need + w.rng.randfn(0, 2.2)
 		if value > top:
 			top = value
 			best = man
@@ -963,7 +968,7 @@ static func release(w: World, man: Man) -> String:
 	club.men.erase(man)
 	if not w.college:
 		if man.years > 0 and man.pay > 1.0:
-			club.dead += man.pay / 2.0
+			club.dead += man.pay / 2.0 * clampf(1.0 - Coaches.gives(club, "dead"), 0.3, 1.0)
 		man.pay = w._worth(man)
 		man.years = 0
 		man.note = "Just wants a chance"
@@ -1023,7 +1028,7 @@ static func trade(w: World, other: Club, give: Array, get: Array) -> String:
 	var more: float = get.reduce(pays, 0.0) - give.reduce(pays, 0.0)
 	if more > 0 and w.user.payroll() + more > w.user.budget:
 		return "That puts you $%.1f M over your budget." % (w.user.payroll() + more - w.user.budget)
-	if value(give) < value(get) * 1.04:
+	if value(give) < value(get) * (1.04 - clampf(Coaches.gives(w.user, "trade"), 0.0, 0.04)):
 		return "They said no. They want more for him."
 	for man: Man in give:
 		if _crowded(w, other, man, give, get):
@@ -1171,6 +1176,5 @@ static func _new_year(w: World) -> void:
 	w.free_agents = w.free_agents.slice(0, 80)
 	w.market_day = 1
 	w.new_class()
-	if w.college:
-		Coaches.summer(w)
+	Coaches.summer(w)
 	start(w)

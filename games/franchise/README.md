@@ -45,6 +45,7 @@ football_college or basketball_pro.
 - `tier_tests.gd -- football_college` checks key stats, tiers, gems, busts and awards
 - `class_tests.gd -- football` takes a draft class from college to the pros
 - `level_tests.gd -- baseball_college 6` checks that players don't get better and better over the years
+- `coach_tests.gd -- baseball_pro 3` checks the coaches: skill trees, hiring, wages and what they change
 - `slow_tests.gd -- baseball_college` times every page
 - `old_save_tests.gd -- user://franchises/<file>` opens an older save and plays on
 - `recruit_tests.gd` checks that working the recruiting board pays
