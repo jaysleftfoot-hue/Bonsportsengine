@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 		from[1] = Vector3(lerpf(-16.0, -8.5, _near), lerpf(7.0, 3.6, _near), 0.01)
 	_camera.fov = from[0]
 	_camera.position = _look + (from[1] as Vector3)
-	_camera.look_at(_look + (Vector3(7.0, 1.2, 0) if _view == "game" else Vector3.ZERO))
+	_camera.look_at(_look + (Vector3(3.0, 0.0, 0) if _view == "game" else Vector3.ZERO))
 	if _since >= _ends:
 		for one: Array in [["physics step", _physics], ["models", _picture], ["whole frame", _frames]]:
 			var all: PackedFloat64Array = one[1]

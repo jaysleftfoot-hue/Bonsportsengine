@@ -67,6 +67,8 @@ var whips := 0.0
 
 # --- What he is able to do ---
 var top := 8.5
+## How hard he can push sideways out of a run, in m/s²: his sharpest cut.
+var cuts := 6.0
 var tau := 0.8
 var push := 8.0
 ## How far from the middle of his feet he can put his weight before he goes over, in metres.
@@ -261,7 +263,12 @@ func make_pose(step: float) -> void:
 	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
 	if whips > 0.0:
 		most = whips * step
-	_yaw = wrapf(_yaw + clampf(angle_difference(_yaw, face), -most, most), -PI, PI)
+	# Out of a run hips and shoulders turn with the path: whoever turns them ahead of it has his feet beside him and goes over.
+	var turns_to := face
+	if speed.length() > 3.0 and want.length() > 2.0 and whips == 0.0 and absf(angle_difference(face, atan2(want.x, want.z))) < 0.5:
+		var goes := atan2(speed.x, speed.z)
+		turns_to = goes + clampf(angle_difference(goes, face), -LEADS, LEADS)
+	_yaw = wrapf(_yaw + clampf(angle_difference(_yaw, turns_to), -most, most), -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
 	var pace := way.length()
@@ -293,7 +300,8 @@ func make_pose(step: float) -> void:
 	var chops := 0.0
 	if pace > 1.0 and not drives:
 		var against := -(_into.x * way.x + _into.y * way.z) / pace
-		chops = smoothstep(0.10, 0.40, against)
+		var across := absf(_into.x * way.z - _into.y * way.x) / pace
+		chops = smoothstep(0.10, 0.40, maxf(against, across * 1.5))
 		rate = lerpf(rate, 2.9, chops)
 		stands = lerpf(stands, 0.50, chops)
 	if drives:
@@ -391,6 +399,8 @@ func _leg(side: int, foot: Vector3) -> void:
 	_goal[13 + side] = knee[1]
 
 
+## How far his shoulders turn ahead of the way he runs, in radians.
+const LEADS := 0.35
 ## How long a standing man takes to move one foot.
 const SHIFT := 0.24
 ## The same for a quick step of somebody whose foot got too far from under him, and how far that is.
@@ -519,6 +529,9 @@ func act(h: float, grip: float) -> void:
 		change = change.limit_length(minf(grip * rise, 9.5))
 		if dazed > 0.0 or caught:
 			change = change.limit_length(3.0)
+		if flat.length() > 3.0 and not drives:
+			var on := going * change.dot(going)
+			change = on + (change - on).limit_length(cuts)
 		wishes = change
 		# Whoever pushes off has to have his weight ahead of his feet, or he would go over backwards. So the push is what the
 		# place of his feet allows: the feet go where the push needs them, and until they are there he can't push that hard.

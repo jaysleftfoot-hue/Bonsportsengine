@@ -102,6 +102,9 @@ vec3 pattern(vec2 at, float side, bool front) {
 	} else if (design == 13) {
 		float wave = side - 0.034 - 0.016 * sin(up * 48.0);
 		return vec3(band(wave, -1.0, 0.0), band(wave, 0.010, 0.020), 0.0);
+	} else if (design == 14) {
+		// The stripes of football officials.
+		return vec3(is_shorts ? 0.0 : band(abs(fract(at.x / 0.088) - 0.5), -1.0, 0.25), 0.0, 0.0);
 	}
 	return vec3(0.0);
 }

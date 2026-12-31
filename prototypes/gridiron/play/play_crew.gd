@@ -29,9 +29,9 @@ func _init(its: Snap) -> void:
 		for part: String in ["headband", "eyewear", "shooting_sleeve", "leg_sleeve", "undershirt"]:
 			who.gear[part] = "none"
 		who.gear["socks"] = "crew"
-		var man := GridironFigure.new()
+		var man: GridironFigure = GridironOfficial.new() if body.team == 2 else GridironFigure.new()
 		add_child(man)
-		man.dress(who, clubs[body.team], "home" if body.team == 0 else "away", _job(place))
+		man.dress(who, clubs[body.team % 2], "home" if body.team == 0 else "away", _job(place))
 		men.append(man)
 		_then.append(body.x.duplicate())
 	ball = GridironFigure.football()

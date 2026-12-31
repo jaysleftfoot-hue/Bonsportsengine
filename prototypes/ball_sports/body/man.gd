@@ -9,6 +9,7 @@ func learn() -> void:
 	var quick := rating("Acceleration", rating("First step", rating("Footwork", fast)))
 	top = 6.0 + fast * 0.0475
 	tau = 0.95 - quick * 0.0060
+	cuts = 4.4 + quick * 0.02
 	push = 5.0 + rating("Strength", clampf(pounds() * 0.25, 45.0, 85.0)) * 0.045
 	base = 0.17 + 0.0010 * rating("Footwork", rating("Break tackle", rating("Strength", 65.0)))
 	strong = 0.55 + 0.0065 * rating("Strength", clampf(pounds() * 0.25, 45.0, 85.0))
@@ -28,6 +29,9 @@ func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) ->
 	match pose:
 		"three":
 			return Vector3(side * 0.10, 0.10, 0.54) if i == 1 else Vector3(0.22, 0.52, 0.18)
+		"wait":
+			# Hands on the thighs above the knees, like a defender waits for the snap.
+			return Vector3(side * 0.19, 0.64, 0.27)
 		"block":
 			return from + tips * Vector3(-side * 0.02, -0.26, 0.36)
 		"carry":
