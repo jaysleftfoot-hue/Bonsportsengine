@@ -326,7 +326,7 @@ func _reel(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, time: fl
 		tumble = lerpf(before.fall, after.fall, share) if after.fall >= before.fall else after.fall
 	falls = move_toward(falls, 1.0 if tumble > 0.0 and tumble < 2.9 else 0.0, time * (7.0 if tumble > 0.0 and tumble < 1.0 else 4.0))
 	if tumble > 0.0:
-		fallen = LiveFall.body(after.on_back, tumble, after.fall_hard)
+		fallen = LiveFall.body(after.on_back, tumble, after.fall_hard, id % 2 == 1)
 
 
 ## Where his feet and hands are while he falls and gets up.

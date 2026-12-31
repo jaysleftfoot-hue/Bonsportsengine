@@ -38,7 +38,8 @@ const FORWARD := [
 
 
 ## All of it at one moment. A light fall ends on his seat, or on his hands and knees: he doesn't go over onto his back or his belly.
-static func body(on_back: bool, far: float, hard: float) -> PackedFloat32Array:
+## Some get up over the left foot and some over the right one: `mirrored` is the other side.
+static func body(on_back: bool, far: float, hard: float, mirrored := false) -> PackedFloat32Array:
 	var keys: Array = BACKWARD if on_back else FORWARD
 	var k := 0
 	while k < keys.size() - 2 and keys[k + 1][0] <= far:
@@ -56,7 +57,10 @@ static func body(on_back: bool, far: float, hard: float) -> PackedFloat32Array:
 		var starts := _slope(before[i], from[i], to[i], before[0], from[0], to[0]) if k > 0 else 0.0
 		var ends := _slope(from[i], to[i], after[i], from[0], to[0], after[0]) if k < keys.size() - 2 else 0.0
 		var back := share - 1.0
-		out[i] = (from[i] * (1.0 + 2.0 * share) + starts * long * share) * back * back + (to[i] * (3.0 - 2.0 * share) + ends * long * back) * share * share
+		var side := i
+		if mirrored and i >= L_AHEAD and i != WIDE:
+			side = i + (3 if i <= L_TIP or (i >= L_HAND and i < R_HAND) else -3)
+		out[side] = (from[i] * (1.0 + 2.0 * share) + starts * long * share) * back * back + (to[i] * (3.0 - 2.0 * share) + ends * long * back) * share * share
 	return out
 
 
