@@ -45,6 +45,8 @@ var in_hand := Vector3.ZERO
 var in_glove := Vector3.ZERO
 var phase := 0.0
 var costs := 0
+## Only for tests/bake_thumbs.gd: gets how the bat lies in a hand.
+var grips := Callable()
 
 var _on: Skeleton3D
 var _bone := {}
@@ -61,6 +63,7 @@ var _hidden := [false, false]
 var _hand_frame: Array[Basis] = []
 var _curls: Array = [[], []]
 var _fingers: BseFingers
+var _thumb := [[], []]
 var _held: Array[Transform3D] = [Transform3D(), Transform3D()]
 var _run := BodyPose.make({})
 ## Feet in the world: whether it is down, where its ball is and which way it points, how far off the pose it is while it is up,
@@ -77,7 +80,9 @@ var _strides := [false, false]
 var _sag := 0.0
 ## How much the forearms are rolled and where the elbows are, so that neither flips from one side to the other.
 var _rolls := [0.0, 0.0]
+var _rolled := [0.0, 0.0]
 var _asides: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _aside_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _last_going := Vector3.ZERO
 var _lean := Vector3.ZERO
 var _time := 0.0
@@ -188,6 +193,7 @@ func reset() -> void:
 	_last_going = global_transform.basis.orthonormalized() * going
 	_lean = Vector3.ZERO
 	_asides = [Vector3.ZERO, Vector3.ZERO]
+	_thumb = [[], []]
 
 
 ## He leans into a start and a turn and sits back to stop. Who gets faster has his weight ahead of his feet.
@@ -528,6 +534,14 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 	var both := v[BodyPose.BOTH] if batting else 0.0
 	# The hand at the knob is the one towards the pitcher.
 	var first := (1 if bats_left else 0) if batting else (0 if glove_side == "L" else 1)
+	for i in 2:
+		_rolled[i] = _rolls[i]
+		_aside_was[i] = _asides[i]
+	var both_off := Vector3.ZERO
+	var first_target := Vector3.ZERO
+	var first_hint := Vector3.ZERO
+	var first_palm := Vector3.ZERO
+	var first_fingers := Vector3.ZERO
 	for turn in 2:
 		var i := turn if first == 0 else 1 - turn
 		var side: String = ["_L", "_R"][i]
@@ -552,14 +566,27 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 		if batting:
 			if turn == 0:
 				target += bat_off
+				first_target = target
+				first_hint = hint
+				first_palm = palm
+				first_fingers = fingers
 			else:
 				# His other fist goes on the handle right above the first one, wherever that puts the wrist.
-				var fist := low + bat * v[BodyPose.CHOKE]
 				var free := target
-				target = free.lerp(fist - _grip_off, both)
-				_arm(i, high, target, hint, palm, fingers, bat, both)
-				_grip_off = _fist(i) - _at[_bone["hand" + side]]
-				target = free.lerp(fist - _grip_off, both)
+				for go in 3:
+					var fist := low + bat * v[BodyPose.CHOKE]
+					target = free.lerp(fist - _grip_off, both)
+					_arm(i, high, target, hint, palm, fingers, bat, both)
+					_grip_off = _fist(i) - _at[_bone["hand" + side]]
+					# Where this arm doesn't reach the handle, both hands come nearer to it.
+					var short := (fist - _fist(i)) * both
+					if short.length() < 0.004:
+						break
+					if go > 0:
+						both_off -= short
+						_arm(1 - i, high, first_target + both_off, first_hint, first_palm, first_fingers, bat, 1.0)
+						low = _fist(1 - i)
+				target = free.lerp(low + bat * v[BodyPose.CHOKE] - _grip_off, both)
 		_arm(i, high, target, hint, palm, fingers, bat, 0.0 if not batting else (1.0 if turn == 0 else both))
 		if batting and turn == 1:
 			_grip_off = _fist(i) - _at[_bone["hand" + side]]
@@ -579,8 +606,8 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 		var fist := _fist(first)
 		var above := _fist(1 - first)
 		var along := above - fist
-		along = along.normalized() if along.length() > 0.06 else bat
-		along = along.lerp(bat, 1.0 - 0.65 * both).normalized()
+		var clear := smoothstep(0.045, 0.080, along.dot(bat))
+		along = (along.normalized() * clear + bat * (1.0 - clear)).lerp(bat, 1.0 - 0.25 * both).normalized()
 		bat_piece.transform = Transform3D(Build.along(along), fist - along * 0.060)
 		for i in 2:
 			# The fingers close on the handle where it really is. They only move again when it has moved in the hand.
@@ -596,7 +623,29 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 				_close(i, 0.0, false)
 			_held[i] = there
 			_shut[i] = GRIPS
-			_fingers.grip(_on, i, fist, along, HANDLE)
+			_grip(i, fist, along)
+
+
+## Closes a hand on the handle. The thumb moves over it instead of jumping.
+func _grip(i: int, fist: Vector3, along: Vector3) -> void:
+	var hand := Transform3D(_turned[_bone["hand" + ["_L", "_R"][i]]], _at[_bone["hand" + ["_L", "_R"][i]]])
+	var spot := hand.affine_inverse() * fist
+	var way := (hand.basis.inverse() * along).normalized()
+	if grips.is_valid():
+		grips.call(i, spot, way)
+	else:
+		HandThumbs.ready(i, spot, way)
+	_fingers.grip(_on, i, fist, along, HANDLE)
+	var share := 1.0 - exp(-22.0 * _time) if _time > 0.0 and not _thumb[i].is_empty() else 1.0
+	var now: Array = []
+	for part in 3:
+		var bone: int = _bone["thumb_%d%s" % [part + 1, ["_L", "_R"][i]]]
+		var turn := _on.get_bone_pose_rotation(bone)
+		if share < 1.0:
+			turn = (_thumb[i][part] as Quaternion).slerp(turn, share)
+			_on.set_bone_pose_rotation(bone, turn)
+		now.append(turn)
+	_thumb[i] = now
 
 
 ## Where a stick goes through a closed hand.
@@ -629,8 +678,8 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	# Where the hint says little, the elbow stays on the side where it was.
 	var to_hand := (target - shoulder).normalized()
 	var aside := hint.normalized() - to_hand * hint.normalized().dot(to_hand)
-	if _asides[i] != Vector3.ZERO and _time > 0.0:
-		var was := high * _asides[i]
+	if _aside_was[i] != Vector3.ZERO and _time > 0.0:
+		var was := high * _aside_was[i]
 		aside += (was - to_hand * was.dot(to_hand)) * 0.22
 	aside = aside.normalized()
 	_asides[i] = high.inverse() * aside
@@ -658,8 +707,7 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	var fore := _frame(end - elbow, out) * _frame(rl.y, Vector3.FORWARD).inverse() * rl
 	_put(lower, fore)
 	var y := fore.y
-	if fingers.length_squared() < 0.25:
-		fingers = fingers + y
+	fingers += y * (1.0 - smoothstep(0.35, 0.95, fingers.length()))
 	if holds > 0.0:
 		# The handle lies across the fingers, thumbs towards the barrel, and the wrist stays as straight as it can.
 		var straight := y - bat * y.dot(bat)
@@ -679,10 +727,10 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	bent = _within(bent, WRIST)
 	# He goes on rolling the same way rather than all the way round, and no faster than a forearm can.
 	if _time > 0.0:
-		turns = float(_rolls[i]) + angle_difference(_rolls[i], turns)
+		turns = float(_rolled[i]) + angle_difference(_rolled[i], turns)
 		if absf(turns) > PI + 0.6:
 			turns -= signf(turns) * TAU
-		turns = move_toward(_rolls[i], turns, 60.0 * _time)
+		turns = move_toward(_rolled[i], turns, 60.0 * _time)
 	else:
 		turns = wrapf(turns, -PI, PI)
 	_rolls[i] = turns

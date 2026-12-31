@@ -6,7 +6,17 @@ extends RefCounted
 ## How far a man has moved on when the move is over.
 const TRAVEL := {"pitch": Vector3(0, 0, 1.40), "throw": Vector3(0, 0, 0.45), "slide": Vector3(0, 0, 0)}
 
+## Moves with one fast moment: what gets fast, how fast in metres a second at moment 0, over which part of the move, and how
+## suddenly the speed comes and goes.
+const PEAKS := {
+	"swing": {"top": 38.0, "from": -0.20, "to": 0.34, "in": 1.5, "out": 1.6},
+	"pitch": {"top": 43.0, "from": -0.15, "to": 0.24, "in": 2.0, "out": 2.4},
+	"throw": {"top": 38.0, "from": -0.13, "to": 0.28, "in": 2.0, "out": 2.4},
+}
+const TICK := 0.002
+
 static var _made := {}
+static var _warps := {}
 static var _still := {}
 
 const STILL := {
@@ -39,23 +49,25 @@ const MOVES := {
 		[-1.45, "set", {}],
 		[-0.95, "", {"hips": Vector3(-0.01, -0.03, 0.05), "pelvis": Vector3(-1.62, -0.02, 0), "trunk": Vector3(-0.08, 0.04, 0), "head": Vector2(1.38, 0.05), "fl": Vector3(-0.24, 0.52, 0.20), "flr": Vector2(-1.55, 0.30)}],
 		[-0.72, "", {"hips": Vector3(-0.02, -0.06, 0.12), "pelvis": Vector3(-1.68, 0.0, 0), "head": Vector2(1.42, 0.05), "fl": Vector3(-0.26, 0.60, 0.26), "flr": Vector2(-1.6, 0.45), "hl": Vector3(0.05, 1.16, 0.28), "hr": Vector3(-0.085, 1.11, 0.21)}],
-		[-0.42, "", {"hips": Vector3(-0.01, -0.20, 0.42), "pelvis": Vector3(-1.52, 0.05, 0.10), "trunk": Vector3(-0.06, 0.02, -0.12), "head": Vector2(1.40, 0.05), "fl": Vector3(-0.10, 0.26, 0.86), "flr": Vector2(-1.30, 0.0), "frr": Vector2(-1.55, 0.05), "hl": Vector3(0.42, 1.36, 0.20), "hr": Vector3(-0.36, 1.05, 0.02), "pl": Vector3(-0.3, -0.7, -0.5), "gl": Vector3.ZERO, "pr": Vector3(0, -0.6, -0.9), "gr": Vector3.ZERO, "el": Vector3(0.5, 0.6, -0.5), "er": Vector3(-0.5, 0.7, -0.5)}],
-		[-0.15, "", {"hips": Vector3(0, -0.30, 0.82), "pelvis": Vector3(-0.72, 0.06, 0), "trunk": Vector3(-0.66, 0.0, -0.05), "head": Vector2(1.30, 0.0), "fl": Vector3(0.05, 0.0, 1.42), "flr": Vector2(-0.15, -0.10), "fr": Vector3(0, 0, 0.02), "frr": Vector2(-1.35, 0.55), "hl": Vector3(0.66, 1.50, 0.14), "hr": Vector3(-0.44, 1.80, -0.06), "pr": Vector3(-0.2, 0.0, -1), "el": Vector3(0.3, -0.4, -1), "er": Vector3(-1, -0.15, -0.35)}],
+		[-0.42, "", {"hips": Vector3(-0.01, -0.20, 0.42), "pelvis": Vector3(-1.52, 0.05, 0.10), "trunk": Vector3(-0.06, 0.02, -0.12), "head": Vector2(1.40, 0.05), "fl": Vector3(-0.10, 0.26, 0.86), "flr": Vector2(-1.30, 0.0), "frr": Vector2(-1.55, 0.05), "hl": Vector3(0.42, 1.36, 0.20), "hr": Vector3(-0.36, 1.05, 0.02), "pl": Vector3(-0.3, -0.7, -0.5), "gl": Vector3.ZERO, "pr": Vector3(0, -0.6, -0.9), "gr": Vector3.ZERO, "el": Vector3(0.5, 0.6, -0.5), "er": Vector3(-1, 0.25, -0.35)}],
+		[-0.27, "", {"hips": Vector3(0, -0.27, 0.66), "pelvis": Vector3(-1.20, 0.06, 0.05), "trunk": Vector3(-0.32, 0.01, -0.09), "head": Vector2(1.38, 0.02), "fl": Vector3(0.0, 0.10, 1.20), "flr": Vector2(-0.70, -0.05), "frr": Vector2(-1.45, 0.25), "hl": Vector3(0.60, 1.46, 0.18), "hr": Vector3(-0.63, 1.40, -0.16), "er": Vector3(-1, -0.25, -0.35)}],
+			[-0.15, "", {"hips": Vector3(0, -0.30, 0.82), "pelvis": Vector3(-0.72, 0.06, 0), "trunk": Vector3(-0.66, 0.0, -0.05), "head": Vector2(1.30, 0.0), "fl": Vector3(0.05, 0.0, 1.42), "flr": Vector2(-0.15, -0.10), "fr": Vector3(0, 0, 0.02), "frr": Vector2(-1.35, 0.55), "hl": Vector3(0.66, 1.50, 0.14), "hr": Vector3(-0.44, 1.80, -0.06), "pr": Vector3(-0.2, 0.0, -1), "el": Vector3(0.3, -0.4, -1), "er": Vector3(-1, -0.15, -0.35)}],
 		[-0.06, "", {"hips": Vector3(0.03, -0.29, 0.95), "pelvis": Vector3(-0.10, 0.14, 0), "trunk": Vector3(-0.35, -0.05, 0.12), "head": Vector2(0.45, -0.05), "flr": Vector2(-0.10, 0), "frr": Vector2(-0.8, 0.95), "hl": Vector3(0.38, 1.36, 0.30), "hr": Vector3(-0.50, 1.66, -0.24), "pr": Vector3(0.1, 0.9, 0.3), "er": Vector3(-1, 0.05, 0.25), "el": Vector3(1, -0.6, -0.4)}],
 		[0.0, "", {"hips": Vector3(0.05, -0.27, 1.04), "pelvis": Vector3(0.10, 0.32, 0.03), "trunk": Vector3(0.16, 0.22, 0.26), "head": Vector2(-0.20, -0.45), "fr": Vector3(-0.02, 0.03, 0.16), "frr": Vector2(-0.45, 1.15), "hl": Vector3(0.24, 1.32, 0.22), "hr": Vector3(-0.36, 1.90, 0.46), "pr": Vector3(0.1, -0.4, 0.95), "gr": Vector3(0.05, 0.75, 0.65), "er": Vector3(-1, 0.1, -0.1)}],
-		[0.09, "", {"hips": Vector3(0.06, -0.24, 1.16), "pelvis": Vector3(0.32, 0.55, 0.03), "trunk": Vector3(0.48, 0.38, 0.12), "head": Vector2(-0.6, -0.75), "fr": Vector3(-0.10, 0.22, 0.42), "frr": Vector2(-0.2, 1.2), "hl": Vector3(0.26, 1.26, 0.10), "hr": Vector3(-0.16, 1.28, 0.58), "pr": Vector3(0.2, -0.5, -0.8), "gr": Vector3.ZERO, "er": Vector3(-0.9, 0.35, 0.1)}],
-		[0.24, "", {"hips": Vector3(0.05, -0.20, 1.28), "pelvis": Vector3(0.42, 0.70, 0), "trunk": Vector3(0.52, 0.38, 0), "head": Vector2(-0.7, -0.85), "fr": Vector3(-0.22, 0.42, 0.85), "frr": Vector2(0.0, 1.0), "hr": Vector3(0.18, 1.02, 0.34), "er": Vector3(-0.8, 0.2, 0.5)}],
+		[0.09, "", {"hips": Vector3(0.06, -0.24, 1.16), "pelvis": Vector3(0.32, 0.55, 0.03), "trunk": Vector3(0.48, 0.38, 0.12), "head": Vector2(-0.6, -0.75), "fr": Vector3(-0.10, 0.22, 0.42), "frr": Vector2(-0.2, 1.2), "hl": Vector3(0.26, 1.26, 0.10), "hr": Vector3(-0.16, 1.28, 0.58), "pr": Vector3(-0.8, -0.5, 0.1), "gr": Vector3.ZERO, "er": Vector3(-0.9, 0.35, 0.1)}],
+		[0.24, "", {"hips": Vector3(0.05, -0.20, 1.28), "pelvis": Vector3(0.42, 0.70, 0), "trunk": Vector3(0.52, 0.38, 0), "head": Vector2(-0.7, -0.85), "fr": Vector3(-0.22, 0.42, 0.85), "frr": Vector2(0.0, 1.0), "pr": Vector3(-0.35, -0.5, -0.8), "hr": Vector3(0.18, 1.02, 0.34), "er": Vector3(-0.8, 0.2, 0.5)}],
 		[0.48, "", {"hips": Vector3(0, -0.20, 1.34), "pelvis": Vector3(0.15, 0.52, 0), "trunk": Vector3(0.20, 0.30, 0), "head": Vector2(-0.3, -0.70), "fl": Vector3(0.10, 0, 1.42), "fr": Vector3(-0.30, 0.10, 1.44), "frr": Vector2(-0.1, 0.2), "hr": Vector3(0.02, 1.05, 0.36), "hl": Vector3(0.24, 1.15, 0.26), "er": Vector3(-1, -0.2, -0.2)}],
 		[0.80, "field", {"hips": Vector3(0, -0.16, 1.30), "fl": Vector3(0.28, 0, 1.44), "fr": Vector3(-0.30, 0, 1.40)}],
 	],
 	"throw": [
-		[-0.50, "chest", {"hips": Vector3(0, -0.12, 0), "pelvis": Vector3(-0.6, 0.15, 0), "trunk": Vector3(-0.2, 0.05, 0), "head": Vector2(0.7, -0.05), "hl": Vector3(0.02, 1.32, 0.26), "hr": Vector3(-0.06, 1.30, 0.24), "pl": Vector3(-0.8, 0.2, -0.3), "fr": Vector3(-0.10, 0, 0.10), "frr": Vector2(-1.0, 0.0), "fl": Vector3(0.10, 0.10, 0.15), "flr": Vector2(-0.5, 0.2)}],
-		[-0.28, "", {"hips": Vector3(0, -0.12, 0.12), "pelvis": Vector3(-1.15, 0.06, 0), "trunk": Vector3(-0.20, 0.0, -0.08), "head": Vector2(1.1, 0.0), "fr": Vector3(-0.06, 0, 0.0), "frr": Vector2(-1.35, 0.0), "fl": Vector3(-0.02, 0.18, 0.40), "flr": Vector2(-0.8, 0.0), "hl": Vector3(0.40, 1.42, 0.24), "hr": Vector3(-0.38, 1.18, -0.08), "gl": Vector3.ZERO, "gr": Vector3.ZERO, "pr": Vector3(0, -0.6, -0.9), "pl": Vector3(-0.3, -0.7, -0.5), "er": Vector3(-0.6, 0.6, -0.5), "el": Vector3(0.6, 0.2, -0.6)}],
-		[-0.13, "", {"hips": Vector3(0, -0.16, 0.30), "pelvis": Vector3(-0.65, 0.06, 0), "trunk": Vector3(-0.45, 0.0, 0), "head": Vector2(1.0, 0.0), "fl": Vector3(0.06, 0, 0.72), "flr": Vector2(-0.1, -0.05), "frr": Vector2(-1.2, 0.4), "hl": Vector3(0.56, 1.46, 0.20), "hr": Vector3(-0.44, 1.76, -0.10), "pr": Vector3(-0.1, 0.4, -0.9), "er": Vector3(-1, -0.1, -0.3)}],
+		[-0.50, "chest", {"hips": Vector3(0, -0.12, 0), "pelvis": Vector3(-0.6, 0.15, 0), "trunk": Vector3(-0.2, 0.05, 0), "head": Vector2(0.7, -0.05), "hl": Vector3(0.02, 1.32, 0.26), "hr": Vector3(-0.06, 1.30, 0.24), "pr": Vector3(0.9, -0.25, 0.2), "pl": Vector3(-0.8, 0.2, -0.3), "fr": Vector3(-0.10, 0, 0.10), "frr": Vector2(-1.0, 0.0), "fl": Vector3(0.10, 0.10, 0.15), "flr": Vector2(-0.5, 0.2)}],
+		[-0.28, "", {"hips": Vector3(0, -0.12, 0.12), "pelvis": Vector3(-1.15, 0.06, 0), "trunk": Vector3(-0.20, 0.0, -0.08), "head": Vector2(1.1, 0.0), "fr": Vector3(-0.06, 0, 0.0), "frr": Vector2(-1.35, 0.0), "fl": Vector3(-0.02, 0.18, 0.40), "flr": Vector2(-0.8, 0.0), "hl": Vector3(0.40, 1.42, 0.24), "hr": Vector3(-0.38, 1.18, -0.08), "gl": Vector3.ZERO, "gr": Vector3.ZERO, "pr": Vector3(0, -0.6, -0.9), "pl": Vector3(-0.3, -0.7, -0.5), "er": Vector3(-1, 0.15, -0.35), "el": Vector3(0.6, 0.2, -0.6)}],
+		[-0.20, "", {"hips": Vector3(0, -0.14, 0.21), "pelvis": Vector3(-0.98, 0.06, 0), "trunk": Vector3(-0.34, 0.0, -0.05), "head": Vector2(1.1, 0.0), "fl": Vector3(0.02, 0.10, 0.58), "flr": Vector2(-0.45, 0.0), "frr": Vector2(-1.3, 0.15), "hl": Vector3(0.50, 1.45, 0.22), "hr": Vector3(-0.60, 1.40, -0.16), "er": Vector3(-1, -0.25, -0.35)}],
+			[-0.13, "", {"hips": Vector3(0, -0.16, 0.30), "pelvis": Vector3(-0.65, 0.06, 0), "trunk": Vector3(-0.45, 0.0, 0), "head": Vector2(1.0, 0.0), "fl": Vector3(0.06, 0, 0.72), "flr": Vector2(-0.1, -0.05), "frr": Vector2(-1.2, 0.4), "hl": Vector3(0.56, 1.46, 0.20), "hr": Vector3(-0.44, 1.76, -0.10), "pr": Vector3(-0.1, 0.4, -0.9), "er": Vector3(-1, -0.1, -0.3)}],
 		[-0.055, "", {"hips": Vector3(0.01, -0.15, 0.38), "pelvis": Vector3(-0.10, 0.12, 0), "trunk": Vector3(-0.30, 0.0, 0.08), "head": Vector2(0.4, 0.0), "frr": Vector2(-0.8, 0.8), "hl": Vector3(0.36, 1.34, 0.28), "hr": Vector3(-0.49, 1.66, -0.20), "pr": Vector3(0.1, 0.9, 0.3), "er": Vector3(-1, 0.05, 0.2)}],
 		[0.0, "", {"hips": Vector3(0.02, -0.14, 0.44), "pelvis": Vector3(0.10, 0.22, 0), "trunk": Vector3(0.14, 0.14, 0.18), "head": Vector2(-0.2, -0.30), "fr": Vector3(-0.08, 0.03, 0.10), "frr": Vector2(-0.5, 1.0), "hl": Vector3(0.24, 1.30, 0.22), "hr": Vector3(-0.36, 1.88, 0.45), "pr": Vector3(0.1, -0.4, 0.95), "gr": Vector3(0.05, 0.75, 0.65)}],
-		[0.10, "", {"hips": Vector3(0.02, -0.12, 0.50), "pelvis": Vector3(0.25, 0.36, 0), "trunk": Vector3(0.35, 0.24, 0), "head": Vector2(-0.5, -0.50), "fr": Vector3(-0.14, 0.12, 0.30), "hr": Vector3(-0.14, 1.26, 0.55), "gr": Vector3.ZERO, "pr": Vector3(0.2, -0.5, -0.8), "er": Vector3(-0.9, 0.3, 0.1)}],
-		[0.28, "", {"hips": Vector3(0, -0.10, 0.50), "pelvis": Vector3(0.20, 0.32, 0), "trunk": Vector3(0.28, 0.20, 0), "head": Vector2(-0.4, -0.42), "fr": Vector3(-0.22, 0.05, 0.62), "frr": Vector2(-0.1, 0.4), "hr": Vector3(0.08, 1.06, 0.34), "er": Vector3(-1, -0.1, 0.0)}],
+		[0.10, "", {"hips": Vector3(0.02, -0.12, 0.50), "pelvis": Vector3(0.25, 0.36, 0), "trunk": Vector3(0.35, 0.24, 0), "head": Vector2(-0.5, -0.50), "fr": Vector3(-0.14, 0.12, 0.30), "hr": Vector3(-0.14, 1.26, 0.55), "gr": Vector3.ZERO, "pr": Vector3(-0.8, -0.5, 0.1), "er": Vector3(-0.9, 0.3, 0.1)}],
+		[0.28, "", {"hips": Vector3(0, -0.10, 0.50), "pelvis": Vector3(0.20, 0.32, 0), "trunk": Vector3(0.28, 0.20, 0), "head": Vector2(-0.4, -0.42), "fr": Vector3(-0.22, 0.05, 0.62), "frr": Vector2(-0.1, 0.4), "pr": Vector3(-0.35, -0.5, -0.8), "hr": Vector3(0.08, 1.06, 0.34), "er": Vector3(-1, -0.1, 0.0)}],
 		[0.65, "deep", {"hips": Vector3(0, -0.07, 0.42), "fl": Vector3(0.18, 0, 0.66), "fr": Vector3(-0.20, 0, 0.56)}],
 	],
 	"toss": [
@@ -147,8 +159,73 @@ static func _by_chest(said: Dictionary, all: Dictionary) -> Dictionary:
 	return made
 
 
+## The part that has to be fast: the barrel, or the hand that throws.
+static func _fast_part(name: String, v: PackedFloat32Array) -> Vector3:
+	var chest := BodyPose.chest(v)
+	if name == "swing":
+		return chest * (BodyPose.read(v, BodyPose.HAND_L) - BodyPose.CHEST + BodyPose.read(v, BodyPose.BAT).normalized() * 0.62)
+	return chest * (BodyPose.read(v, BodyPose.HAND_R) - BodyPose.CHEST)
+
+
+## When the poses of a fast move have to come, so that its speed grows up to moment 0 and is at its top right then.
+## hard: 1 is a usual one.
+static func _warp(name: String, hard: float) -> PackedFloat32Array:
+	var key := "%s %d" % [name, roundi(hard * 20.0)]
+	if _warps.has(key):
+		return _warps[key]
+	var peak: Dictionary = PEAKS[name]
+	var top: float = peak["top"] * roundi(hard * 20.0) / 20.0
+	var begins: float = peak["from"]
+	var over: float = peak["to"]
+	var v := PackedFloat32Array()
+	v.resize(BodyPose.SIZE)
+	# How far it has come at every tick, as the poses are written down.
+	var way := PackedFloat32Array([0.0])
+	_sample(name, false, begins, v)
+	var last := _fast_part(name, v)
+	for i in range(1, roundi((over - begins) / TICK) + 1):
+		_sample(name, false, begins + i * TICK, v)
+		var now := _fast_part(name, v)
+		way.append(way[-1] + now.distance_to(last))
+		last = now
+	var zero := roundi(-begins / TICK)
+	var made := PackedFloat32Array()
+	var long := [way[zero], way[-1] - way[zero]]
+	var slow := [clampf((way[8] - way[0]) / (8.0 * TICK) / top, 0.02, 0.5), clampf((way[-1] - way[-9]) / (8.0 * TICK) / top, 0.02, 0.5)]
+	var takes := [0.0, 0.0]
+	for k in 2:
+		takes[k] = long[k] / (top * (slow[k] + (1.0 - slow[k]) / (float(peak[["in", "out"][k]]) + 1.0)))
+	var first := starts(name)
+	var end := ends(name)
+	var at := first
+	while at <= end + TICK:
+		if at < -takes[0]:
+			made.append(remap(at, first, -takes[0], first, begins))
+		elif at > takes[1]:
+			made.append(remap(at, takes[1], end, over, end))
+		else:
+			var k := 0 if at < 0.0 else 1
+			var power: float = peak[["in", "out"][k]]
+			var left: float = 1.0 - absf(at) / takes[k]
+			var far: float = top * takes[k] * (slow[k] * (1.0 - left) + (1.0 - slow[k]) * (1.0 - pow(left, power + 1.0)) / (power + 1.0))
+			far = way[zero] + (far if k == 1 else -far)
+			var i := clampi(way.bsearch(far), 1, way.size() - 1)
+			made.append(begins + (i - 1 + clampf((far - way[i - 1]) / maxf(way[i] - way[i - 1], 0.00001), 0.0, 1.0)) * TICK)
+		at += TICK
+	_warps[key] = made
+	return made
+
+
 ## Writes the pose of a move at a moment into `into`.
-static func sample(name: String, left: bool, at: float, into: PackedFloat32Array) -> void:
+static func sample(name: String, left: bool, at: float, into: PackedFloat32Array, hard := 1.0) -> void:
+	if PEAKS.has(name):
+		var warp := _warp(name, hard)
+		var tick := clampf((at - starts(name)) / TICK, 0.0, warp.size() - 1.001)
+		at = lerpf(warp[int(tick)], warp[int(tick) + 1], tick - int(tick))
+	_sample(name, left, at, into)
+
+
+static func _sample(name: String, left: bool, at: float, into: PackedFloat32Array) -> void:
 	var all := move(name, left)
 	var times: PackedFloat32Array = all[0]
 	var poses: Array[PackedFloat32Array] = all[1]
