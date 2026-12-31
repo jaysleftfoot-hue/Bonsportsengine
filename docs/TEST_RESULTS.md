@@ -153,6 +153,12 @@ Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6
 - **fall_tests is not steady.** Seeds 1 and 2 pass, seeds 3 and 53 fail 3 and 2 checks: falls that jump on the way down or up, and one fall that never lay down. The build before (33c3960) fails the very same ones, so it is older than this change.
 - **live_penalty_tests: 1 failed.** A man let out of the box is sometimes changed for a mate from the bench in the same moment. The build before does the same in the same games; the side has the right number of skaters.
 
+## Falls without a jump (feature/smooth-falls)
+
+- fall_tests with seeds 1, 3, 7, 31, 32 and 53: all passed. Seeds 3 and 53 failed before. The session that made it also ran 2, 4-6, 8, 9, 11, 13-18, 22 and 24. Seed 23 still fails one check: a knee 11 degrees off its hinge when he is knocked down from behind.
+- hit_force, motion, live_ratings, rig, one_hand, live_rules, stick, size_age: all passed. Only the drawing changed: seeds 1 and 2 are the same as the recordings of live-ratings for all 12,001 steps, and seed 1 is the same watched. Ratings: 0 differences.
+- Reported by that session, not measured again here: 8 to 11 ms per picture on an RTX 5070, with and without it.
+
 ## Not tested
 
 - Another computer or operating system. Nothing is claimed about the same game coming out there.
