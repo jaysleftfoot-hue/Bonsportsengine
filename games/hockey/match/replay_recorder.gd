@@ -41,6 +41,8 @@ class Frame:
 	var joints := PackedVector3Array()
 	## Who has lost his stick, and where all the loose ones are.
 	var bare := PackedInt32Array()
+	## How the shafts are bent that are, see SkaterFigure.shaft_bow.
+	var bows := {}
 	var sticks := {}
 
 	func bytes() -> int:
@@ -159,6 +161,8 @@ func _keep_pose(id: int) -> void:
 	_open.ids.append(id)
 	if figure.has_no_stick():
 		_open.bare.append(id)
+	elif figure.shaft_bow().w > 0.0:
+		_open.bows[id] = figure.shaft_bow()
 	_open.on_ice.append(0 if figure.is_resting() else 1)
 	_open.places.append(Vector4(spot.x, spot.y, spot.z, figure.rotation.y))
 	var skeleton: Skeleton3D = _skeletons[id]

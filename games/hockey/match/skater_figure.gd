@@ -528,6 +528,31 @@ func skeleton() -> Skeleton3D:
 	return _skeleton
 
 
+## How his shaft is bent, for a replay: see Footing.bow.
+func shaft_bow() -> Vector4:
+	return _footing.bow
+
+
+## Draws the shaft bent like this, or as his hands have it now.
+func bend_shaft(bow: Vector4) -> void:
+	if bow.w <= 0.0 and not _is_bent:
+		return
+	_is_bent = bow.w > 0.0
+	var stick := _skeleton.get_bone_global_pose(_footing._stick)
+	var way := stick.basis * Vector3(bow.x, bow.y, bow.z)
+	for part: String in ["stick", "tape"]:
+		var material: ShaderMaterial = _looks._worn[part]
+		material.set_shader_parameter("shaft_top", stick.origin)
+		material.set_shader_parameter("shaft_heel", stick * _footing._blade[0])
+		material.set_shader_parameter("shaft_bow", Vector4(way.x, way.y, way.z, bow.w))
+
+
+var _is_bent := false
+
+func _bend_shaft() -> void:
+	bend_shaft(_footing.bow)
+
+
 func has_no_stick() -> bool:
 	return not _put_by.is_empty()
 
@@ -1075,6 +1100,8 @@ func play(move: String) -> void:
 		"shoot", "wrist", "backhand":
 			_shot_clip.animation = move
 			_shot_left = SHOT_HANDS
+			if _player:
+				_footing.flex.starts(move, float(MOMENTS[move]) - _shot_clip.start_offset, _player.looks.weight, _player.rating("strength"))
 			_shot_wide = SLAP_APART if move == "shoot" else WRIST_APART
 			slot = "shoot"
 		"save", "glove", "blocker", "half_left", "half_right", "kick_left", "kick_right", "lunge_left", "lunge_right":
@@ -1502,6 +1529,7 @@ func _build_animation(model: Node3D) -> void:
 	_rest_ready(_skeleton, animations, "goalie" if _is_goalie else "skater")
 	_footing.modification_processed.connect(posed.emit)
 	_footing.modification_processed.connect(_draw_outline)
+	_footing.modification_processed.connect(_bend_shaft)
 
 	var graph := AnimationNodeBlendTree.new()
 	graph.add_node("motion", _shuffling() if _is_goalie else _skating())
@@ -2610,6 +2638,11 @@ class Footing extends SkeletonModifier3D:
 			into.append([bone, skeleton.get_bone_rest(bone).basis.get_rotation_quaternion(), (parent.basis.inverse() * axis).normalized() * way, OPENS[part]])
 
 	## A hand that is on the shaft is closed round it, and one that has come off it hangs open.
+	## How his shaft bends, and how it is bent now: which way and how far where his lower hand is, as the stick has it (xyz), and how far down
+	## it that is (w), in metres. Straight when w is 0.
+	var flex := ShaftFlex.new()
+	var bow := Vector4.ZERO
+
 	func _work_fingers(skeleton: Skeleton3D, delta: float) -> void:
 		if _fingers[0].is_empty():
 			return
@@ -2617,6 +2650,8 @@ class Footing extends SkeletonModifier3D:
 		var tip := stick * _blade[0]
 		for i in 2:
 			var fist := skeleton.get_bone_global_pose((_arm if i == 0 else _top_arm)[2]) * Vector3(0, FIST, 0)
+			if i == 0 and bow.w > 0.0:
+				fist -= stick.basis * Vector3(bow.x, bow.y, bow.z)
 			var off := fist.distance_to(Geometry3D.get_closest_point_to_segment(fist, stick.origin, tip))
 			_open[i] = move_toward(_open[i], maxf(smoothstep(HOLDS.x, HOLDS.y, off), empty), delta * OPEN_PACE)
 			if _open[i] > 0.0:
@@ -2876,8 +2911,27 @@ class Footing extends SkeletonModifier3D:
 				var shoulder := skeleton.get_bone_global_pose(limb[0]).origin
 				_hand_was[i] = skeleton.get_bone_global_pose(limb[2]).origin - shoulder
 				_elbow_was[i] = skeleton.get_bone_global_pose(limb[1]).origin - shoulder
+		if not _is_goalie:
+			_flex_shaft(skeleton, delta, firm * (1.0 - let_go) if empty < 1.0 and not is_down else 0.0)
 		_work_fingers(skeleton, delta)
 		_look_round(skeleton)
+
+	## Leaning on it for a shot, his lower hand pushes the shaft out of line, and it goes along with the hand.
+	func _flex_shaft(skeleton: Skeleton3D, delta: float, holds: float) -> void:
+		var stick := skeleton.get_bone_global_pose(_stick)
+		var along := stick * _blade[0] - stick.origin
+		var length := along.length()
+		along /= length
+		var hand := skeleton.get_bone_global_pose(_arm[2])
+		var down := (hand * Vector3(0, FIST, 0) - stick.origin).dot(along)
+		flex.advance(delta, clampf(down, 0.2, length - 0.2), length, holds)
+		bow = Vector4.ZERO
+		if absf(flex.bend) < ShaftFlex.LEAST or holds <= 0.0:
+			return
+		var out := (stick * _on_blade - stick * _middle).slide(along).normalized() * flex.bend * flex.way
+		BseLimb.move_end(skeleton, _arm, hand, out * holds)
+		var way := stick.basis.inverse() * out
+		bow = Vector4(way.x, way.y, way.z, clampf(down, 0.2, length - 0.2))
 
 	## Keeps the skates out of the ice.
 	func _stand(skeleton: Skeleton3D) -> void:

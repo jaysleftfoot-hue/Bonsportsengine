@@ -70,6 +70,7 @@ func thinned() -> ReplayClip:
 		frame.gates = from.gates
 		frame.excitement = from.excitement
 		frame.bare = from.bare
+		frame.bows = from.bows
 		frame.sticks = from.sticks
 		frame.snow = from.snow + (frames[i + 1].snow if i + 1 < frames.size() else PackedVector3Array())
 		fewer.append(frame)
@@ -256,6 +257,11 @@ func _show_player(id: int, time: float) -> void:
 		var b := two.turns[second + bone]
 		skeleton.set_bone_pose_rotation(bone, Quaternion(a.x, a.y, a.z, a.w).slerp(Quaternion(b.x, b.y, b.z, b.w), share) if share > 0.0 else Quaternion(a.x, a.y, a.z, a.w))
 		skeleton.set_bone_pose_position(bone, one.joints[first + bone].lerp(two.joints[second + bone], share))
+	var bent: Vector4 = one.bows.get(id, Vector4.ZERO)
+	var bends: Vector4 = two.bows.get(id, Vector4.ZERO)
+	var bow := bent.lerp(bends, share)
+	bow.w = maxf(bent.w, bends.w)
+	figure.bend_shaft(bow)
 
 
 func _throw_snow(time: float, spray: IceSpray) -> void:
