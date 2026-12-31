@@ -8,7 +8,7 @@ static var _pictures := {}
 
 
 static func picture(name: String) -> Texture2D:
-	var key := Look.now.sport + "/" + name
+	var key := Look.worn().sport + "/" + name
 	if not _pictures.has(key):
 		var path := "res://art/%s.webp" % key
 		_pictures[key] = load(path) if ResourceLoader.exists(path) else null

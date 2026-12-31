@@ -177,7 +177,7 @@ static func _name(on: Canvas, place: Rect2, man: Man) -> void:
 		to.draw_rect(place, look.deep)
 		var x := place.position.x + side + 20
 		var room := minf(place.end.x - x - 10, 480)
-		look.say(to, Rect2(x, place.position.y + 6, room, 22), man.first, look.label, _size(on, 20, 16), Color(1, 1, 1, 0.85))
+		look.say(to, Rect2(x, place.position.y + 6 - look.lift, room, 22), man.first, look.label, _size(on, 20, 16), Color(1, 1, 1, 0.85))
 		look.say(to, Rect2(x, place.position.y + 24, room, 36), man.last.to_upper(), look.head, _size(on, 32, 25), Color.WHITE)
 		look.say(to, Rect2(x, place.position.y + 59, room, 22), "%s, %s" % [Sport.long_name(world.sport, man.place), man.from()], look.label, _size(on, 17, 14), Color.WHITE)
 		look.star_row(to, Vector2(x, place.position.y + 95), man.stars, 18))
@@ -213,7 +213,7 @@ static func _race(on: Canvas, place: Rect2, one: BseRace, most: int) -> void:
 			var x := line.position.x + tall + 6
 			var name_wide := place.size.x * 0.34
 			look.say(to, Rect2(x, line.position.y, name_wide, line.size.y), club.city, look.strong, _size(on, 17, 14), look.ink)
-			var color := Look.light_enough(club.primary if club.primary.get_luminance() > 0.16 else club.secondary, 3.0)
+			var color := look.on_box(club.primary if club.primary.get_luminance() > 0.16 or look.light else club.secondary)
 			var chance := trail.forecast(one, school)
 			var from := x + name_wide + 6
 			var end := line.end.x - (50 if chance >= 0 else 10)
@@ -291,7 +291,7 @@ static func one_man(on: Canvas, man: Man) -> void:
 			if known:
 				var much: int = clampi(ceili(float(one.cares[topic]) / 0.09), 1, 4)
 				for k in 4:
-					to.draw_circle(Vector2(line.end.x - 92 + k * 13, line.get_center().y), 4.5, look.mark if k < much else Color(1, 1, 1, 0.14), true, -1, true)
+					to.draw_circle(Vector2(line.end.x - 92 + k * 13, line.get_center().y), 4.5, look.mark if k < much else look.veil(0.14), true, -1, true)
 			else:
 				look.say(to, Rect2(line.end.x - 98, line.position.y, 56, line.size.y), "?", look.label, _size(on, 17, 14), look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, line.grow_individual(0, 0, -8, 0), Man.grade(desk.seen_grade(one, me, topic)), look.head, _size(on, 21, 17), look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -491,7 +491,7 @@ static func states(on: Canvas) -> void:
 				to.draw_circle(spot, size + 4, Color.WHITE, true, -1, true)
 			elif state in trail.regions:
 				to.draw_circle(spot, size + 3, Look.GOOD, true, -1, true)
-			var fill := Color("3a4049").lerp(look.mark, clampf(name_here * 1.15, 0.0, 1.0))
+			var fill := (Color("3a4049") if not look.light else Color("cfc5a8")).lerp(look.mark, clampf(name_here * 1.15, 0.0, 1.0))
 			to.draw_circle(spot, size, fill, true, -1, true)
 			look.say(to, Rect2(spot - Vector2(16, 10), Vector2(32, 20)), state, look.strong, 13, Color.BLACK if fill.get_luminance() > 0.45 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
 	on.paint(func(to: Canvas) -> void: look.box_strip(to, left))

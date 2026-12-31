@@ -10,7 +10,7 @@ static func letters(club: Club) -> String:
 	return words[0].left(1) + words[1].left(1)
 
 
-static func draw(on: CanvasItem, club: Club, place: Rect2, sport := Look.now.sport) -> void:
+static func draw(on: CanvasItem, club: Club, place: Rect2, sport := Look.worn().sport) -> void:
 	if club == null:
 		return
 	var size := minf(place.size.x, place.size.y)
@@ -34,14 +34,14 @@ static func draw(on: CanvasItem, club: Club, place: Rect2, sport := Look.now.spo
 	if sport == Sport.BASEBALL and club.badge in [0, 3]:
 		# Stitches, as on a ball.
 		for side: float in [-1.0, 1.0]:
-			on.draw_arc(middle + Vector2(side * size * 0.52, 0), size * 0.255, PI / 2.0 + (0.0 if side > 0 else PI) - 0.95, PI / 2.0 + (0.0 if side > 0 else PI) + PI - 2.19, 14, Color(edge, 0.85), size * 0.02, true)
+			on.draw_arc(middle + Vector2(side * size * 0.52, 0), size * 0.255, (PI if side > 0 else 0.0) - 0.85, (PI if side > 0 else 0.0) + 0.85, 14, Color(edge, 0.85), size * 0.02, true)
 	elif sport == Sport.BASKETBALL and club.badge in [0, 3]:
 		# The seams of a ball.
 		for side: float in [-1.0, 1.0]:
 			on.draw_arc(middle + Vector2(side * size * 0.52, 0), size * 0.30, PI / 2.0 + (0.0 if side > 0 else PI) + 0.42, PI / 2.0 + (0.0 if side > 0 else PI) + PI - 0.42, 16, Color(edge, 0.5), size * 0.018, true)
 		on.draw_line(middle - Vector2(size * 0.40, 0), middle + Vector2(size * 0.40, 0), Color(edge, 0.5), size * 0.018, true)
 	var words := letters(club)
-	var font: Font = Look.now.head_tilted if club.badge % 2 == 0 else Look.now.head
+	var font: Font = Look.worn().head_tilted if club.badge % 2 == 0 else Look.worn().head
 	var tall := size * (0.62 if words.length() == 1 else 0.44) * (1.12 if sport == Sport.BASEBALL else 0.86)
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(tall)).x
 	var at := middle + Vector2(-wide / 2.0 - size * 0.005, tall * 0.35)

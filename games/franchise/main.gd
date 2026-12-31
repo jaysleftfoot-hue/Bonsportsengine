@@ -24,6 +24,9 @@ var _shown_name := ""
 var path := ""
 ## What is being played right now: how far, and where it started.
 var _playing := {}
+## The game on screen, if one is being watched.
+var _watch: BallWatch
+var _sharp := []
 ## How far time may move in one picture, in thousandths of a second.
 const BUDGET := 14
 
@@ -56,7 +59,7 @@ func title() -> void:
 	path = ""
 	trail.clear()
 	look = Look.make(Sport.BASEBALL, false, _nobody())
-	_paper(0, Color("1d3b63"), Color("d9a441"))
+	_paper()
 	_open(Office.title)
 
 
@@ -99,6 +102,8 @@ func open_file(from: String) -> void:
 
 
 func keep() -> void:
+	if _watch:
+		_watched(false)
 	if world and path != "" and not Keeper.save(world, path):
 		say("Saving didn't work. Is the disk full?")
 
@@ -136,6 +141,41 @@ func play(how := "game") -> void:
 		say(answer)
 
 
+## Watches the club's next game. Days without one pass first.
+func watch() -> void:
+	if world.sport == Sport.BASEBALL and world.phase in ["season", "playoffs"]:
+		play("eve")
+
+
+func _start_watching(game: Dictionary) -> void:
+	world.live = world.open_play(game, world.phase == "season")
+	_watch = BallWatch.make(world, game)
+	_sharp = [get_viewport().msaa_3d, get_viewport().mesh_lod_threshold]
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().mesh_lod_threshold = 2.0
+	visible = false
+	_watch.over.connect(func() -> void: _watched(true))
+	add_child(_watch)
+
+
+## The rest of a watched game is simmed, and the day goes on around it.
+func _watched(shows: bool) -> void:
+	var seen := _watch
+	_watch = null
+	seen.finish_game()
+	seen.queue_free()
+	visible = true
+	get_viewport().msaa_3d = _sharp[0]
+	get_viewport().mesh_lod_threshold = _sharp[1]
+	world.live["watched"] = true
+	Season.step(world)
+	if shows:
+		keep()
+		go(0)
+		var game := world.last_game
+		dive(func(on: Canvas) -> void: Office.box(on, game), "Box score")
+
+
 func _wait() -> void:
 	var sheet := _canvas(Rect2(0, 0, 1280, 720))
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -168,7 +208,11 @@ func _stop() -> void:
 		(was["sheet"] as Canvas).queue_free()
 	keep()
 	go(0)
-	if was["how"] == "game" and world.user_played() > was["played"] and not world.last_game.is_empty():
+	if was["how"] == "eve":
+		var game := Season.todays_game(world)
+		if not game.is_empty():
+			_start_watching(game)
+	elif was["how"] == "game" and world.user_played() > was["played"] and not world.last_game.is_empty():
 		var game := world.last_game
 		dive(func(on: Canvas) -> void: Office.box(on, game), "Box score")
 	elif was["phase"] == "season" and world.phase == "playoffs":
@@ -177,18 +221,16 @@ func _stop() -> void:
 
 func dress() -> void:
 	look = Look.make(world.sport, world.college, world.user)
-	var main := world.user.primary
-	if Look.shine(main) < 0.012:
-		main = main.lerp(Color("39424f"), 0.6)
-	_paper(4 if world.sport == Sport.BASKETBALL else (0 if not world.college else 1) if world.sport == Sport.BASEBALL else (2 if not world.college else 3), main if world.sport == Sport.BASEBALL and not world.college else look.deep if look.deep.get_luminance() > 0.03 else main, world.user.secondary)
+	_paper()
 
 
-func _paper(kind: int, main: Color, second: Color) -> void:
+func _paper() -> void:
 	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://ui/backdrop.gdshader")
-	paint.set_shader_parameter("kind", kind)
-	paint.set_shader_parameter("main", main)
-	paint.set_shader_parameter("second", second)
+	var behind := look.backdrop()
+	paint.shader = behind[0]
+	paint.set_shader_parameter("kind", behind[1])
+	paint.set_shader_parameter("main", behind[2])
+	paint.set_shader_parameter("second", behind[3])
 	paint.set_shader_parameter("photo", Person.picture("backdrop"))
 	paint.set_shader_parameter("moving", 0.0 if DisplayServer.get_name() == "headless" else 1.0)
 	_back.material = paint
@@ -215,9 +257,14 @@ func _sections() -> Array:
 		league = [["Standings", Shared.standings], ["Playoff picture", Shared.road], ["Leaders", Shared.leaders]]
 	if world.sport == Sport.BASKETBALL:
 		league.insert(1, ["Bon Cup", Basketball.cup])
+	if ball:
+		for i in league.size():
+			if league[i][0] == "Leaders":
+				league.insert(i + 1, ["Advanced stats", Numbers.page])
+				break
 	league.append(["Awards", AwardPages.awards])
 	league.append_array([["News", Office.news], ["History", Office.history], ["Rosters and mods", ModPages.running]])
-	return [["Home", "home", [["Home", Baseball.home if ball else (Basketball.home if world.sport == Sport.BASKETBALL else Football.home)]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
+	return [["Home", "home", [["Home", look.home]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
 		if world.last_game.is_empty():
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
@@ -304,14 +351,9 @@ func _open(builds: Callable) -> void:
 	_toast = null
 	here = _canvas(Rect2(0, 0, 1280, 720))
 	_frame = _canvas(Rect2(0, 0, 1280, 720))
-	if world == null:
-		pass
-	elif world.sport == Sport.BASEBALL:
-		Baseball.frame(_frame)
-	elif world.sport == Sport.BASKETBALL:
-		Basketball.frame(_frame)
-	else:
-		Football.frame(_frame)
+	if world:
+		here.position.y = look.down
+		look.frame(_frame)
 	builds.call(here)
 
 
@@ -339,7 +381,9 @@ func choose_team() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if _watch:
+		pass
+	elif event.is_action_pressed("ui_cancel"):
 		back()
 	elif world == null or not _playing.is_empty():
 		pass

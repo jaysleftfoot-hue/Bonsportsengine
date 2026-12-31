@@ -131,8 +131,8 @@ func _sort_at(x: float) -> void:
 
 
 func _draw() -> void:
-	var look := Look.now
-	var baseball := look.sport == Sport.BASEBALL
+	var look := Look.worn()
+	var baseball := look.narrow
 	var spans := _spans()
 	var first := int(_top / row_height)
 	var seen := {}
@@ -141,28 +141,14 @@ func _draw() -> void:
 		var y := HEAD + row * row_height - _top
 		var whole := Rect2(0, y, size.x - 8, row_height)
 		var is_at := row == at
-		var color := look.ink
-		if is_at:
-			draw_rect(whole.grow_individual(0, 0, 0, -1), look.chosen)
-			color = look.chosen_ink
-			if has_focus() and baseball:
-				draw_rect(whole.grow_individual(-1, -1, -1, -2), Color.WHITE, false, 2)
-			if not baseball:
-				draw_rect(Rect2(0, y, 5, row_height - 1), look.mark)
-		elif row == _hover:
-			draw_rect(whole, Color(1, 1, 1, 0.13))
-		elif row % 2 == 0:
-			draw_rect(whole, look.stripe)
-		if lit.is_valid() and lit.call(thing) and not is_at:
-			draw_rect(whole, Color(look.mark, 0.16))
-			draw_rect(Rect2(0, y, 4, row_height), look.mark)
+		var color := look.row(self, whole, {"at": is_at, "focus": has_focus(), "over": row == _hover, "odd": row % 2 == 1, "lit": lit.is_valid() and bool(lit.call(thing))})
 		for i in columns.size():
 			_cell(look, columns[i], Rect2(spans[i].position + Vector2(8, y), spans[i].size - Vector2(12, 0)), thing, color, is_at, row, seen)
 	for key: Variant in _faces.keys():
 		if not seen.has(key):
 			(_faces[key] as Node).queue_free()
 			_faces.erase(key)
-	draw_rect(Rect2(0, 0, size.x, HEAD), look.box_top.lerp(Color.BLACK, 0.2) if baseball else Color(0.02, 0.026, 0.040, 1))
+	look.headings(self, Rect2(0, 0, size.x, HEAD))
 	for i in columns.size():
 		var word: String = columns[i][0]
 		if i == _sorted:
@@ -172,7 +158,20 @@ func _draw() -> void:
 	var full := things.size() * row_height
 	if full > room + 1:
 		var tall := maxf(room * room / full, 24)
-		draw_rect(Rect2(size.x - 5, HEAD + (room - tall) * _top / (full - room), 4, tall), Color(1, 1, 1, 0.4))
+		draw_rect(Rect2(size.x - 5, HEAD + (room - tall) * _top / (full - room), 4, tall), look.veil(0.4))
+
+
+## As much of a club's name as fits without being cut off.
+static func _club_words(look: Look, club: Club, room: float, size_of: int) -> String:
+	var tries: Array = [club.id]
+	if room > 92:
+		tries.push_front(club.name)
+	if room > 190:
+		tries.push_front(club.full())
+	for words: String in tries:
+		if look.width_of(words, look.strong, size_of) * 0.8 <= room - 38:
+			return words
+	return club.id
 
 
 static func _side(kind: String) -> HorizontalAlignment:
@@ -180,7 +179,7 @@ static func _side(kind: String) -> HorizontalAlignment:
 
 
 func _cell(look: Look, column: Array, place: Rect2, thing: Variant, color: Color, is_at: bool, row: int, seen: Dictionary) -> void:
-	var baseball := look.sport == Sport.BASEBALL
+	var baseball := look.narrow
 	var value: Variant = (column[3] as Callable).call(thing)
 	var size_of := 19 if baseball else 15
 	match column[2] as String:
@@ -191,12 +190,12 @@ func _cell(look: Look, column: Array, place: Rect2, thing: Variant, color: Color
 			var good := str(value).left(1)
 			look.say(self, place, str(value), look.head if baseball else look.strong, 20 if baseball else 16, color if is_at else {"A": Look.GOOD, "D": Look.WARN, "F": Look.BAD}.get(good, color), HORIZONTAL_ALIGNMENT_CENTER)
 		"stars":
-			look.star_row(self, place.position + Vector2(0, place.size.y / 2), int(value), 13, Color("ffcf4a") if not is_at or baseball else Color("a86a00"))
+			look.star_row(self, place.position + Vector2(0, place.size.y / 2), int(value), 13, Color("d8930f") if look.light and not is_at else (Color("ffcf4a") if not is_at or baseball else Color("a86a00")))
 		"club":
 			var club: Club = value
 			if club:
 				Emblem.draw(self, club, Rect2(place.position + Vector2(0, 3), Vector2.ONE * (place.size.y - 6)))
-				look.say(self, Rect2(place.position + Vector2(place.size.y + 2, 0), place.size - Vector2(place.size.y + 2, 0)), club.full() if place.size.x > 190 else (club.name if place.size.x > 92 else club.id), look.strong, 16 if baseball else 14, color)
+				look.say(self, Rect2(place.position + Vector2(place.size.y + 2, 0), place.size - Vector2(place.size.y + 2, 0)), _club_words(look, club, place.size.x, 16 if baseball else 14), look.strong, 16 if baseball else 14, color)
 		"man":
 			var man: Man = value
 			var left := 0.0
@@ -215,14 +214,14 @@ func _cell(look: Look, column: Array, place: Rect2, thing: Variant, color: Color
 			if man.hurt != "":
 				var wide := look.strong.get_string_size(man.full(), HORIZONTAL_ALIGNMENT_LEFT, -1, 17 if baseball else 15).x
 				if left + wide + 20 < place.size.x:
-					Look.icon(self, "hurt", Rect2(place.position + Vector2(left + wide + 6, place.size.y / 2 - 7), Vector2(14, 14)), Look.BAD if not is_at else Color("d3302a"))
+					Look.icon(self, "hurt", Rect2(place.position + Vector2(left + wide + 6, place.size.y / 2 - 7), Vector2(14, 14)), Look.BAD if not is_at else (Color("d3302a") if not look.light else color))
 		"share":
 			var share := float(value)
 			Look.bar(self, Rect2(place.position + Vector2(0, place.size.y / 2 - 4), Vector2(place.size.x - 46, 8)), share / 100.0, look.mark if not is_at else color, Color(color, 0.16))
 			look.say(self, place, "%d%%" % roundi(share), look.label, 16 if baseball else 13, color, HORIZONTAL_ALIGNMENT_RIGHT)
 		"badge":
 			if str(value) != "":
-				Look.icon(self, str(value), Rect2(place.get_center() - Vector2(9, 9), Vector2(18, 18)), {"gem": Color("6fe08c"), "bust": Look.BAD, "check": Look.GOOD}.get(value, color) if not is_at else color)
+				Look.icon(self, str(value), Rect2(place.get_center() - Vector2(9, 9), Vector2(18, 18)), {"gem": Color("6fe08c") if not look.light else Look.GOOD, "bust": Look.BAD, "check": Look.GOOD}.get(value, color) if not is_at else color)
 		"text":
 			look.say(self, place, str(value), look.body, size_of - 3 if baseball else 14, color if is_at else color.lerp(look.quiet, 0.35))
 		"strong", "bold":

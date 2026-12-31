@@ -35,7 +35,9 @@ static func frame(on: Canvas) -> void:
 		var tile := Press.make(on, Rect2(24 + i * wide, 614, wide - 6, 70), app.sections[i][0], func() -> void: app.go(i), "tile", app.sections[i][1])
 		tile.lit = i == app.section
 	var playing: bool = world.phase in ["season", "playoffs"]
-	Press.make(on, Rect2(1000, 614, 256, 44 if playing else 70), Season.button(world), app.play, "main")
+	Press.make(on, Rect2(1000, 614, 160 if playing else 256, 44 if playing else 70), Season.button(world), app.play, "main")
+	if playing and world.alive_now():
+		Press.make(on, Rect2(1164, 614, 92, 44), "Watch", app.watch, "main")
 	if playing:
 		Press.make(on, Rect2(1000, 660, 256, 24), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
 	if app.trail.is_empty() and app.names().size() > 1:
@@ -168,7 +170,7 @@ static func diamond(to: Canvas, place: Rect2, men: Dictionary, lit: Man = null) 
 		plate.position.x = clampf(plate.position.x, place.position.x, place.end.x - 140)
 		to.draw_rect(plate.grow(1), Color(1, 1, 1, 0.35 if man != lit else 1.0))
 		to.draw_rect(plate, look.deep if man == lit else Color("101216"))
-		look.say(to, Rect2(plate.position + Vector2(7, 0), Vector2(26, 30)), spot, look.label, 16, look.quiet if man != lit else Color.WHITE)
+		look.say(to, Rect2(plate.position + Vector2(7, 0), Vector2(26, 30)), spot, look.label, 16, Color("a9b0ba") if man != lit else Color.WHITE)
 		look.say(to, Rect2(plate.position + Vector2(35, 0), Vector2(70, 30)), man.last, look.head, 18, Color.WHITE)
 		look.overall(to, Rect2(plate.end - Vector2(31, 26), Vector2(27, 22)), man.overall, 17)
 

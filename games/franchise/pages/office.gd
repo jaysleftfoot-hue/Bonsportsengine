@@ -68,7 +68,7 @@ static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters
 		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.78))
 		look.say(to, Rect2(170, 18, 900, 48), "Choose your %s" % ("school" if college else "team"), look.head, 34, Color.WHITE)
 		if college:
-			look.say(to, Rect2(700, 18, 540, 48), "Stars show how famous the program is", look.label, 16, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+			look.say(to, Rect2(700, 18, 540, 48), "Stars show how famous the program is", look.label, 16, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_RIGHT))
 	Press.make(on, Rect2(40, 24, 110, 38), "Back", on.app.back)
 	var list: Array = data["clubs"]
 	if college:
@@ -95,7 +95,7 @@ static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters
 			Shared._school_grid(sheet, schools[group], func(club: Club) -> void: on.app.begin(sport, college, club.id, pack, rosters))
 		on.paint(func(to: Canvas) -> void:
 			look.say(to, Rect2(300, 82, 400, 32), data["groups"][at[0]], look.head, 24, Color.WHITE)
-			look.say(to, Rect2(700, 82, 534, 32), "\"%s\"" % data["slogans"][at[0]], look.body, 16, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+			look.say(to, Rect2(700, 82, 534, 32), "\"%s\"" % data["slogans"][at[0]], look.body, 16, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_RIGHT))
 		var series: Array = data.get("series", []).map(func(one: float) -> int: return int(one))
 		Shared.conferences(on, Rect2(40, 82, 248, 612), data["groups"], series, data.get("series_names", []), 0, show)
 		show.call(0)
@@ -120,7 +120,7 @@ static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters
 			var side := minf(place.size.y - 46, 80)
 			Emblem.draw(to, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 5), Vector2(side, side)))
 			look.say(to, Rect2(place.position + Vector2(4, place.size.y - 44), Vector2(place.size.x - 8, 20)), club.city, look.strong, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			look.say(to, Rect2(place.position + Vector2(4, place.size.y - 25), Vector2(place.size.x - 8, 20)), club.name, look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+			look.say(to, Rect2(place.position + Vector2(4, place.size.y - 25), Vector2(place.size.x - 8, 20)), club.name, look.label, 14, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_CENTER))
 		Press.make(on, place, club.full(), func() -> void: on.app.begin(sport, college, club.id, pack, rosters), "bare")
 
 
@@ -439,7 +439,7 @@ static func _regionals(to: Canvas, place: Rect2, tree: Array) -> void:
 		var two: Dictionary = tree[0][i * 2 + 1]
 		var last: Variant = tree[1][i] if tree.size() > 1 else null
 		var men: Array = [[one["a"], 1], [two["a"], 2], [two["b"], 3], [one["b"], 4]]
-		to.draw_rect(spot, look.deep if men.any(func(row: Array) -> bool: return row[0] == to.club) else look.box)
+		to.draw_rect(spot, look.mine if men.any(func(row: Array) -> bool: return row[0] == to.club) else look.box)
 		look.say(to, Rect2(spot.position + Vector2(10, 1), Vector2(spot.size.x - 20, 20)), one["a"].city, look.head, 16, look.mark)
 		var high := (spot.size.y - 24) / 4.0
 		for k in 4:
@@ -518,7 +518,7 @@ static func _awards(on: Canvas) -> void:
 			var one: Array = w.awards[i]
 			var club := w.by_id(one[2])
 			var spot := Rect2(room.position + Vector2(i % two * wide, i / two * tall), Vector2(wide - (8 if two > 1 else 0), tall - 8))
-			to.draw_rect(spot, look.deep if club == w.user else look.stripe)
+			to.draw_rect(spot, look.mine if club == w.user else look.stripe)
 			Look.icon(to, "trophy", Rect2(spot.position + Vector2(14 if two > 1 else 20, spot.size.y / 2 - 22), Vector2(44, 44)), Color("ffcf4a"))
 			look.say(to, Rect2(spot.position + Vector2(72 if two > 1 else 86, spot.size.y / 2 - 40), Vector2(wide - 166, 24)), one[0], look.label, 18 if ball else 15, look.quiet)
 			look.say(to, Rect2(spot.position + Vector2(72 if two > 1 else 86, spot.size.y / 2 - 18), Vector2(wide - 166, 34)), one[1], look.head, 27 if ball else 22, look.ink)

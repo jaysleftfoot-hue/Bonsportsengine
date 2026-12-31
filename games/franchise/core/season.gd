@@ -100,6 +100,8 @@ static func done(w: World, how: String, since: int, played: int, phase: String) 
 		return true
 	match how:
 		"game": return w.sport == Sport.FOOTBALL and w.today > since or w.user_played() > played or w.today - since >= 14 or w.phase == "playoffs" and not w.alive(w.user) and w.today > since
+		# Up to the morning of the next game.
+		"eve": return not todays_game(w).is_empty() or w.phase == "playoffs" and not w.alive(w.user)
 		"week": return w.today - since >= 7
 		"month": return w.today - since >= 28
 	return false
@@ -179,7 +181,10 @@ static func _tie(a: Club, b: Club, seed_a: int, seed_b: int, need: int) -> Dicti
 	return {"a": a, "b": b, "seed_a": seed_a, "seed_b": seed_b, "won_a": 0, "won_b": 0, "need": need, "winner": null, "games": []}
 
 
-static func _one(w: World, tie: Dictionary) -> void:
+## The next game of two clubs, made once.
+static func tie_game(w: World, tie: Dictionary) -> Dictionary:
+	if tie.has("next"):
+		return tie["next"]
 	var number: int = tie["won_a"] + tie["won_b"]
 	# The better seed has the odd game at home.
 	var away: bool = number in [2, 3, 5] if w.sport == Sport.BASKETBALL else {3: number in [2, 3], 4: number in [2, 3, 4]}.get(tie["need"], false)
@@ -187,6 +192,26 @@ static func _one(w: World, tie: Dictionary) -> void:
 	var game := {"day": w.today + (0 if w.sport != Sport.FOOTBALL else (2 if w.college else 3)), "home": tie["b"] if away else tie["a"], "away": tie["a"] if away else tie["b"], "home_score": 0, "away_score": 0, "played": false, "series": number}
 	if not w.bracket.is_empty() and w.bracket[-1].size() == 1 and is_same(tie, w.bracket[-1][0]):
 		game["did"] = tie.get_or_add("did", {})
+	tie["next"] = game
+	return game
+
+
+## The game the user's club plays on this very day, or nothing.
+static func todays_game(w: World) -> Dictionary:
+	if w.phase == "season":
+		var game := w.next_game(w.user)
+		return game if not game.is_empty() and int(game["day"]) <= w.today else {}
+	if w.phase == "playoffs":
+		for tie: Dictionary in w.bracket[-1] + (w.other_bracket[-1] if not w.other_bracket.is_empty() else []):
+			if tie["winner"] == null and w.user in [tie["a"], tie["b"]]:
+				return tie_game(w, tie)
+	return {}
+
+
+static func _one(w: World, tie: Dictionary) -> void:
+	var game := tie_game(w, tie)
+	tie.erase("next")
+	var away: bool = game["home"] == tie["b"]
 	w.play(game, false)
 	_injuries(w, game)
 	var home_wins: bool = game["home_score"] > game["away_score"]
@@ -350,10 +375,13 @@ static func _champion(w: World, club: Club) -> void:
 		(won.get_or_add(row[4], []) as Array).append(row[0])
 	for row: Array in w.first_team:
 		(won.get_or_add(row[4], []) as Array).append(first_team_name(w))
+	var deep := DeepStats.make(w) if w.sport == Sport.BASEBALL else null
 	for one in w.clubs:
 		for man in one.men:
 			if not man.raw.is_empty():
 				man.past.push_front([w.year, one.id, man.overall, line_of(w, man), won.get(man.id, [])])
+				if deep and one in deep.clubs:
+					man.past[0].append(deep.short(man))
 				if man.past.size() > 12:
 					man.past.pop_back()
 			if not w.college:

@@ -165,7 +165,7 @@ func _read(club_id: String, data: Dictionary) -> void:
 			user = club
 		i += 1
 	if user == null:
-		var usual: String = {"baseball_pro": "MAD", "football_pro": "TAM", "baseball_college": "KEL", "football_college": "MOS", "basketball_pro": "TAM"}[edition()]
+		var usual: String = {"baseball_pro": "MAD", "football_pro": "TAM", "baseball_college": "LEX", "football_college": "MAD", "basketball_pro": "TAM"}[edition()]
 		for club in clubs:
 			if club.id == usual:
 				user = club
@@ -442,6 +442,24 @@ func _key(a: Club, b: Club) -> String:
 
 ## Plays one game out. The user's games keep a box score.
 func play(game: Dictionary, counts := true) -> void:
+	var opened := live if is_same(live.get("game"), game) else open_play(game, counts)
+	live = {}
+	if not opened.has("watched"):
+		if sport == Sport.BASEBALL:
+			BallSim.play(self, game, opened["close"])
+		elif sport == Sport.BASKETBALL:
+			HoopSim.play(self, game, opened["close"])
+		else:
+			GridSim.play(self, game, opened["close"])
+	_close_play(game, counts, opened)
+
+
+## A game somebody has watched, which play() then doesn't sim again.
+var live := {}
+
+
+## What has to be known from before a game: { game, close, before, kept }.
+func open_play(game: Dictionary, counts := true) -> Dictionary:
 	var home: Club = game["home"]
 	var away: Club = game["away"]
 	var close := home == user or away == user
@@ -454,14 +472,17 @@ func play(game: Dictionary, counts := true) -> void:
 	if not counts:
 		for man: Man in home.men + away.men:
 			kept[man] = man.raw.duplicate()
-	if sport == Sport.BASEBALL:
-		BallSim.play(self, game, close)
-	elif sport == Sport.BASKETBALL:
-		HoopSim.play(self, game, close)
-	else:
-		GridSim.play(self, game, close)
+	return {"game": game, "close": close, "before": before, "kept": kept}
+
+
+## The game goes into the books.
+func _close_play(game: Dictionary, counts: bool, opened: Dictionary) -> void:
+	var home: Club = game["home"]
+	var away: Club = game["away"]
+	var before: Dictionary = opened["before"]
+	var kept: Dictionary = opened["kept"]
 	game["played"] = true
-	if close:
+	if opened["close"]:
 		var lines := {}
 		for man: Man in before:
 			var did := {}
@@ -506,6 +527,11 @@ func user_played() -> int:
 			if user in [tie["a"], tie["b"]]:
 				many += (tie["games"] as Array).size()
 	return many
+
+
+## The user's club still has a game to play this season.
+func alive_now() -> bool:
+	return phase == "season" and not next_game(user).is_empty() or phase == "playoffs" and alive(user)
 
 
 ## Still has games to play in the playoffs.
