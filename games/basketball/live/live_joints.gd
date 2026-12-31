@@ -57,7 +57,7 @@ func measure() -> Dictionary:
 		# The way the elbow folds, against the way it would with an arm that just swung there.
 		if upper.angle_to(fore) > 0.2:
 			var hinge := chest.inverse() * upper.cross(fore).normalized()
-			found["arm roll" + side] = rad_to_deg(LiveBody.arm_roll(seen, hinge, out))
+			found["arm roll" + side] = rad_to_deg(BseArm.roll_of(seen, hinge, out))
 		var hand := _turned("hand" + side)
 		var straight := (_rested("hand" + side).origin - _rested("twist" + side).origin).normalized()
 		var fingers := (_rested("middle_1" + side).origin - _rested("hand" + side).origin).normalized()

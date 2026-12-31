@@ -11,17 +11,8 @@ const LEG := 0.98
 ## Half as wide and half as deep as his trunk with a wrist beside it, and how near a wrist gets to its shoulder.
 const TRUNK := Vector2(0.23, 0.19)
 const SHOULDER_ROOM := 0.24
-## How far a wrist bends to the palm or the back of the hand and to the side, and how far a forearm rolls, in radians.
-const WRIST := 1.22
-const WRIST_SIDE := 0.48
 ## A hand that does nothing hangs easier than that.
 const WRIST_FREE := 0.62
-const ROLL := 1.45
-## The hard stops of a shoulder, a little inside of what LiveJoints calls real: the sine of how far the upper arm goes back and
-## across the chest, and how far it rolls. A hand that would need more doesn't get there.
-const ARM_BACK := 0.857
-const ARM_ACROSS := 0.766
-const ARM_ROLL := 1.66
 ## Where the hips are as he stands.
 const HIPS := Vector3(0, 1.075, -0.03)
 ## How fast an arm swings, in radians a second.
@@ -33,10 +24,13 @@ const FADES_BALL := 26.0
 const HAND_PUSH := 420.0
 const ELBOW_PUSH := 260.0
 const FADES := 15.0
-## An elbow or a knee folds until the bones of both halves are this close, in radians.
-const FOLDED := 0.55
+## An elbow or a knee folds this far, in radians.
+const FOLDS := PI - 0.55
 ## Where an elbow can go round the line from the shoulder to the hand, from where it was, in radians.
 const TRIES: Array[float] = [0.0, -0.05, 0.05, -0.18, 0.18, -0.5, 0.5, -1.1, 1.1]
+
+## What a player's arms can do. The limits are a little inside of what BseJoints calls real: a hand that would need more doesn't get there.
+static var can := BseArm.new()
 
 var figure: LiveFigure
 ## Where the middle of each palm ended up, and which way it looks, in the world.
@@ -106,8 +100,8 @@ func set_up(skeleton: Skeleton3D, _rest: Dictionary) -> void:
 		var ankle: Vector3 = rest.call("foot").origin
 		_thigh.append({
 			"upper": skeleton.find_bone("thigh" + side), "lower": skeleton.find_bone("shin" + side), "end": skeleton.find_bone("foot" + side),
-			"upper_basis": _frame((knee - hip).normalized(), Vector3.RIGHT).inverse() * rest.call("thigh").basis,
-			"lower_basis": _frame((ankle - knee).normalized(), Vector3.RIGHT).inverse() * rest.call("shin").basis,
+			"upper_basis": BseLimb.frame((knee - hip).normalized(), Vector3.RIGHT).inverse() * rest.call("thigh").basis,
+			"lower_basis": BseLimb.frame((ankle - knee).normalized(), Vector3.RIGHT).inverse() * rest.call("shin").basis,
 			"end_basis": rest.call("foot").basis,
 		})
 		var shoulder: Vector3 = rest.call("upper_arm").origin
@@ -123,32 +117,14 @@ func set_up(skeleton: Skeleton3D, _rest: Dictionary) -> void:
 		var normal := fingers.cross(across).normalized() * (1.0 if side == "_L" else -1.0)
 		_arm.append({
 			"upper": skeleton.find_bone("upper_arm" + side), "lower": skeleton.find_bone("forearm" + side), "twist": skeleton.find_bone("twist" + side), "end": skeleton.find_bone("hand" + side),
-			"upper_basis": _frame((elbow - shoulder).normalized(), hinge).inverse() * rest.call("upper_arm").basis,
-			"lower_basis": _frame((wrist - elbow).normalized(), hinge).inverse() * rest.call("forearm").basis,
-			"twist_basis": _frame((wrist - elbow).normalized(), hinge).inverse() * rest.call("twist").basis,
-			"end_basis": _frame((wrist - elbow).normalized(), hinge).inverse() * hand.basis,
+			"upper_basis": BseLimb.frame((elbow - shoulder).normalized(), hinge).inverse() * rest.call("upper_arm").basis,
+			"lower_basis": BseLimb.frame((wrist - elbow).normalized(), hinge).inverse() * rest.call("forearm").basis,
+			"twist_basis": BseLimb.frame((wrist - elbow).normalized(), hinge).inverse() * rest.call("twist").basis,
+			"end_basis": BseLimb.frame((wrist - elbow).normalized(), hinge).inverse() * hand.basis,
 			"collar": skeleton.find_bone("clavicle" + side), "collar_basis": skeleton.get_bone_global_rest(_bone["chest"]).basis.inverse() * rest.call("clavicle").basis,
 			"fingers": hand.basis.inverse() * fingers, "normal": hand.basis.inverse() * normal,
-			"palm": _frame((wrist - elbow).normalized(), hinge).inverse() * normal,
+			"palm": BseLimb.frame((wrist - elbow).normalized(), hinge).inverse() * normal,
 		})
-
-
-## How far the upper arm is rolled in the shoulder, for an arm that points a way (seen from the chest) and an elbow that folds
-## round `hinge`. 0 is the middle of what a shoulder can do there.
-static func arm_roll(way: Vector3, hinge: Vector3, out: float) -> float:
-	return _folds(way, out).signed_angle_to(hinge.cross(way), way) * out
-
-
-## Which way a forearm folds: to the front from a hanging arm, up from one held out, behind the head from one that is up.
-static func _folds(way: Vector3, out: float) -> Vector3:
-	var folds := Vector3(0, way.z, -way.y) + Vector3(-out * (0.25 + 0.30 * maxf(way.y, 0.0)), 0.75 * absf(way.x), 0.75 * absf(way.x))
-	return (folds - way * folds.dot(way)).normalized()
-
-
-## A turned set of axes with one along a bone and one along the hinge of its joint.
-static func _frame(along: Vector3, hinge: Vector3) -> Basis:
-	var x := (hinge - along * hinge.dot(along)).normalized()
-	return Basis(x, along, x.cross(along))
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -306,7 +282,7 @@ func _swing_arms(skeleton: Skeleton3D, much: float) -> void:
 		for part: Array in [["upper", upper], ["lower", lower]]:
 			var bone: int = _arm[i][part[0]]
 			var now := skeleton.get_bone_global_pose(bone).basis.orthonormalized().get_rotation_quaternion()
-			var to := (_frame(part[1], hinge) * (_arm[i][part[0] + "_basis"] as Basis)).orthonormalized().get_rotation_quaternion()
+			var to := (BseLimb.frame(part[1], hinge) * (_arm[i][part[0] + "_basis"] as Basis)).orthonormalized().get_rotation_quaternion()
 			_aim(skeleton, bone, Basis(now.slerp(to, much)))
 
 
@@ -320,19 +296,7 @@ func _aim(skeleton: Skeleton3D, bone: int, basis: Basis) -> void:
 	skeleton.set_bone_pose_rotation(bone, (over.inverse() * basis).get_rotation_quaternion())
 
 
-# --- Two bones and a hinge ---
-
-## Where the joint in the middle goes. Returns [joint, end, hinge].
-static func _solve(start: Vector3, goal: Vector3, a: float, b: float, pole: Vector3) -> Array[Vector3]:
-	var gap := goal - start
-	var far := clampf(gap.length(), sqrt(a * a + b * b - 2.0 * a * b * cos(FOLDED)), (a + b) * 0.997)
-	var way := gap.normalized() if gap.length_squared() > 0.0001 else Vector3.DOWN
-	var side := pole - way * pole.dot(way)
-	side = side.normalized() if side.length_squared() > 0.0001 else way.cross(Vector3.RIGHT).normalized()
-	var along := (a * a - b * b + far * far) / (2.0 * far)
-	var joint := start + way * along + side * sqrt(maxf(a * a - along * along, 0.0))
-	return [joint, start + way * far, side.cross(way).normalized()]
-
+# --- Legs and arms ---
 
 func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 	var parts := _thigh[i]
@@ -351,9 +315,9 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 		goal = goal.lerp(start + Vector3(0, -0.52, 0.10) * figure.shape().legs, figure.knee * 0.85)
 	var own := (into.basis * forward).normalized()
 	var pole := (own + Vector3(0, 0, 0.6) + aside * 6.0).normalized()
-	var found := _solve(start, goal, a, b, pole)
-	_aim(skeleton, parts["upper"], _frame((found[0] - start).normalized(), found[2]) * (parts["upper_basis"] as Basis))
-	_aim(skeleton, parts["lower"], _frame((found[1] - found[0]).normalized(), found[2]) * (parts["lower_basis"] as Basis))
+	var found := BseLimb.solve(start, goal, a, b, pole, FOLDS)
+	_aim(skeleton, parts["upper"], BseLimb.frame((found[0] - start).normalized(), found[2]) * (parts["upper_basis"] as Basis))
+	_aim(skeleton, parts["lower"], BseLimb.frame((found[1] - found[0]).normalized(), found[2]) * (parts["lower_basis"] as Basis))
 	# The foot is flat on the floor or points its toes down.
 	var tip := foot.tip
 	var short := goal.distance_to(found[1])
@@ -373,9 +337,9 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, size: float) -> void:
 	var parts := _arm[i]
 	var share := smoothstep(0.0, 1.0, figure.hand_share[i])
-	var limit := WRIST
+	var limit := can.wrist_to
 	if figure.pose.act != LiveMan.Do.SHOOT or i != figure.pose.main_hand:
-		limit = lerpf(WRIST_FREE, WRIST, figure.hand_ball[i])
+		limit = lerpf(WRIST_FREE, can.wrist_to, figure.hand_ball[i])
 	# The animation's arm, which is what he does with a hand that has nowhere to go.
 	var there := skeleton.get_bone_global_pose(parts["end"])
 	var there_was := skeleton.get_bone_global_pose(parts["upper"]).origin
@@ -390,7 +354,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	var start := there_was
 	var goal := Vector3.ZERO
 	var grip := (parts["fingers"] as Vector3) * ALONG + (parts["normal"] as Vector3) * OUT
-	var round := _angle_round(held, there.origin - there_was, elbow_was, side)
+	var round := BseArm.angle_round(held, there.origin - there_was, elbow_was, side)
 	if share > 0.0:
 		var chest := Basis(Vector3.UP, figure.twist * 0.88 + figure.coil)
 		var forward := chest * Vector3.BACK
@@ -464,9 +428,9 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				var close := smoothstep(0.50, 0.30, Vector2(goal.x - trunk.origin.x, goal.z - trunk.origin.z).length())
 				fingers = fingers.lerp(Vector3.UP * 0.75 + forward * 0.50 + outward * 0.05, close * 0.9)
 			fingers = (fingers - normal * fingers.dot(normal)).normalized()
-			hand = _pair(fingers, normal) * _pair(parts["fingers"], parts["normal"]).inverse()
+			hand = BseArm.pair(fingers, normal) * BseArm.pair(parts["fingers"], parts["normal"]).inverse()
 			if turn > 0:
-				hand = _limited(_frame(along, found[2]) * (parts["end_basis"] as Basis), hand, along, parts["normal"], limit)
+				hand = can.limited(BseLimb.frame(along, found[2]) * (parts["end_basis"] as Basis), hand, along, parts["normal"], limit)
 			var better := goal - hand * grip
 			if turn == 1 and better.distance_squared_to(reached) < 0.000001:
 				# It is where it will be.
@@ -482,8 +446,8 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 			if turn == 0:
 				var liked := _elbow(i, start, reached, a, b, normal, held, like, much, lerpf(0.15, 1.0, figure.hand_ball[i]))
 				_round[i] = lerpf(_round[i], liked, 1.0 - exp(-_time * 24.0))
-				pole = _round_way(held, reached - start, _round[i], side)
-			found = _solve(start, reached, a, b, pole)
+				pole = BseArm.round_way(held, reached - start, _round[i], side)
+			found = BseLimb.solve(start, reached, a, b, pole, FOLDS)
 		wrist = wrist.lerp(reached, share)
 		turned = Basis(turned.get_rotation_quaternion().slerp(hand.get_rotation_quaternion(), share)) if share < 1.0 else hand
 		round = lerpf(round, _round[i], share)
@@ -505,18 +469,18 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	wrist = trunk.origin + held * wrist + into.basis * solid.aside[i]
 	wrist += into.basis * _aside_ball[i]
 	round = clampf(_elbows[i].step(Vector3(round, 0, 0), _time, ELBOW_PUSH, FADES).x, -2.6, 2.6)
-	var arm := _stopped(_solve(start, wrist, a, b, _round_way(held, wrist - start, round, side)), start, wrist, a, b, held, side)
+	var arm := can.stopped(BseLimb.solve(start, wrist, a, b, BseArm.round_way(held, wrist - start, round, side), FOLDS), start, wrist, a, b, held, side)
 	arm = _no_faster(i, arm, start, held, a, b)
-	elbows[i] = _seen_elbow(arm, start, held, side)
+	elbows[i] = BseArm.seen_elbow(arm, start, held, side)
 	var line := (arm[1] - arm[0]).normalized()
-	_aim(skeleton, parts["upper"], _frame((arm[0] - start).normalized(), arm[2]) * (parts["upper_basis"] as Basis))
-	var fore := _frame(line, arm[2])
+	_aim(skeleton, parts["upper"], BseLimb.frame((arm[0] - start).normalized(), arm[2]) * (parts["upper_basis"] as Basis))
+	var fore := BseLimb.frame(line, arm[2])
 	_aim(skeleton, parts["lower"], fore * (parts["lower_basis"] as Basis))
 	var neutral := fore * (parts["end_basis"] as Basis)
 	var snaps := figure.pose.act == LiveMan.Do.SHOOT and i == figure.pose.main_hand
-	var bends := _hands[i].step(_bends(neutral, turned, line, parts["normal"], limit), _time, HAND_PUSH, FADES * (2.2 if snaps else 1.0))
-	bends = Vector3(clampf(bends.x, -ROLL, ROLL), clampf(bends.y, -WRIST, WRIST), clampf(bends.z, -WRIST_SIDE, WRIST_SIDE))
-	var final := _bent(neutral, bends, line, parts["normal"])
+	var bends := _hands[i].step(can.bends_for(neutral, turned, line, parts["normal"], limit), _time, HAND_PUSH, FADES * (2.2 if snaps else 1.0))
+	bends = Vector3(clampf(bends.x, -can.forearm_to, can.forearm_to), clampf(bends.y, -can.wrist_to, can.wrist_to), clampf(bends.z, -can.wrist_side_to, can.wrist_side_to))
+	var final := BseArm.bent_by(neutral, bends, line, parts["normal"])
 	# Part of the roll of the hand is in the forearm.
 	_aim(skeleton, parts["twist"], Basis(line, bends.x * 0.6) * fore * (parts["twist_basis"] as Basis))
 	_aim(skeleton, parts["end"], final)
@@ -524,13 +488,6 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	looks[i] = (out.basis * (final * (parts["normal"] as Vector3))).normalized()
 	points[i] = (out.basis * (final * (parts["fingers"] as Vector3))).normalized()
 	missed[i] = palms[i] - out * goal if share > 0.0 else Vector3.ZERO
-
-
-static func _seen_elbow(arm: Array[Vector3], start: Vector3, chest: Basis, out: float) -> Vector4:
-	var way := (arm[1] - start).normalized()
-	var off := arm[0] - start
-	off = chest.inverse() * (off - way * off.dot(way)).normalized()
-	return Vector4(off.x * out, off.y, off.z, rad_to_deg((arm[0] - start).angle_to(arm[1] - arm[0])))
 
 
 ## A hand goes round his own trunk and shoulder, never through them. Seen from the chest.
@@ -548,19 +505,6 @@ static func _round_him(wrist: Vector3, shoulder: Vector3) -> Vector3:
 	if off.length() < SHOULDER_ROOM:
 		wrist = middle + (off + Vector3(0, 0, 0.02)).normalized() * SHOULDER_ROOM
 	return wrist
-
-
-## Where an elbow is for how far round it goes, and the other way about. way goes from the shoulder to the wrist.
-static func _round_way(chest: Basis, way: Vector3, round: float, out: float) -> Vector3:
-	way = way.normalized()
-	var zero := -(chest * _folds(chest.inverse() * way, out))
-	return zero * cos(round) + way.cross(zero) * sin(round)
-
-
-static func _angle_round(chest: Basis, way: Vector3, elbow: Vector3, out: float) -> float:
-	way = way.normalized()
-	var zero := -(chest * _folds(chest.inverse() * way, out))
-	return atan2(elbow.dot(way.cross(zero)), elbow.dot(zero))
 
 
 ## An arm swings round in his shoulder and elbow no faster than a real one, also when he turns away from what he reaches for.
@@ -587,57 +531,6 @@ func _no_faster(i: int, arm: Array[Vector3], start: Vector3, chest: Basis, a: fl
 	var elbow := start + chest * ways[0] * a
 	var folds := ways[0].cross(ways[1])
 	return [elbow, elbow + chest * ways[1] * b, chest * folds.normalized() if folds.length() > 0.1 else arm[2]]
-
-
-## How far back an upper arm goes: a hanging one further than one that is up.
-static func _most_back(high: float) -> float:
-	return lerpf(ARM_BACK, 0.68, smoothstep(-0.80, -0.35, high))
-
-
-## How far it comes in across him: far in front of his chest, hardly at all behind his back.
-static func _most_across(ahead: float) -> float:
-	return lerpf(0.10, ARM_ACROSS, smoothstep(-0.10, 0.45, ahead))
-
-
-## An arm that ends where a real shoulder does. arm and the answer are [elbow, wrist, hinge].
-static func _stopped(arm: Array[Vector3], start: Vector3, wrist: Vector3, a: float, b: float, chest: Basis, out: float) -> Array[Vector3]:
-	var back := chest.inverse()
-	var upper := back * (arm[0] - start).normalized()
-	var real := upper
-	for turn in 3:
-		var most := _most_back(real.y)
-		if real.z < -most:
-			# The further it wanted to go, the more it comes out to the side and down, never in behind his spine.
-			var over := minf((-real.z - most) * 4.0, 1.0)
-			var flat := Vector2(real.x * out + 0.5 * over, real.y - 0.5 * over).normalized() * sqrt(1.0 - most * most)
-			real = Vector3(flat.x * out, flat.y, -most)
-		var least := -_most_across(real.z)
-		if real.x * out < least:
-			var flat := Vector2(real.y, real.z).normalized() * sqrt(1.0 - least * least)
-			real = Vector3(least * out, flat.x, flat.y)
-	var fore := back * (arm[1] - arm[0]).normalized()
-	var hinge := back * arm[2]
-	var elbow := arm[0]
-	if real != upper:
-		elbow = start + chest * real * a
-		fore = back * (wrist - elbow).normalized()
-		# It folds as far as an elbow does, and no further.
-		var least := cos(PI - FOLDED)
-		if real.dot(fore) < least:
-			var flat := (fore - real * fore.dot(real)).normalized()
-			fore = real * least + flat * sqrt(1.0 - least * least)
-		hinge = Basis(Quaternion(upper, real)) * hinge
-		var folds := real.cross(fore)
-		if folds.length() > 0.1:
-			hinge = folds.normalized()
-	var roll := arm_roll(real, hinge, out)
-	if absf(roll) > ARM_ROLL:
-		var turn := Basis(real, (signf(roll) * ARM_ROLL - roll) * out)
-		fore = turn * fore
-		hinge = turn * hinge
-	elif real == upper:
-		return arm
-	return [elbow, elbow + chest * fore * b, chest * hinge]
 
 
 ## A palm that couldn't get to its side of the ball goes round it, not into it.
@@ -669,54 +562,15 @@ func ball_off() -> Vector3:
 	return off / held * minf(most, 1.0) if held > 0.0 else Vector3.ZERO
 
 
-## Axes from the way the fingers point and the way the palm looks.
-static func _pair(fingers: Vector3, normal: Vector3) -> Basis:
-	var n := (normal - fingers * normal.dot(fingers)).normalized()
-	return Basis(fingers.cross(n), fingers, n)
-
-
-## The nearest to `wanted` that a real wrist and forearm allow.
-static func _limited(neutral: Basis, wanted: Basis, line: Vector3, normal: Vector3, most := WRIST) -> Basis:
-	return _bent(neutral, _bends(neutral, wanted, line, normal, most), line, normal)
-
-
-## How far the forearm rolls and the wrist bends to the palm and to the side for a hand like `wanted`, no further than they can.
-static func _bends(neutral: Basis, wanted: Basis, line: Vector3, normal: Vector3, most: float) -> Vector3:
-	var off := (wanted * neutral.inverse()).get_rotation_quaternion()
-	if off.w < 0.0:
-		off = -off
-	var part := line * Vector3(off.x, off.y, off.z).dot(line)
-	var roll := Quaternion(part.x, part.y, part.z, off.w)
-	roll = roll.normalized() if roll.length_squared() > 0.0001 else Quaternion.IDENTITY
-	var swing := off * roll.inverse()
-	var turned := wrapf(2.0 * atan2(Vector3(roll.x, roll.y, roll.z).dot(line), roll.w), -PI, PI)
-	if swing.w < 0.0:
-		swing = -swing
-	var rolls := clampf(turned, -ROLL, ROLL)
-	var bent := Vector3.ZERO
-	var angle := swing.get_angle()
-	if angle > 0.001:
-		bent = Basis(line, rolls - turned) * swing.get_axis() * angle
-	var sideways := (Basis(line, rolls) * neutral * normal).normalized()
-	return Vector3(rolls, clampf(bent.dot(sideways.cross(line).normalized()), -most, most), clampf(bent.dot(sideways), -WRIST_SIDE, WRIST_SIDE))
-
-
-static func _bent(neutral: Basis, bends: Vector3, line: Vector3, normal: Vector3) -> Basis:
-	var rolled := Basis(line, bends.x) * neutral
-	var sideways := (rolled * normal).normalized()
-	var bent := sideways.cross(line).normalized() * bends.y + sideways * bends.z
-	return Basis(Quaternion(bent.normalized(), bent.length())) * rolled if bent.length() > 0.001 else rolled
-
-
 ## The elbow goes where it is easiest on the shoulder, the forearm and the wrist, and never where a real one can't.
 func _elbow(i: int, start: Vector3, wrist: Vector3, a: float, b: float, normal: Vector3, chest: Basis, like: Vector3, much: float, strict: float) -> float:
 	var out := 1.0 if i == 0 else -1.0
 	var gap := wrist - start
 	var way := gap.normalized() if gap.length_squared() > 0.0001 else Vector3.DOWN
 	# Round 0 is where the elbow is when the forearm folds the plain way.
-	var zero := -(chest * _folds(chest.inverse() * way, out))
+	var zero := -(chest * BseArm.folds(chest.inverse() * way, out))
 	var over := way.cross(zero)
-	var far := clampf(gap.length(), sqrt(a * a + b * b - 2.0 * a * b * cos(FOLDED)), (a + b) * 0.997)
+	var far := clampf(gap.length(), BseLimb.nearest(a, b, FOLDS), (a + b) * 0.997)
 	var along := (a * a - b * b + far * far) / (2.0 * far)
 	var off := sqrt(maxf(a * a - along * along, 0.0))
 	var back := chest.inverse()
@@ -735,7 +589,7 @@ func _elbow(i: int, start: Vector3, wrist: Vector3, a: float, b: float, normal: 
 		var upper := (line * along + side * off) / a
 		var fore := (line * far - upper * a) / b
 		var hinge := side.cross(line)
-		var roll := arm_roll(upper, hinge, out)
+		var roll := BseArm.roll_of(upper, hinge, out)
 		var cost := roll * roll * 0.35 + 9.0 * pow(maxf(absf(roll) - 1.25, 0.0), 2.0) + much * (1.0 - side.dot(aim)) + turn * turn * 0.10
 		# Everything else only adds to it.
 		if cost >= least:
@@ -743,7 +597,7 @@ func _elbow(i: int, start: Vector3, wrist: Vector3, a: float, b: float, normal: 
 		# Not far behind him, not into his chest, and no higher than it has to be.
 		cost += 9.0 * pow(maxf(-upper.z - 0.60, 0.0), 2.0) + 6.0 * pow(maxf(upper.y + 0.30, 0.0), 2.0) * float(line.y < 0.0) + 9.0 * pow(maxf(-upper.x * out - 0.30, 0.0), 2.0) + 0.75 * (1.0 + upper.y)
 		# Where a shoulder can't go at all.
-		cost += 30.0 * pow(maxf(-upper.x * out - _most_across(upper.z) + 0.05, 0.0), 2.0) + 30.0 * pow(maxf(-upper.z - _most_back(upper.y) + 0.05, 0.0), 2.0)
+		cost += 30.0 * pow(maxf(-upper.x * out - can.most_across(upper.z) + 0.05, 0.0), 2.0) + 30.0 * pow(maxf(-upper.z - can.most_back(upper.y) + 0.05, 0.0), 2.0)
 		if upper.x * out < 0.10 and upper.z < 0.45 and upper.y > -0.92:
 			cost += 2.0 * (0.10 - upper.x * out)
 		if cost >= least:
@@ -753,7 +607,7 @@ func _elbow(i: int, start: Vector3, wrist: Vector3, a: float, b: float, normal: 
 		cost += (bend * bend * 0.45 + 9.0 * pow(maxf(absf(bend) - 1.10, 0.0), 2.0)) * strict
 		var level := palm - fore * palm.dot(fore)
 		if level.length_squared() > 0.02:
-			var plain := _frame(fore, hinge) * flat
+			var plain := BseLimb.frame(fore, hinge) * flat
 			var spun := (plain - fore * plain.dot(fore)).signed_angle_to(level, fore)
 			cost += (spun * spun * 0.12 + 7.0 * pow(maxf(absf(spun) - 1.30, 0.0), 2.0)) * smoothstep(0.02, 0.3, level.length_squared()) * strict
 		if cost < least:
