@@ -276,9 +276,11 @@ static func _bat(wood: Material) -> MeshInstance3D:
 ## Chest protector and leg guards of the catcher.
 func _armor() -> void:
 	var chest := _on("chest")
-	var front := Gear.make("chest_protector", team.primary, team.secondary)
+	# White pads can't be told from a white shirt.
+	var second := team.secondary if team.secondary.get_luminance() < 0.75 else Color("7d838c")
+	var front := Gear.make("chest_protector", team.primary, second)
 	front.position += skeleton.get_bone_global_rest(skeleton.find_bone("chest")).basis.orthonormalized().inverse() * Vector3(0, 0.002, 0.004)
-	front.scale *= 1.03
+	front.scale *= Vector3(1.05, 1.03, 1.07)
 	chest.add_child(front)
 	for side: String in ["_L", "_R"]:
 		var shin := _on("shin" + side)
@@ -287,6 +289,6 @@ func _armor() -> void:
 		var y := Vector3.UP
 		var z := (rest * Vector3.BACK).normalized()
 		z = (z - y * z.dot(y)).normalized()
-		var guard := Gear.make("leg_guard", team.primary, team.secondary)
+		var guard := Gear.make("leg_guard", team.primary, second)
 		guard.basis = Basis(y.cross(z), y, z).scaled_local(Vector3(1.0, float(mover._sizes["shin" + side]) / 0.425, 1.0))
 		shin.add_child(guard)
