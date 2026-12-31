@@ -21,7 +21,8 @@ const ELBOW_L := 43
 const ELBOW_R := 46
 const BAT := 49 ## Which way the bat points, from the knob.
 const CHOKE := 52 ## How far the hands are apart on it.
-const SIZE := 53
+const BOTH := 53 ## 1 with both hands on the bat, 0 with only the one at the knob.
+const SIZE := 54
 
 const HIP_HIGH := 1.087
 const CHEST := Vector3(0, 1.377, -0.03)
@@ -29,7 +30,7 @@ const CHEST := Vector3(0, 1.377, -0.03)
 const USUAL := {
 	"hips": Vector3(0, -0.02, 0), "pelvis": Vector3.ZERO, "trunk": Vector3.ZERO, "head": Vector2.ZERO, "fl": Vector3(0.15, 0, 0.02), "flr": Vector2(0.12, 0), "fr": Vector3(-0.15, 0, -0.02), "frr": Vector2(-0.12, 0),
 	"knees": Vector2(0.12, 0.12), "hl": Vector3(0.30, 0.86, 0.08), "hr": Vector3(-0.30, 0.86, 0.08), "pl": Vector3(-1, 0, -0.1), "pr": Vector3(1, 0, -0.1), "gl": Vector3.ZERO, "gr": Vector3.ZERO, "grip": Vector2(0.45, 0.45),
-	"el": Vector3(0.45, -0.2, -1), "er": Vector3(-0.45, -0.2, -1), "bat": Vector3(0, 1, 0), "choke": 0.085,
+	"el": Vector3(0.45, -0.2, -1), "er": Vector3(-0.45, -0.2, -1), "bat": Vector3(0, 1, 0), "choke": 0.085, "both": 1.0,
 }
 
 
@@ -47,6 +48,7 @@ static func make(words: Dictionary) -> PackedFloat32Array:
 		v[part[1]] = two.x
 		v[part[1] + 1] = two.y
 	v[CHOKE] = all["choke"]
+	v[BOTH] = all["both"]
 	var frame := chest(v)
 	var back := frame.basis.inverse()
 	var body := words.has("body")
