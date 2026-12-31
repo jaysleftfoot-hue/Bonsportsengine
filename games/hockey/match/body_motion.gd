@@ -35,6 +35,13 @@ const MOST_SWAY := 0.6
 ## How quickly he comes up and goes down again, in shares a second, and how straight his longer leg gets for it, as a share of it.
 const COMES_UP := 5.0
 const STRAIGHT := 0.978
+## How quickly he sets himself for a blow and is at ease again, in shares a second, how far he pulls his fists in for it, and how much he
+## sits down into it, in metres.
+const SETS := Vector2(13.0, 4.0)
+const PULLS_IN := 0.07
+const SITS_IN := 0.035
+## The furthest his shoulders turn for it, in radians.
+const SHOULDER_IN := 0.7
 
 ## What the skates do to him, in m/s², in the world: (x, z).
 var accel := Vector2.ZERO
@@ -50,11 +57,16 @@ var press := Vector2.ZERO
 var carriage := Vector2.ZERO
 ## How much higher his hips are than the animation has them, in metres. Never so high that a skate would leave the ice for it.
 var rises := 0.0
+## How he sets himself for somebody who is about to run into him, or he into them: which way they are, in the world (x, z), and how set he
+## is, up to 1. The shoulder nearer to them goes in.
+var meets := Vector2.ZERO
+var braces := 0.0
 
 var _footing: SkaterFigure.Footing
 var _pelvis := -1
 var _spine := -1
 var _chest := -1
+var _head := -1
 var _stick := -1
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
@@ -63,6 +75,12 @@ var _sway_speed := Vector2.ZERO
 ## How he carries himself now, on its way to `carriage`.
 var _carries := Vector2.ZERO
 var _rise := 0.0
+## How far his shoulders are turned for it, to the left above 0, how far they should be, and which shoulder leads: 1 his left one.
+var _turned_in := 0.0
+var _turns_in := 0.0
+var _leads := 0
+var _upper_arms: Array[int] = []
+var _braced := 0.0
 
 
 func _init(skeleton: Skeleton3D, footing: SkaterFigure.Footing) -> void:
@@ -71,7 +89,9 @@ func _init(skeleton: Skeleton3D, footing: SkaterFigure.Footing) -> void:
 	_pelvis = skeleton.find_bone("pelvis")
 	_spine = skeleton.find_bone("spine")
 	_chest = skeleton.find_bone("chest")
+	_head = skeleton.find_bone("head")
 	_stick = skeleton.find_bone("stick")
+	_upper_arms = [skeleton.find_bone("upper_arm_L"), skeleton.find_bone("upper_arm_R")]
 
 
 ## Someone or something ran into him and changed his speed by this much.
@@ -87,6 +107,10 @@ func still() -> void:
 	_sway_speed = Vector2.ZERO
 	_carries = Vector2.ZERO
 	_rise = 0.0
+	_turned_in = 0.0
+	_turns_in = 0.0
+	_leads = 0
+	_braced = 0.0
 	hips = 0.0
 
 
@@ -118,7 +142,12 @@ func advance(time: float, share: float, is_seen: bool) -> void:
 		left -= part
 	_carries = Vector2(move_toward(_carries.x, carriage.x * share, SETTLES.x * time), move_toward(_carries.y, carriage.y, SETTLES.y * time))
 	_rise = lerpf(_rise, rises * share_up(), 1.0 - exp(-COMES_UP * time))
-	active = is_seen and (_rise > 0.001 or _carries.length_squared() > STILL or _lean.length_squared() > STILL or _sway.length_squared() > STILL or absf(hips) > STILL_HIPS)
+	_braced = lerpf(_braced, braces * share_up(), 1.0 - exp(-(SETS.x if braces > _braced else SETS.y) * time))
+	if braces < 0.05:
+		_leads = 0
+		_turns_in = 0.0
+	_turned_in = lerpf(_turned_in, _turns_in * share_up(), 1.0 - exp(-(SETS.x if braces > 0.0 else SETS.y) * time))
+	active = is_seen and (_braced > 0.01 or absf(_turned_in) > STILL_HIPS or _rise > 0.001 or _carries.length_squared() > STILL or _lean.length_squared() > STILL or _sway.length_squared() > STILL or absf(hips) > STILL_HIPS)
 
 
 ## Falling, nobody straightens his legs.
@@ -155,11 +184,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var blade := _footing.blade_height(skeleton.get_bone_global_pose(_stick))
 	var tilt := _tilt(to_local, _lean)
 	var up := _room_up(skeleton) if _rise > 0.001 else 0.0
-	if _lean.length_squared() > STILL or _carries.x > 0.001 or up > 0.001:
+	if _lean.length_squared() > STILL or _carries.x > 0.001 or up > 0.001 or _braced > 0.01:
 		var pivot := (feet[0].origin + feet[1].origin) / 2.0
 		pivot.y = 0.0
 		var pelvis := skeleton.get_bone_global_pose(_pelvis)
-		skeleton.set_bone_global_pose(_pelvis, Transform3D(tilt * pelvis.basis, pivot + tilt * (pelvis.origin - pivot) + Vector3.UP * (up - _carries.x)))
+		skeleton.set_bone_global_pose(_pelvis, Transform3D(tilt * pelvis.basis, pivot + tilt * (pelvis.origin - pivot) + Vector3.UP * (up - _carries.x - SITS_IN * _braced)))
 		for i in 2:
 			# The skates tip over onto their edges with him, where they stood.
 			var foot := skeleton.get_bone_global_pose(_footing.legs[i][2])
@@ -172,7 +201,35 @@ func _process_modification_with_delta(_delta: float) -> void:
 			var pose := skeleton.get_bone_global_pose(bone)
 			pose.basis = bend * pose.basis
 			skeleton.set_bone_global_pose(bone, pose)
+	if _braced > 0.01 or absf(_turned_in) > STILL_HIPS:
+		_set_himself(skeleton)
 	_footing.lay_stick(skeleton, blade)
+
+
+## The near shoulder goes in first, his head stays on the man, and his fists come in to his chest with the stick.
+func _set_himself(skeleton: Skeleton3D) -> void:
+	if braces >= 0.05:
+		# From how he stands already: whichever shoulder has less far to go, and then that one stays it.
+		var line := skeleton.get_bone_global_pose(_upper_arms[0]).origin - skeleton.get_bone_global_pose(_upper_arms[1]).origin
+		var man := skeleton.global_basis.inverse() * Vector3(meets.x, 0, meets.y)
+		var left := (line * Vector3(1, 0, 1)).signed_angle_to(man * Vector3(1, 0, 1), Vector3.UP)
+		if _leads == 0:
+			_leads = 1 if absf(left) < PI / 2.0 else -1
+		_turns_in = clampf(left if _leads == 1 else wrapf(left - PI, -PI, PI), -SHOULDER_IN, SHOULDER_IN) * braces
+	var head := skeleton.get_bone_global_pose(_head).basis
+	for bone: int in [_spine, _chest]:
+		var pose := skeleton.get_bone_global_pose(bone)
+		pose.basis = Basis(pose.basis.y.normalized(), _turned_in * 0.5) * pose.basis
+		skeleton.set_bone_global_pose(bone, pose)
+	skeleton.set_bone_global_pose(_head, Transform3D(head, skeleton.get_bone_global_pose(_head).origin))
+	if _footing.carrying or _footing.empty > 0.0:
+		return
+	var fist := skeleton.get_bone_global_pose(_footing._top_arm[2])
+	var in_to := (skeleton.get_bone_global_pose(_chest).origin - fist.origin).limit_length(PULLS_IN * _braced)
+	BseLimb.move_end(skeleton, _footing._top_arm, fist, in_to)
+	var stick := skeleton.get_bone_global_pose(_stick)
+	stick.origin += in_to
+	skeleton.set_bone_global_pose(_stick, stick)
 
 
 ## The rotation that tips what stands upright towards a direction in the world, by its length in radians.

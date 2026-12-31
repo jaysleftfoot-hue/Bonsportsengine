@@ -361,6 +361,30 @@
 				"loops": true,
 				"seconds": 1.4
 			},
+			"half_left": {
+				"loops": true,
+				"seconds": 1.4
+			},
+			"half_right": {
+				"loops": true,
+				"seconds": 1.4
+			},
+			"kick_left": {
+				"loops": true,
+				"seconds": 1.4
+			},
+			"kick_right": {
+				"loops": true,
+				"seconds": 1.4
+			},
+			"lunge_left": {
+				"loops": true,
+				"seconds": 1.4
+			},
+			"lunge_right": {
+				"loops": true,
+				"seconds": 1.4
+			},
 			"post_left": {
 				"loops": true,
 				"seconds": 4.0

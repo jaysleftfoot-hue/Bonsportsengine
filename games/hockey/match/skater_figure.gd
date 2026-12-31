@@ -97,7 +97,8 @@ const WORKS_IN := 0.24
 const SHUFFLES_IN := 0.16
 const STOP_FULL := 7.5
 ## Every move that can be started with play(), and how many seconds in the puck is hit, let go or stopped. Cheers have no such moment.
-const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "backhand": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
+const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "backhand": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "half_left": 0.17, "half_right": 0.17, "kick_left": 0.17, "kick_right": 0.17,
+	"lunge_left": 0.17, "lunge_right": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
 ## How long a cheer started with play() lasts, in seconds.
 const CHEER_TIME := 2.4
 ## Shots from further out than this are slap shots.
@@ -215,6 +216,8 @@ var _save_clip: AnimationNodeAnimation
 ## For a save from down on the ice, straight after another one.
 var _again_clip: AnimationNodeAnimation
 var _last_save := -10.0
+## Both his knees are down in front of him, so that he can push across from there.
+var _is_square := true
 var _saves_low := false
 var _cheer_clip: AnimationNodeAnimation
 
@@ -653,7 +656,7 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 		_hug.advance(_tree, skater.post if skater.mood == "" else 0, skater.is_low, time)
 		# Across his crease on his pads, when he is down from a save and still moving.
 		var since := _age - _last_save
-		_slide.advance(_tree, -skater.vel.dot(skater.facing.orthogonal()), since > 0.15 and since < DOWN_FOR and skater.mood == "" and _hug.share < 0.3, time)
+		_slide.advance(_tree, skater.vel.dot(skater.facing.orthogonal()), _is_square and since > 0.15 and since < DOWN_FOR and skater.mood == "" and _hug.share < 0.3, time)
 		var shift := skater.facing * _hug.ahead(_looks.shape) - skater.facing.orthogonal() * _hug.side * _hug.room(_looks.shape)
 		position += Vector3(shift.x, 0, shift.y)
 	_look_around(skater, sim, ahead, time)
@@ -822,6 +825,7 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 			if other.side != skater.side and absf(gap.x) < 1.4 and absf(gap.y) < 1.4 and other.role != "G":
 				_balance.press += gap.normalized() * clampf((1.4 - gap.length()) / 0.4, 0.0, 1.0)
 		_balance.press = _balance.press.limit_length(1.0)
+	_set_for_contact(skater, sim)
 	# Between whistles nobody is cutting hard: they stand up and coast to where they are going.
 	var eases := 1.0 if sim.phase == MatchDirector.Phase.PLAY else 0.3
 	_footing.edges.speed = skater.vel
@@ -835,6 +839,40 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 		impact.advance(time)
 
 
+## How long before a blow a man sets himself for it, from the first sign to all of it, in seconds, how fast they have to come at each other,
+## in metres a second, and how near past each other, in metres. Somebody who doesn't see it coming is caught as he stands.
+const SEES_IT := Vector2(0.55, 0.2)
+const COMES_AT := Vector2(1.2, 3.0)
+const BODIES := 0.95
+const SEES_BESIDE := 1.9
+
+## Turns the near shoulder into whoever he is about to meet, before they meet. Only how it looks: the blow itself is all the engine's.
+func _set_for_contact(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
+	var most := 0.0
+	if sim.phase == MatchDirector.Phase.PLAY and not _is_goalie and skater.down <= 0.0 and _shot_left <= 0.0:
+		for other in sim.skaters:
+			if other.side == skater.side or other.role == "G" or other.down > 0.0:
+				continue
+			var gap := other.pos - skater.pos
+			var far := gap.length()
+			if far > 5.0 or far < 0.1:
+				continue
+			var goes := skater.vel - other.vel
+			var closing := goes.dot(gap) / far
+			if closing < COMES_AT.x:
+				continue
+			var past := absf(gap.cross(goes)) / goes.length()
+			var left := maxf(far - BODIES, 0.0) / closing
+			var from := (-global_basis.z).signed_angle_to(Vector3(gap.x, 0, gap.y), Vector3.UP)
+			if absf(from) > SEES_BESIDE:
+				continue
+			var set := smoothstep(SEES_IT.x, SEES_IT.y, left) * smoothstep(COMES_AT.x, COMES_AT.y, closing) * smoothstep(BODIES * 1.3, BODIES * 0.8, past)
+			if set > most:
+				most = set
+				_balance.meets = gap / far
+	_balance.braces = most
+
+
 ## How much higher than in the clips his hips are, in metres: while he glides or just stands there, and while he pushes. The clips sit as
 ## deep as a man does at full stretch, and nobody holds that for a whole shift. In a turn, a stop, a shot and a battle he does sit down.
 const RISES := Vector2(0.120, 0.075)
@@ -843,6 +881,7 @@ func _rises_for(skater: MatchDirector.Skater) -> float:
 	if _is_goalie or skater.down > 0.0 or _mood != "":
 		return 0.0
 	var sits := maxf(maxf(absf(_motion.x) * 0.6, _stop * 0.8), 0.7 if _shot_left > 0.0 else 0.0)
+	sits = maxf(sits, _balance.braces)
 	return lerpf(RISES.x, RISES.y, _push) * (1.0 - sits) * (1.0 - smoothstep(0.0, 1.0, _easy))
 
 
@@ -1028,7 +1067,8 @@ func _hold_stick(skater: MatchDirector.Skater, sim: MatchDirector, speed: float,
 	_footing.spread = Vector2(_shot_wide, move_toward(_footing.spread.y, 1.0 if _shot_left > 0.0 else 0.0, time / 0.18))
 
 
-## Starts one of the MOMENTS by name, over whatever the player is doing. "save", "glove" and "blocker" are for goalies and the rest for skaters.
+## Starts one of the MOMENTS by name, over whatever the player is doing. "save", "glove", "blocker" and the
+## ones with a side to them are for goalies and the rest for skaters.
 func play(move: String) -> void:
 	var slot := move
 	match move:
@@ -1037,7 +1077,8 @@ func play(move: String) -> void:
 			_shot_left = SHOT_HANDS
 			_shot_wide = SLAP_APART if move == "shoot" else WRIST_APART
 			slot = "shoot"
-		"save", "glove", "blocker":
+		"save", "glove", "blocker", "half_left", "half_right", "kick_left", "kick_right", "lunge_left", "lunge_right":
+			_is_square = move in ["save", "glove", "blocker"]
 			# Still down from the last one: he reaches from where he is, without standing up first.
 			var is_down := _age - _last_save < DOWN_FOR
 			_saves_low = is_down and not _saves_low
@@ -1065,7 +1106,33 @@ func _start_move(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 		_shot_clip.start_offset = clampf(float(MOMENTS["wrist"]) - skater.strikes_in, 0.0, 0.2)
 		play("shoot" if skater.move == "slap" else skater.move)
 	else:
-		play(skater.move)
+		play(_low_save(skater, sim) if skater.move == "save" else skater.move)
+
+
+## How far to his side of a goalie a low puck passes, in metres, for him to put only that pad down, to kick the pad out at it, and to throw
+## himself after it, and how fast he has to be going that way already, in metres a second, to end up throwing himself.
+const HALF_AT := 0.18
+const KICK_AT := 0.38
+const LUNGE_AT := 0.72
+const LUNGE_PACE := 1.6
+
+## Which way he goes down for a low one: what he sees of the puck decides. Straight at him it is the butterfly. Only how it looks: whether he
+## stops it is all the engine's.
+func _low_save(skater: MatchDirector.Skater, sim: MatchDirector) -> String:
+	var ahead := (sim.puck - skater.pos).dot(skater.facing)
+	var comes := -sim.puck_vel.dot(skater.facing)
+	if comes < 3.0 or ahead < 0.1 or ahead / comes > 0.6:
+		return "save"
+	var left := skater.facing.orthogonal()
+	var across := (sim.puck - skater.pos + (sim.puck_vel - skater.vel) * (ahead / comes)).dot(left)
+	var side := "_left" if across > 0.0 else "_right"
+	var off := absf(across)
+	if off > LUNGE_AT or (off > KICK_AT and skater.vel.dot(left) * signf(across) > LUNGE_PACE):
+		return "lunge" + side
+	if off > KICK_AT:
+		return "kick" + side
+	# With both pads down already he doesn't get up on a skate for one near him.
+	return "half" + side if off > HALF_AT and _age - _last_save > DOWN_FOR else "save"
 
 
 ## Numbers float over players in the wide view and disappear in close-ups.

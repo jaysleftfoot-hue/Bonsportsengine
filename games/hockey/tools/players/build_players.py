@@ -177,7 +177,7 @@ def build(kind, preview):
     rigging.check()
     print("  reach shortfall:", {"%s in %s" % k: round(x, 3) for k, x in rigging.worst_reach.items() if x > 0.02})
     if preview:
-        shots = [("ready", 0), ("save", 12)] if kind == "goalie" else [("ready", 0), ("skate", 6), ("skate", 14), ("shoot", 8), ("shoot", 17), ("cheer", 0)]
+        shots = [("ready", 0), ("save", 12), ("kick_left", 6), ("kick_right", 6), ("half_left", 6), ("half_right", 6), ("lunge_left", 6), ("lunge_right", 6)] if kind == "goalie" else [("ready", 0), ("skate", 6), ("skate", 14), ("shoot", 8), ("shoot", 17), ("cheer", 0)]
         for action, at in shots:
             render_preview(rig, kind, preview, "%s_%d" % (action, at), bpy.data.actions[action], at)
 
