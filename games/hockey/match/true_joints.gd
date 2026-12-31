@@ -61,7 +61,7 @@ static func back(skeleton: Skeleton3D, footing: SkaterFigure.Footing) -> void:
 	for i in 2:
 		var now := skeleton.get_bone_global_pose(limbs[i][2]).origin
 		if now.distance_squared_to(hands[i].origin) > 0.0000001:
-			footing.move_end(skeleton, limbs[i], Transform3D(hands[i].basis, now), hands[i].origin - now)
+			BseLimb.move_end(skeleton, limbs[i], Transform3D(hands[i].basis, now), hands[i].origin - now)
 		collarbone(skeleton, footing, limbs[i], footing._chest)
 		short = skeleton.get_bone_global_pose(limbs[i][2]).origin - hands[i].origin
 	if footing.empty < 1.0:
@@ -101,7 +101,7 @@ static func collarbone(skeleton: Skeleton3D, footing: SkaterFigure.Footing, limb
 	joint.origin += turned - bone
 	skeleton.set_bone_global_pose(limb[0], joint)
 	var now := skeleton.get_bone_global_pose(limb[2])
-	footing.move_end(skeleton, limb, Transform3D(hand.basis, now.origin), hand.origin - now.origin)
+	BseLimb.move_end(skeleton, limb, Transform3D(hand.basis, now.origin), hand.origin - now.origin)
 
 
 ## Holds a shoulder. The whole arm goes with it, hand and all. Says how far the hand had to go.
@@ -153,7 +153,7 @@ static func settle(skeleton: Skeleton3D, footing: SkaterFigure.Footing, arms: Tr
 		if footing.low_holds > 0.5:
 			var other := skeleton.get_bone_global_pose(footing._arm[2])
 			var goes := carried * other
-			footing.move_end(skeleton, footing._arm, Transform3D(goes.basis, other.origin), goes.origin - other.origin)
+			BseLimb.move_end(skeleton, footing._arm, Transform3D(goes.basis, other.origin), goes.origin - other.origin)
 	_settle_arm(skeleton, footing, arms, 0, lies, delta)
 	# A fist that holds the stick stays on it: the forearm comes to the hand rather than the hand off the shaft.
 	if footing.empty < 1.0:
@@ -174,7 +174,7 @@ static func settle(skeleton: Skeleton3D, footing: SkaterFigure.Footing, arms: Tr
 				var carried := stick * held.affine_inverse()
 				var other := skeleton.get_bone_global_pose(footing._arm[2])
 				var goes := carried * other
-				footing.move_end(skeleton, footing._arm, Transform3D(goes.basis, other.origin), goes.origin - other.origin)
+				BseLimb.move_end(skeleton, footing._arm, Transform3D(goes.basis, other.origin), goes.origin - other.origin)
 		if footing.low_holds > 0.5:
 			_wrist_to_shaft(skeleton, footing, footing._arm)
 	wrist(skeleton, footing._arm)
@@ -183,7 +183,7 @@ static func settle(skeleton: Skeleton3D, footing: SkaterFigure.Footing, arms: Tr
 		for limb: PackedInt32Array in [footing._top_arm, footing._arm]:
 			var hand := skeleton.get_bone_global_pose(limb[2])
 			if hand.origin.y < 0.0:
-				footing.move_end(skeleton, limb, hand, Vector3(0, -hand.origin.y, 0))
+				BseLimb.move_end(skeleton, limb, hand, Vector3(0, -hand.origin.y, 0))
 	# The stick stays where it is when only a hand turns on it.
 	skeleton.set_bone_global_pose(footing._stick, stick)
 
@@ -537,7 +537,7 @@ static func _wrist_to_shaft(skeleton: Skeleton3D, footing: SkaterFigure.Footing,
 			return
 		var fist := hand * Vector3(0, SkaterFigure.Footing.FIST, 0)
 		var goes := Transform3D(Basis(Vector3(over.x, over.y, over.z), over.w) * hand.basis, hand.origin)
-		footing.move_end(skeleton, limb, goes, fist - goes * Vector3(0, SkaterFigure.Footing.FIST, 0))
+		BseLimb.move_end(skeleton, limb, goes, fist - goes * Vector3(0, SkaterFigure.Footing.FIST, 0))
 
 
 ## How far a hand is folded on its forearm past what a wrist does, in radians, and about which axis it has to come back. Towards the palm and

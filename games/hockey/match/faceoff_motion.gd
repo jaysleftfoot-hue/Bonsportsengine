@@ -386,7 +386,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	for i in 2:
 		var foot := skeleton.get_bone_global_pose(_footing.legs[i][2])
 		var apart := signf((feet[i].origin - feet[1 - i].origin).dot(side))
-		_footing.move_end(skeleton, _footing.legs[i], Transform3D(feet[i].basis, foot.origin), feet[i].origin - foot.origin + side * wide * apart + ahead * step * (0.5 if i == 0 else -0.5))
+		BseLimb.move_end(skeleton, _footing.legs[i], Transform3D(feet[i].basis, foot.origin), feet[i].origin - foot.origin + side * wide * apart + ahead * step * (0.5 if i == 0 else -0.5))
 	var bend := Basis(Vector3.UP, _now[3] * _turns * 0.35) * Basis(side, _now[2] * 0.5)
 	for bone: int in [_spine, _chest]:
 		var pose := skeleton.get_bone_global_pose(bone)

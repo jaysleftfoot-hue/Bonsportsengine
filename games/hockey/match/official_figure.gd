@@ -231,4 +231,4 @@ class Reach extends SkeletonModifier3D:
 			return
 		var skeleton := get_skeleton()
 		var gap := skeleton.global_transform.affine_inverse() * target - puck_spot()
-		_footing.move_end(skeleton, _arm, skeleton.get_bone_global_pose(_arm[2]), gap.limit_length(0.3) * share)
+		BseLimb.move_end(skeleton, _arm, skeleton.get_bone_global_pose(_arm[2]), gap.limit_length(0.3) * share)

@@ -136,7 +136,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		for i in 2:
 			# The skates tip over onto their edges with him, where they stood.
 			var foot := skeleton.get_bone_global_pose(_footing.legs[i][2])
-			_footing.move_end(skeleton, _footing.legs[i], Transform3D(tilt * feet[i].basis, foot.origin), feet[i].origin - foot.origin)
+			BseLimb.move_end(skeleton, _footing.legs[i], Transform3D(tilt * feet[i].basis, foot.origin), feet[i].origin - foot.origin)
 	if _sway.length_squared() > STILL or _carries.y > 0.002:
 		# Straightening up is leaning back a little from where he faces.
 		var back := skeleton.global_basis.z

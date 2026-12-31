@@ -55,7 +55,7 @@ func run(skeleton: Skeleton3D, footing: SkaterFigure.Footing, delta: float) -> v
 		skeleton.set_bone_global_pose(footing._pelvis, pelvis)
 		for i in 2:
 			var foot := skeleton.get_bone_global_pose(footing.legs[i][2])
-			footing.move_end(skeleton, footing.legs[i], foot, feet[i].origin - foot.origin)
+			BseLimb.move_end(skeleton, footing.legs[i], foot, feet[i].origin - foot.origin)
 			skeleton.set_bone_global_pose(footing.legs[i][2], Transform3D(feet[i].basis, skeleton.get_bone_global_pose(footing.legs[i][2]).origin))
 	# The fist closes round the shaft the way it holds one, with the arm coming down to it from above.
 	var hand := skeleton.get_bone_global_pose(arm[2])
@@ -64,7 +64,7 @@ func run(skeleton: Skeleton3D, footing: SkaterFigure.Footing, delta: float) -> v
 	var comes := shoulder.direction_to(wrist).slide(along)
 	if comes.length_squared() < 0.01:
 		comes = Vector3.DOWN.slide(along)
-	var turned := SkaterFigure.Footing._frame(along, comes) * SkaterFigure.Footing._frame(shaft, Vector3.UP).inverse()
+	var turned := BseLimb.frame(along, comes) * BseLimb.frame(shaft, Vector3.UP).inverse()
 	hand.basis = Basis(hand.basis.orthonormalized().get_rotation_quaternion().slerp(turned.get_rotation_quaternion(), eased))
 	var to := hand.origin.lerp(grip - turned.y * SkaterFigure.Footing.FIST, eased)
-	footing.move_end(skeleton, arm, hand, to - hand.origin)
+	BseLimb.move_end(skeleton, arm, hand, to - hand.origin)

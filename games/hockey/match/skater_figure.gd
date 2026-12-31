@@ -2191,7 +2191,7 @@ class Footing extends SkeletonModifier3D:
 		if absf(out - to.x) < 0.002 or (elbow - shoulder).dot(line) < 0.05 or (hand.origin - elbow).dot(line) < 0.05:
 			return
 		var reach := sqrt(upper * upper - out * out) + sqrt(lower * lower - out * out)
-		move_end(skeleton, _arm, hand, line * clampf(reach - shoulder.distance_to(hand.origin), -BENDS_BY, BENDS_BY))
+		BseLimb.move_end(skeleton, _arm, hand, line * clampf(reach - shoulder.distance_to(hand.origin), -BENDS_BY, BENDS_BY))
 
 	## The stick goes from one way of holding it to another as arms with a weight in them do.
 	func _ease_stick(skeleton: Skeleton3D, stick: Transform3D, top_was: Vector3, blade_was: Vector3) -> Transform3D:
@@ -2383,7 +2383,7 @@ class Footing extends SkeletonModifier3D:
 				by += push * maxf(1.0 - _off_body(hand.origin, ARM_ROOM, _body.y).length() / deep, 0.0) * free
 				_drawn[2] = hand.origin + by - hand_was
 		if by.length_squared() > 0.000004:
-			move_end(skeleton, _arm, hand, by)
+			BseLimb.move_end(skeleton, _arm, hand, by)
 		_ease_bend(skeleton, free)
 		for which in 2:
 			var limb := _arm if which == 0 else _top_arm
@@ -2396,7 +2396,7 @@ class Footing extends SkeletonModifier3D:
 			var drawn := (_body * _elbow_drawn[which]).slide(line)
 			var meant := (_body * _elbow_meant[which]).slide(line)
 			if _follows and _time <= 0.0 and drawn.length_squared() > 0.04:
-				turn_joint(skeleton, limb, out.signed_angle_to(drawn, line))
+				BseLimb.turn_joint(skeleton, limb, out.signed_angle_to(drawn, line))
 				continue
 			if _follows and drawn.length_squared() > 0.04 and meant.length_squared() > 0.04:
 				var lags := drawn.signed_angle_to(meant, line)
@@ -2407,11 +2407,11 @@ class Footing extends SkeletonModifier3D:
 				var round_by := angle_difference(0.0, drawn.signed_angle_to(out, line) - _elbow_runs[which] * _time) * (1.0 - _falls)
 				if absf(round_by) > 0.005:
 					round_by *= _outside(shoulder, skeleton.get_bone_global_pose(limb[1]).origin, skeleton.get_bone_global_pose(limb[2]).origin, line, -round_by)
-					turn_joint(skeleton, limb, -round_by)
+					BseLimb.turn_joint(skeleton, limb, -round_by)
 				# An elbow lies against his ribs, and not in them.
 				var clear := _out_of_ribs(shoulder, skeleton.get_bone_global_pose(limb[1]).origin, line)
 				if clear != 0.0:
-					turn_joint(skeleton, limb, clear)
+					BseLimb.turn_joint(skeleton, limb, clear)
 				_elbow_drawn[which] = _body.inverse() * out.rotated(line, clear - (round_by if absf(round_by) > 0.005 else 0.0))
 			else:
 				_elbow_drawn[which] = _body.inverse() * out
@@ -2682,7 +2682,7 @@ class Footing extends SkeletonModifier3D:
 			if delta > 0.0:
 				_reaches_through = _reach_through(shoulder, stick.origin + along * place, most) > (SHOT_THROUGH if spread.y > 0.0 and ShotSweep.is_on() else (THROUGH * 0.4 if _lets_go else THROUGH))
 			var on_shaft := Transform3D(hand.basis, stick.origin + along * place - hand.basis * Vector3(0, FIST, 0))
-			move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp(Grip.free_wrist(skeleton, self, _arm) - hand.origin, smoothstep(0.0, 1.0, let_go)) * firm)
+			BseLimb.move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp(Grip.free_wrist(skeleton, self, _arm) - hand.origin, smoothstep(0.0, 1.0, let_go)) * firm)
 			if let_go > 0.0:
 				Grip.ease_arm(skeleton, self, _arm, smoothstep(0.3, 1.0, let_go) * firm)
 			var hold_on := firm * _minded * (1.0 - smoothstep(0.0, 0.6, let_go))
@@ -2779,7 +2779,7 @@ class Footing extends SkeletonModifier3D:
 			var foot := skeleton.get_bone_global_pose(legs[i][2])
 			var sunk := -_lowest(foot, _steel[i])
 			if sunk > 0.002:
-				move_end(skeleton, legs[i], foot, Vector3(0, sunk, 0))
+				BseLimb.move_end(skeleton, legs[i], foot, Vector3(0, sunk, 0))
 
 	func _look_round(skeleton: Skeleton3D) -> void:
 		if turn.length_squared() > 0.0001:
@@ -2817,7 +2817,7 @@ class Footing extends SkeletonModifier3D:
 			var forward := -swing if limb == _arm else swing
 			var wrist := shoulder + aside * HANGS.x + Vector3.DOWN * (HANGS.y - maxf(forward, 0.0) * 0.5) + level * (HANGS.z + forward)
 			var hand := skeleton.get_bone_global_pose(limb[2])
-			move_end(skeleton, limb, hand, (wrist - hand.origin) * share)
+			BseLimb.move_end(skeleton, limb, hand, (wrist - hand.origin) * share)
 			_swing_elbow(skeleton, limb, (shoulder + wrist) * 0.5 - level * 0.25 + aside * 0.10 + Vector3.DOWN * 0.12, share)
 			# The hand in line with the forearm, and the thumb up and a little in.
 			hand = skeleton.get_bone_global_pose(limb[2])
@@ -3015,7 +3015,7 @@ class Footing extends SkeletonModifier3D:
 				_swing_elbow(skeleton, _arm, elbow + out * deep * 1.5 * by_elbow, share)
 			var by_hand := smoothstep(0.05, 0.35, down)
 			if by_hand > 0.0:
-				move_end(skeleton, _arm, hand, out * deep * by_hand * share / maxf(down, 0.4))
+				BseLimb.move_end(skeleton, _arm, hand, out * deep * by_hand * share / maxf(down, 0.4))
 
 	## A hand is never inside his own body, however quickly that moved.
 	func _clear_hand(at: Vector3, shoulder: Vector3, most: float, bones: Array[Vector3]) -> Vector3:
@@ -3122,7 +3122,7 @@ class Footing extends SkeletonModifier3D:
 		# Down to the ice again if that lifted it a little, and never into it.
 		var now := blade_height(stick)
 		var up := Vector3(0, maxf(clampf(maxf(height, 0.0) - now, -0.03, 0.0), -now), 0)
-		move_end(skeleton, _top_arm, top, at + up - fist)
+		BseLimb.move_end(skeleton, _top_arm, top, at + up - fist)
 		stick.origin += skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0) - at
 		skeleton.set_bone_global_pose(_stick, stick)
 		return stick
@@ -3221,7 +3221,7 @@ class Footing extends SkeletonModifier3D:
 		stick = Transform3D(swing * stick.basis, blade + swing * (stick.origin - blade))
 		var up := Vector3(0, height - blade_height(stick), 0)
 		stick.origin += up
-		move_end(skeleton, _top_arm, top, after + up - top.origin)
+		BseLimb.move_end(skeleton, _top_arm, top, after + up - top.origin)
 		# The stick stays in that hand.
 		stick.origin += skeleton.get_bone_global_pose(_top_arm[2]).origin - after - up
 		skeleton.set_bone_global_pose(_stick, stick)
@@ -3333,7 +3333,7 @@ class Footing extends SkeletonModifier3D:
 		var turned := Basis(side, clampf(out.signed_angle_to(fore, side), -ASKEW, ASKEW)) * Basis(side, out, along)
 		var basis := Basis(was.get_rotation_quaternion().slerp(turned.get_rotation_quaternion(), share))
 		var wrist := fist - basis.y * FIST
-		move_end(skeleton, limb, hand, wrist - hand.origin)
+		BseLimb.move_end(skeleton, limb, hand, wrist - hand.origin)
 		hand = skeleton.get_bone_global_pose(limb[2])
 		_swing_elbow(skeleton, limb, arm.elbow_at(hand.origin, _elbows[which]), share)
 		hand.basis = basis
@@ -3448,7 +3448,7 @@ class Footing extends SkeletonModifier3D:
 		if holds:
 			var hand := skeleton.get_bone_global_pose(_arm[2])
 			var grip := hand * Vector3(0, FIST, 0)
-			move_end(skeleton, _arm, hand, stick * (was.affine_inverse() * grip) - grip)
+			BseLimb.move_end(skeleton, _arm, hand, stick * (was.affine_inverse() * grip) - grip)
 		middle = stick * _middle
 		blade_low = blade_height(stick)
 
@@ -3536,7 +3536,7 @@ class Footing extends SkeletonModifier3D:
 		var moved := (to - swing * from).limit_length(lerpf(0.35, 0.75, _stretches)) + Vector3.UP * raised
 		var top := skeleton.get_bone_global_pose(_top_arm[2])
 		var after := butt + moved + swing * (top.origin - butt)
-		move_end(skeleton, _top_arm, top, after - top.origin)
+		BseLimb.move_end(skeleton, _top_arm, top, after - top.origin)
 		# The stick stays in that hand, also when the arm isn't long enough.
 		moved += skeleton.get_bone_global_pose(_top_arm[2]).origin - after
 		stick = Transform3D(swing * stick.basis, butt + moved)
@@ -3571,7 +3571,7 @@ class Footing extends SkeletonModifier3D:
 	func _point_elbow(skeleton: Skeleton3D, limb: PackedInt32Array) -> void:
 		var off := elbow_off(skeleton, limb)
 		if absf(off) > ELBOW_TURNS:
-			turn_joint(skeleton, limb, clampf(off, -ELBOW_TURNS, ELBOW_TURNS) - off)
+			BseLimb.turn_joint(skeleton, limb, clampf(off, -ELBOW_TURNS, ELBOW_TURNS) - off)
 
 	## How far round from there it is, about the line from his shoulder to his hand.
 	func elbow_off(skeleton: Skeleton3D, limb: PackedInt32Array) -> float:
@@ -3601,7 +3601,7 @@ class Footing extends SkeletonModifier3D:
 				to = (to + _front(skeleton) * close * 1.5).normalized() * FOLDED
 			if to != from:
 				var stick := skeleton.get_bone_global_pose(_stick)
-				move_end(skeleton, limb, hand, to - from)
+				BseLimb.move_end(skeleton, limb, hand, to - from)
 				if which == 1:
 					stick.origin += skeleton.get_bone_global_pose(limb[2]).origin - hand.origin
 					skeleton.set_bone_global_pose(_stick, stick)
@@ -3615,7 +3615,7 @@ class Footing extends SkeletonModifier3D:
 				var ahead := was.signed_angle_to(out, line)
 				var most := KNEE_PACE * delta
 				if absf(ahead) > most:
-					turn_joint(skeleton, limb, clampf(ahead, -most, most) - ahead)
+					BseLimb.turn_joint(skeleton, limb, clampf(ahead, -most, most) - ahead)
 		_hand_was[which] = skeleton.get_bone_global_pose(limb[2]).origin - shoulder
 		_elbow_was[which] = skeleton.get_bone_global_pose(limb[1]).origin - shoulder
 
@@ -3647,7 +3647,7 @@ class Footing extends SkeletonModifier3D:
 		for i in 2:
 			var limb := _arm if i == 0 else _top_arm
 			var at := skeleton.get_bone_global_pose(limb[2]).origin
-			move_end(skeleton, limb, Transform3D(ends[i].basis, at), ends[i].origin - at)
+			BseLimb.move_end(skeleton, limb, Transform3D(ends[i].basis, at), ends[i].origin - at)
 		skeleton.set_bone_global_pose(_stick, ends[2])
 
 	## Down on the ice his hands and elbows lie on it, not in it.
@@ -3657,7 +3657,7 @@ class Footing extends SkeletonModifier3D:
 			var limb := _arm if i == 0 else _top_arm
 			var end := skeleton.get_bone_global_pose(limb[2])
 			if end.origin.y < END_LIES:
-				move_end(skeleton, limb, end, Vector3(0, END_LIES - end.origin.y, 0))
+				BseLimb.move_end(skeleton, limb, end, Vector3(0, END_LIES - end.origin.y, 0))
 			_swing_up(skeleton, limb, i, delta)
 
 	## Whatever moved his hips and skates, his legs are legs: knees are hinges that point the way he faces, a little in or out,
@@ -3699,7 +3699,7 @@ class Footing extends SkeletonModifier3D:
 		var b := to_foot.length()
 		var line := foot.origin - thigh.origin
 		# No straighter than straight, and no further folded than a knee goes.
-		var reach := clampf(line.length(), sqrt(a * a + b * b + 2.0 * a * b * cos(MOST_FOLD)), (a + b) * 0.999)
+		var reach := clampf(line.length(), BseLimb.nearest(a, b, MOST_FOLD), (a + b) * 0.999)
 		line = line.normalized()
 		var turned := skeleton.get_bone_global_pose(pelvis).basis.orthonormalized() * skeleton.get_bone_global_rest(pelvis).basis.orthonormalized().inverse()
 		var across := turned * Vector3.RIGHT
@@ -3728,11 +3728,11 @@ class Footing extends SkeletonModifier3D:
 				out = minf(out, asin(clampf((MOST_SPLIT - spread_by) / aslant, 0.0, 1.0)))
 		_knees_out[which] = out
 		var way := ahead * cos(out) + outside * sin(out)
-		var knee := thigh.origin + line * along + way * sqrt(maxf(a * a - along * along, 0.0))
+		var knee := BseLimb.joint(thigh.origin, line, reach, a, b, way)
 		var ankle := thigh.origin + line * reach
 		var hinge := way.cross(line)
-		thigh.basis = _frame((knee - thigh.origin) / a, hinge) * _frame(to_knee / a, skeleton.get_bone_rest(leg[1]).basis.x.normalized()).inverse()
-		shin.basis = _frame((ankle - knee) / b, hinge) * _frame(to_foot / b, Vector3.RIGHT).inverse()
+		thigh.basis = BseLimb.turned((knee - thigh.origin) / a, hinge, to_knee / a, skeleton.get_bone_rest(leg[1]).basis.x.normalized())
+		shin.basis = BseLimb.turned((ankle - knee) / b, hinge, to_foot / b, Vector3.RIGHT)
 		shin.origin = knee
 		var rest := shin.basis * skeleton.get_bone_rest(leg[2]).basis.orthonormalized()
 		var turns := (rest.inverse() * foot.basis.orthonormalized()).get_rotation_quaternion()
@@ -3745,11 +3745,6 @@ class Footing extends SkeletonModifier3D:
 		skeleton.set_bone_global_pose(leg[1], shin)
 		skeleton.set_bone_global_pose(leg[2], foot)
 		return knee.y
-
-	## Axes along a bone and along the hinge it folds about.
-	static func _frame(along: Vector3, hinge: Vector3) -> Basis:
-		var side := hinge.slide(along).normalized()
-		return Basis(side, along, side.cross(along))
 
 	## Turns a bent arm about the line from its top to its end so that its elbow is not in the ice. It goes on from
 	## where it was drawn last, no faster than a joint can swing, and round over the top, never through the ice.
@@ -3781,40 +3776,4 @@ class Footing extends SkeletonModifier3D:
 		drawn = move_toward(drawn, wants, KNEE_PACE * delta * (1.0 + 1.5 * smoothstep(0.4, 0.8, absf(drawn) - may)))
 		_bends[which] = up.rotated(line, drawn).normalized()
 		if absf(drawn - now) > 0.001:
-			turn_joint(skeleton, limb, drawn - now)
-
-	## Turns an elbow or knee this far about the line from the top of the limb to its end, which both stay where they are.
-	func turn_joint(skeleton: Skeleton3D, limb: PackedInt32Array, angle: float) -> void:
-		var upper := skeleton.get_bone_global_pose(limb[0])
-		var lower := skeleton.get_bone_global_pose(limb[1])
-		var end := skeleton.get_bone_global_pose(limb[2])
-		var line := (end.origin - upper.origin).normalized()
-		var joint := upper.origin + (lower.origin - upper.origin).rotated(line, angle)
-		upper.basis = Basis(Quaternion((lower.origin - upper.origin).normalized(), (joint - upper.origin).normalized())) * upper.basis
-		lower.basis = Basis(Quaternion((end.origin - lower.origin).normalized(), (end.origin - joint).normalized())) * lower.basis
-		lower.origin = joint
-		skeleton.set_bone_global_pose(limb[0], upper)
-		skeleton.set_bone_global_pose(limb[1], lower)
-		skeleton.set_bone_global_pose(limb[2], end)
-
-	## Moves a foot or hand, bending its knee or elbow the way it already bends. limb is the upper, lower and end bones.
-	func move_end(skeleton: Skeleton3D, limb: PackedInt32Array, end: Transform3D, by: Vector3) -> void:
-		var upper := skeleton.get_bone_global_pose(limb[0])
-		var lower := skeleton.get_bone_global_pose(limb[1])
-		var a := upper.origin.distance_to(lower.origin)
-		var b := lower.origin.distance_to(end.origin)
-		var line := end.origin + by - upper.origin
-		var reach := minf(line.length(), (a + b) * 0.999)
-		line = line.normalized()
-		var target := upper.origin + line * reach
-		var bend := lower.origin - upper.origin
-		bend = (bend - line * bend.dot(line)).normalized()
-		var along := (a * a - b * b + reach * reach) / (2.0 * reach)
-		var joint := upper.origin + line * along + bend * sqrt(maxf(a * a - along * along, 0.0))
-		upper.basis = Basis(Quaternion((lower.origin - upper.origin).normalized(), (joint - upper.origin).normalized())) * upper.basis
-		lower.basis = Basis(Quaternion((end.origin - lower.origin).normalized(), (target - joint).normalized())) * lower.basis
-		lower.origin = joint
-		end.origin = target
-		skeleton.set_bone_global_pose(limb[0], upper)
-		skeleton.set_bone_global_pose(limb[1], lower)
-		skeleton.set_bone_global_pose(limb[2], end)
+			BseLimb.turn_joint(skeleton, limb, drawn - now)

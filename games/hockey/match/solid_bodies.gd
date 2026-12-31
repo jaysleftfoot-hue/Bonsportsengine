@@ -229,11 +229,11 @@ func last_out(skeleton: Skeleton3D, footing: SkaterFigure.Footing, holds: bool) 
 		stick = footing.lay_stick(skeleton, 0.0)
 	if pulled != Vector3.ZERO:
 		var hand := skeleton.get_bone_global_pose(footing._top_arm[2])
-		footing.move_end(skeleton, footing._top_arm, hand, fist - hand * Vector3(0, SkaterFigure.Footing.FIST, 0))
+		BseLimb.move_end(skeleton, footing._top_arm, hand, fist - hand * Vector3(0, SkaterFigure.Footing.FIST, 0))
 	if holds:
 		var hand := skeleton.get_bone_global_pose(footing._arm[2])
 		var grip := hand * Vector3(0, SkaterFigure.Footing.FIST, 0)
-		footing.move_end(skeleton, footing._arm, hand, stick * (was.affine_inverse() * grip) - grip)
+		BseLimb.move_end(skeleton, footing._arm, hand, stick * (was.affine_inverse() * grip) - grip)
 	_pointed = fist.direction_to(stick * footing._middle)
 	return holds or pulled != Vector3.ZERO
 

@@ -216,13 +216,12 @@ func _twisted(shoulder: Vector3, hand: Vector3, way: Vector3, thumb: Vector3, a:
 
 func _elbow(shoulder: Vector3, hand: Vector3, way: Vector3, a: float, b: float) -> Vector3:
 	var reach := _reach(shoulder.distance_to(hand), a, b)
-	var along := (a * a - b * b + reach * reach) / (2.0 * reach)
-	return shoulder + shoulder.direction_to(hand) * along + way * sqrt(maxf(a * a - along * along, 0.0))
+	return BseLimb.joint(shoulder, shoulder.direction_to(hand), reach, a, b, way)
 
 
 ## No straighter than straight, and no further folded than an elbow goes.
 func _reach(far: float, a: float, b: float) -> float:
-	return clampf(far, sqrt(a * a + b * b + 2.0 * a * b * cos(MOST_FOLD)), (a + b) * 0.999)
+	return clampf(far, BseLimb.nearest(a, b, MOST_FOLD), (a + b) * 0.999)
 
 
 ## How far a place is from being out of his trunk: to his front or to this arm's own side of him.
@@ -272,8 +271,8 @@ func _bend(skeleton: Skeleton3D, limb: PackedInt32Array, shoulder: Vector3, hand
 	var to_elbow := skeleton.get_bone_rest(limb[1]).origin
 	var to_hand := skeleton.get_bone_rest(limb[2]).origin
 	var scaled := skeleton.get_bone_global_pose(limb[0]).basis.get_scale()
-	var upper := SkaterFigure.Footing._frame((elbow - shoulder) / a, hinge) * SkaterFigure.Footing._frame(to_elbow / a, skeleton.get_bone_rest(limb[1]).basis.x.normalized()).inverse()
-	var lower := SkaterFigure.Footing._frame((hand.origin - elbow) / b, hinge) * SkaterFigure.Footing._frame(to_hand / b, Vector3.RIGHT).inverse()
+	var upper := BseLimb.turned((elbow - shoulder) / a, hinge, to_elbow / a, skeleton.get_bone_rest(limb[1]).basis.x.normalized())
+	var lower := BseLimb.turned((hand.origin - elbow) / b, hinge, to_hand / b, Vector3.RIGHT)
 	skeleton.set_bone_global_pose(limb[0], Transform3D(upper.scaled_local(scaled), shoulder))
 	skeleton.set_bone_global_pose(limb[1], Transform3D(lower, elbow))
 	skeleton.set_bone_global_pose(limb[2], hand)

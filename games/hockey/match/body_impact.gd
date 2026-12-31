@@ -500,7 +500,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 			stays.y = maxf(stays.y, planted.y * (1.0 - _down))
 			# Down, his skates are on the ice or near it, not in the air.
 			stays.y = lerpf(stays.y, minf(stays.y, SKATES_DOWN), gone)
-			_footing.move_end(skeleton, _footing.legs[i], Transform3D(feet[i].basis.slerp(foot.basis, _down), foot.origin), stays - foot.origin)
+			BseLimb.move_end(skeleton, _footing.legs[i], Transform3D(feet[i].basis.slerp(foot.basis, _down), foot.origin), stays - foot.origin)
 	# No blow bends his back or his neck further than they go.
 	TrueJoints.column(skeleton)
 	if _down > 0.0:
@@ -564,7 +564,7 @@ func _reach_for_ice(skeleton: Skeleton3D) -> void:
 		var to := hand.origin.lerp(palm, share * uses)
 		# The other hand lies where it falls, on the ice and not in it.
 		to.y = maxf(to.y, PALM * share)
-		_footing.move_end(skeleton, arm, hand, to - hand.origin)
+		BseLimb.move_end(skeleton, arm, hand, to - hand.origin)
 
 
 static func _basis(turn: Vector3) -> Basis:
