@@ -183,7 +183,7 @@ func _meet() -> void:
 
 
 func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) -> void:
-	_ball_wanted = one.ball.lerp(two.ball, share)
+	_ball_wanted = LiveFrame.between(one.ball, one.pace, two.ball, two.pace, share) if one.held and two.held else one.ball.lerp(two.ball, share)
 	var turn := two.spin * passed
 	if turn.length() > 0.0001:
 		_ball_turn = (Basis(turn.normalized(), minf(turn.length(), 1.2)) * _ball_turn).orthonormalized()

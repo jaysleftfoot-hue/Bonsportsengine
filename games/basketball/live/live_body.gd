@@ -8,6 +8,26 @@ const ALONG := 0.088
 const OUT := 0.034
 ## From the hip to the ankle, in metres.
 const LEG := 0.98
+## The way of a foot. When it lands it can be a little off, and that much it gives to the place where the foot stands.
+class FootEase extends BseEase:
+	func hand_over() -> Vector3:
+		var off := Vector3(_off.x, 0, _off.z).limit_length(0.16)
+		_off -= off
+		_off_speed = Vector3(0, _off_speed.y, 0)
+		_was += off
+		return off
+
+
+## A leg is never quite straight on the floor: this much of its length at most. A locked knee snaps when it bends again.
+const LEG_LONG := 0.988
+## The hardest a foot in the air speeds up, in metres per second, per second.
+const STEP_PUSH := 110.0
+## From under the ankle to the ball of the foot, and back to the heel, in metres. And how far up a heel goes, in radians.
+const BALL_AHEAD := 0.1325
+const HEEL_BEHIND := 0.055
+const TIP_MOST := 0.95
+## The middle of a held ball is at least this far in front of his shoulders.
+const HELD_AHEAD := 0.30
 ## Half as wide and half as deep as his trunk with a wrist beside it, and how near a wrist gets to its shoulder.
 const TRUNK := Vector2(0.23, 0.19)
 const SHOULDER_ROOM := 0.24
@@ -19,7 +39,7 @@ const HIPS := Vector3(0, 1.075, -0.03)
 const ARM_FAST := 19.0
 ## The hardest a wrist, a hand and an elbow speed up (metres or radians per second, per second), and how fast jumps fade.
 const WRIST_PUSH := 60.0
-const WRIST_PUSH_BALL := 100.0
+const WRIST_PUSH_BALL := 80.0
 const FADES_BALL := 26.0
 const HAND_PUSH := 420.0
 const ELBOW_PUSH := 260.0
@@ -48,6 +68,8 @@ var lifted: Array[float] = [0.0, 0.0]
 var elbows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO]
 ## How far each hand is from where the engine has it.
 var missed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## How much further out in front of his chest a ball in both hands is drawn than the engine has it: he leans over it, and arms need room.
+var ahead := Vector3.ZERO
 
 ## How far the finger bones of a hand on the ball are off its surface, at the nearest. Below 0 they would be in it.
 var clear: Array[float] = [1.0, 1.0]
@@ -60,9 +82,13 @@ var _aside_ball: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _pushed: Array[float] = [0.0, 0.0]
 var _push_way: Array[Vector3] = [Vector3.UP, Vector3.UP]
 var _wrists: Array[BseEase] = [BseEase.new(), BseEase.new()]
+## How much the rule that a free arm stays in front of him counts now.
+var _front: Array[float] = [1.0, 1.0]
 var _slides: Array[BseEase] = [BseEase.new(), BseEase.new()]
 var _hands: Array[BseEase] = [BseEase.new(), BseEase.new()]
 var _elbows: Array[BseEase] = [BseEase.new(), BseEase.new()]
+var _feet: Array[FootEase] = [FootEase.new(), FootEase.new()]
+var _stood := [true, true]
 
 ## Every joint in degrees after the last picture, for tests that ask for it.
 var measures: BseJoints
@@ -84,6 +110,7 @@ var pace := 1.0
 var solid: LiveSolid
 var _time := 0.016
 var _head_turn := 0.0
+var _sunk := 0.0
 var _shoulder := 1.4
 
 
@@ -103,6 +130,8 @@ func set_up(skeleton: Skeleton3D, _rest: Dictionary) -> void:
 			"upper_basis": BseLimb.frame((knee - hip).normalized(), Vector3.RIGHT).inverse() * rest.call("thigh").basis,
 			"lower_basis": BseLimb.frame((ankle - knee).normalized(), Vector3.RIGHT).inverse() * rest.call("shin").basis,
 			"end_basis": rest.call("foot").basis,
+			"toe": skeleton.find_bone("toe" + side), "toe_rest": skeleton.get_bone_rest(skeleton.find_bone("toe" + side)).basis,
+			"toe_axis": (rest.call("toe").basis.inverse() * Vector3.RIGHT).normalized(),
 		})
 		var shoulder: Vector3 = rest.call("upper_arm").origin
 		var elbow: Vector3 = rest.call("forearm").origin
@@ -136,8 +165,12 @@ func _process_modification_with_delta(delta: float) -> void:
 	var into := out.affine_inverse()
 	_time = delta * pace
 	_trunk(skeleton, size, delta)
+	if figure.falls > 0.0:
+		_lie_down(skeleton, into)
+	_sink_to_feet(skeleton, size)
 	for i in 2:
 		_leg(skeleton, i, into, size)
+	_room_in_front(skeleton, into)
 	for i in 2:
 		_reach(skeleton, i, out, into, size)
 	_out_of_ball()
@@ -194,6 +227,12 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var shoots := one.drive
 	var flies := one.flies
 	at.y -= (0.24 * one.bend + 0.30 * one.stoop) * legs + one.spread * (1.0 - minf(one.bend, 1.0))
+	# Bent over with his hands on his knees he breathes with his whole back.
+	var rests := smoothstep(0.0, 1.0, one.rests) * calm
+	at.y -= 0.075 * rests * legs
+	at.z -= 0.17 * rests * legs
+	at.y += 0.088 * one.tall * calm * legs
+	at.z += 0.030 * one.tall * calm * legs
 	# Up on his toes all of him rises, and he leans with it.
 	at.y += sin(0.6 * one.toes) * 0.145 * legs
 	at.z += 0.05 * one.toes * legs
@@ -213,8 +252,12 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	# Leaning into a start or a stop, from the feet up.
 	var way := one.lean.rotated(one.hips)
 	way *= 1.0 - 0.5 * moves
-	at.x += sin(way.x) * 0.9 * legs
-	at.z += sin(way.y) * 0.9 * legs
+	# A bump gets his chest first, and his hips go with it a little.
+	var thrown := one.reel.rotated(one.hips)
+	at.x += (sin(way.x) * 0.9 + sin(thrown.x) * 0.25) * legs
+	at.z += (sin(way.y) * 0.9 + sin(thrown.y) * 0.25) * legs
+	at.y -= 0.12 * one.reels * thrown.length() * legs
+	way += thrown * 0.6
 	if one.sits > 0.0:
 		var down := smoothstep(0.0, 1.0, one.sits)
 		at.y = lerpf(at.y, 0.585 / size + one.shape().floor_height(), down)
@@ -224,7 +267,7 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var dangles := one.dangles.rotated(one.hips)
 	at += Vector3(sin(dangles.x), (2.0 - cos(dangles.x) - cos(dangles.y)) * 0.5, sin(dangles.y)) * 0.52 * legs
 	skeleton.set_bone_pose_position(_bone["pelvis"], at)
-	var tilt := Basis(Vector3.RIGHT, way.y * 1.0 + 0.14 * one.bend * (1.0 - shoots) + 0.45 * one.stoop + 0.16 * one.sits + body[4] * moves + shot[1] * maxf(shoots, flies)) * Basis(Vector3.BACK, -way.x) * Basis(Vector3.RIGHT, -dangles.y) * Basis(Vector3.BACK, dangles.x)
+	var tilt := Basis(Vector3.RIGHT, way.y * 1.0 + 0.60 * rests- 0.20 * one.tall * calm + 0.14 * one.bend * (1.0 - shoots) + 0.45 * one.stoop + 0.16 * one.sits + body[4] * moves + shot[1] * maxf(shoots, flies)) * Basis(Vector3.BACK, -way.x) * Basis(Vector3.RIGHT, -dangles.y) * Basis(Vector3.BACK, dangles.x)
 	# Hips one way, shoulders the other.
 	var yaw := one.swing * 0.17 * one.strides * calm
 	var roll := one.sway * 0.035 + one.swing * 0.05 * one.strides * calm + one.shift * 0.5
@@ -238,6 +281,8 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var turns_back := (body[6] * moves + shot[4] * maxf(shoots, 0.5 * flies)) * 0.5
 	var bends_back := (body[7] * moves + shot[2] * maxf(shoots, flies)) * 0.5
 	var tips_back := (body[8] * moves + shot[5] * maxf(shoots, 0.7 * flies) + one.tipped) * 0.5
+	bends_back += thrown.y * 0.30 + rests * (0.16 + 0.035 * one.breath)
+	tips_back -= thrown.x * 0.30
 	_spin(skeleton, "spine", Basis(Vector3.UP, one.twist * 0.42 + one.coil * 0.35 + yaw * 1.2 + turns_back) * Basis(Vector3.BACK, tips_back - roll * 0.8) * Basis(Vector3.RIGHT, bent + bends_back))
 	_spin(skeleton, "chest", Basis(Vector3.UP, one.twist * 0.46 + one.coil * 0.40 + yaw * 1.0 + turns_back) * Basis(Vector3.BACK, tips_back - roll * 0.5) * Basis(Vector3.RIGHT, bent * 0.7 + bends_back))
 	# He watches the ball as far as his neck turns.
@@ -259,13 +304,25 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 		var own := 0.8 + 0.4 * fmod(one.id * 0.37 + i * 0.5, 1.0)
 		_turn_bone(skeleton, _arm[i]["upper"], Basis(Vector3.RIGHT, late.y * lerpf(0.35, 0.06, one.strides) - 0.16 * live * own + one.breath * 0.02) * Basis(Vector3.BACK, late.x * -0.3 * (1.0 - one.strides) + out * (0.08 * live + one.sink * 0.3)))
 		_turn_bone(skeleton, _arm[i]["lower"], Basis(Vector3.RIGHT, late.y * 0.4 * (1.0 - one.strides) - live * own * (0.62 + 0.05 * one.sway)))
+		if one.guarding > 0.0:
+			# The pose has his right hand up. Some hold their hands wide, others in front of them.
+			var up := (one.guards + 1.0) * out * calm * one.guarding
+			_turn_bone(skeleton, _arm[i]["upper"], Basis(Vector3.RIGHT, -0.20 * up) * Basis(Vector3.BACK, out * (-0.05 + 0.12 * (one.id % 4)) * one.guarding * calm))
+			_turn_bone(skeleton, _arm[i]["lower"], Basis(Vector3.RIGHT, -0.14 * up))
 	if moves > 0.0:
-		_swing_arms(skeleton, moves)
+		_swing_arms(skeleton, moves * (1.0 - 0.6 * one.reels))
 	elif one.walk > 0.0:
 		for i in 2:
 			var swing := sin(TAU * (one.phase + 0.5 * i + 0.30)) * 0.30 * one.walk
 			_turn_bone(skeleton, _arm[i]["upper"], Basis(Vector3.RIGHT, swing))
 			_turn_bone(skeleton, _arm[i]["lower"], Basis(Vector3.RIGHT, -0.18 * one.walk + minf(-swing, 0.0) * -0.5 * -1.0))
+	if one.reels > 0.0:
+		# Arms out for his balance, the one across from where he is going further.
+		for i in 2:
+			var out := 1.0 if i == 0 else -1.0
+			var further := 1.0 - 1.6 * thrown.x * out
+			_turn_bone(skeleton, _arm[i]["upper"], Basis(Vector3.BACK, out * 0.75 * one.reels * further) * Basis(Vector3.RIGHT, (-0.25 - 0.9 * thrown.y) * one.reels))
+			_turn_bone(skeleton, _arm[i]["lower"], Basis(Vector3.RIGHT, -0.45 * one.reels))
 
 
 ## Arms that have nothing else to do swing like in the recordings.
@@ -286,13 +343,34 @@ func _swing_arms(skeleton: Skeleton3D, much: float) -> void:
 			_aim(skeleton, bone, Basis(now.slerp(to, much)))
 
 
+## His hips and his back in a fall. What he did before fades out.
+func _lie_down(skeleton: Skeleton3D, into: Transform3D) -> void:
+	var one := figure
+	var much := smoothstep(0.0, 1.0, one.falls)
+	var now := one.fallen
+	var forward := Vector3(sin(one.hips), 0, cos(one.hips))
+	# What he sits and lies on is as thick for a tall man as for a short one, but for his weight.
+	var up := now[LiveFall.UP]
+	up = lerpf(up, up * one.shape().legs, smoothstep(0.14, 0.40, up))
+	var goal := into * (Vector3(one.place.x, one.high + up, one.place.y) + forward * now[LiveFall.AHEAD] * one.shape().legs)
+	var bone: int = _bone["pelvis"]
+	skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone).lerp(goal, much))
+	var bends := [["pelvis", now[LiveFall.PITCH]], ["spine", now[LiveFall.PITCH] + now[LiveFall.BACK] * 0.5], ["chest", now[LiveFall.PITCH] + now[LiveFall.BACK]], ["neck", now[LiveFall.PITCH] + now[LiveFall.BACK] + now[LiveFall.NECK] * 0.5], ["head", now[LiveFall.PITCH] + now[LiveFall.BACK] + now[LiveFall.NECK]]]
+	for part: Array in bends:
+		var turn := Basis(Vector3.UP, one.wrench * 0.5 + (_head_turn * 0.5 if part[0] in ["neck", "head"] else 0.0))
+		var to := (turn * Basis(Vector3.RIGHT, part[1]) * skeleton.get_bone_global_rest(_bone[part[0]]).basis.orthonormalized()).get_rotation_quaternion()
+		var was := skeleton.get_bone_global_pose(_bone[part[0]]).basis.orthonormalized().get_rotation_quaternion()
+		_aim(skeleton, _bone[part[0]], Basis(was.slerp(to, much)))
+
+
 func _turn_bone(skeleton: Skeleton3D, bone: int, by: Basis) -> void:
 	var pose := skeleton.get_bone_global_pose(bone).basis.orthonormalized()
 	_aim(skeleton, bone, by * pose)
 
 
 func _aim(skeleton: Skeleton3D, bone: int, basis: Basis) -> void:
-	var over := skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)).basis.orthonormalized()
+	var parent := skeleton.get_bone_parent(bone)
+	var over := skeleton.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis()
 	skeleton.set_bone_pose_rotation(bone, (over.inverse() * basis).get_rotation_quaternion())
 
 
@@ -305,24 +383,65 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 	var a := (skeleton.get_bone_rest(parts["lower"]).origin).length()
 	var b := (skeleton.get_bone_rest(parts["end"]).origin).length()
 	var forward := Vector3(sin(foot.yaw), 0, cos(foot.yaw))
-	# Up on the toes the ankle rises and comes forward.
-	var up := BodyShape.ANKLE * size + sin(maxf(foot.tip, 0.0)) * 0.145 * size + foot.lift
-	var ahead := (1.0 - cos(foot.tip)) * 0.145 * size
-	var goal := into * (Vector3(foot.at.x, figure.high + up, foot.at.y) + forward * ahead)
+	var flat := Vector3(foot.at.x, figure.high + foot.lift, foot.at.y)
+	var tip := foot.tip
 	var aside := into.basis * solid.aside[2 + i]
-	goal += aside
+	var goal := into * (flat + _ankle(tip, forward) * size * figure.shape().feet) + aside
+	var most := (a + b) * LEG_LONG
+	var behind := (start - goal).dot((into.basis * forward).normalized()) > 0.05
+	if figure.falls < 0.5 and not figure.aloft and tip < TIP_MOST and foot.lift < 0.06 and (behind or foot.is_down) and start.distance_to(goal) > most:
+		# What the leg is too short for the heel does: it comes up as far as it has to, and the ball of the foot stays where it is.
+		var least := tip
+		var enough := TIP_MOST
+		# How far it is with the heel up like that, in plain numbers, because it is worked out again and again.
+		var long := size * figure.shape().feet
+		var up := into.basis.y * long
+		var on := into.basis * forward * long
+		var from := into * flat + aside - start
+		var all := from.length_squared() - most * most
+		var from_up := 2.0 * from.dot(up)
+		var from_on := 2.0 * from.dot(on)
+		var one := up.length_squared()
+		for turn in 5:
+			tip = (least + enough) * 0.5
+			var ahead_by := BALL_AHEAD if tip > 0.0 else -HEEL_BEHIND
+			var high := BodyShape.ANKLE * cos(tip) + ahead_by * sin(tip)
+			var far := ahead_by * (1.0 - cos(tip)) + BodyShape.ANKLE * sin(tip)
+			if all + high * from_up + far * from_on + (high * high + far * far) * one > 0.0:
+				least = tip
+			else:
+				enough = tip
+		tip = enough
+		goal = into * (flat + _ankle(tip, forward) * size * figure.shape().feet) + aside
 	if figure.knee > 0.0 and i != figure.pose.off_foot:
 		goal = goal.lerp(start + Vector3(0, -0.52, 0.10) * figure.shape().legs, figure.knee * 0.85)
 	var own := (into.basis * forward).normalized()
 	var pole := (own + Vector3(0, 0, 0.6) + aside * 6.0).normalized()
-	var found := BseLimb.solve(start, goal, a, b, pole, FOLDS)
+	if figure.falls > 0.0:
+		# His knees go where the front of his hips points, and a little apart.
+		var front := skeleton.get_bone_global_pose(_bone["pelvis"]).basis.orthonormalized() * skeleton.get_bone_global_rest(_bone["pelvis"]).basis.orthonormalized().inverse() * Vector3(0.25 if i == 0 else -0.25, 0, 1)
+		pole = pole.lerp(front + own * 0.15, figure.falls).normalized()
+	# A foot in the air gets nowhere in a jump, and its leg never quite straight: a knee snaps at the end of its way.
+	var flies := foot.lift > 0.004 or figure.aloft
+	if foot.is_down and not _stood[i] and not figure.aloft:
+		var off := into.basis.inverse() * _feet[i].hand_over()
+		figure.landed(i, Vector2(off.x, off.z))
+		goal += into.basis * Vector3(off.x, 0, off.z)
+	_stood[i] = foot.is_down
+	goal = start + _feet[i].step(goal - start, _time, STEP_PUSH if flies else 500.0, 24.0)
+	if figure.falls > 0.5 and not figure.pose.on_back:
+		goal = _on_knees(start, goal, a, b, into, forward)
+	if flies:
+		var gap := goal - start
+		var soft := (a + b) * 0.94
+		var room := (a + b) * 0.050
+		if gap.length() > soft:
+			var eased := soft + room * (1.0 - exp((soft - gap.length()) / room))
+			goal = start + gap.normalized() * lerpf(gap.length(), eased, clampf(foot.lift * 25.0, float(figure.aloft), 1.0))
+	var found := BseLimb.solve(start, goal, a, b, pole, FOLDS, 0.997 if figure.aloft else LEG_LONG)
 	_aim(skeleton, parts["upper"], BseLimb.frame((found[0] - start).normalized(), found[2]) * (parts["upper_basis"] as Basis))
 	_aim(skeleton, parts["lower"], BseLimb.frame((found[1] - found[0]).normalized(), found[2]) * (parts["lower_basis"] as Basis))
 	# The foot is flat on the floor or points its toes down.
-	var tip := foot.tip
-	var short := goal.distance_to(found[1])
-	if short > 0.01:
-		tip = maxf(tip, minf(short * 4.0, 0.9))
 	var shin := (found[1] - found[0]).normalized()
 	var turned := Basis(Vector3.UP, atan2(own.x, own.z)) * Basis(Vector3.RIGHT, tip) * (parts["end_basis"] as Basis)
 	# An ankle only bends so far from the shin.
@@ -331,6 +450,59 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 	if angle < 1.05:
 		turned = Basis(found[2], 1.05 - angle) * turned
 	_aim(skeleton, parts["end"], turned.orthonormalized())
+	# On the floor the toes stay flat while the heel comes up.
+	var flexes := maxf(tip, 0.0) * smoothstep(0.07, 0.01, foot.lift) * float(not figure.aloft)
+	skeleton.set_bone_pose_rotation(parts["toe"], ((parts["toe_rest"] as Basis) * Basis(parts["toe_axis"], -flexes)).get_rotation_quaternion())
+
+
+## A knee under a man on all fours or on his belly lies on the floor, never in it: his foot goes back as far as that takes.
+func _on_knees(start: Vector3, goal: Vector3, a: float, b: float, into: Transform3D, forward: Vector3) -> Vector3:
+	var floor_up := (into * Vector3(0, figure.high + 0.065, 0)).y
+	var back := (into.basis * -forward).normalized()
+	var gap := goal - start
+	if start.y - a > floor_up or gap.dot(back) < 0.1:
+		return goal
+	var least := sqrt(maxf(a * a - pow(start.y - floor_up, 2.0), 0.0)) + sqrt(maxf(b * b - pow(goal.y - floor_up, 2.0), 0.0))
+	return goal + back * maxf(least - gap.dot(back), 0.0)
+
+
+## Where the ankle is over the place it has on a flat foot, for a foot that rolls over its ball (tip above 0) or on its heel.
+static func _ankle(tip: float, forward: Vector3) -> Vector3:
+	var out := BALL_AHEAD if tip > 0.0 else -HEEL_BEHIND
+	return Vector3.UP * (BodyShape.ANKLE * cos(tip) + out * sin(tip)) + forward * (out * (1.0 - cos(tip)) + BodyShape.ANKLE * sin(tip))
+
+
+## How much higher than on a flat foot the ankle is, with the heel this far up.
+static func risen(tip: float) -> float:
+	return BALL_AHEAD * sin(maxf(tip, 0.0)) - BodyShape.ANKLE * (1.0 - cos(tip))
+
+
+## Legs are only so long. Where a foot is too far away for them his hips come down, never the leg off its foot.
+func _sink_to_feet(skeleton: Skeleton3D, size: float) -> void:
+	var needs := 0.0
+	if not figure.aloft and figure.sits <= 0.0 and figure.falls <= 0.0:
+		var into := skeleton.global_transform.affine_inverse()
+		for i in 2:
+			var foot := figure.feet[i]
+			if foot.lift > 0.03:
+				continue
+			var parts := _thigh[i]
+			var most := (skeleton.get_bone_rest(parts["lower"]).origin.length() + skeleton.get_bone_rest(parts["end"]).origin.length()) * LEG_LONG
+			var start := skeleton.get_bone_global_pose(parts["upper"]).origin
+			# A foot behind him may come up on its toes for that.
+			var forward := Vector3(sin(foot.yaw), 0, cos(foot.yaw))
+			var tip := foot.tip
+			var there := into * (Vector3(foot.at.x, figure.high + foot.lift, foot.at.y) + _ankle(tip, forward) * size * figure.shape().feet)
+			var behind := smoothstep(0.02, 0.20, -(there - start).dot((into.basis * forward).normalized()))
+			if behind > 0.0:
+				there = there.lerp(into * (Vector3(foot.at.x, figure.high + foot.lift, foot.at.y) + _ankle(maxf(tip, 0.75), forward) * size * figure.shape().feet), behind)
+			var gap := there - start
+			var flat := Vector2(gap.x, gap.z).length()
+			needs = maxf(needs, -gap.y - sqrt(maxf(most * most - flat * flat, 0.04)))
+	_sunk = lerpf(_sunk, clampf(needs, 0.0, 0.16), 1.0 - exp(-_time * (22.0 if needs > _sunk else 9.0)))
+	if _sunk > 0.0005:
+		var bone: int = _bone["pelvis"]
+		skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) - Vector3(0, _sunk, 0))
 
 
 ## The hand to where the engine has it, the palm to the ball or to where it is going.
@@ -340,6 +512,9 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	var limit := can.wrist_to
 	if figure.pose.act != LiveMan.Do.SHOOT or i != figure.pose.main_hand:
 		limit = lerpf(WRIST_FREE, can.wrist_to, figure.hand_ball[i])
+	if figure.falls > 0.0:
+		# He leans on it.
+		limit = lerpf(limit, 1.30, figure.falls)
 	# The animation's arm, which is what he does with a hand that has nowhere to go.
 	var there := skeleton.get_bone_global_pose(parts["end"])
 	var there_was := skeleton.get_bone_global_pose(parts["upper"]).origin
@@ -364,16 +539,22 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		var wish := _wish(i, forward, outward, into, goal)
 		var normal: Vector3 = wish[0]
 		goal = wish[1] + into.basis * _push_way[i] * _pushed[i]
-		if figure.sits > 0.0:
+		if figure.sits > 0.0 or (figure.rests > 0.0 and figure.falls <= 0.0):
 			# On his knees.
 			var knee := skeleton.get_bone_global_pose(_thigh[i]["lower"]).origin
 			goal = knee + Vector3(0, 0.075, -0.05)
 			normal = Vector3(0, -1, 0.1)
-		if figure.hand_ball[i] <= 0.0 and figure.sits <= 0.0:
+		if figure.falls > 0.0:
+			# Flat on the floor when it gets there, the fingers away from him.
+			var lands := figure.falls * smoothstep(0.55, 0.12, figure.hand_at[i].y - figure.high)
+			normal = normal.lerp(Vector3.DOWN, lands).normalized()
+			# Fingers that still point down stand on it.
+			goal.y += maxf(-points[i].y * 0.125 - 0.01, 0.0) * lands
+		elif figure.hand_ball[i] <= 0.0 and figure.sits <= 0.0 and figure.rests <= 0.0:
 			# A free hand keeps clear of the body it belongs to.
 			var room := goal - there_was
 			if room.length() < 0.44:
-				goal += (outward * 0.45 + forward * 0.75 - Vector3.UP * 0.2).normalized() * (0.44 - room.length()) * 1.1
+				goal += (outward * 0.45 + forward * 0.75 - Vector3.UP * 0.2).normalized() * (0.44 - room.length()) * 1.1 * (1.0 - figure.meets)
 		_collar(skeleton, i, held, goal, share, size)
 		start = skeleton.get_bone_global_pose(parts["upper"]).origin
 		var over := smoothstep(-0.15, 0.25, goal.y - start.y)
@@ -407,6 +588,11 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				like = outward * 0.28 + forward * 0.90 - Vector3.UP * 0.55
 				much = 4.5
 				across = 0.0
+			if not figure.pose.up and figure.hand_ball[i] + figure.meets > 0.0:
+				# Both hands up for a ball: the elbows are in front of him under the hands, not out like wings.
+				var high := smoothstep(-0.05, 0.20, goal.y - start.y) * minf(figure.hand_ball[i] + figure.meets, 1.0)
+				like = like.lerp(outward * 0.22 + forward * 0.85 - Vector3.UP * 0.60, high)
+				much = lerpf(much, 3.0, high)
 			like = like.lerp(outward * 0.85 - Vector3.UP * 0.45 - forward * 0.05, across)
 			much = lerpf(much, 1.6, across)
 		var hand := turned
@@ -427,6 +613,8 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				# Close to his chest he holds it with the fingers up, the wrists beside it and not behind it.
 				var close := smoothstep(0.50, 0.30, Vector2(goal.x - trunk.origin.x, goal.z - trunk.origin.z).length())
 				fingers = fingers.lerp(Vector3.UP * 0.75 + forward * 0.50 + outward * 0.05, close * 0.9)
+			if figure.falls > 0.0:
+				fingers = fingers.lerp(along * 0.5 + outward * 0.4 + forward * (0.7 if not figure.pose.on_back else -0.1), figure.falls)
 			fingers = (fingers - normal * fingers.dot(normal)).normalized()
 			hand = BseArm.pair(fingers, normal) * BseArm.pair(parts["fingers"], parts["normal"]).inverse()
 			if turn > 0:
@@ -460,11 +648,19 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	var on := figure.hand_ball[i] * share
 	var push := lerpf(WRIST_PUSH, WRIST_PUSH_BALL, on)
 	var fades := lerpf(FADES, FADES_BALL, on)
+	if share > 0.0:
+		push = lerpf(push, 420.0, figure.meets * (1.0 - on))
+		fades = lerpf(fades, 41.0, figure.meets * (1.0 - on))
 	if figure.pose.hooks_left if i == 0 else figure.pose.hooks_right:
 		# The rim doesn't move, so a hand on it doesn't come late.
 		push = 500.0
 		fades = 45.0
-	wrist = _round_him(_wrists[i].step(_round_him(chest_in * (wrist - trunk.origin), from), _time, push, fades), from)
+	# In a shot, a finish or a dribble the hands have their own ways to go.
+	var busy := figure.pose.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK] or (figure.pose.has_ball and figure.pose.dribbles)
+	_front[i] = move_toward(_front[i], 0.0 if busy else 1.0, _time * 6.0)
+	var front := _front[i] * (1.0 - on) * (1.0 - figure.falls)
+	wrist = _in_front(_round_him(chest_in * (wrist - trunk.origin), from), from, front)
+	wrist = _in_front(_round_him(_wrists[i].step(wrist, _time, push, fades), from), from, front)
 	wrist = _slides[i].step(wrist, _time, push, fades * 2.0)
 	wrist = trunk.origin + held * wrist + into.basis * solid.aside[i]
 	wrist += into.basis * _aside_ball[i]
@@ -488,6 +684,14 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	looks[i] = (out.basis * (final * (parts["normal"] as Vector3))).normalized()
 	points[i] = (out.basis * (final * (parts["fingers"] as Vector3))).normalized()
 	missed[i] = palms[i] - out * goal if share > 0.0 else Vector3.ZERO
+
+
+## A free arm that is up stays in front of his shoulders, however fast he turns. Only a low hand swings back past his hip. Seen from the chest.
+static func _in_front(wrist: Vector3, shoulder: Vector3, much: float) -> Vector3:
+	var least := shoulder.z + lerpf(-0.60, 0.02, smoothstep(-0.50, -0.26, wrist.y - shoulder.y))
+	if wrist.z < least:
+		wrist.z = lerpf(wrist.z, least, much)
+	return wrist
 
 
 ## A hand goes round his own trunk and shoulder, never through them. Seen from the chest.
@@ -559,7 +763,23 @@ func ball_off() -> Vector3:
 		off += missed[i] * much
 		held += much
 		most += on
-	return off / held * minf(most, 1.0) if held > 0.0 else Vector3.ZERO
+	return (ahead + off / held) * minf(most, 1.0) if held > 0.0 else Vector3.ZERO
+
+
+## A ball that he holds is never under his chin or against his ribs, wherever his back leans. It moves there without a jump.
+func _room_in_front(skeleton: Skeleton3D, into: Transform3D) -> void:
+	var one := figure
+	var wants := Vector3.ZERO
+	if one.pose.has_ball and not one.pose.dribbles and not one.pose.up and one.sits <= 0.0 and one.pose.act != LiveMan.Do.SHOOT:
+		var chest := skeleton.get_bone_global_pose(_bone["chest"])
+		var front := chest.basis.orthonormalized() * _chest_rest * Vector3.BACK
+		front = Vector3(front.x, 0, front.z).normalized()
+		var top := (skeleton.get_bone_global_pose(_arm[0]["upper"]).origin + skeleton.get_bone_global_pose(_arm[1]["upper"]).origin) * 0.5
+		var gap := into * one.ball_at - top
+		# In front of his face it is a little further away.
+		var least := (HELD_AHEAD + 0.07 * smoothstep(-0.10, 0.15, gap.y)) * smoothstep(0.75, 0.45, gap.y)
+		wants = into.basis.inverse() * front * clampf(least - gap.dot(front), 0.0, 0.18)
+	ahead = ahead.move_toward(wants, _time * 1.2)
 
 
 ## The elbow goes where it is easiest on the shoulder, the forearm and the wrist, and never where a real one can't.
@@ -642,8 +862,8 @@ func _collar(skeleton: Skeleton3D, i: int, chest: Basis, goal: Vector3, share: f
 ## Which way the palm looks and where its middle goes, in the skeleton's space.
 func _wish(i: int, forward: Vector3, outward: Vector3, into: Transform3D, hand: Vector3) -> Array[Vector3]:
 	var one := figure
-	var ball := into * one.ball_at
-	var goal := into * hand
+	var ball := into * (one.ball_at + ahead)
+	var goal := into * (hand + ahead)
 	var round := Ball.RADIUS / one.shape().even + 0.004 + _room[i]
 	var strong := i == one.pose.main_hand
 	var on := one.hand_ball[i]

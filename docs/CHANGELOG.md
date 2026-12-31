@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Basketball: a player goes for the ball only when he sees it, or saw it so shortly ago that his IQ can judge where it is (0.15 to 1 second; the longer ago and the lower his IQ, the more he is off). What happened to it since then he doesn't know. Otherwise he looks for it first, hands at home. He reaches only for what he faces, and turns all of him to a pass before it arrives. As drawn, a raised free arm never goes behind his shoulders. Both hands go round the ball where it arrives, and a high pass is reached for with longer arms and the elbows in front. Games change on purpose. No rating was edited. Measured with `tests/measure_reach.gd` and `tests/film_catch.gd`. NOT FINISHED: the full tests, the 40 half games and new recordings (`see-the-ball-2026-12-31`) have not been run on this version, and it is not merged or installed. About half of the high catches measured are still made with elbows bent over 90 degrees.
+- The shared body was installed in all projects on 2026-12-31.
 - Shared body: limbs, joint limits, solid parts, planted feet and smooth hands are in the engine (`engine/bse/body`). Hockey and basketball bend arms and legs on them. Every pose and every game is the same as before. Tests: `launcher/tests/body_tests.gd`. No rating was touched.
 - An audit of the build against the master plan: `AUDIT_2026-12-31.md`.
 - Shared physics: solid things that nothing gets through, flight, sliding and bounces are in the engine (`bse_solid`, `bse_flight`, `bse_ball`), and hockey's puck and basketball's ball run on them. Games are the same in every step. Tests: `launcher/tests/physics_tests.gd`. No rating was touched.

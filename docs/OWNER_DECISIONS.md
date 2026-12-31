@@ -8,6 +8,7 @@
 | Connect the ratings recommended for watched games: butterfly, stand-up, posts, judgment, nerve, toughness | Yes. Done, in `main` and installed |
 | Basketball turnovers went from 14.0 to 15.0 a team a game with the traveling rule | Keep it |
 | Merge `feature/all-work` into `main` | Yes. Done |
+| Simulate league games with the engine of the watched games (audit, need 1) | No, the quick sim stays (2026-12-31). Timed on this computer, one thread, no picture: hockey 49.2 s a game against 0.040 s, college basketball 15.8 s against 0.007 s. What is left of need 1: both must give the same averages |
 
 Durability was on the list by mistake. It already decided in watched games who gets hurt and for how long.
 

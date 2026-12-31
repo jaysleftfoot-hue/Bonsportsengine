@@ -21,6 +21,8 @@ const VIEW := 1.95
 const NOTICES := 0.10
 ## How far a chest is from the middle of the body.
 const THICK := 0.27
+## The hardest two hands speed up a ball that they hold, in metres per second, per second.
+const HAND_PUSH := 45.0
 
 var player: Player
 var line: GameSim.Man
@@ -58,6 +60,9 @@ var hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var hand_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Where each hand is going, or nothing when it just hangs.
 var goes: Array = [null, null]
+## How fast each hand moves, seen from his body. With a ball in both hands he speeds them up and slows them down like a real arm does.
+var hand_pace: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var holds := false
 ## Knees bent for a jump, from 0 to 1, and low in a stance.
 var crouch := 0.0
 ## How far up on his toes he is, from 0 to 1.
@@ -73,6 +78,16 @@ var stagger := 0.0
 var knock := Vector2.ZERO
 var set_for := 0.0
 
+## How fast the last bumps carry his body off his feet, in m/s, and for how long he has just landed. His feet have to catch up with
+## it, and can only go so far (see holds_out).
+var off := Vector2.ZERO
+var lands := 0.0
+## Off his feet: how far that is, 0 when he stands, up to 1 on his way down, up to 2 on the floor, up to 3 on his way up again.
+## Which way he fell, onto his back or his hands and knees, and how hard, from 0 to 1.
+var fall := 0.0
+var fall_way := Vector2.RIGHT
+var on_back := true
+var fall_hard := 0.0
 ## Hanging on the rim: where each hand has it (nothing for a hand that hasn't), for how much longer, and how far and how fast his legs
 ## swing out from under his shoulders, in radians.
 var grips: Array = [null, null]
@@ -100,6 +115,10 @@ var moods: Array[float] = [0.0, 0.0, 0.0]
 var mood_until := 0.0
 ## For how long he has had the ball in view, and until when a teammate is about to throw it to him.
 var sight := 0.0
+## The ball as he last saw it, how long ago that was, and how long he can still judge from that where it goes: his IQ.
+var saw := BallFlight.new()
+var since_saw := 9.0
+var judges := 0.5
 var called := -9.0
 var strong_hand := 1
 var ball_hand := 1
@@ -127,6 +146,8 @@ func _init(from: Player, its_line: GameSim.Man, its_side: int) -> void:
 	turn = TURN.at(player.rating("agility"))
 	hand_speed = 4.6 + (player.rating("agility") - 25) * 0.02 + (player.rating("steal") - 25) * 0.022
 	reads = READS.at(player.rating("defensive_iq"))
+	var iq := (player.rating("offensive_iq") + player.rating("defensive_iq")) * 0.5
+	judges = clampf(0.15 + (iq - 25) * 0.0115, 0.15, 1.0)
 	strong_hand = 1 if player.hand == "R" else 0
 	ball_hand = strong_hand
 
@@ -163,6 +184,31 @@ func watch(ball: Vector3, time: float) -> void:
 		sight += time
 	elif gap.length() > 0.35:
 		sight = 0.0
+	if sees_ball():
+		since_saw = 0.0
+	else:
+		since_saw += time
+
+
+## Notes the ball while he sees it, also how it flies.
+func note(ball: BallFlight, holder: LiveMan) -> void:
+	if since_saw == 0.0:
+		saw.at = ball.at
+		saw.speed = Vector3(holder.speed.x, 0, holder.speed.y) if holder else ball.speed
+
+
+## Whether he sees the ball, or saw it so shortly ago that he can judge where it is.
+func knows_ball() -> bool:
+	return since_saw <= judges
+
+
+## Where he thinks the ball will be after this long. If he looked away he goes by what he saw: a hit or a tip since then he doesn't
+## know about, and the longer ago it is and the lower his IQ, the more he is off.
+func ball_ahead(ball: BallFlight, time: float) -> Vector3:
+	if since_saw == 0.0:
+		return ball.ahead(time)
+	var off := since_saw * (1.1 - judges) * 1.2
+	return saw.ahead(since_saw + time) + Vector3(cos(spot * 2.4 + tall * 40.0), 0, sin(spot * 2.4 + tall * 40.0)) * off
 
 
 ## Turns to the ball. On the run he looks over his shoulder and only turns as far as he needs to see it, until it is close.
@@ -180,11 +226,19 @@ func sees_ball() -> bool:
 	return sight >= NOTICES
 
 
+## Whether he faces a place enough to reach for it. What is behind him he turns to first.
+func faces(where: Vector3) -> bool:
+	var gap := Vector2(where.x, where.z) - at
+	return gap.dot(face) > gap.length() * 0.25 - 0.15
+
+
 func is_up() -> bool:
 	return high > 0.0 or rise > 0.0
 
 
 func begin(what: Do, how := {}) -> void:
+	if fall > 0.0:
+		return
 	act = what
 	since = 0.0
 	plan = how
@@ -218,8 +272,111 @@ func can_reach(where: Vector3, more := 0.0) -> bool:
 	return minf(shoulder(0).distance_to(where), shoulder(1).distance_to(where)) < arm + more
 
 
+# --- Off his feet ---
+
+## A body that moves this fast goes so far past its feet before it is over the point where they still hold it (metres per m/s).
+const CARRY := 0.33
+## How far his feet get in that time: behind him, and in front of him. Beside him it is in between.
+const STEP_BACK := 0.98
+const STEP_AHEAD := 1.32
+const FALLS_FOR := 0.50
+const GETS_UP_FOR := 1.20
+
+
+## A bump changes his speed. His feet notice later. Whoever sees it coming leans against it.
+func hit(change: Vector2, from: Vector2) -> void:
+	off += change * (0.80 if from.dot(face) > 0.3 else 1.0)
+
+
+## The fastest bump his feet can still catch up with, this way: strong legs and a low stance help, and off the ground there are no feet.
+func holds_out(way: Vector2) -> float:
+	var ahead := way.dot(face)
+	var steps := lerpf(STEP_BACK, STEP_AHEAD, ahead * 0.5 + 0.5)
+	steps *= 0.80 + 0.20 * strong + 0.12 * low
+	if lands > 0.0:
+		steps *= 0.70
+	return steps / CARRY
+
+
+func loses_balance() -> bool:
+	return fall <= 0.0 and hangs <= 0.0 and not is_up() and off.length() > 1.0 and off.length() > holds_out(off.normalized())
+
+
+## Down he goes, the way the bump sends him.
+func go_down() -> void:
+	stop()
+	fall_way = off.normalized() if off.length() > 0.1 else -face
+	on_back = fall_way.dot(face) < 0.35
+	fall_hard = clampf((off.length() / holds_out(fall_way) - 0.95) * 1.6, 0.0, 1.0)
+	fall = 0.001
+	stagger = 0.0
+	hunch = 0.0
+	stoop = 0.0
+	set_for = 0.0
+	off = Vector2.ZERO
+
+
+## Back on his feet at once, for when nobody sees it.
+func stand_up() -> void:
+	fall = 0.0
+	off = Vector2.ZERO
+
+
+## Falls, slides as far as the floor lets him, lies there and gets up again.
+func _lie(time: float) -> void:
+	var was := fall
+	low = 0.0
+	crouch = 0.0
+	hunch = 0.0
+	toes = 0.0
+	stoop = 0.0
+	off = Vector2.ZERO
+	want = Vector2.ZERO
+	goes[0] = null
+	goes[1] = null
+	if fall < 1.0:
+		fall = minf(fall + time / FALLS_FOR, 1.0)
+		speed = speed.move_toward(Vector2.ZERO, 2.0 * time)
+	elif fall < 2.0:
+		fall = minf(fall + time / (0.25 + 0.95 * fall_hard), 2.0)
+		# Skin and cloth on a wooden floor.
+		speed = speed.move_toward(Vector2.ZERO, 4.6 * time)
+	else:
+		fall += time / (GETS_UP_FOR + 0.25 * fall_hard)
+		# From his back he comes forward over his feet. From his knees the feet come under him.
+		var forward := 0.75 * smoothstep(2.25, 2.4, fall) * smoothstep(2.85, 2.7, fall) if on_back else 0.0
+		speed = speed.move_toward(face * forward, 5.0 * time)
+	at += speed * time
+	var turned := 0.0
+	if was < 1.3:
+		# He turns in the air, so that he comes down on his back or on his hands.
+		turned = clampf(face.angle_to(-fall_way if on_back else fall_way), -5.0 * time, 5.0 * time)
+		face = face.rotated(turned).normalized()
+	for i in 2:
+		hand_was[i] = hands[i]
+		var place := from_him(-0.25 if on_back else 0.45, 0.42 if i == 1 else -0.42, 0.10)
+		hands[i] = (hands[i] + Vector3(speed.x, 0, speed.y) * time).move_toward(place, 3.5 * time)
+		hand_pace[i] = (hands[i] - hand_was[i]) / time
+	if fall >= 3.0:
+		fall = 0.0
+		set_for = 0.0
+
+
+## The nearest part of him on the floor: a man who lies is long.
+func nearest_part(to: Vector2) -> Vector2:
+	if fall < 0.4 or fall > 2.75:
+		return at
+	var out := smoothstep(0.4, 0.8, fall) * smoothstep(2.75, 2.3, fall)
+	return Geometry2D.get_closest_point_to_segment(to, at - face * out * (0.55 if on_back else 1.0), at + face * out * (0.80 if on_back else 0.65))
+
+
 func move(time: float, with_ball: bool) -> void:
 	since += time
+	if fall > 0.0:
+		_lie(time)
+		return
+	off *= exp(-5.0 * time) if not is_up() else 1.0
+	lands = 0.25 if is_up() else maxf(lands - time, 0.0)
 	stoop = move_toward(stoop, stoop_to, 3.2 * time)
 	stoop_to = 0.0
 	stagger = maxf(stagger - time, 0.0)
@@ -333,6 +490,8 @@ func _move_hands(time: float, turned: float) -> void:
 	for i in 2:
 		hand_was[i] = hands[i]
 		if turned != 0.0:
+			var paced := Vector2(hand_pace[i].x, hand_pace[i].z).rotated(turned)
+			hand_pace[i] = Vector3(paced.x, hand_pace[i].y, paced.y)
 			var arm_out := (Vector2(hands[i].x, hands[i].z) - at).rotated(turned)
 			hands[i] = Vector3(at.x + arm_out.x, hands[i].y, at.y + arm_out.y)
 		if goes[i] == null:
@@ -340,8 +499,16 @@ func _move_hands(time: float, turned: float) -> void:
 			var right := 0.33 if i == 1 else -0.33
 			hands[i] = hands[i] + carried
 			hands[i] = hands[i].move_toward(from_him(0.12 + 0.30 * low, right * (1.0 + 0.6 * low), tall * (0.48 + 0.12 * low)), 3.0 * time)
+		elif holds:
+			var way: Vector3 = goes[i] - hands[i] - carried
+			var push_most := HAND_PUSH if act == Do.NOTHING else HAND_PUSH * 1.6
+			var most := minf(minf(fast, 3.4) if act == Do.NOTHING else fast, minf(sqrt(1.5 * push_most * way.length()), way.length() / time))
+			hand_pace[i] = hand_pace[i].move_toward(way.normalized() * most, push_most * time)
+			hands[i] = beside(hands[i] + carried + hand_pace[i] * time, 0.17)
 		else:
 			hands[i] = beside((hands[i] + carried).move_toward(goes[i], fast * time), 0.17)
+		if not holds or goes[i] == null:
+			hand_pace[i] = (hands[i] - hand_was[i] - carried).limit_length(4.0 * time) / time
 		var from := shoulder(i)
 		var gap := hands[i] - from
 		if gap.length_squared() > arm * arm:
