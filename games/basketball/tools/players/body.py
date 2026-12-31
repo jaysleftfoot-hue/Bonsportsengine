@@ -414,7 +414,7 @@ def jersey(figure, neck_style):
     number = np.full(len(p), -1)
     number[used] = np.arange(len(used))
     faces = [tuple(int(number[i]) for i in f) for f in faces]
-    points, faces = subdivided(p[used], faces, 2)
+    points, faces = subdivided(p[used], faces, 1)
     edges = edges_of(faces)
     inner = np.ones(len(points), dtype=bool)
     inner[np.unique(border(triangles(faces)))] = False
@@ -423,7 +423,7 @@ def jersey(figure, neck_style):
     side = np.abs(points[:, 0])
     gap = 0.0050 + 0.021 * low(points) + 0.005 * smoothstep(0.11, 0.19, side) * smoothstep(shoulder[2] + 0.02, shoulder[2] - 0.08, points[:, 2])
     for step in range(7):
-        points = eased(points, edges, 12, 0.5, inner)
+        points = eased(points, edges, 5, 0.5, inner)
         points = figure.outside(points, gap)
     flat = points.copy()
     normals = normals_of(points, faces)
@@ -433,7 +433,7 @@ def jersey(figure, neck_style):
     blouse = np.exp(-((points[:, 2] - waist - 0.040) / 0.045) ** 2)
     push = np.array([fold(q, seed, 13, 13, 3.0) * 0.62 + fold(q, seed + 5, 27, 27, 7.0) * 0.38 for q in points])
     ripple = np.array([fold(q, seed + 9, 10, 10, 34) for q in points])
-    points = points + normals * (push * (0.004 + 0.012 * loose) + blouse * (0.002 + 0.009 * ripple))[:, None]
+    points = points + normals * (push * (0.004 + 0.018 * loose) + blouse * (0.002 + 0.012 * ripple))[:, None]
     points = figure.outside(points, 0.0035)
     # Into the shorts.
     tuck = smoothstep(waist + 0.016, waist - 0.004, points[:, 2])

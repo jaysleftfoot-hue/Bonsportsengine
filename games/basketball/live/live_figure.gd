@@ -99,6 +99,11 @@ var falls := 0.0
 var fallen := PackedFloat32Array()
 ## How far out of the lowest stance he stands: nobody away from the ball crouches like the man on it.
 var tall := 0.0
+## While nothing happens some lean on their knees and breathe.
+var rests := 0.0
+## A defender's hand on the ball's side is the high one: 1 for his left, -1 for his right.
+var guards := 0.0
+var guarding := 0.0
 var _reel_speed := Vector2.ZERO
 var _wrench_speed := 0.0
 var _plants: Array = [null, null]
@@ -187,6 +192,9 @@ func jump_to(now: LiveFrame.Pose) -> void:
 	wrench = 0.0
 	_reel_speed = Vector2.ZERO
 	_wrench_speed = 0.0
+	rests = 0.0
+	guards = 0.0
+	guarding = 0.0
 	falls = 1.0 if now.fall > 0.0 else 0.0
 	for i in 2:
 		feet[i].at = _home(i, 0.14)
@@ -822,6 +830,14 @@ func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: floa
 	elif alert < 0.2 and _idle > 1.2 and id % 3 == 0:
 		# Hands on his hips while nothing happens.
 		move = "photo_hips"
+	var tired := move == "stand" and alert < 0.2 and _idle > 1.0 and id % 3 == 1 and not now.has_ball and fast < 0.15 and now.act == LiveMan.Do.NOTHING and high < 0.01
+	rests = move_toward(rests, 1.0 if tired else 0.0, time * (1.3 if tired else 2.4))
+	var beside := Vector2(cos(hips), -sin(hips)).dot(Vector2(watch.x, watch.z) - place)
+	guards = lerpf(guards, clampf(beside * 1.6, -1.0, 1.0), 1.0 - exp(-time * 5.0))
+	guarding = move_toward(guarding, {"defend": 1.0, "ready": 0.5}.get(move, 0.0), time * 4.0)
+	if rests > 0.0:
+		for i in 2:
+			hand_share[i] = maxf(hand_share[i], rests)
 	walk = move_toward(walk, clampf(fast / 1.6, 0.0, 1.0) if move == "stand" and not now.up else 0.0, time * 4.0)
 	tall = move_toward(tall, clampf((1.10 - now.low) / 0.92, 0.0, 1.0) if move in ["ready", "defend"] else 0.0, time * 3.0)
 	if move != _move:

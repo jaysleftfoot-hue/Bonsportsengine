@@ -22,6 +22,9 @@ const ARM := 0.597
 const SHOULDER := 0.193
 const HAND := 0.195
 const LEG_RANGE := 0.035
+## The upper arm is longer than the forearm, by more than the model's: how much of what the arms have goes to each.
+const UPPER_ARM := 1.075
+const FOREARM := 0.929
 ## Basketball players are long in the leg and small in the head next to the model: from the belt down is about six tenths of them.
 const LEGGY := 0.022
 const HEAD := 0.90
@@ -113,8 +116,10 @@ func apply(model: Node3D, skeleton: Skeleton3D, rest: Dictionary) -> void:
 			start.x += signf(start.x) * shoulders
 		elif kind == "thigh":
 			start.x -= signf(start.x) * HIPS_IN
-		elif kind in ["forearm", "twist", "hand"]:
-			start *= arms
+		elif kind == "forearm":
+			start *= arms * UPPER_ARM
+		elif kind in ["twist", "hand"]:
+			start *= arms * FOREARM
 		elif kind in ["shin", "foot"]:
 			start *= legs
 		else:
@@ -142,7 +147,7 @@ func fitted(skin: Skin) -> Skin:
 				size = size.scaled(Vector3(1.0 + shoulders / SHOULDER * 0.8, 1.0, 1.0))
 		elif NEXT.has(bone.left(-2)) and starts.has(NEXT[bone.left(-2)] + bone.right(2)):
 			var end: Vector3 = starts[NEXT[bone.left(-2)] + bone.right(2)]
-			var longer := legs if kind in ["thigh", "shin"] else (1.0 + shoulders / SHOULDER if kind == "clavicle" else arms)
+			var longer := legs if kind in ["thigh", "shin"] else (1.0 + shoulders / SHOULDER if kind == "clavicle" else arms * (UPPER_ARM if kind == "upper" else FOREARM))
 			size = _stretched((end - start).normalized(), longer, 1.0 + thicker.x)
 		else:
 			continue

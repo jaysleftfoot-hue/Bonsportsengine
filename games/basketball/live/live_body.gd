@@ -227,6 +227,10 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var shoots := one.drive
 	var flies := one.flies
 	at.y -= (0.24 * one.bend + 0.30 * one.stoop) * legs + one.spread * (1.0 - minf(one.bend, 1.0))
+	# Bent over with his hands on his knees he breathes with his whole back.
+	var rests := smoothstep(0.0, 1.0, one.rests) * calm
+	at.y -= 0.075 * rests * legs
+	at.z -= 0.17 * rests * legs
 	at.y += 0.088 * one.tall * calm * legs
 	at.z += 0.030 * one.tall * calm * legs
 	# Up on his toes all of him rises, and he leans with it.
@@ -263,7 +267,7 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var dangles := one.dangles.rotated(one.hips)
 	at += Vector3(sin(dangles.x), (2.0 - cos(dangles.x) - cos(dangles.y)) * 0.5, sin(dangles.y)) * 0.52 * legs
 	skeleton.set_bone_pose_position(_bone["pelvis"], at)
-	var tilt := Basis(Vector3.RIGHT, way.y * 1.0 - 0.20 * one.tall * calm + 0.14 * one.bend * (1.0 - shoots) + 0.45 * one.stoop + 0.16 * one.sits + body[4] * moves + shot[1] * maxf(shoots, flies)) * Basis(Vector3.BACK, -way.x) * Basis(Vector3.RIGHT, -dangles.y) * Basis(Vector3.BACK, dangles.x)
+	var tilt := Basis(Vector3.RIGHT, way.y * 1.0 + 0.60 * rests- 0.20 * one.tall * calm + 0.14 * one.bend * (1.0 - shoots) + 0.45 * one.stoop + 0.16 * one.sits + body[4] * moves + shot[1] * maxf(shoots, flies)) * Basis(Vector3.BACK, -way.x) * Basis(Vector3.RIGHT, -dangles.y) * Basis(Vector3.BACK, dangles.x)
 	# Hips one way, shoulders the other.
 	var yaw := one.swing * 0.17 * one.strides * calm
 	var roll := one.sway * 0.035 + one.swing * 0.05 * one.strides * calm + one.shift * 0.5
@@ -277,7 +281,7 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var turns_back := (body[6] * moves + shot[4] * maxf(shoots, 0.5 * flies)) * 0.5
 	var bends_back := (body[7] * moves + shot[2] * maxf(shoots, flies)) * 0.5
 	var tips_back := (body[8] * moves + shot[5] * maxf(shoots, 0.7 * flies) + one.tipped) * 0.5
-	bends_back += thrown.y * 0.30
+	bends_back += thrown.y * 0.30 + rests * (0.16 + 0.035 * one.breath)
 	tips_back -= thrown.x * 0.30
 	_spin(skeleton, "spine", Basis(Vector3.UP, one.twist * 0.42 + one.coil * 0.35 + yaw * 1.2 + turns_back) * Basis(Vector3.BACK, tips_back - roll * 0.8) * Basis(Vector3.RIGHT, bent + bends_back))
 	_spin(skeleton, "chest", Basis(Vector3.UP, one.twist * 0.46 + one.coil * 0.40 + yaw * 1.0 + turns_back) * Basis(Vector3.BACK, tips_back - roll * 0.5) * Basis(Vector3.RIGHT, bent * 0.7 + bends_back))
@@ -300,6 +304,11 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 		var own := 0.8 + 0.4 * fmod(one.id * 0.37 + i * 0.5, 1.0)
 		_turn_bone(skeleton, _arm[i]["upper"], Basis(Vector3.RIGHT, late.y * lerpf(0.35, 0.06, one.strides) - 0.16 * live * own + one.breath * 0.02) * Basis(Vector3.BACK, late.x * -0.3 * (1.0 - one.strides) + out * (0.08 * live + one.sink * 0.3)))
 		_turn_bone(skeleton, _arm[i]["lower"], Basis(Vector3.RIGHT, late.y * 0.4 * (1.0 - one.strides) - live * own * (0.62 + 0.05 * one.sway)))
+		if one.guarding > 0.0:
+			# The pose has his right hand up. Some hold their hands wide, others in front of them.
+			var up := (one.guards + 1.0) * out * calm * one.guarding
+			_turn_bone(skeleton, _arm[i]["upper"], Basis(Vector3.RIGHT, -0.20 * up) * Basis(Vector3.BACK, out * (-0.05 + 0.12 * (one.id % 4)) * one.guarding * calm))
+			_turn_bone(skeleton, _arm[i]["lower"], Basis(Vector3.RIGHT, -0.14 * up))
 	if moves > 0.0:
 		_swing_arms(skeleton, moves * (1.0 - 0.6 * one.reels))
 	elif one.walk > 0.0:
@@ -518,7 +527,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		var wish := _wish(i, forward, outward, into, goal)
 		var normal: Vector3 = wish[0]
 		goal = wish[1] + into.basis * _push_way[i] * _pushed[i]
-		if figure.sits > 0.0:
+		if figure.sits > 0.0 or (figure.rests > 0.0 and figure.falls <= 0.0):
 			# On his knees.
 			var knee := skeleton.get_bone_global_pose(_thigh[i]["lower"]).origin
 			goal = knee + Vector3(0, 0.075, -0.05)
@@ -529,7 +538,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 			normal = normal.lerp(Vector3.DOWN, lands).normalized()
 			# Fingers that still point down stand on it.
 			goal.y += maxf(-points[i].y * 0.125 - 0.01, 0.0) * lands
-		elif figure.hand_ball[i] <= 0.0 and figure.sits <= 0.0:
+		elif figure.hand_ball[i] <= 0.0 and figure.sits <= 0.0 and figure.rests <= 0.0:
 			# A free hand keeps clear of the body it belongs to.
 			var room := goal - there_was
 			if room.length() < 0.44:
