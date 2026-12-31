@@ -43,7 +43,7 @@ How sure each number is: **[W]** seen in a window or film, **[H]** only run with
 | B4 | **Spin and drag.** | Built here. A 94 mph four-seamer reaches the plate at 85.4 mph after 0.412 s and spin lifts it 19.5 in; the league average is 16, but mine has perfect backspin. A 78 mph curve drops 23.6 in more. Hit at 103 mph and 27.5 degrees it carries 422 ft, about 5 % more than the real average of 401 [H][S]. | In the ball layer. Give pitches their real spin axis; weather and park height later. |
 | B5 | **Bat on ball.** | Built here from a published bounce formula: 19 balls hit in 32 pitches, 52 to 97 mph, average 87 [H]. **13 of the 19 went downward**: he hits the top of the ball too often. | Tune the aim point of the swing. |
 | B6 | **Grass, dirt and fence.** | Built here: an 81 mph grounder is 38 m away after 1.42 s on grass and 1.44 on dirt. Bounce from published ranges, rolling resistance [E]. | Table of surfaces in the ball layer. |
-| B7 | **Fielding as a skill.** | 3 flies caught, 1 grounder turned into an out, 3 singles held at first, 3 safe at first, 5 balls nobody finished with. Ground balls still hit shins (8 of the 19). Batter to first in 4.42 to 4.73 s [H]. | Charging, backhand, choosing the hop, cut-off men. |
+| B7 | **Fielding as a skill.** | 3 flies caught, 1 grounder turned into an out, 3 singles held at first, 3 safe at first, 5 balls nobody finished with. Balls still hit a fielder's shin in 6 of the 19 plays. Batter to first in 4.42 to 4.73 s [H]. | Charging, backhand, choosing the hop, cut-off men. |
 | B8 | **A batter who doesn't have to practise first.** | He tries his swing on 12 places before the game: 1.3 to 1.8 s. | Store it for each body type. |
 
 ## Checks
