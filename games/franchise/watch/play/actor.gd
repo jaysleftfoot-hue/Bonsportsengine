@@ -48,7 +48,10 @@ func dress() -> void:
 	who.age = man.age
 	PlayerRandomizer.fill(who, "ball %d %s" % [man.id, man.last])
 	who.height = man.height
-	who.wingspan = man.height + 1
+	# Only for the picture: most reach a little farther than they are tall, some much farther.
+	var luck := RandomNumberGenerator.new()
+	luck.seed = man.id * 7919 + 17
+	who.wingspan = man.height + roundi(clampf(luck.randfn(2.6, 1.8), -1.0, 7.0))
 	who.weight = man.weight
 	lefty = man.hand == "L"
 	figure.dress(who, get_meta("club"), get_meta("which"), role)
