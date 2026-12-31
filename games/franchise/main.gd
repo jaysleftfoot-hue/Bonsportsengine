@@ -75,8 +75,8 @@ func show_world(new_world: World) -> void:
 	_open(sections[0][2][0][1])
 
 
-func begin(sport: String, college: bool, team: String) -> void:
-	show_world(World.make(sport, college, team, randi()))
+func begin(sport: String, college: bool, team: String, pack := "", rosters := {}) -> void:
+	show_world(World.make(sport, college, team, randi(), pack, rosters))
 	world.rng.randomize()
 	path = Keeper.new_path(world)
 	keep()
@@ -212,7 +212,7 @@ func _sections() -> Array:
 	if world.sport == Sport.BASKETBALL:
 		league.insert(1, ["Bon Cup", Basketball.cup])
 	league.append(["Awards", AwardPages.awards])
-	league.append_array([["News", Office.news], ["History", Office.history]])
+	league.append_array([["News", Office.news], ["History", Office.history], ["Rosters and mods", ModPages.running]])
 	return [["Home", "home", [["Home", Baseball.home if ball else (Basketball.home if world.sport == Sport.BASKETBALL else Football.home)]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
 		if world.last_game.is_empty():
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))

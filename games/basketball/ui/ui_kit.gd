@@ -592,10 +592,19 @@ static func save_options() -> void:
 
 ## The school's crest in its colors.
 static func team_picture(team: Team, size := 18) -> Texture2D:
-	var key := "%s/%s/%s/%d" % [team.id, team.primary.to_html(), team.secondary.to_html(), size]
+	var key := "%s/%s/%s/%s/%d" % [LeagueLoader.in_use, team.id, team.primary.to_html(), team.secondary.to_html(), size]
 	if not _pictures.has(key):
+		# A logo of its own goes before the drawn crest.
+		_pictures[key] = BseMods.picture(LeagueLoader.in_use, team.id)
+	if _pictures[key] == null:
 		_pictures[key] = Icons.crest(team.primary, team.secondary, size, team.school.left(1).to_upper(), absi(hash(team.id)))
 	return _pictures[key]
+
+
+## After logos were added or changed.
+static func forget_logos() -> void:
+	BseMods.forget_pictures()
+	_pictures.clear()
 
 
 ## A picture that keeps its size.

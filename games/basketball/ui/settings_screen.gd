@@ -5,6 +5,7 @@ extends Control
 signal closed
 ## The text size or the theme file changed, so the screen has to be made again.
 signal look_changed
+signal mods_pressed
 
 ## The league being played, or null on the start screen.
 var league: League
@@ -39,9 +40,7 @@ func _ready() -> void:
 		OptionRow.toggle(job, "You can be fired", bool(league.rules.get("director_can_fire", true)), func(on: bool) -> void: league.rules["director_can_fire"] = on, "The athletic director lets you go when you keep missing the goals.")
 		OptionRow.toggle(job, "Staff does the recruiting", league.staff_recruits, func(on: bool) -> void: league.staff_recruits = on, "Your coaches pick the targets and spend the points every week. You can still look, and take over again at any time.")
 		OptionRow.choice(job, "Injuries", ["Off", "Fewer", "Normal", "More"], [0.0, 0.5, 1.0, 1.6].find(float(league.rules.get("injuries", 1.0))), func(index: int) -> void: league.rules["injuries"] = [0.0, 0.5, 1.0, 1.6][index], "How often players of all teams get hurt.")
-	OptionRow.action(OptionRow.list(right, "Mods"), "Open mods folder", func() -> void:
-		DirAccess.make_dir_recursive_absolute(LeagueLoader.MODS)
-		OS.shell_open(ProjectSettings.globalize_path(LeagueLoader.MODS)), "Put a folder with your own league.json in here, then pick it under New league on the start screen. The README explains the files.")
+	OptionRow.action(OptionRow.list(right, "Mods"), "Mods and rosters", func() -> void: mods_pressed.emit(), "Leagues, players and logos of your own.")
 	OptionRow.explainer(body)
 
 

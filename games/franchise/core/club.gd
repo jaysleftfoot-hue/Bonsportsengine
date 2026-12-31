@@ -126,6 +126,9 @@ func fit(place: String) -> Array:
 
 
 var sport := ""
+## Where its own logo may be: the mod it comes from, and the league.
+var pack := ""
+var home := ""
 
 
 func lineup() -> Array:

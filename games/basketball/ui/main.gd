@@ -15,10 +15,12 @@ func _ready() -> void:
 	show_start()
 
 
-func show_start() -> void:
+func show_start(rosters := {}) -> void:
 	_league = null
 	theme = UiKit.make_theme()
 	var start := StartScreen.new()
+	start.rosters = rosters
+	start.mods_pressed.connect(show_mods)
 	start.can_continue = FileAccess.file_exists(SAVE_PATH)
 	start.league_ready.connect(_on_league_ready)
 	start.continue_pressed.connect(func() -> void:
@@ -39,7 +41,7 @@ func show_hub(message := "", tab := "Home") -> void:
 	hub.save_pressed.connect(func() -> void:
 		var error := _league.save(SAVE_PATH)
 		hub.show_message("Saved." if error == OK else "Could not save: " + error_string(error)))
-	hub.menu_pressed.connect(show_start)
+	hub.menu_pressed.connect(func() -> void: show_start())
 	hub.settings_pressed.connect(show_settings)
 	hub.gym_pressed.connect(show_gym)
 	hub.watch_pressed.connect(show_live)
@@ -57,11 +59,27 @@ func show_settings() -> void:
 			show_hub()
 		else:
 			show_start())
+	settings.mods_pressed.connect(show_mods)
 	settings.look_changed.connect(func() -> void:
 		theme = UiKit.make_theme(_league.user_team if _league else null)
 		_fit()
 		show_settings())
 	_show(settings)
+
+
+## Leagues, players and logos that people bring themselves.
+func show_mods() -> void:
+	var mods := ModsScreen.new()
+	mods.league = _league
+	mods.save_path = SAVE_PATH
+	mods.closed.connect(func() -> void:
+		if _league:
+			show_hub()
+		else:
+			show_start())
+	mods.start_wanted.connect(func(rosters: Dictionary) -> void: show_start(rosters))
+	mods.rosters_replaced.connect(func(text: String) -> void: show_hub(text, "Roster"))
+	_show(mods)
 
 
 ## The home court in 3D, to walk around and shoot in.

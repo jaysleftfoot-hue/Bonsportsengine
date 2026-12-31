@@ -14,6 +14,11 @@ static func draw(on: CanvasItem, club: Club, place: Rect2, sport := Look.now.spo
 	if club == null:
 		return
 	var size := minf(place.size.x, place.size.y)
+	var own := Mods.logo(club)
+	if own:
+		var fits := own.get_size() * size / maxf(own.get_width(), own.get_height())
+		on.draw_texture_rect(own, Rect2(place.get_center() - fits / 2.0, fits), false)
+		return
 	var middle := place.get_center()
 	var main := club.primary
 	var second := club.secondary

@@ -734,6 +734,7 @@ static func from_dict(data: Dictionary) -> League:
 	if league.odds.is_empty():
 		league.odds = PlayerRandomizer.usual()
 	Brands.use(league.pack)
+	LeagueLoader.in_use = league.pack
 	for entry: Dictionary in data["teams"]:
 		league.teams.append(Team.from_dict(entry))
 	league.user_team = league.team_by_id(str(data["user"]))
