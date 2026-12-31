@@ -191,11 +191,18 @@ func _catch(man: Man) -> bool:
 	var closest := minf(ball.at.distance_to(man.x[7]), ball.at.distance_to(man.x[8]))
 	# Both hands at it, or against his chest with one.
 	var chest_catch := closest < 0.26 and near < 0.55 and ball.at.distance_to(man.chest().lerp(man.hips(), 0.3)) < 0.42
-	if (near > 0.32 and not chest_catch) or (ball.at - man.x[2]).dot(man.facing.z) < -0.05:
+	# With one hand, when the other doesn't get there: that works now and then, and mostly he only tips it.
+	var one_hand := near > 0.32 and not chest_catch
+	if (one_hand and closest > 0.13) or (ball.at - man.x[2]).dot(man.facing.z) < -0.05:
+		return false
+	if one_hand and (ball.speed - man.speed).dot(ball.at - man.chest()) < 0.0 and man == target:
+		# The other hand may still come: he waits as long as it is on its way to him.
 		return false
 	var hard := (ball.speed - man.speed).length()
 	var hands := man.rating("Catching", man.rating("Ball skills", 80.0) - 25.0)
 	var chance := clampf(0.60 + hands * 0.0045 - maxf(hard - 18.0, 0.0) * 0.02 - (0.15 if man.dazed > 0.0 else 0.0), 0.05, 0.99)
+	if one_hand:
+		chance *= 0.45
 	if man.place == "QB":
 		chance = 0.995
 	_tried[man.id] = true
@@ -687,8 +694,9 @@ func _get_ball(man: Man) -> void:
 		man.face = run + clampf(angle_difference(run, atan2(see.x, see.z)), -0.75, 0.75)
 	else:
 		man.face = atan2(man.want.x, man.want.z)
-	if left < 0.45:
-		var near := ball.at.distance_to(man.chest())
+	var near := ball.at.distance_to(man.chest())
+	# One that pops up right in front of him he goes for at once.
+	if left < 0.55 or near < 1.1:
 		var to := meets
 		if near < 4.5:
 			# The hands go to where it passes him.
@@ -827,6 +835,36 @@ static func _meets(gap: Vector3, moves: Vector3, fast: float) -> float:
 	return clampf(first, 0.0, 4.0) if first > 0.0 else 4.0
 
 
+## Does he leave his feet for him? Only when he won't get there running, and when a dive reaches him. A good tackler judges that well.
+func _dives(man: Man, has: Man, gap: Vector3) -> bool:
+	var far := gap.length()
+	if far < 0.75 or far > 2.3 or has.speed.length() < 3.0 or not man.on_feet or man.dazed > 0.0:
+		return false
+	if gap.normalized().dot(man.ahead()) < 0.5 or crowd.hands_on(man, has) > 0:
+		return false
+	for hold in crowd.holds:
+		if hold.on == man and hold.man.team != man.team:
+			return false
+	var by := _flat(has.speed - man.speed)
+	var when := clampf(-gap.dot(by) / maxf(by.length_squared(), 0.01), 0.0, 1.0)
+	var passes := (gap + by * when).length()
+	if when > 0.30 or passes < 0.60 and when > 0.02:
+		# Not yet, or he runs right into his arms.
+		return false
+	var there := gap + by * DIVE_TAKES
+	var short := maxf(there.length() - 0.80, 0.0)
+	if short > DIVE_FAR or there.normalized().dot(man.ahead()) < 0.2:
+		return false
+	var errs := (105.0 - man.rating("Tackling", 55.0)) * 0.006
+	man.dive(there.rotated(Vector3.UP, dice.of("dives").randfn(0.0, errs)))
+	return man.flies >= 0.0
+
+
+## How long until a dive arrives, in seconds, and how far beyond his arms it takes him in that time, in metres.
+const DIVE_TAKES := 0.30
+const DIVE_FAR := 0.62
+
+
 ## Whoever has him doesn't run along: he sinks, digs his feet in and pulls. If that is not enough he goes down and hangs on with all he
 ## weighs. A good tackler does it at once.
 func _drag_down(man: Man, has: Man) -> void:
@@ -848,6 +886,20 @@ func _drag_down(man: Man, has: Man) -> void:
 func _chase(man: Man, has: Man, line: bool) -> void:
 	var gap := _flat(has.middle - man.middle)
 	var far := gap.length()
+	if man.flies >= 0.0 or _dives(man, has, gap):
+		man.lean = 1.30
+		man.low = 0.80
+		man.drives = false
+		# Arms round whatever he gets: hips, thighs or an ankle.
+		var low := has.hips().lerp(has.middle, 0.2) + Vector3(0, -0.22, 0) + _flat(has.speed - man.speed) * 0.05
+		var side := man.facing.x * 0.20
+		man.hand_to[0] = low + side
+		man.hand_to[1] = low - side
+		man.face = atan2(gap.x, gap.z)
+		var grabs := 420.0 + 12.0 * man.rating("Tackling", 55.0) - 4.0 * has.rating("Break tackle", 40.0)
+		for k in 2:
+			crowd.take_hold(man, k, has, grabs, [8, 9, 10, 11, 2, 0])
+		return
 	var knows := man.rating("Defensive IQ") * 0.01
 	# Whoever knows the game runs to where they will meet; others run to where he is, and come too late.
 	var time_to := _meets(has.middle - man.middle, _flat(has.speed), man.top * 0.92)

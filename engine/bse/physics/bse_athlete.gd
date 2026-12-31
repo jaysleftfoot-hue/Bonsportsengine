@@ -111,6 +111,13 @@ var _shift_from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How far each foot was from its usual place when it left the ground.
 var _late: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _speed_before := Vector3.ZERO
+## Seconds since he threw himself at something, or -1, and which way.
+var flies := -1.0
+var flies_to := Vector3.ZERO
+## A dive: how long the legs push, how hard in m/s2, and how much of that holds him up, in g.
+const PUSHES_OFF := 0.16
+const DIVES := 13.0
+const DIVE_RISE := 1.35
 ## How tilted he is from how he wants to be, in radians.
 var tilt := 0.0
 var _goal := PackedVector3Array()
@@ -245,9 +252,19 @@ func work(other: BseAthlete, way: Vector3, fast: float) -> void:
 	drives = true
 
 
+## He throws himself at something: one push of the legs, and then he flies until he lands. `way` is level.
+func dive(way: Vector3) -> void:
+	if limp or flies >= 0.0 or not on_feet:
+		return
+	flies = 0.0
+	flies_to = way.normalized()
+	whips = 0.0
+
+
 ## He is off his feet: by a fall, or because he lets himself drop with all his weight on somebody he has hold of.
 func goes_down(now: float) -> void:
 	limp = true
+	flies = -1.0
 	down_at = now
 	hand_to = [Vector3.INF, Vector3.INF]
 	whips = 0.0
@@ -268,11 +285,14 @@ func make_pose(step: float) -> void:
 	if speed.length() > 3.0 and want.length() > 2.0 and whips == 0.0 and absf(angle_difference(face, atan2(want.x, want.z))) < 0.5:
 		var goes := atan2(speed.x, speed.z)
 		turns_to = goes + clampf(angle_difference(goes, face), -LEADS, LEADS)
+		# Whoever came sideways or backwards and already looks where he wants to go doesn't turn away from it first.
+		if absf(angle_difference(_yaw, face)) < absf(angle_difference(turns_to, face)):
+			turns_to = _yaw
 	_yaw = wrapf(_yaw + clampf(angle_difference(_yaw, turns_to), -most, most), -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
 	var pace := way.length()
-	_lean = move_toward(_lean, lean, 2.6 * step)
+	_lean = move_toward(_lean, lean, (2.6 if flies < 0.0 else 6.0) * step)
 	_low = move_toward(_low, low, 0.9 * step)
 	var leans := _lean + clampf(pace * 0.012, 0.0, 0.1)
 	# Into a start, a stop or a cut, as far as that takes.
@@ -560,6 +580,12 @@ func act(h: float, grip: float) -> void:
 				var short := force - force.normalized() * holds
 				force -= short
 				ground_turn = Vector3(0, -from_feet, 0).cross(-short)
+		if flies >= 0.0:
+			# Legs that push him off, and then no ground under him any more.
+			var pushes_off := flies < PUSHES_OFF
+			force = flies_to * minf(DIVES * _power, grip * DIVE_RISE * G) * weight if pushes_off else Vector3.ZERO
+			rise = DIVE_RISE * G if pushes_off else 0.0
+			ground_turn = Vector3.ZERO
 		bodily = (force / weight + Vector3(0, rise, 0)) * h
 		load = force.length()
 		_straighten(h)
@@ -890,6 +916,11 @@ func check_fall(now: float, step: float) -> void:
 	if rises >= 0:
 		_get_on(step)
 	if limp:
+		return
+	if flies >= 0.0:
+		flies += step
+		if flies > 0.2 and (chest().y < 0.42 * size or flies > 0.8):
+			goes_down(now)
 		return
 	var up := facing.y.dot(_trunk_goal.y)
 	if up < cos(0.95) or hips().y < 0.45 * _low * size:
