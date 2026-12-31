@@ -1,12 +1,12 @@
 extends "base.gd"
-## The four games each have a baseline of their own:  -- <root of the workspace> lock|check <edition>, such as football_pro.
+## The five games each have a baseline of their own:  -- <root of the workspace> lock|check <edition>, such as football_pro.
 ## Leagues are made from a seed, so what is kept are the players that two seeds make.
 
 
 func _collect() -> void:
 	var args := OS.get_cmdline_user_args()
 	var edition := args[2] if args.size() > 2 else ""
-	if not edition in ["baseball_pro", "baseball_college", "football_pro", "football_college"]:
+	if not edition in ["baseball_pro", "baseball_college", "football_pro", "football_college", "basketball_pro"]:
 		problems.append("which edition? " + edition)
 		return
 	game = "franchise_" + edition

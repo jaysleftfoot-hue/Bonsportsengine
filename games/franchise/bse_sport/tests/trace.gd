@@ -1,8 +1,8 @@
 extends "res://bse/tools/bse_trace.gd"
-## The seeds are the four games: 1 pro baseball, 2 college baseball, 3 pro football, 4 college football, 5 pro baseball with
-## other luck, and so on. A step is a day in baseball, a week in football and a stage of the summer, and counts as a second.
+## The seeds are the five games: 1 pro baseball, 2 college baseball, 3 pro football, 4 college football, 5 pro basketball, 6 pro
+## baseball with other luck, and so on. A step is a day in baseball and basketball, a week in football and a stage of the summer, and counts as a second.
 
-const EDITIONS: Array[String] = ["baseball_pro", "baseball_college", "football_pro", "football_college"]
+const EDITIONS: Array[String] = ["baseball_pro", "baseball_college", "football_pro", "football_college", "basketball_pro"]
 
 
 func _init() -> void:
@@ -19,7 +19,7 @@ func step_length() -> float:
 
 
 static func make(number: int) -> World:
-	var edition := EDITIONS[(number - 1) % 4]
+	var edition := EDITIONS[(number - 1) % EDITIONS.size()]
 	return World.make(edition.get_slice("_", 0), edition.ends_with("college"), "", number)
 
 
@@ -53,7 +53,7 @@ func watched_step(view: Object) -> bool:
 			FranchiseAttributes.of(man)
 			man.stats.size()
 	w.ranked()
-	for place in ["SP", "CF"] if w.sport == Sport.BASEBALL else ["QB", "WR"]:
+	for place in {Sport.BASEBALL: ["SP", "CF"], Sport.BASKETBALL: ["PG", "C"]}.get(w.sport, ["QB", "WR"]):
 		for column: Array in Sport.stat_columns(w.sport, place):
 			w.leaders(column[0], [place])
 	return goes
