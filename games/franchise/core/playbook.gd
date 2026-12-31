@@ -73,6 +73,12 @@ static func _shuffle_new(book: Dictionary) -> Dictionary:
 	return decks
 
 
+## Makes the cards of all books at once, so that leagues that play side by side needn't wait for each other.
+static func warm() -> void:
+	for id: String in _books:
+		_shuffle(_books[id])
+
+
 ## Who gets the ball on a pass: [position, how many-th there, how often].
 static func _pool(play: String, formation: String) -> Array:
 	var key := play + formation

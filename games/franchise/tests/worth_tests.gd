@@ -10,6 +10,7 @@ func _initialize() -> void:
 	sport = OS.get_cmdline_user_args()[0]
 	var seasons := int(OS.get_cmdline_user_args()[1]) if OS.get_cmdline_user_args().size() > 1 else 3
 	World.names()
+	Playbook.warm()
 	var w := World.make(sport, false, "", 5)
 	var names := {}
 	for man in w.everybody():
