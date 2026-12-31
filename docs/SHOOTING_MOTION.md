@@ -29,8 +29,8 @@ Nothing was taken in. No free recording of a hockey shot was found.
 
 | Source | Hockey | Use |
 |---|---|---|
-| CMU motion capture | No | Free for research. Commercial use is only claimed by third parties |
+| CMU motion capture | No | Free, commercial use included, the recordings themselves may not be sold, credit asked for. From a copy of the terms: the page itself didn't open on 2026-12-31 (PHYSICS_FOUNDATION.md). Read the page before the release |
 | Mixamo | No | Free in games according to quotes of its FAQ. Needs an Adobe account, and the raw files may not be passed on |
 | University studies of hockey shots | Yes | Papers only, no files to use |
 
-The official pages of the first two could not be opened, so check them again before using anything. All motion in the game is our own.
+The official page of neither could be opened, so check them again before using anything. All motion in the game is our own.

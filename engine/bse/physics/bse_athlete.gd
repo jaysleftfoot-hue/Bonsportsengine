@@ -334,7 +334,7 @@ func make_pose(step: float) -> void:
 		var across := absf(_into.x * way.z - _into.y * way.x) / pace
 		chops = smoothstep(0.10, 0.40, maxf(against, across * 1.5))
 		rate = lerpf(rate, 2.9, chops)
-		stands = lerpf(stands, 0.50, chops)
+		stands = lerpf(stands, clampf(1.10 * size * rate / maxf(pace, 0.1), 0.56, 0.66), chops)
 	if drives:
 		rate = 2.6
 		stands = 0.55
@@ -354,7 +354,10 @@ func make_pose(step: float) -> void:
 		else:
 			var k := (at - stands) / (1.0 - stands)
 			along = lerpf(-half, half, smoothstep(0.0, 1.0, k))
-			lift = sin(k * PI) * (0.05 + 0.030 * pace) * (0.5 if drives else 1.0 - 0.6 * chops)
+			# Before it lands a foot is pulled back already, so that it meets the ground about as fast as the ground goes by under him.
+			along += PULLS_BACK * 2.0 * half * (1.0 - stands) / stands * k * k * (1.0 - k) * clampf(pace / 3.0, 0.0, 1.0)
+			# He picks it up at once and sets it down from above: a foot that goes forwards low scrapes over the ground.
+			lift = pow(sin(k * PI), PICKS_UP) * maxf((0.05 + 0.030 * pace) * (0.5 if drives else 1.0 - 0.6 * chops), CLEARS)
 		var dir := way / pace if pace > 0.2 else Vector3(0, 0, 1)
 		var apart := (0.10 if pace > 4.0 else 0.17) + (0.05 if low < 0.85 else 0.0)
 		var foot := Vector3((1.0 - 2.0 * i) * apart * size, 0.09, 0) + (dir * along + Vector3(0, lift, 0)) * moves
@@ -373,6 +376,14 @@ func make_pose(step: float) -> void:
 		_goal_speed[i] = (_trunk_goal if i < 11 else turn) * ((own - _goal_before[i]) / step).limit_length(14.0)
 		_goal_before[i] = own
 		_goal[i] = turn * _goal[i]
+	# A foot that is down stands still on the ground from the first moment, however fast the rest of him goes on.
+	for i in 2:
+		if plant[i].is_finite():
+			_goal_speed[13 + i] = Vector3(-speed.x, _goal_speed[13 + i].y, -speed.z)
+
+
+## How much of the ground's speed a foot has when it lands, from 0 to 1.
+const PULLS_BACK := 1.0
 
 
 ## Where a foot goes that would like to be at `foot` in his own space. One on the ground stays where it came down.
@@ -386,7 +397,7 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 			if still:
 				plant[i] = under + turn * foot
 			return foot
-		return (turn.inverse() * (_shift_from[i] - under)).lerp(foot, smoothstep(0.0, 1.0, _shift[i])) + Vector3(0, sin(_shift[i] * PI) * 0.07, 0)
+		return (turn.inverse() * (_shift_from[i] - under)).lerp(foot, smoothstep(0.0, 1.0, _shift[i])) + Vector3(0, pow(sin(_shift[i] * PI), PICKS_UP) * 0.09, 0)
 	if still:
 		_late[i] = Vector3.ZERO
 		if not plant[i].is_finite():
@@ -409,7 +420,8 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 	off.y = 0.0
 	if off.length() > FAR_OFF * size or x[9 + i].distance_to(plant[i]) > (long[19 + i] + long[21 + i]) * 1.02:
 		# Too far for his leg: he takes a quick step, or slips when the other foot isn't down either.
-		if plant[1 - i].is_finite() or _shift[1 - i] < 0.0:
+		# Never with the other one in the air: nothing would carry him.
+		if plant[1 - i].is_finite() or _shift[1 - i] < 0.0 and x[14 - i].y < OTHER_LOW:
 			_shift[i] = 0.0
 			_shift_from[i] = plant[i]
 			plant[i] = Vector3.INF
@@ -439,6 +451,12 @@ const SHIFT := 0.24
 ## The same for a quick step of somebody whose foot got too far from under him, and how far that is.
 const CATCH_UP := 0.15
 const FAR_OFF := 0.40
+## How much of a planted foot's own way his leg takes out in one short step.
+const STOPS := 0.7
+## How high the lowest step is, and how soon a foot is up there: under 1 is sooner.
+const CLEARS := 0.11
+const PICKS_UP := 0.6
+const OTHER_LOW := 0.13
 
 
 ## A limb of two bones from `from` to `to`, with the joint towards `out`: [joint, end].
@@ -523,7 +541,7 @@ func act(h: float, grip: float) -> void:
 			var placed := arms[((i - 5) % 2) * 2 + (i - 5) / 2]
 			if placed.is_finite():
 				to = placed
-		var kick := ((to - x[i]) * 16.0 + _goal_speed[i] + speed + (Vector3.ZERO if on_feet and i >= 11 else trunk_spin.cross(x[i] - middle)) - v[i]) * 0.35
+		var kick := ((to - x[i]) * 16.0 + _goal_speed[i] + speed + (Vector3.ZERO if on_feet and i >= 11 else trunk_spin.cross(x[i] - middle)) - v[i]) * (0.35 if i < 13 or not plant[i - 13].is_finite() else STOPS)
 		if kick.length_squared() > most_kick * most_kick:
 			kick = kick.normalized() * most_kick
 		if i >= 11 and tied[(i - 11) % 2]:

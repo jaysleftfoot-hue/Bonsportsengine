@@ -45,6 +45,7 @@ var _most: Array = []
 var _mids: Array = []
 var _halves: Array = []
 var _reach: Array = []
+var _swings: Array = []
 ## Whether every man's own work is shared out over the processor's cores. What comes out is the same to the last digit: in those
 ## parts nobody reads or writes anybody but himself, and whatever two men do to each other stays in one line, in order.
 var spreads := true
@@ -166,7 +167,7 @@ func _own_parts(man: BseAthlete) -> void:
 ## Parts that could touch within this tick, and who belongs together because of that.
 func _find(step: float) -> void:
 	var many := men.size()
-	for list: Array in [_found, _mids, _halves, _reach]:
+	for list: Array in [_found, _mids, _halves, _reach, _swings]:
 		list.resize(many)
 	_step = step
 	_each(_measure)
@@ -207,12 +208,16 @@ func _measure(i: int) -> void:
 	var mids := PackedVector3Array()
 	var halves := PackedFloat64Array()
 	var reach := 0.0
+	var swings := PackedFloat64Array()
 	for a in BseAthlete.THICK.size():
 		var from := man.x[BseAthlete.PARTS[a * 2]]
 		var to := man.x[BseAthlete.PARTS[a * 2 + 1]]
 		mids.append((from + to) * 0.5)
+		# How far the part itself can swing within this tick, besides the way he goes: an arm is faster than the man.
+		swings.append(maxf((man.v[BseAthlete.PARTS[a * 2]] - man.speed).length(), (man.v[BseAthlete.PARTS[a * 2 + 1]] - man.speed).length()) * _step)
 		halves.append(from.distance_to(to) * 0.5)
 		reach = maxf(reach, mids[a].distance_to(man.middle) + halves[a] + man.thick[a])
+	_swings[i] = swings
 	_mids[i] = mids
 	_halves[i] = halves
 	_reach[i] = reach + 0.001
@@ -223,6 +228,7 @@ func _find_for(i: int) -> void:
 	var one := men[i]
 	var mids: PackedVector3Array = _mids[i]
 	var halves: PackedFloat64Array = _halves[i]
+	var swings: PackedFloat64Array = _swings[i]
 	for k in range(i + 1, men.size()):
 		var two := men[k]
 		var near := one.middle.distance_to(two.middle)
@@ -230,17 +236,18 @@ func _find_for(i: int) -> void:
 			continue
 		var margin := 0.05 + (one.speed - two.speed).length() * _step
 		var reach: float = _reach[k]
-		if near > _reach[i] + reach + margin:
+		if near > _reach[i] + reach + margin + 0.2:
 			continue
 		var others: PackedVector3Array = _mids[k]
 		var other_halves: PackedFloat64Array = _halves[k]
+		var other_swings: PackedFloat64Array = _swings[k]
 		for a in mids.size():
 			var am := mids[a]
 			var ar := halves[a] + one.thick[a] + margin
-			if am.distance_to(two.middle) > ar + reach:
+			if am.distance_to(two.middle) > ar + reach + swings[a] + 0.2:
 				continue
 			for b in others.size():
-				var most := ar + other_halves[b] + two.thick[b]
+				var most := ar + other_halves[b] + two.thick[b] + swings[a] + other_swings[b]
 				if am.distance_squared_to(others[b]) < most * most:
 					pairs.append(i)
 					pairs.append(a)
