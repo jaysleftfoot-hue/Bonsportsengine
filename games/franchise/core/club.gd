@@ -214,11 +214,16 @@ func next_reliever(day: int, used: Array, last: bool) -> Man:
 
 
 func _bat(man: Man) -> int:
-	return int(man.ratings.get("Contact", 20)) + int(man.ratings.get("Power", 20)) + int(man.ratings.get("Hitting IQ", 20))
+	return roundi(_both(man, "Contact") + _both(man, "Power") + 0.5 * float(man.ratings.get("Plate vision", 20)) + 0.5 * float(man.ratings.get("Plate discipline", 20)))
 
 
 func _legs(man: Man) -> int:
-	return int(man.ratings.get("Speed", 20)) + int(man.ratings.get("Contact", 20)) + int(man.ratings.get("Discipline", 20))
+	return roundi(0.6 * float(man.ratings.get("Speed", 20)) + 0.4 * float(man.ratings.get("Stealing", 20)) + _both(man, "Contact") + float(man.ratings.get("Plate discipline", 20)))
+
+
+## Seven pitchers in ten throw with the right hand.
+func _both(man: Man, what: String) -> float:
+	return 0.7 * float(man.ratings.get(what + " vs R", 20)) + 0.3 * float(man.ratings.get(what + " vs L", 20))
 
 
 func forget_orders() -> void:

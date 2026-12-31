@@ -668,7 +668,7 @@ static func grow(w: World, man: Man) -> void:
 	for name: String in man.ratings:
 		var more := change + w.rng.randfn(0, 1.3)
 		if change < 0:
-			more = change * (0.25 if "IQ" in name or name in ["Vision", "Composure", "Play recognition", "Reading defenses", "Discipline", "Control", "Passing", "Three-point", "Free throw", "Post moves"] else (1.5 if name in ["Speed", "Acceleration", "Velocity", "Stamina", "Vertical", "Dunk"] else 1.0)) + w.rng.randfn(0, 1.0)
+			more = change * (0.25 if "IQ" in name or name in ["Vision", "Plate vision", "Plate discipline", "Batting clutch", "Pitching clutch", "BB/9", "Bunting", "Composure", "Play recognition", "Reading defenses", "Discipline", "Control", "Passing", "Three-point", "Free throw", "Post moves"] else (1.5 if name in ["Speed", "Acceleration", "Velocity", "Stamina", "Vertical", "Dunk", "Stealing", "Drag bunting", "Pop time"] else 1.0)) + w.rng.randfn(0, 1.0)
 		man.ratings[name] = clampi(roundi(man.ratings[name] + more), 25, 99)
 	w.judge(man)
 	man.ceiling = clampf(maxf(man.ceiling, man.overall), 40, 99) if w.college or man.age <= 27 else float(man.overall)

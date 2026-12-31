@@ -7,6 +7,10 @@ Start it with `Play.cmd`, pick a game and a team. It saves by itself after every
 the top right) goes back to the first screen. Space plays the next game, Esc stops a long sim. Older saves keep working.
 
 ## Good to know
+- **Baseball ratings** are the ones of MLB The Show: contact and power against right- and left-handers, plate vision, discipline,
+  clutch, fielding, reaction, arm, running and bunting for hitters, blocking and pop time for catchers, and H/9, K/9, BB/9, HR/9,
+  clutch, velocity, control, break and stamina for pitchers. A player's card has them all under "All ratings".
+  Older baseball franchises are changed over when you open them; everybody keeps his overall.
 - **Playbooks** (football, Team > Playbook): every pro team has its own, college has 80. Each has 200 to 300 plays.
 - **Teams**: 32 in pro football, 30 in pro baseball and pro basketball, 158 in college football (138 BonsterBowlSeries and
   20 Bonster Champion Series) and 304 in college baseball.
@@ -21,6 +25,7 @@ the top right) goes back to the first screen. Space plays the next game, Esc sto
 - `core/` the leagues, the games and the calendar. `ball_sim.gd` plays baseball, `grid_sim.gd` football, `hoop_sim.gd` basketball,
   `playbook.gd` holds the plays, `calendar.gd` makes the schedules, `season.gd` runs the year: games, injuries, trades, signings,
   playoffs, awards, the summer. `world.gd` makes a new league, `keeper.gd` saves and loads, `draft_class.gd` reads and writes classes.
+  `ballplayer.gd` has the baseball ratings, what each counts at every position and the kinds of players.
 - `ui/` the looks, badges, portraits, buttons and lists
 - `pages/` the pages: `shared.gd`, `baseball.gd`, `football.gd`, `basketball.gd`, `book_pages.gd`, `class_pages.gd`, `award_pages.gd`,
   and `office.gd` for the first screen, playoffs and summer
@@ -34,6 +39,7 @@ football_college or basketball_pro.
 - `season_tests.gd -- all 5 1` plays five years of every game and compares the numbers with real life
 - `play_tests.gd -- football_pro` plays like a person and presses every button (`0/2` and `1/2` share the work)
 - `worth_tests.gd -- football` shows which ratings win games
+- `spread.gd` shows how baseball ratings are spread, `cards.gd -- <folder> baseball_pro` takes pictures of player cards
 - `schedule_tests.gd -- baseball_pro 10` checks ten schedules against the real rules
 - `books_tests.gd -- pro` compares the playbooks
 - `tier_tests.gd -- football_college` checks key stats, tiers, gems, busts and awards
