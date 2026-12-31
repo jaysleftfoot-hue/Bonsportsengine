@@ -42,6 +42,7 @@ var wide := 1.0
 
 var x := PackedVector3Array()
 var prev := PackedVector3Array()
+var _before: PackedVector3Array
 var v := PackedVector3Array()
 var mass := PackedFloat32Array()
 var light := PackedFloat32Array()
@@ -103,6 +104,8 @@ var on_feet := true
 var load := 0.0
 ## Seconds until he has gathered himself after a hit that came harder than he could answer.
 var dazed := 0.0
+## How long he has hung in the air with his trunk near level, in seconds.
+var _hangs := 0.0
 ## Legs that somebody has his arms round: they hardly step.
 var tied: Array[bool] = [false, false]
 ## How far and how fast he tips over a foot that somebody holds: he can't put it under himself any more.
@@ -268,12 +271,17 @@ func dive(way: Vector3) -> void:
 	whips = 0.0
 
 
+## A spot on the ground for a foot of somebody who stands, such as the step of a throw. INF leaves the foot to him.
+var foot_to: Array[Vector3] = [Vector3.INF, Vector3.INF]
+
+
 ## He is off his feet: by a fall, or because he lets himself drop with all his weight on somebody he has hold of.
 func goes_down(now: float) -> void:
 	limp = true
 	flies = -1.0
 	down_at = now
 	hand_to = [Vector3.INF, Vector3.INF]
+	foot_to = [Vector3.INF, Vector3.INF]
 	whips = 0.0
 	grips = false
 
@@ -315,9 +323,21 @@ func make_pose(step: float) -> void:
 	_leans_to = _leans_to.lerp(toward, 1.0 - exp(-LEANS_OVER * step))
 	leans *= minf(_leans_to.length(), 1.0)
 	toward = _leans_to.normalized() if _leans_to.length() > 0.05 else Vector3(0, 0, 1)
-	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55) * Basis(Vector3.UP.cross(toward).normalized(), leans)
+	# Whoever stops keeps his chest over his knees and sits down into it: only his feet go ahead of him.
+	var stops := maxf(-_into.y, 0.0)
+	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55 if _into.y > 0.0 else stops * BOWS) * Basis(Vector3.UP.cross(toward).normalized(), leans)
 	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
-	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.30, 0.17))
+	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.30 + stops * 0.12, 0.17 + stops * 0.12))
+	# A long step takes him down: his hips are never higher than both legs reach the ground.
+	var most_high := high
+	for i in 2:
+		if foot_to[i].is_finite():
+			var far := Vector2(foot_to[i].x - hips().x, foot_to[i].z - hips().z).length()
+			var leg := (long[19 + i] + long[21 + i]) * 0.97
+			most_high = minf(most_high, 0.09 + sqrt(maxf(leg * leg - far * far, 0.60 * leg * leg)))
+	# Not at once: whoever only pulls up his legs is in the air.
+	_sinks = move_toward(_sinks, high - most_high, SINKS_BY * step)
+	high -= _sinks
 	var hip := Vector3(0, high, 0)
 	for i: int in [0, 1, 2, 3, 4, 9, 10]:
 		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
@@ -339,7 +359,7 @@ func make_pose(step: float) -> void:
 		rate = 2.6
 		stands = 0.55
 		moves = 1.0
-	var stands_still := pace < 0.5 and not drives
+	var stands_still := (pace < 0.5 or pace < 2.0 and foot_to[0].is_finite()) and not drives
 	if stands_still:
 		moves = 0.0
 	phase = fposmod(phase + rate * step, 1.0)
@@ -363,6 +383,9 @@ func make_pose(step: float) -> void:
 		var foot := Vector3((1.0 - 2.0 * i) * apart * size, 0.09, 0) + (dir * along + Vector3(0, lift, 0)) * moves
 		foot += foot_set(i)
 		foot += Vector3(_feet.x, 0, _feet.y)
+		if stands_still and foot_to[i].is_finite():
+			foot = turn.inverse() * (foot_to[i] - Vector3(hips().x, 0, hips().z))
+			foot.y = 0.09
 		_leg(i, _stood(i, foot, turn, step, stands_still, at < stands, clampf((at - stands) / (1.0 - stands), 0.0, 1.0)))
 	_arms(turn, pace, tips)
 	_hips_then = hips()
@@ -442,6 +465,9 @@ func _leg(side: int, foot: Vector3) -> void:
 	_goal[13 + side] = knee[1]
 
 
+var _sinks := 0.0
+## How fast he goes down into a long step, in m/s; an estimate, well under what a fall gives.
+const SINKS_BY := 0.7
 ## How fast a lean changes its direction, as a share a second; an estimate.
 const LEANS_OVER := 7.0
 ## How far his shoulders turn ahead of the way he runs, in radians.
@@ -451,6 +477,8 @@ const SHIFT := 0.24
 ## The same for a quick step of somebody whose foot got too far from under him, and how far that is.
 const CATCH_UP := 0.15
 const FAR_OFF := 0.40
+## How far he bows forward while he stops, in radians for each g.
+const BOWS := 0.35
 ## How much of a planted foot's own way his leg takes out in one short step.
 const STOPS := 0.7
 ## How high the lowest step is, and how soon a foot is up there: under 1 is sooner.
@@ -558,7 +586,9 @@ func act(h: float, grip: float) -> void:
 	var ground_turn := Vector3.ZERO
 	if on_feet:
 		# How hard the ground carries him, never pulling and never more than three times his weight.
-		var rise := clampf(G + 130.0 * (_goal_high - middle.y) - 20.0 * speed.y, 0.0, 3.0 * G)
+		# In a long step it is his hips that have to be at the right height, or a raised arm would lift his feet off the ground.
+		var too_low := hip_goal.y - root.y if foot_to[0].is_finite() else _goal_high - middle.y
+		var rise := clampf(G + 130.0 * too_low - 20.0 * speed.y, 0.0, 3.0 * G)
 		var carry := rise * weight
 		var flat := Vector3(speed.x, 0, speed.z)
 		var wish := want
@@ -595,10 +625,22 @@ func act(h: float, grip: float) -> void:
 				if plant[i].is_finite():
 					var passed := _late[i].rotated(Vector3.UP, _yaw) * 0.5
 					feet -= Vector2(passed.x, passed.z)
+			var wide_base := base * _sure * (0.35 if dazed > 0.0 or caught else 1.0)
+			if foot_to[0].is_finite() and foot_to[1].is_finite():
+				# In a long step only the foot on the ground carries him; with both down he can shift his weight all the way between them.
+				var one := Vector2(x[13].x - middle.x, x[13].z - middle.z)
+				var two := Vector2(x[14].x - middle.x, x[14].z - middle.z)
+				if _shift[0] >= 0.0 and _shift[1] < 0.0:
+					feet = two
+				elif _shift[1] >= 0.0 and _shift[0] < 0.0:
+					feet = one
+				else:
+					feet = (one + two) * 0.5
+					wide_base = maxf(wide_base, one.distance_to(two) * 0.5)
 			var under_him := Vector2(-change.x, -change.z) * (from_feet / rise)
 			var propped := hand_down and minf(x[7].y, x[8].y) < 0.30
 			_step_to(Vector2.ZERO if propped else under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
-			var place_at := feet + (under_him - feet).limit_length(base * _sure * (0.35 if dazed > 0.0 or caught else 1.0))
+			var place_at := feet + (under_him - feet).limit_length(wide_base)
 			if propped:
 				# His hand on the ground carries what his feet don't.
 				place_at = under_him
@@ -660,21 +702,28 @@ func _step_to(spot: Vector2, h: float) -> void:
 
 ## Going down: he only pulls his limbs in a little, so that he is neither a plank nor a rag.
 func _brace(h: float) -> void:
+	var over_head := smoothstep(0.0, 0.5, -facing.y.y)
 	var sum := Vector3.ZERO
 	var moved := PackedVector3Array()
 	moved.resize(POINTS)
 	for i in POINTS:
 		var own := speed + spin.cross(x[i] - middle)
 		var kick := Vector3.ZERO
-		if i >= 5 and i <= 8:
+		if over_head > 0.0 and i == 2:
+			# Chin to the chest, so that he comes down on his shoulders and not on his head.
+			kick = (x[1] + facing * (Vector3(0, 0.20, 0.17) * size) - x[2]) * 9.0 * over_head
+		elif i >= 5 and i <= 8:
 			var side := 1.0 if i % 2 else -1.0
 			var to := chest() + facing * (Vector3(side * (0.30 if i < 7 else 0.16), -0.16, 0.10 if i < 7 else 0.36) * size)
 			kick = (to - x[i]) * 5.0
 		elif i >= 11:
 			var side := 1.0 if i % 2 else -1.0
 			var to := hips() + facing * ((Vector3(side * 0.16, -0.40, 0.24) if i < 13 else Vector3(side * 0.16, -0.72, -0.10)) * size)
-			kick = (to - x[i]) * 3.0
-		kick = ((kick + own - v[i]) * 0.06).limit_length(60.0 * h)
+			if over_head > 0.0:
+				# Knees to the chest: rolled up like that nobody stands on his head.
+				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
+			kick = (to - x[i]) * lerpf(3.0, 8.0, over_head)
+		kick = ((kick + own - v[i]) * lerpf(0.06, 0.12, over_head)).limit_length(60.0 * h)
 		moved[i] = kick
 		sum += kick * SHARE[i]
 	var twist := Vector3.ZERO
@@ -705,6 +754,22 @@ func hold() -> void:
 
 ## The limits of the joints: neck, knees, hips, shoulders and elbows.
 func limit() -> void:
+	if not limp or rises >= 0:
+		_limits()
+		return
+	# Somebody lying in a heap can be bent far past a limit in one go. That puts his joints right, but it is no spring
+	# that throws him: a limit takes away the movement into it and gives nothing back.
+	_before = x.duplicate()
+	_limits()
+	for i in POINTS:
+		var by := x[i] - _before[i]
+		var far := by.length()
+		if far < 0.00001:
+			continue
+		prev[i] += by * maxf(1.0 - (_before[i] - prev[i]).length() / far, 0.0)
+
+
+func _limits() -> void:
 	# The neck: the head stays away from both shoulders and the lower back.
 	var straight := facing * (STAND[2] - STAND[1]).normalized()
 	var bent := x[2] - x[1]
@@ -802,6 +867,9 @@ const RISES: Array[Dictionary] = [
 ## He starts to get up, if he lies still enough to. Whether he makes it depends on what is on top of him.
 func get_up() -> bool:
 	if not limp or rises >= 0 or dazed > 0.0 or speed.length() > 1.2 or spin.length() > 2.5:
+		return false
+	# Only from the ground: with hips or chest still up on somebody he has to get off him first.
+	if hips().y > 0.50 * size or chest().y > 0.55 * size:
 		return false
 	rises = 0
 	_rise_share = 0.0
@@ -929,13 +997,26 @@ func breathe(step: float) -> void:
 	_sure = stamina.control()
 
 
+## How fast something that lies on the ground may come off it by itself, in m/s.
+const THROWS_BACK := 0.4
+
+
 func settle(h: float) -> void:
+	var lies := limp and rises < 0
 	for i in POINTS:
+		var was := v[i].y
 		v[i] = (x[i] - prev[i]) / h
+		# Turf gives way and doesn't throw anybody back up: a joint that pushes a part of him into it doesn't make him jump.
+		if lies and x[i].y < ground[i] + 0.005 and v[i].y > THROWS_BACK:
+			v[i].y = maxf(minf(v[i].y, was), THROWS_BACK)
 		# The ground is solid too, however hard somebody lies on him.
 		if x[i].y < ground[i]:
 			x[i].y = ground[i]
 			v[i].y = maxf(v[i].y, 0.0)
+
+
+## How long somebody can hang near level in the air before he is falling, in seconds.
+const HANGS := 0.08
 
 
 ## Whether he has lost his feet. Called once a tick.
@@ -961,6 +1042,12 @@ func check_fall(now: float, step: float) -> void:
 			v[i] += tips_to * (tips.y * (x[i].y - middle.y))
 		goes_down(now)
 		tips = Vector2.ZERO
+		return
+	# A trunk near level and no foot on the ground: nothing carries him, whatever pose he is after.
+	_hangs = _hangs + step if facing.y.y < 0.42 and not on_feet and not hand_down else 0.0
+	if _hangs > HANGS:
+		_hangs = 0.0
+		goes_down(now)
 		return
 	var up := facing.y.dot(_trunk_goal.y)
 	if up < cos(0.95) or hips().y < 0.45 * _low * size:

@@ -57,6 +57,18 @@ var _seen := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _run_to := Vector3.ZERO
 var _hand_off := -1.0
 var _wind := -1.0
+## Where his feet are when he starts to throw, and when the ball left his hand.
+var _feet_then: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _threw := -1.0
+var _to_him := Vector3.RIGHT
+var _steps_to := Vector3.INF
+## The ball is still in the center's hand on its way back between his legs, until this long after the start.
+const SNAPS := 0.09
+const SNAP_FROM := Vector3(-0.38, 0.42, 0)
+var _in_snap := false
+## The throw: the front foot steps, then the hips turn, then the arm comes.
+const STEPS_IN := 0.22
+const LETS_GO := 0.44
 var _tried := {}
 ## Since when a tackler has hold of the runner, by his id.
 var _has_since := {}
@@ -175,9 +187,15 @@ func step() -> void:
 		snapped = true
 		var qb := man_at("QB")
 		_snap_goal = qb.chest() + Vector3(0.38, -0.12, 0)
-		var how := OvalBall.aim(Vector3(-0.35, 0.42, 0), _snap_goal, 11.5)
-		ball.throw_it(Vector3(-0.35, 0.42, 0), how["with"], 250)
+		_in_snap = true
 		_note("snap")
+	if _in_snap:
+		var k := clampf(time / SNAPS, 0.0, 1.0)
+		ball.at = Vector3(0, OvalBall.WIDE, 0).lerp(SNAP_FROM, k * k)
+		if k >= 1.0:
+			_in_snap = false
+			var how := OvalBall.aim(SNAP_FROM, _snap_goal, 11.5)
+			ball.throw_it(SNAP_FROM, how["with"], 250)
 	if snapped:
 		_think()
 	if ball.holder:
@@ -189,7 +207,7 @@ func step() -> void:
 
 
 func _ball_step(h: float) -> void:
-	if not snapped:
+	if not snapped or _in_snap:
 		return
 	if ball.holder:
 		ball.carried()
@@ -415,16 +433,34 @@ func _falls_on_it(man: Man) -> bool:
 
 ## Whistle: everybody eases up, looks where the ball is, and then jogs back to his own huddle.
 func _after_whistle(man: Man) -> void:
-	man.lean = 0.10
-	man.low = 0.95
-	man.pose = "run" if man != ball.holder else "carry"
+	man.foot_to = [Vector3.INF, Vector3.INF]
+	man.lean = 0.06
+	man.low = 0.99
 	var since := time - over
+	# Everybody comes down from the play in his own way: hands on the hips, on the knees or just hanging.
+	var own := man.id * 0.618 - floorf(man.id * 0.618)
+	man.pose = "carry" if man == ball.holder else "run"
+	if man != ball.holder and since > 0.35 + own * 0.5 and man.speed.length() < 1.2:
+		man.pose = "hips" if own < 0.34 else "wait" if own < 0.55 else "loose"
+		if man.pose == "wait":
+			man.lean = 0.55
+			man.low = 0.90
 	if man == official:
 		_go(man, Vector3(spot * 0.9144 - 3.0, 0, clampf(ball.at.z, -12.0, 12.0) + 3.5), 4.5)
 		return
 	# Nobody turns round the moment the whistle goes, and not all at once.
-	if since < 1.1 + man.id * 0.618 - floorf(man.id * 0.618) or crowd.held(man) > 0:
-		man.want = man.speed * Vector3(0.6, 0, 0.6)
+	if since < 1.1 + own or crowd.held(man) > 0:
+		# Whoever still stands chest to chest with somebody lets go of him and steps back.
+		var near := _nearest(man, 1 - man.team)
+		if since > 0.25 and near and near.middle.distance_to(man.middle) < 1.05 and man != ball.holder:
+			man.want = _flat(man.middle - near.middle).normalized() * 1.3
+			man.face = atan2(near.middle.x - man.middle.x, near.middle.z - man.middle.z)
+			if since < 0.6:
+				_hands_on(man, near)
+			return
+		# He lets himself run out over some steps.
+		var goes := _flat(man.speed)
+		man.want = goes.move_toward(Vector3.ZERO, 0.38) if goes.length() > 0.7 else Vector3.ZERO
 		return
 	var middle := Vector3(spot * 0.9144 + (-7.5 if man.team == 0 else 5.5), 0, clampf(ball.at.z, -3.0, 3.0))
 	var turn := (man.id % 11) * TAU / 11.0
@@ -504,6 +540,8 @@ func _offense(man: Man, qb: Man, hb: Man) -> void:
 			_route(man)
 	else:
 		_block(man, _job.get(man.id))
+		if _in_snap and man.place == "C":
+			man.hand_to[1] = ball.at + Vector3(0, 0.07, 0)
 
 
 func _nearest(man: Man, team: int) -> Man:
@@ -574,6 +612,9 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	qb.face = PI / 2
 	if ball.holder != qb:
 		qb.want = Vector3.ZERO if _hand_off < 0.0 else Vector3(-1.5, 0, 1.2)
+		if thrown and _threw >= 0.0:
+			_follows_through(qb)
+			return
 		if not thrown and _hand_off < 0.0:
 			# Hands to where the snap comes.
 			var to := _snap_goal if ball.at.x > qb.middle.x + 1.2 else ball.at + ball.speed * 0.03
@@ -603,9 +644,19 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	for man in crowd.men:
 		if man.team == 1 and not man.limp:
 			pressed = minf(pressed, man.middle.distance_to(qb.middle))
-	if _wind < 0.0:
+	if _wind < 0.0 or time < _wind:
+		# He drops back half sideways, his left shoulder downfield.
+		qb.face = PI / 2 - 0.85
 		qb.want = Vector3(-3.2, 0, 0) if time < 1.25 else Vector3(0.0, 0, 0)
-		if time > 1.15:
+		if _wind > 0.0:
+			# He sets his feet before he throws, and turns his side to his man.
+			var to := _flat(_lead(qb, target)["to"] - qb.middle)
+			qb.face = atan2(to.x, to.z) - 1.0
+			qb.want = Vector3.ZERO
+			if qb.speed.length() < 0.45 and qb.plant[0].is_finite() and qb.plant[1].is_finite():
+				_wind = time
+				_set_feet(qb)
+		elif time > 1.15:
 			var best := -99.0
 			var pick: Man
 			for man in crowd.men:
@@ -634,25 +685,33 @@ func _quarterback(qb: Man, hb: Man) -> void:
 						pick = man
 			if pick and (best > 4.4 - (time - 1.5) * 0.8 or pressed < 1.7 or time > 3.6):
 				target = pick
-				_wind = time
+				# At the latest then; a rushed one throws with whatever his feet do.
+				_wind = time + (0.45 if pressed > 1.5 else 0.15)
 		return
 	# The arm: back past the ear, then ahead. The ball leaves the hand in front of the shoulder.
+	if not _steps_to.is_finite():
+		_set_feet(qb)
 	var how := _lead(qb, target)
 	var to_him := _flat(how["to"] - qb.middle).normalized()
-	qb.face = atan2(to_him.x, to_him.z)
-	qb.pose = "run"
-	qb.want = to_him * 0.9
-	ball.how = 2
 	var since := time - _wind
+	_to_him = to_him
+	# Side on until the front foot is down, then the hips open and the shoulders and the arm come after them.
+	var yaw := atan2(to_him.x, to_him.z)
+	qb.face = yaw - (1.2 if since < STEPS_IN else 0.0)
+	qb.pose = "set"
+	qb.low = 0.88
+	qb.want = to_him * (0.4 if since < STEPS_IN else 0.9)
+	qb.foot_to[1] = _feet_then[1]
+	qb.foot_to[0] = _steps_to
+	ball.how = 2
 	var up := Vector3.UP
 	var right := to_him.cross(up)
 	var shoulder := qb.x[4]
 	qb.hand_to[0] = qb.chest() + to_him * 0.35 + Vector3(0, -0.15, 0)
-	if since < 0.24:
-		qb.hand_to[1] = shoulder + right * 0.20 - to_him * 0.12 + up * 0.22
-	else:
-		qb.hand_to[1] = shoulder + to_him * 0.45 + up * 0.38
-	if since >= 0.33:
+	var back := shoulder - to_him * 0.26 + up * 0.20 + right * 0.06
+	var front := shoulder + to_him * 0.40 + up * 0.42
+	qb.hand_to[1] = back.lerp(front, smoothstep(STEPS_IN + 0.06, LETS_GO, since))
+	if since >= LETS_GO:
 		var leaves := qb.x[8] + to_him * 0.08
 		how = _lead(qb, target, leaves)
 		var off := deg_to_rad((101.0 - qb.rating("Short accuracy")) * 0.04)
@@ -661,9 +720,42 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		var shakes := (100.0 - qb.rating("Short accuracy")) * 0.05
 		ball.throw_it(leaves, with, 600, (right * dice.of("throw").randfn(0, 1) + up * dice.of("throw").randfn(0, 1)) * shakes)
 		thrown = true
+		_threw = time
 		aims = how["to"]
 		arrives = time + how["time"]
 		_note("throws to %s at %.0f mph, %.0f yards in the air" % [target.place, with.length() * 2.237, _flat(aims - leaves).length() / 0.9144])
+
+
+## Where he stands when he starts to throw, and where his front foot goes: as far as a stride, and so that his weight comes between both feet.
+func _set_feet(qb: Man) -> void:
+	for i in 2:
+		_feet_then[i] = Vector3(qb.x[13 + i].x, 0.09, qb.x[13 + i].z)
+	var to_him := _flat(_lead(qb, target)["to"] - qb.middle).normalized()
+	var right := to_him.cross(Vector3.UP)
+	var under := qb.hips() + _flat(qb.speed) * 0.2 - _feet_then[1]
+	_steps_to = _feet_then[1] + to_him * 0.72 * qb.size + right * clampf(under.dot(right) * 2.0, -0.35, 0.10)
+
+
+## The arm goes on across his body to the other hip, and the back foot comes after it.
+func _follows_through(qb: Man) -> void:
+	var since := time - _threw
+	if since > 0.75:
+		qb.foot_to = [Vector3.INF, Vector3.INF]
+		qb.pose = "loose"
+		return
+	var right := _to_him.cross(Vector3.UP)
+	qb.face = atan2(_to_him.x, _to_him.z) + 0.35
+	qb.pose = "set"
+	qb.lean = 0.22
+	qb.low = 0.88
+	qb.want = _to_him * (0.7 if since < 0.3 else 0.0)
+	qb.foot_to[0] = _steps_to
+	qb.foot_to[1] = _feet_then[1] if since < 0.10 else _steps_to + _to_him * 0.12 * qb.size + right * 0.30
+	var shoulder := qb.x[4]
+	var over := shoulder + _to_him * 0.55 + Vector3(0, 0.05, 0) - right * 0.10
+	var hip := qb.hips() + _to_him * 0.26 - right * 0.16 + Vector3(0, 0.12, 0)
+	qb.hand_to[1] = over.lerp(hip, smoothstep(0.06, 0.32, since))
+	qb.hand_to[0] = qb.chest() + _to_him * 0.24 - right * 0.20 - Vector3(0, 0.22, 0)
 
 
 func _lead(qb: Man, to: Man, from := Vector3.INF) -> Dictionary:

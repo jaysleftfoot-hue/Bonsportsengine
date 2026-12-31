@@ -38,6 +38,11 @@ func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) ->
 			return from + tips * Vector3(-side * 0.02, -0.26, 0.36)
 		"carry":
 			return from + tips * (Vector3(0.05, -0.27, 0.20) if i == 1 else Vector3(0.10, -0.30, 0.02 + 0.22 * sin(phase * TAU)))
+		"hips":
+			# Hands on his hips, the elbows out.
+			return _goal[9 + i] + tips * Vector3(side * (0.10 + 0.05 * wide), 0.10, 0.03)
+		"loose":
+			return from + tips * Vector3(side * 0.04, -0.52, 0.06)
 		"set":
 			return from + tips * Vector3(-side * 0.13, -0.20, 0.30)
 	return super(i, side, from, tips, pace)
