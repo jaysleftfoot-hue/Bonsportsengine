@@ -484,8 +484,9 @@ func _build() -> void:
 func _knee_way(i: int, line: Vector3, v: PackedFloat32Array) -> Vector3:
 	var foot := v[[BodyPose.FOOT_L, BodyPose.FOOT_R][i] + 3]
 	var yaw := v[3] + clampf(foot - v[3], -1.1, 1.1) * lerpf(0.6, 0.15, runs) + float([1.0, -1.0][i]) * v[BodyPose.KNEES + i]
-	# With the leg up in front the knee points up as well.
-	return Vector3(sin(yaw), 0.12 + clampf(Vector2(line.x, line.z).length() / maxf(-line.y, 0.15) - 0.6, 0.0, 1.5), cos(yaw))
+	# With the leg up in front the knee points up as well, and with the foot up behind him down.
+	var out := (line.x * sin(yaw) + line.z * cos(yaw)) / maxf(-line.y, 0.15)
+	return Vector3(sin(yaw), 0.12 + clampf(out - 0.6, 0.0, 1.5) + clampf(out + 0.6, -1.5, 0.0), cos(yaw))
 
 
 func _leg(i: int, ankle: Vector3, heel: Basis, v: PackedFloat32Array) -> void:
