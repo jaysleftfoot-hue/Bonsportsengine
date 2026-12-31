@@ -6,8 +6,10 @@ One maintained copy of the shared code lives in `engine/bse`. Both games and the
 engine/bse/            shared, knows no sport
   core/                clock, reader, recorder, limits, named dice
   attributes/          read-only ratings, curves
+  body/                limbs, joints, solid parts, planted feet, smooth hands
   physics/             body contact, solid things, flight and bounce, a ball in the air
   lab/                 measured trials
+  recruiting/, leagues/  college recruiting, mods and rosters
   presentation/        overlay, side camera, stage
   tools/               recordings, reach of ratings
 games/hockey/          the hockey game
@@ -23,6 +25,9 @@ tools/  recordings/  ratings/  docs/
 |---|---|---|---|
 | `BseClock` | Real time in, whole fixed steps out. Speed, pause, single step, how far between two steps the picture is | `match/live_match_3d.gd` | `live/live_view.gd` |
 | `BseContact` | What two bodies do to each other's speed when they meet | `sim/contact.gd` | `live/live_game.gd` |
+| `BseLimb`, `BseJoints` | Arms and legs that bend to a place, joints held within what is real (ANIMATION_SYSTEM.md) | `match/skater_figure.gd`, `true_arms.gd`, `true_joints.gd` | `live/live_body.gd` |
+| `BseArm`, `BseParts`, `BseFeet` | Shoulders and wrists, solid parts of a body, planted feet | not yet | `live/live_body.gd`, `live_solid.gd`, `live_steps.gd` |
+| `BseSolid`, `BseFlight` | What nothing gets through; flight, sliding and bounces | the puck | the ball |
 | `BseCurve` | A rating to a physical worth, as a resource that can be edited | `sim/skating.gd` | `live/live_man.gd` |
 | `BseAttributes` | A read-only copy of one athlete's ratings, under their own names | lab | lab |
 | `BseReader` | A sport's answer to "what does a step look like": numbers of the puck or ball and of every body, events, limits | `hockey_reader.gd` | `basketball_reader.gd` |

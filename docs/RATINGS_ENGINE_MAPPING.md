@@ -1,5 +1,7 @@
 # How ratings reach the engine
 
+**Newer than the table below:** since 2026-12-30 balance, butterfly, stand-up, posts, judgment, nerve and toughness count in watched hockey games too (`sim/body_play.gd`, `sim/live_game.gd`, `GoalieMind`; `live_ratings_tests` checks each). The table was measured before that.
+
 Engine code never writes a rating. `HockeyAttributes` and `BasketballAttributes` hand it read-only copies under the original names and scales.
 
 **Reaches the 3D game** was measured, not read from the code: the same watched game was played again for up to eight minutes with that one field changed and the same lines. What showed nothing was tried again in hockey for two whole games, changed for one side only. "Yes" is the moment the first thing differed. "No" means nothing differed at all, so the rating does nothing in a watched game there, or only in a rare situation that didn't come up. Those are flagged, kept, and waiting for a decision.

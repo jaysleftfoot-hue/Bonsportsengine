@@ -1,10 +1,10 @@
-# Where it stands: 2026-12-30, after 0.1.0
+# Where it stands: 2026-12-31
 
-**Start:** `Start.cmd`. Branch `feature/all-work`, both games' finished work in one build. The two real projects and the test copy were not changed.
+**Start:** `Start.cmd`. Branch `main`: hockey, college basketball and the franchise program (baseball, football, pro basketball), installed in the real projects.
 
 ## Works
 
-- One shared engine folder, loaded by both games and the launcher: clock, body contact, rating curves, recorder, bounds check, trials, diagnostics.
+- One shared engine folder, loaded by both games and the launcher: clock, body contact, flight and solid things, limbs and joints, rating curves, recorder, bounds check, trials, diagnostics.
 - Everything finished in hockey and basketball up to today (CHANGELOG.md).
 - Whole games, exhibitions and the Simulation Lab, with trials that repeat a shot, a pass, a check or a jump many times.
 - Both games go the same way watched and not watched, and at any speed (without a picture, two seeds each).
@@ -19,7 +19,8 @@
 - Every skater is drawn left-handed. Snap shot and one-timer have no motion of their own.
 - Passes in the hockey lab trial are taken less often when they are harder. In five whole games better passers did complete more.
 - A hockey save is still a chance worked out from reach and time, not the puck meeting the body.
-- Replays, bodies and joints are still each game's own.
+- Replays, cameras, models and what decides a play are still each game's own.
+- The league and the 3D view use different game engines, in hockey and in basketball. See AUDIT_2026-12-31.md.
 
 ## If something looks wrong
 

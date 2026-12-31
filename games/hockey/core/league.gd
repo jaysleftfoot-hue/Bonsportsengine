@@ -237,7 +237,7 @@ func game_rules(fixture: Fixture) -> Dictionary:
 
 
 ## Plays one game with fresh luck, usually to watch it. The league remembers it until its day is over, so the game that
-## was watched is the one that counts. Watching uses the same engine and the same odds as sim_day().
+## was watched is the one that counts. This plays it the way sim_day() does; the 3D view has an engine of its own, LiveGame.
 func play(fixture: Fixture, record := true) -> GameResult:
 	if not _watched.has(fixture):
 		_watched[fixture] = play_with(fixture, luck.randi(), record)
