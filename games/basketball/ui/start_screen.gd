@@ -5,11 +5,15 @@ extends Control
 signal league_ready(league: League)
 signal continue_pressed
 signal settings_pressed
+signal mods_pressed
 
 const SIDE_WIDTH := 330
 const PICTURE := 170
 
 var can_continue := false
+
+## Rosters from a file for the new league: team id -> { players, reserves }.
+var rosters := {}
 
 var _packs: Array[String] = []
 var _league: League
@@ -75,10 +79,14 @@ func _build_side(side: VBoxContainer) -> void:
 	_start.add_theme_font_override("font", UiKit.head_font)
 	_start.custom_minimum_size.y = 44
 	_start.add_theme_font_size_override("font_size", UiKit.TITLE)
-	UiKit.button(box, "New players", func() -> void: _load_pack(_pack_select.selected)).tooltip_text = "Make up new players for every school"
+	if rosters.is_empty():
+		UiKit.button(box, "New players", func() -> void: _load_pack(_pack_select.selected)).tooltip_text = "Make up new players for every school"
+	else:
+		UiKit.paragraph(box, "With the players from your file for %s." % UiKit.plural(rosters.size(), "school"), UiKit.SMALL, UiKit.GOOD)
+		_pack_select.disabled = true
 	_error = UiKit.paragraph(side, "", UiKit.SMALL, UiKit.BAD)
 	UiKit.spacer(side)
-	for tool: Array in [["folder", "Open mods folder", _open_mods], ["settings", "Settings", func() -> void: settings_pressed.emit()]]:
+	for tool: Array in [["folder", "Mods and rosters", func() -> void: mods_pressed.emit()], ["settings", "Settings", func() -> void: settings_pressed.emit()]]:
 		var button := UiKit.button(side, tool[1], tool[2])
 		button.icon = Icons.of(tool[0], 18)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -88,8 +96,10 @@ func _find_packs() -> void:
 	_packs = LeagueLoader.packs()
 	for pack in _packs:
 		var title := str(LeagueLoader.new().read(pack, "league.json").get("name", pack.get_file()))
-		_pack_select.add_item(title if pack == LeagueLoader.DEFAULT_PACK else "Mod: " + title)
-	_load_pack(0)
+		_pack_select.add_item(BseMods.title(pack, title))
+	var first := maxi(_packs.find(LeagueLoader.in_use), 0)
+	_pack_select.select(first)
+	_load_pack(first)
 
 
 func show_error(text: String) -> void:
@@ -98,7 +108,7 @@ func show_error(text: String) -> void:
 
 func _load_pack(index: int) -> void:
 	var loader := LeagueLoader.new()
-	_league = loader.load_league(_packs[index])
+	_league = loader.load_league(_packs[index], -1, rosters)
 	show_error(loader.error)
 	_start.disabled = _league == null
 	_conference_select.clear()
@@ -185,8 +195,3 @@ func _on_start() -> void:
 		return
 	_league.take_over(_team)
 	league_ready.emit(_league)
-
-
-func _open_mods() -> void:
-	DirAccess.make_dir_recursive_absolute(LeagueLoader.MODS)
-	OS.shell_open(ProjectSettings.globalize_path(LeagueLoader.MODS))

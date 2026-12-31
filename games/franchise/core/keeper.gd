@@ -105,6 +105,8 @@ static func load(path: String) -> World:
 			_put(w.clubs[i], name, _unpack(all["clubs"][i][name], men, clubs))
 	for name: String in all["world"]:
 		_put(w, name, _unpack(all["world"][name], men, clubs))
+	for club in w.clubs:
+		club.home = w.edition()
 	# The same day never plays out the same way twice.
 	w.rng.randomize()
 	return w

@@ -39,13 +39,15 @@ static func title(on: Canvas) -> void:
 			Press.make(on, Rect2(place.position + Vector2(24, 176), Vector2(268, 48)), "Continue", func() -> void: on.app.open_file(mine[0]["path"]), "main")
 		Press.make(on, Rect2(place.position + Vector2(304 if not mine.is_empty() else 24, 176), Vector2(268, 48)), "New franchise", func() -> void: on.app.dive(func(next: Canvas) -> void: choose(next, one[0], one[1]), "New franchise"), "main" if mine.is_empty() else "plain")
 	Press.make(on, Rect2(40, 654, 260, 42), "Saved franchises (%d)" % saves.size(), func() -> void: on.app.dive(func(next: Canvas) -> void: files(next), "Saved franchises"), "plain")
+	Press.make(on, Rect2(312, 654, 260, 42), "Mods and rosters", func() -> void: on.app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters"), "plain")
 	Press.make(on, Rect2(1112, 654, 128, 42), "Quit", func() -> void: on.app.quit(), "plain")
 
 
 ## Which team to run.
-static func choose(on: Canvas, sport: String, college: bool) -> void:
+static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters := {}) -> void:
 	var look := on.look
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/clubs.json"))["%s_%s" % [sport, "college" if college else "pro"]]
+	var edition := "%s_%s" % [sport, "college" if college else "pro"]
+	var data: Dictionary = Mods.read(edition, pack)["data"]
 	on.paint(func(to: Canvas) -> void:
 		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.78))
 		look.say(to, Rect2(170, 18, 900, 48), "Choose your %s" % ("school" if college else "team"), look.head, 34, Color.WHITE)
@@ -65,6 +67,8 @@ static func choose(on: Canvas, sport: String, college: bool) -> void:
 		club.primary = Color(str(one["primary"]))
 		club.secondary = Color(str(one["secondary"]))
 		club.badge = i % 6
+		club.pack = pack
+		club.home = edition
 		var place := Rect2(Vector2(40, 82) + Vector2(i % across, i / across) * cell, cell - Vector2(6, 6))
 		on.paint(func(to: Canvas) -> void:
 			to.draw_rect(place, Color("12151b"))
@@ -75,7 +79,7 @@ static func choose(on: Canvas, sport: String, college: bool) -> void:
 				look.star_row(to, place.position + Vector2(place.size.x / 2 - 33, place.size.y - 12), clampi(roundi((float(one["level"]) - 50.0) / 9.0), 1, 5), 12)
 			else:
 				look.say(to, Rect2(place.position + Vector2(4, place.size.y - 25), Vector2(place.size.x - 8, 20)), club.name, look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
-		Press.make(on, place, club.full(), func() -> void: on.app.begin(sport, college, club.id), "bare")
+		Press.make(on, place, club.full(), func() -> void: on.app.begin(sport, college, club.id, pack, rosters), "bare")
 
 
 static func files(on: Canvas) -> void:

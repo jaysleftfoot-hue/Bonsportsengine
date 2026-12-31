@@ -63,20 +63,31 @@ var norms := {}
 var _unit_norm := {}
 var _units := {}
 
+## The mod this league comes from, or "". Its names stay with the franchise, so it goes on without the mod.
+var pack := ""
+var own_names := {}
+
 static var _names := {}
 
 
-static func make(new_sport: String, is_college: bool, club_id := "", luck := 9) -> World:
+static func make(new_sport: String, is_college: bool, club_id := "", luck := 9, from := "", rosters := {}) -> World:
 	var world := World.new()
 	world.sport = new_sport
 	world.college = is_college
 	world.luck = luck
 	world.rng.seed = hash("%s/%s/%d" % [new_sport, is_college, luck])
 	names()
-	world._read(club_id)
+	world.pack = from
+	var mod := Mods.read(world.edition(), from)
+	world.own_names = mod["names"]
+	world._read(club_id, mod["data"])
 	world.year = 2026 if new_sport == Sport.FOOTBALL else 2027
 	world._people()
+	var squads: Dictionary = (mod["squads"] as Dictionary).merged(rosters, true)
+	var paid: Dictionary = Mods.fill(world, squads) if not squads.is_empty() else {}
 	world._budgets()
+	if not squads.is_empty():
+		Mods.pay(world, paid)
 	world._outsiders()
 	Season.start(world)
 	return world
@@ -91,8 +102,7 @@ func edition() -> String:
 	return "%s_%s" % [sport, "college" if college else "pro"]
 
 
-func _read(club_id: String) -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/clubs.json"))[edition()]
+func _read(club_id: String, data: Dictionary) -> void:
 	title = data["name"]
 	short = data["short"]
 	groups.assign(data["groups"])
@@ -109,6 +119,8 @@ func _read(club_id: String) -> void:
 		club.primary = Color(str(one["primary"]))
 		club.secondary = Color(str(one["secondary"]))
 		club.level = float(one["level"]) if college else clampf(rng.randfn(74.0, 8.5), 56.0, 92.0)
+		if pack != "" and not college and float(one.get("level", 0)) > 0.0:
+			club.level = one["level"]
 		club.badge = i % 6
 		club.budget = roundi(rng.randf_range(120, 260)) if sport == Sport.BASEBALL else 255
 		clubs.append(club)
@@ -120,8 +132,12 @@ func _read(club_id: String) -> void:
 		for club in clubs:
 			if club.id == usual:
 				user = club
+	if user == null:
+		user = clubs[0]
 	for club in clubs:
 		club.sport = sport
+		club.pack = pack
+		club.home = edition()
 
 
 ## Every pro club can pay for the team it has, with some room.
@@ -180,9 +196,9 @@ func _man(place: String, level: float, club: Club) -> Man:
 	man.place = place
 	man.club = club
 	while man.first == "" or (_names["never"] as Array).has(man.full()):
-		man.first = _pick(_names["first"])
-		man.last = _pick(_names["last"])
-	man.town = _pick(_names["towns"])
+		man.first = _pick(own_names.get("first", _names["first"]))
+		man.last = _pick(own_names.get("last", _names["last"]))
+	man.town = _pick(own_names.get("towns", _names["towns"]))
 	man.state = _state()
 	man.face = rng.randi_range(0, FACES - 1)
 	man.height = size[2] + roundi(rng.randfn(0, 1.4))
