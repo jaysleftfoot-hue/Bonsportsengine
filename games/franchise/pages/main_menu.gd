@@ -13,8 +13,6 @@ const GAMES: Array = [
 	["football_college", "College football", "158 schools, recruiting, the portal and bowls", "../football/star_0", ["1f5a34", "f0c040"], []],
 	["basketball_college", "College basketball", "Recruiting, rivals and Bon May Madness", "../basketball/star_00", ["a8481c", "f4efe4"], ["../basketball", "../bonsports-college-basketball"]],
 ]
-## Which menus each game's tile borrows its look from.
-const DRESS := {"hockey": "baseball_pro", "basketball_college": "basketball_pro"}
 
 
 static func page(on: Canvas) -> void:
@@ -285,42 +283,61 @@ static func _dynasty(on: Canvas) -> void:
 
 # All games
 
+const COVER := Vector2(227, 283)
+
+
+## The covers of all seven: the pro games on top, the college games below. The last place tells about the chosen one.
 static func _all(on: Canvas) -> void:
 	var look := on.look
+	var app := on.app
 	var saves := Office._saves(on)
 	on.paint(func(to: Canvas) -> void:
-		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.72))
-		look.say(to, Rect2(40, 20, 900, 58), "BON SPORTS", look.head_tilted, 52, Color.WHITE)
-		look.say(to, Rect2(42, 74, 900, 26), "Pick a game.", look.body, 18, look.quiet))
-	# The four pro games on top, the three college games below.
+		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.80))
+		look.say(to, Rect2(40, 28, 240, 60), "BON", look.head_tilted, 66, Color.WHITE)
+		look.say(to, Rect2(40, 90, 240, 60), "SPORTS", look.head_tilted, 66, Color.WHITE)
+		look.say(to, Rect2(42, 168, 240, 30), "Pick a game", look.body, 20, look.quiet)
+		look.say(to, Rect2(290, 640, 950, 30), "Arrows  Move     Enter  Play", look.label, 16, look.quiet))
+	Press.make(on, Rect2(40, 226, 226, 46), "Saved franchises (%d)" % saves.size(), func() -> void: app.dive(func(next: Canvas) -> void: Office.files(next), "Saved franchises"), "plain")
+	Press.make(on, Rect2(40, 282, 226, 46), "Mods and rosters", func() -> void: app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters"), "plain")
+	Press.make(on, Rect2(40, 338, 226, 46), "Quit", func() -> void: app.quit(), "plain")
+	var chosen := [GAMES[0]]
+	var about := on.sheet(Rect2(_spot(GAMES.size()), COVER))
+	about.paint(func(to: Canvas) -> void:
+		var one: Array = chosen[0]
+		var mine := saves.filter(func(save: Dictionary) -> bool: return "%s_%s" % [save["sport"], "college" if save["college"] else "pro"] == one[0])
+		look.say(to, Rect2(8, 6, COVER.x - 8, 40), (one[1] as String).to_upper(), look.head, 27, Color.WHITE)
+		to.draw_rect(Rect2(8, 48, 60, 4), Look.light_enough(Color(one[4][0]), 3.0))
+		to.draw_multiline_string(look.body, Vector2(8, 82), one[2], HORIZONTAL_ALIGNMENT_LEFT, COVER.x - 8, 18, 4, look.quiet)
+		if not mine.is_empty():
+			look.say(to, Rect2(8, 190, COVER.x - 8, 24), "YOUR LAST ONE", look.label, 16, look.quiet)
+			to.draw_multiline_string(look.strong, Vector2(8, 234), _record(mine), HORIZONTAL_ALIGNMENT_LEFT, COVER.x - 8, 18, 2, Color.WHITE))
 	for i in GAMES.size():
-		var place := Rect2(40 + i * 302.5, 112, 292.5, 260) if i < 4 else Rect2(40 + (i - 4) * 403.3, 382, 393.3, 260)
-		_tile(on, GAMES[i], place, saves, i)
-	Press.make(on, Rect2(40, 654, 260, 42), "Saved franchises (%d)" % saves.size(), func() -> void: on.app.dive(func(next: Canvas) -> void: Office.files(next), "Saved franchises"), "plain")
-	Press.make(on, Rect2(312, 654, 260, 42), "Mods and rosters", func() -> void: on.app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters"), "plain")
-	Press.make(on, Rect2(1112, 654, 128, 42), "Quit", func() -> void: on.app.quit(), "plain")
+		var press := _tile(on, GAMES[i], Rect2(_spot(i), COVER), i, func() -> void:
+			chosen[0] = GAMES[i]
+			about.queue_redraw())
+		if i == 0:
+			_first(press)
 
 
-## One game: a star in front of the ground of its own menus. A click opens its main menu.
-static func _tile(on: Canvas, one: Array, place: Rect2, saves: Array, i: int) -> void:
+static func _spot(i: int) -> Vector2:
+	return Vector2(290 + (i % 4) * (COVER.x + 14), 36 + i / 4 * (COVER.y + 14))
+
+
+## One game as its cover. Under the mouse or the arrow keys it comes nearer and lights up. A click opens its main menu.
+static func _tile(on: Canvas, one: Array, place: Rect2, i: int, chooses: Callable) -> Press:
 	var edition: String = one[0]
-	var club := Club.new()
-	club.primary = Color(one[4][0])
-	club.secondary = Color(one[4][1])
-	var look := Look.other(DRESS.get(edition, edition), club)
-	var mine := saves.filter(func(save: Dictionary) -> bool: return "%s_%s" % [save["sport"], "college" if save["college"] else "pro"] == edition)
-	var words: String = _record(mine) if not mine.is_empty() else one[2]
 	var size := place.size
 	var whole := on.sheet(place)
 	whole.pivot_offset = size / 2.0
+	var picture: Texture2D = load("res://art/covers/%s.webp" % edition)
+	whole.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var hot := [false]
-	var ground := whole.sheet(Rect2(Vector2.ZERO, size))
-	ground.clip_contents = true
-	ground.paint(func(to: Canvas) -> void: look.poster(to, size, look.deep, hot[0]))
-	var tall := size.y * 1.42
-	Motion.breathe(Person.make(ground, one[3], club, Rect2(size.x - tall * 0.72, 8, tall * 0.733, tall)))
-	var front := whole.sheet(Rect2(Vector2.ZERO, size))
-	front.paint(func(to: Canvas) -> void: look.poster_words(to, size, one[1], words, false, hot[0]))
+	whole.paint(func(to: Canvas) -> void:
+		if hot[0]:
+			to.draw_rect(Rect2(Vector2(-5, -5), size + Vector2(10, 10)), Color.WHITE)
+		else:
+			to.draw_rect(Rect2(Vector2(3, 5), size), Color(0, 0, 0, 0.45))
+		to.draw_texture_rect(picture, Rect2(Vector2.ZERO, size), false))
 	var folder := program(one)
 	var does := func() -> void: _start(on.app, one, folder)
 	if (one[5] as Array).is_empty():
@@ -329,16 +346,18 @@ static func _tile(on: Canvas, one: Array, place: Rect2, saves: Array, i: int) ->
 			on.app.title()
 	var press := Press.make(whole, Rect2(Vector2.ZERO, size), one[1], does, "bare")
 	press.quiet_box = true
-	var turn := func(on_it: bool) -> void:
-		hot[0] = on_it
-		Motion.lift(whole, on_it, 1.02)
-		ground.queue_redraw()
-		front.queue_redraw()
-	press.mouse_entered.connect(turn.bind(true))
-	press.focus_entered.connect(turn.bind(true))
-	press.mouse_exited.connect(turn.bind(false))
-	press.focus_exited.connect(turn.bind(false))
+	press.focus_entered.connect(func() -> void:
+		hot[0] = true
+		chooses.call()
+		Motion.lift(whole, true, 1.04)
+		whole.queue_redraw())
+	press.focus_exited.connect(func() -> void:
+		hot[0] = false
+		Motion.lift(whole, false)
+		whole.queue_redraw())
+	press.mouse_entered.connect(press.grab_focus)
 	Motion.deal(whole, i)
+	return press
 
 
 ## Where the program of a game is on this computer: next to this one. Empty if it isn't there.
