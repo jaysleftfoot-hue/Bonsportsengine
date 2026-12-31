@@ -131,6 +131,8 @@ func body() -> Dictionary:
 ## Looks never change a game: the sim may read this, but nothing here depends on what is drawn.
 func build(player: Player, stance := "ready") -> Dictionary:
 	var shape := BodyShape.new(player)
+	# His own length of arm is only drawn.
+	var arms := shape.arms / shape.own_arms
 	var base: Dictionary = _data["body"]
 	var pose: Dictionary = base[stance]
 	var made := {}
@@ -160,9 +162,9 @@ func build(player: Player, stance := "ready") -> Dictionary:
 	if base.has("stick"):
 		var ready: Dictionary = base["ready"]
 		# His stance does not widen as much as his arms and stick get longer.
-		made["blade_reach"] = shape.even * float(ready["blade_reach"]) * (1.0 + (shape.arms - 1.0) * 0.3)
+		made["blade_reach"] = shape.even * float(ready["blade_reach"]) * (1.0 + (arms - 1.0) * 0.3)
 		var high := _leg_height(float(ready["hips"]), shape) + above * (float(ready["shoulders"]) - float(ready["hips"]))
-		var long := shape.even * (float(base["arm"]) * shape.arms + float(base["stick"]) + shape.stick)
+		var long := shape.even * (float(base["arm"]) * arms + float(base["stick"]) + shape.stick)
 		made["blade_reach_most"] = above * float(ready["shoulders_forward"]) + sqrt(maxf(long * long - high * high, 0.0))
 	made["bends"] = base["bends"]
 	return made
