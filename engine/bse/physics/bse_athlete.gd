@@ -11,6 +11,8 @@ const G := 9.81
 const NECK := 1.0
 ## What hips and back can turn, in newton metres for each kilogram he weighs. About twice 4 or 5: he has two of each.
 const STRONG_BACK := 6.0
+## How far he tips over feet that somebody holds before nothing brings him back, in radians.
+const TIPS := 0.35
 ## Where the points are on somebody of 1.93 m who stands straight, from the shared player model's bones.
 const STAND: Array[Vector3] = [Vector3(0, 1.10, -0.09), Vector3(0, 1.52, 0.07), Vector3(0, 1.80, 0.02), Vector3(0.193, 1.577, 0), Vector3(-0.193, 1.577, 0),
 	Vector3(0.24, 1.292, -0.02), Vector3(-0.24, 1.292, -0.02), Vector3(0.25, 0.94, 0.10), Vector3(-0.25, 0.94, 0.10), Vector3(0.115, 1.06, 0), Vector3(-0.115, 1.06, 0),
@@ -103,6 +105,9 @@ var load := 0.0
 var dazed := 0.0
 ## Legs that somebody has his arms round: they hardly step.
 var tied: Array[bool] = [false, false]
+## How far and how fast he tips over a foot that somebody holds: he can't put it under himself any more.
+var tips := Vector2.ZERO
+var tips_to := Vector3.ZERO
 ## Where each foot stands on the ground, or INF while it is in the air. It stays there until its step is over.
 var plant: Array[Vector3] = [Vector3.INF, Vector3.INF]
 ## A small step of somebody who stands: how far it is, below 0 for none, and where it began.
@@ -126,6 +131,8 @@ var _goal_speed := PackedVector3Array()
 var _feet := Vector2.ZERO
 var _goal_high := 1.0
 var _trunk_goal := Basis.IDENTITY
+## Which way he leans, in his own space.
+var _leans_to := Vector3(0, 0, 1)
 var _yaw := 0.0
 var _into := Vector2.ZERO
 ## Lean and height as they are now: nobody changes his stance in no time.
@@ -303,7 +310,11 @@ func make_pose(step: float) -> void:
 	# Whoever looks aside while he runs still leans into where he runs, not into where he looks.
 	var toward := Vector3(0, 0, 1)
 	if pace > 2.0 and not drives:
-		toward = toward.slerp(way / pace, clampf((pace - 2.0) * 0.4, 0.0, 1.0)) if way.z > -0.9 * pace else toward
+		toward = toward.slerp(way / pace, clampf((pace - 2.0) * 0.4, 0.0, 1.0) * smoothstep(-0.95, -0.30, way.z / pace))
+	# Nobody changes from one lean to another at once: he comes up and goes over to the other side.
+	_leans_to = _leans_to.lerp(toward, 1.0 - exp(-LEANS_OVER * step))
+	leans *= minf(_leans_to.length(), 1.0)
+	toward = _leans_to.normalized() if _leans_to.length() > 0.05 else Vector3(0, 0, 1)
 	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55) * Basis(Vector3.UP.cross(toward).normalized(), leans)
 	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
 	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.30, 0.17))
@@ -419,6 +430,8 @@ func _leg(side: int, foot: Vector3) -> void:
 	_goal[13 + side] = knee[1]
 
 
+## How fast a lean changes its direction, as a share a second; an estimate.
+const LEANS_OVER := 7.0
 ## How far his shoulders turn ahead of the way he runs, in radians.
 const LEADS := 0.35
 ## How long a standing man takes to move one foot.
@@ -606,12 +619,14 @@ func _straighten(h: float) -> void:
 	var heavy := weight * 0.6 * 0.16 * size * size
 	var most := weight * STRONG_BACK * (0.2 if dazed > 0.0 else 1.0) / heavy * h
 	var change := (((off * (10.0 if whips == 0.0 else 22.0)).limit_length(maxf(7.0, whips)) - trunk_spin) * minf(20.0 * h, 1.0)).limit_length(most)
-	if whips > 0.0:
+	if whips > 0.0 or dazed == 0.0:
+		var turns := whips if whips > 0.0 else 7.0
+		var quick := 22.0 if whips > 0.0 else 10.0
 		# Round his own long axis he is far lighter, and hips and trunk together turn him there with about 4 Nm for each kilogram.
 		var long_way := facing.y
 		var round_most := weight * 4.0 / (weight * 0.6 * 0.035 * size * size) * h
 		change -= long_way * change.dot(long_way)
-		change += long_way * clampf((clampf(off.dot(long_way) * 22.0, -whips, whips) - trunk_spin.dot(long_way)) * minf(60.0 * h, 1.0), -round_most, round_most)
+		change += long_way * clampf((clampf(off.dot(long_way) * quick, -turns, turns) - trunk_spin.dot(long_way)) * minf(60.0 * h, 1.0), -round_most, round_most)
 	var about := hips()
 	var sum := Vector3.ZERO
 	for i in 11:
@@ -922,9 +937,36 @@ func check_fall(now: float, step: float) -> void:
 		if flies > 0.2 and (chest().y < 0.42 * size or flies > 0.8):
 			goes_down(now)
 		return
+	if _tips_over(step):
+		# He goes over whole, round his feet, and not only with his back.
+		for i in POINTS:
+			v[i] += tips_to * (tips.y * (x[i].y - middle.y))
+		goes_down(now)
+		tips = Vector2.ZERO
+		return
 	var up := facing.y.dot(_trunk_goal.y)
 	if up < cos(0.95) or hips().y < 0.45 * _low * size:
 		goes_down(now)
+
+
+## With a leg held he stands like a pole on the feet he has: once his weight is outside them, it pulls him over. With one leg free he can
+## still hop after his weight, so that only half of it counts.
+func _tips_over(step: float) -> bool:
+	if not (tied[0] or tied[1]) or hand_down:
+		tips = tips.move_toward(Vector2.ZERO, step * 2.0)
+		return false
+	var off := middle - (x[13] + x[14]) * 0.5
+	off.y = 0.0
+	var both := tied[0] and tied[1]
+	var beyond := off.length() - base * _sure * (0.5 if both else 0.9)
+	if beyond > 0.0:
+		tips_to = off.normalized()
+	tips.y += G * beyond / maxf(middle.y, 0.4) * (1.0 if both else 0.5) * step
+	tips.y = maxf(tips.y, -1.5)
+	tips.x = maxf(tips.x + tips.y * step, 0.0)
+	if tips.x == 0.0:
+		tips.y = maxf(tips.y, 0.0)
+	return tips.x > TIPS
 
 
 # --- Checks that know nothing of how he is solved ---

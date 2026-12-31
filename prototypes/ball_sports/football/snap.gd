@@ -47,6 +47,7 @@ var _wind := -1.0
 var _tried := {}
 ## Since when a tackler has hold of the runner, by his id.
 var _has_since := {}
+var _wrapped := {}
 var nearest_hands := [99.0, 0.0, 0.0]
 var _snap_goal := Vector3.ZERO
 ## The deepest overlap of two men, the worst bone, knee and neck, and the hardest push, over the whole play.
@@ -154,6 +155,8 @@ func step() -> void:
 		_think()
 	if ball.holder:
 		ball.carried()
+	_arms_slide()
+	_open_hands()
 	crowd.tick(STEP, _ball_step)
 	_after()
 
@@ -254,7 +257,7 @@ func _after() -> void:
 			over = time
 			_note("%s is down after %.1f yards" % [man.place, spot])
 			result = "fumble, %s has it" % ["the offense", "the defense"][recovered] if recovered >= 0 else "%s, %.1f yards" % ["pass caught" if result == "caught" else "sack" if man.place == "QB" else "run", spot]
-		elif _stuck > 0.9:
+		elif _stuck > WHISTLE:
 			over = time
 			_note("%s is stopped, forward progress %.1f yards" % [man.place, _furthest])
 			result = "%s, %.1f yards" % ["pass caught" if result == "caught" else "run", _furthest]
@@ -504,6 +507,8 @@ func _block(man: Man, other: Man) -> void:
 
 
 func _hands_on(man: Man, other: Man) -> void:
+	if man.team == 0 and _lets_go(man, other):
+		return
 	var side := man.facing.x
 	var from := other.chest() * 0.65 + other.hips() * 0.35 - (other.chest() - man.chest()).normalized() * 0.16
 	man.hand_to[0] = from + side * 0.13
@@ -862,6 +867,12 @@ func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 
 ## How long until a dive arrives, in seconds, and how far beyond his arms it takes him in that time, in metres.
 const DIVE_TAKES := 0.30
+## How much more two arms closed round a man hold than each hand alone; an estimate.
+const WRAP := 1.5
+## How fast arms slide down a leg, in lengths of a thigh or shin a second; an estimate.
+const SLIDES := 1.6
+## How long a held runner who gains nothing may still fight before the whistle goes, in seconds.
+const WHISTLE := 1.8
 const DIVE_FAR := 0.62
 
 
@@ -876,10 +887,57 @@ func _drag_down(man: Man, has: Man) -> void:
 	var since: float = time - _has_since[man.id]
 	man.low = 0.70
 	man.lean = 0.62
-	man.want = _flat(has.speed) * 0.25
 	man.drives = true
-	if since > 0.55 - man.rating("Tackling", 55.0) * 0.004 and has.speed.length() > 1.0:
+	# He keeps his feet going and runs through him, and pulls the thighs in to his own chest.
+	var through := _flat(has.middle - man.middle).normalized()
+	man.want = through * 4.0 + _flat(has.speed) * 0.5
+	man.face = atan2(through.x, through.z)
+	# Only with both arms round him: one hand alone would only tear itself off. Closed arms hold better than a hand full of cloth.
+	if crowd.hands_on(man, has) == 2:
+		var pulls := man.chest().lerp(man.hips(), 0.45) + through * 0.26
+		for hold in crowd.holds:
+			if hold.man == man and hold.on == has:
+				man.hand_to[hold.hand] = pulls + man.facing.x * (0.14 - 0.28 * hold.hand)
+				if not _wrapped.has(hold):
+					_wrapped[hold] = true
+					hold.most *= WRAP
+	# Whoever is dragged along behind him can't run with it: he lets his weight hang.
+	var dragged := _flat(has.speed).dot(through) > 1.5 or crowd.hands_on(man, has) == 1
+	if since > (0.45 if dragged else 1.1) - man.rating("Tackling", 55.0) * 0.003 and has.speed.length() > 1.0:
 		man.goes_down(time)
+
+
+## Hands on a man who already runs past or away are a foul: the blocker opens them. Only who is still in the way may hold on.
+func _lets_go(blocker: Man, on: Man) -> bool:
+	var goes := _flat(on.speed)
+	return ball.holder != null and goes.length() > 3.0 and goes.normalized().dot(_flat(blocker.middle - on.middle).normalized()) < 0.45
+
+
+func _open_hands() -> void:
+	for i in range(crowd.holds.size() - 1, -1, -1):
+		var hold := crowd.holds[i]
+		if hold.man.team == 0 and hold.on.team == 1 and not hold.on.limp and _lets_go(hold.man, hold.on):
+			crowd.holds.remove_at(i)
+
+
+## The arms of a man who lies or hangs slide down what they hold: from the hips to the thighs, to the knees and to the ankles.
+func _arms_slide() -> void:
+	for hold in crowd.holds:
+		if not hold.man.limp or hold.on.limp or hold.on.team == hold.man.team:
+			continue
+		if hold.man.x[7 + hold.hand].y > hold.on.hips().y + 0.15:
+			continue
+		if hold.part in [0, 2]:
+			var near := 0 if hold.man.x[7 + hold.hand].distance_to(hold.on.x[9]) < hold.man.x[7 + hold.hand].distance_to(hold.on.x[10]) else 1
+			hold.part = 8 + near
+			hold.at = 0.10
+		elif hold.part in [8, 9]:
+			hold.at += SLIDES * STEP
+			if hold.at >= 1.0:
+				hold.part += 2
+				hold.at = 0.0
+		elif hold.part in [10, 11]:
+			hold.at = minf(hold.at + SLIDES * STEP, 0.8)
 
 
 ## Runs to where the ball will be, gets low, and wraps up. If a blocker is on him he works past the blocker's shoulder.
@@ -913,7 +971,12 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 	if by and by != has and by.middle.distance_to(man.middle) < 1.2 and far > 1.3 and _flat(by.middle - man.middle).dot(gap) > 0.0:
 		var side := 1.0 if gap.cross(_flat(by.middle - man.middle)).y < 0.0 else -1.0
 		var past := gap.normalized().rotated(Vector3.UP, side * -0.75)
-		if far > 4.0:
+		# The runner is through the line: who is in the open field breaks off and runs, the sooner the better he reads it. A blocker
+		# who still held on then would be flagged.
+		var breaks := not line and has.middle.x > 1.5
+		if breaks:
+			man.want = past * 6.0
+		elif far > 4.0:
 			# Holds his ground until he sees where the runner goes.
 			man.work(by, gap.normalized(), 2.5)
 		else:
@@ -927,7 +990,7 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		# Shedding: strong hands tear his grip off.
 		var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
 		for hold in crowd.holds:
-			if hold.on == man and hold.man.team == 0 and tick % 12 == 0 and dice.of("shed").randf() < sheds * (0.0055 if far < 3.5 else 0.0016):
+			if hold.on == man and hold.man.team == 0 and tick % 12 == 0 and dice.of("shed").randf() < sheds * (0.0055 if far < 3.5 else 0.0030 + 0.0040 * knows if breaks else 0.0016):
 				hold.most = 0.0
 		return
 	# The runner comes at him: he shortens his steps, sinks and stays in front, so that a cut doesn't leave him standing. How early and
@@ -945,7 +1008,10 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		man.lean = 0.55
 		man.low = 0.84
 		# Moves along with him and closes the last metres, so that a cut doesn't leave him standing.
-		man.want = (_flat(has.speed) * lerpf(0.5, 1.0, knows) + gap.normalized() * 4.5).limit_length(man.top)
+		# Only what goes sideways or away from him: whoever also gave way to a runner who comes at him would be run over. He steps into him.
+		var on_him := _flat(has.speed).dot(gap / far)
+		var along_with := _flat(has.speed) - gap / far * minf(on_him, 0.0)
+		man.want = (along_with * lerpf(0.5, 1.0, knows) + gap / far * 5.0).limit_length(man.top)
 	if far < 1.35 and gap.normalized().dot(man.ahead()) > 0.3:
 		var round_him := has.hips() + Vector3(0, -0.10, 0) + gap.normalized() * 0.12
 		var side := man.facing.x * 0.24
