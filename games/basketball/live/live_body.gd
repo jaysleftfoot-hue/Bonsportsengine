@@ -393,9 +393,21 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 		# What the leg is too short for the heel does: it comes up as far as it has to, and the ball of the foot stays where it is.
 		var least := tip
 		var enough := TIP_MOST
-		for turn in 6:
+		# How far it is with the heel up like that, in plain numbers, because it is worked out again and again.
+		var long := size * figure.shape().feet
+		var up := into.basis.y * long
+		var on := into.basis * forward * long
+		var from := into * flat + aside - start
+		var all := from.length_squared() - most * most
+		var from_up := 2.0 * from.dot(up)
+		var from_on := 2.0 * from.dot(on)
+		var one := up.length_squared()
+		for turn in 5:
 			tip = (least + enough) * 0.5
-			if start.distance_to(into * (flat + _ankle(tip, forward) * size * figure.shape().feet) + aside) > most:
+			var ahead_by := BALL_AHEAD if tip > 0.0 else -HEEL_BEHIND
+			var high := BodyShape.ANKLE * cos(tip) + ahead_by * sin(tip)
+			var far := ahead_by * (1.0 - cos(tip)) + BodyShape.ANKLE * sin(tip)
+			if all + high * from_up + far * from_on + (high * high + far * far) * one > 0.0:
 				least = tip
 			else:
 				enough = tip
