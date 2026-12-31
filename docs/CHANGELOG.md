@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Shared physics: solid things that nothing gets through, flight, sliding and bounces are in the engine (`bse_solid`, `bse_flight`, `bse_ball`), and hockey's puck and basketball's ball run on them. Games are the same in every step. Tests: `launcher/tests/physics_tests.gd`. No rating was touched.
 - The first menu has one row for each sport, with Pro and College beside each other, whichever program a game is in. `games` in a `sport.cfg` says where its buttons go. The franchise program opens with one game only when told `game=<edition>`.
 - Installed on 2026-12-31 in hockey, college basketball and the franchise program, with backups.
 - Baseball has the ratings of MLB The Show, merged from the installed game. Recordings of baseball: `recordings/show-ratings-2026-12-31`.

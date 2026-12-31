@@ -6,7 +6,7 @@ One maintained copy of the shared code lives in `engine/bse`. Both games and the
 engine/bse/            shared, knows no sport
   core/                clock, reader, recorder, limits, named dice
   attributes/          read-only ratings, curves
-  physics/             body contact
+  physics/             body contact, solid things, flight and bounce, a ball in the air
   lab/                 measured trials
   presentation/        overlay, side camera, stage
   tools/               recordings, reach of ratings

@@ -5,7 +5,7 @@
 3. **Snapshots for hockey** like the ones basketball has, then one replay for both. *The snapshot is there (`HockeyFrame`) and checked, the replays don't use it yet.*
 4. **A book for basketball**: events first, box score from them.
 5. **Named dice**, together with a change that alters every game anyway.
-6. **Joint limits and solid parts** shared, after hockey's own work on them is finished.
+6. **Joint limits and solid parts** shared, after hockey's own work on them is finished. *The sums about solid things, the flight of balls and pucks and swept meetings are shared since 2026-12-31. Next: speed (native code), then one body with joints for all sports.*
 7. **More lab trials**: a shot from the same spot, a pass, a jump, a fall. *Done, measured without a picture.*
 8. **Watching and simming brought closer**, measured over seasons.
 9. **A watched basketball game went differently from one nobody watched.** *Fixed: seeds 1 and 2 are the same for all 18001 steps.*

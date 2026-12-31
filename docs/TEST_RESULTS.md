@@ -173,3 +173,14 @@ Watched and simmed hockey, goals a game: 7.00 give or take 0.39 (16 games) and 6
 
 - Another computer or operating system. Nothing is claimed about the same game coming out there.
 - A full season on the engine copies.
+
+## Shared physics (feature/shared-physics, 2026-12-31)
+
+- **Same games.** Hockey seeds 1 and 2 against `live-ratings-2026-12-30`, all 12,001 steps, and seed 1 watched for 60 s; basketball seeds 1, 2 and 3 against `combined-2026-12-30`, all 18,001 steps: the same in every step. Compare for 600 s: a shorter run says "parts" at the step where it stops.
+- **Same drawing in hockey.** `tests/pose_print.gd` prints every bone of every figure in every picture through four falls: seeds 53 and 7 are the same as before the change.
+- **Shared code alone.** `launcher/tests/physics_tests.gd`: 0 of 2,400 fast balls get through a thin turning stick, a meeting takes away and adds no momentum, nothing comes out faster than it went in, throws and slides end where they should.
+- **Football and baseball prototype.** Five baseball plays and a football pass have the same print as before, and so has every number of `check_ball.gd`.
+- **Nothing goes through players in basketball already.** `tests/measure_through.gd`: 0 times in 135 minutes of nine games, while the ball met somebody 136 times.
+- **Ratings.** Hockey 0 differences; basketball 0 of 21,440 players different, and the same 6 differences in code as before.
+- **Speed.** A step of the puck went from about 4.6 to 5.2 millionths of a second, one of the ball near a basket stayed at 8 to 9. A game step takes far longer than either.
+- `fall_tests` needs `--fixed-fps 60`, as its first lines say. Without it, on a busy computer, "without a jump" failed in 2 of 3 runs after and 0 of 3 before; with it both pass and are the same.
