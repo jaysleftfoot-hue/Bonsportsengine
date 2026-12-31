@@ -36,6 +36,9 @@ var spot := 0.0
 var log: Array = []
 var _job := {}
 var _routes := {}
+var _loose_since := -1.0
+## The team that fell on a loose ball, or -1.
+var recovered := -1
 var _broke := {}
 var _lane := 0.0
 var _run_to := Vector3.ZERO
@@ -243,7 +246,7 @@ func _after() -> void:
 		if man.limp or _on_ground(man):
 			over = time
 			_note("%s is down after %.1f yards" % [man.place, spot])
-			result = "%s, %.1f yards" % ["pass caught" if result == "caught" else "sack" if man.place == "QB" else "run", spot]
+			result = "fumble, %s has it" % ["the offense", "the defense"][recovered] if recovered >= 0 else "%s, %.1f yards" % ["pass caught" if result == "caught" else "sack" if man.place == "QB" else "run", spot]
 		elif _stuck > 0.9:
 			over = time
 			_note("%s is stopped, forward progress %.1f yards" % [man.place, _furthest])
@@ -285,6 +288,8 @@ func _think() -> void:
 			continue
 		if man == official:
 			_officiate()
+		elif _is_loose() and _falls_on_it(man):
+			continue
 		elif man.team == 0:
 			_offense(man, qb, hb)
 		else:
@@ -328,6 +333,43 @@ func _room(man: Man) -> void:
 			aside += side * turn * (needs - miss.length()) / needs * (1.0 - soon * 0.6)
 	if aside != Vector3.ZERO:
 		man.want = (man.want + aside.limit_length(1.0) * minf(fast, 6.0) * 0.8).limit_length(fast)
+
+
+## A ball that somebody dropped and that nobody has: not a pass, that is over when it touches the ground.
+func _is_loose() -> bool:
+	return snapped and ball.holder == null and not thrown and ball.touched_ground
+
+
+## The three nearest of each team go for it and fall on it. Who sees it late starts late. False for everybody else.
+func _falls_on_it(man: Man) -> bool:
+	var way := _flat(ball.at - man.middle)
+	var nearer := 0
+	for other in crowd.men:
+		if other.team == man.team and other != man and not other.limp and _flat(ball.at - other.middle).length() < way.length():
+			nearer += 1
+	if nearer > 2:
+		return false
+	if _loose_since < 0.0:
+		_loose_since = time
+	if time < _loose_since + 0.45 - man.rating("Offensive IQ" if man.team == 0 else "Defensive IQ") * 0.003:
+		return false
+	man.pose = "run"
+	_go(man, ball.at + ball.speed * 0.2, 99.0, ball.at)
+	# Down to the ball while he still comes, both hands to it.
+	var far := way.length()
+	man.low = lerpf(0.52, 0.92, smoothstep(0.6, 2.2, far))
+	man.lean = lerpf(1.25, 0.30, smoothstep(0.5, 2.0, far))
+	if far < 1.3:
+		var side := man.facing.x * 0.09
+		man.hand_to[0] = ball.at + side
+		man.hand_to[1] = ball.at - side
+		if minf(ball.at.distance_to(man.x[7]), ball.at.distance_to(man.x[8])) < 0.24 and ball.speed.length() < 6.0:
+			ball.taken_by(man, 1)
+			carrier = man
+			_note("%s falls on the loose ball" % man.place)
+			recovered = man.team
+			man.goes_down(time)
+	return true
 
 
 ## Whistle: everybody eases up, looks where the ball is, and then jogs back to his own huddle.
