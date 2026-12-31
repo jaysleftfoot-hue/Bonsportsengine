@@ -71,8 +71,88 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_skin_material.set_shader_parameter("glove_palm", Color(0.10, 0.10, 0.11) if who.id % 2 else club.secondary)
 	_together(func() -> void: _helmet_of(club))
 	_under_helmet()
+	_extras(club, sleeved)
 	_model.position = Vector3.ZERO
 	wearer = BseWearer.new(skeleton, _model.scale.y)
+
+
+## One of `many` choices that stays the same for this player, and has nothing to do with his other choices.
+func _pick(what: String, many: int) -> int:
+	return absi(hash("%s %d" % [what, player.id])) % many
+
+
+## What some wear and others don't: bands at the elbow and wrist, a passer's card with the plays, a towel in the belt.
+func _extras(club: Team, sleeved: int) -> void:
+	var tint := [WHITE, BLACK, club.primary][_pick("bands", 3)] as Color
+	_worn["elbow"].set_shader_parameter("color", tint)
+	_worn["wristband"].set_shader_parameter("color", BLACK if _role == "passer" else tint)
+	var bare := [sleeved != 0 and sleeved != 2, sleeved != 1 and sleeved != 2]
+	var elbows := _pick("elbows", 8) if _role in ["line", "end", "backer", "back"] else 0
+	for i in 2:
+		var side: String = ["L", "R"][i]
+		_show("elbow_pad_" + side, bare[i] and elbows in [1 + i, 3])
+		if _role == "passer":
+			_show("wristband_long_" + side, i == 0 and bare[i])
+		else:
+			_show("wristband_short_" + side, bare[i] and _pick("wrist", 5) in [i, 2] and _role in ["back", "wide", "cover", "backer"])
+	if _pick("towel", 5) < {"passer": 4, "wide": 3, "cover": 3, "back": 3, "line": 1}.get(_role, 1):
+		_towel = _on("pelvis")
+		_towel_side = -1.0 if _pick("towel side", 2) else 1.0
+		var hung := MeshInstance3D.new()
+		hung.mesh = _cloth_strip()
+		hung.material_override = cloth(Color("e9e8e2"), 0.95)
+		_towel.add_child(hung)
+
+
+var _towel: BoneAttachment3D
+var _towel_side := 1.0
+var _swings := Vector2.ZERO
+var _swung := Vector2.ZERO
+
+
+## A folded hand towel, hanging down from where it is tucked in.
+static func _cloth_strip() -> ArrayMesh:
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in 8:
+		for col in 6:
+			for k: Vector2i in [Vector2i(col, row), Vector2i(col + 1, row), Vector2i(col + 1, row + 1), Vector2i(col, row), Vector2i(col + 1, row + 1), Vector2i(col, row + 1)]:
+				var down := k.y / 8.0
+				var across := k.x / 6.0 - 0.5
+				# Gathered at the belt, wider and in folds below.
+				made.add_vertex(Vector3(across * lerpf(0.060, 0.115, sqrt(down)), -0.24 * down, 0.007 * sin(across * 15.0) * (0.4 + down)))
+	made.index()
+	made.generate_normals()
+	return made.commit()
+
+
+## The towel hangs down, trails behind when he runs, and lies on the thigh that lifts it. Call it after the wearer has laid him.
+func hang(delta: float, speed: Vector3) -> void:
+	if _towel == null or not is_inside_tree():
+		return
+	var hips := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("pelvis"))
+	var side := "L" if _towel_side > 0.0 else "R"
+	var hip := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + side)).origin
+	var knee := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("shin_" + side)).origin
+	var own := hips.basis.orthonormalized()
+	var pull := own.inverse() * (Vector3.DOWN * 9.8 - speed * 0.9)
+	var leg := own.inverse() * (knee - hip).normalized()
+	# How far it hangs forward and out, in radians, with a little weight of its own.
+	var wants := Vector2(atan2(pull.z, maxf(-pull.y, 0.5)), clampf(atan2(pull.x, maxf(-pull.y, 0.5)), -0.5, 0.5))
+	var least := atan2(leg.z, maxf(-leg.y, 0.05)) + 0.10
+	var h := minf(delta, 0.05)
+	_swung += ((wants - _swings) * 90.0 - _swung * 9.0) * h
+	_swings += _swung * h
+	if _swings.x < least:
+		_swings.x = least
+		_swung.x = maxf(_swung.x, 0.0)
+	_swings = _swings.clamp(Vector2(-0.6, -0.7), Vector2(2.2, 0.7))
+	var hung := _towel.get_child(0) as MeshInstance3D
+	hung.transform = Transform3D(Basis(Vector3.BACK, _swings.y) * Basis(Vector3.RIGHT, -_swings.x), Vector3(_towel_side * 0.085, 0.075, 0.150 + 0.022 * maxf(_shape_heavy(), 0.0)))
+
+
+func _shape_heavy() -> float:
+	return clampf((player.weight / 200.0 - 1.0) * 2.0, -0.5, 1.6)
 
 
 ## Hair and a modelled beard can't be seen inside a helmet, and cost more than all the rest of him. The painted beard stays.
@@ -108,19 +188,52 @@ func _helmet_of(club: Team) -> void:
 				Build.bar(head, last, next, 0.0042, steel)
 			last = next
 	ring.call(-0.030, 0.112, 0.178, 1.25)
-	ring.call(-0.068, 0.108, 0.182, 1.22)
+	# Who has to see and catch has an open cage; who hits with his head up in the trenches has a closed one.
+	var open := _role in ["wide", "cover", "passer"] and _pick("cage", 3) > 0
+	if not open:
+		ring.call(-0.068, 0.108, 0.182, 1.22)
 	ring.call(-0.104, 0.098, 0.172, 1.15)
 	for x: float in [-0.030, 0.030] if _role in ["line", "end", "backer"] else [0.0]:
 		Build.bar(head, HELMET + Vector3(x, 0.040, 0.140), HELMET + Vector3(x, -0.042, 0.175), 0.0042, steel)
+	if _role == "line":
+		for x: float in [-0.066, 0.066]:
+			Build.bar(head, HELMET + Vector3(x, -0.036, 0.158), HELMET + Vector3(x, -0.110, 0.146), 0.0042, steel)
+	if _pick("visor", 10) < {"back": 5, "wide": 4, "cover": 4, "backer": 2}.get(_role, 0):
+		Build.mesh(head, _visor(), HELMET, _tinted(_pick("tint", 3) > 0))
 	for x: float in [-0.036, 0.036]:
 		Build.bar(head, HELMET + Vector3(x, -0.040, 0.172), HELMET + Vector3(x, -0.115, 0.163), 0.0042, steel)
 	for side: float in [-1.0, 1.0]:
 		Build.bar(head, HELMET + Vector3(side * 0.106, -0.034, 0.056), HELMET + Vector3(side * 0.089, -0.110, 0.072), 0.0042, steel)
 	# The strap under the chin.
-	var strap := cloth(Color("ececea"), 0.6)
+	var strap := cloth(Color("ececea") if _pick("strap", 3) else BLACK, 0.6)
 	for side: float in [-1.0, 1.0]:
 		Build.bar(head, HELMET + Vector3(side * 0.106, -0.070, 0.050), HELMET + Vector3(side * 0.028, -0.128, 0.104), 0.006, strap)
 	Build.mesh(head, shell(Vector3(0.034, 0.018, 0.020), -PI / 2.0, 14, 8), HELMET + Vector3(0, -0.128, 0.104), strap)
+
+
+## The shield before the eyes: a bent pane behind the cage.
+static func _visor() -> ArrayMesh:
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 16:
+		for j in 3:
+			for k: Vector2i in [Vector2i(i, j), Vector2i(i, j + 1), Vector2i(i + 1, j + 1), Vector2i(i, j), Vector2i(i + 1, j + 1), Vector2i(i + 1, j)]:
+				var turn := lerpf(-1.10, 1.10, k.x / 16.0)
+				var high := lerpf(0.046, -0.036 + 0.010 * absf(turn), k.y / 3.0)
+				made.add_vertex(Vector3(sin(turn) * 0.108, high, cos(turn) * lerpf(0.150, 0.166, k.y / 3.0)))
+	made.index()
+	made.generate_normals()
+	return made.commit()
+
+
+static func _tinted(dark: bool) -> StandardMaterial3D:
+	var made := StandardMaterial3D.new()
+	made.albedo_color = Color(0.02, 0.025, 0.035, 0.93) if dark else Color(0.75, 0.82, 0.88, 0.16)
+	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	made.cull_mode = BaseMaterial3D.CULL_DISABLED
+	made.roughness = 0.05
+	made.metallic_specular = 0.8
+	return made
 
 
 ## A football lying along +x, 11 inches long, with laces on top.

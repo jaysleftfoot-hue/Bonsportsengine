@@ -37,6 +37,11 @@ void fragment() {
 		float rays = max(far - 1.0, max(0.66 - far, abs(fract(turn / 6.28318 * 10.0) - 0.5) * 2.0 - 1.35 * (1.12 - far) - 0.10));
 		paint = mix(paint, ink, edge(min(far - 0.55, rays)) * aside);
 	}
+	// The hole at the ear and two slots for air at the back of the crown.
+	float ear = length(vec2(at.z - 0.10, at.y + 0.40)) - 0.095;
+	paint = mix(paint, vec3(0.02), edge(ear) * aside);
+	vec2 slot = vec2(abs(at.x) - 0.34, at.z + 0.42);
+	paint = mix(paint, vec3(0.02), edge(length(vec2(slot.x, slot.y - clamp(slot.y, -0.09, 0.09))) - 0.035) * step(0.0, at.y));
 	// The rubber rim round the opening.
 	paint = mix(paint, vec3(0.03), smoothstep(-0.045, -0.030, open));
 	ALBEDO = FRONT_FACING ? paint : vec3(0.05);

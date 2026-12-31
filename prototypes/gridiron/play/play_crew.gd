@@ -125,6 +125,7 @@ func draw(share: float, delta: float) -> void:
 			p[i] = was[i].lerp(body.x[i], share)
 		_hands(men[body.id].wearer, body, p, at.origin)
 		men[body.id].wearer.lay(p, body.limp, delta)
+		men[body.id].hang(delta, body.speed)
 
 
 ## What he looks at and what his hands are for.
