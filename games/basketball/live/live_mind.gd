@@ -6,6 +6,15 @@ extends RefCounted
 ## The usual places around the arc, in metres out from the hoop and across, for the five from guard to center.
 ## How far in front of him a man catches a ball.
 const CATCHES := 0.36
+## And this far when he meets it with his arms out.
+const MEETS := 0.50
+## A ball over his shoulders he takes at this share of his arms' length: reached for, not waited for with bent arms.
+const LONG := 0.90
+## From the middle of the ball to each palm, waiting for it and on it.
+const OPEN := 0.18
+const CLOSED := 0.125
+## This long before a pass arrives he turns all of him to it, also on the run.
+const TURNS_FOR_IT := 0.55
 const OPEN_FIVE: Array[Vector2] = [Vector2(7.2, 0.5), Vector2(3.9, 5.95), Vector2(3.9, -5.95), Vector2(0.4, 6.9), Vector2(0.4, -6.9)]
 const FOUR_OUT: Array[Vector2] = [Vector2(7.1, 1.6), Vector2(3.8, -6.0), Vector2(0.4, 6.9), Vector2(4.4, 5.6), Vector2(0.9, -2.7)]
 const THREE_OUT: Array[Vector2] = [Vector2(7.2, 0.4), Vector2(3.0, 6.4), Vector2(3.0, -6.4), Vector2(4.6, 2.3), Vector2(0.9, -2.6)]
@@ -1053,41 +1062,74 @@ func _behind(man: LiveMan, where: Vector2) -> Vector2:
 	var way := Vector2(game.ball.speed.x, game.ball.speed.z)
 	if way.length() < 1.5:
 		way = man.at - where
-	return where + way.normalized() * CATCHES
+	return where + way.normalized() * MEETS
 
 
 ## Hands to where the ball comes past, when he can get them there: out in front of him, not at his chest.
 func hands_out(man: LiveMan) -> bool:
+	if not man.knows_ball():
+		# He looks for it first.
+		man.look = Vector2(game.ball.at.x, game.ball.at.z) - man.at
+		return false
 	if man.at.distance_squared_to(Vector2(game.ball.at.x, game.ball.at.z)) > 30.0:
 		return false
 	var best := 9.0
+	var soon := 0.0
 	var at := Vector3.ZERO
-	var to_ball := Vector2(game.ball.at.x, game.ball.at.z) - man.at
+	var now := man.ball_ahead(game.ball, 0.0)
+	var to_ball := Vector2(now.x, now.z) - man.at
 	var ahead := to_ball.normalized() if to_ball.length() > 0.5 else man.face
 	for i in range(0, 11):
-		var there := game.ball.ahead(i * LiveGame.STEP)
+		var there := man.ball_ahead(game.ball, i * LiveGame.STEP)
+		if not man.faces(there):
+			# He turns to it first.
+			continue
 		var moved := Vector3(man.speed.x, 0, man.speed.y) * i * LiveGame.STEP
-		var chest := man.place() + moved + Vector3(ahead.x * CATCHES, man.tall * 0.76, ahead.y * CATCHES)
+		var chest := man.place() + moved + Vector3(ahead.x * MEETS, man.tall * 0.76, ahead.y * MEETS)
 		var far := chest.distance_to(there) + absf(i - 3) * 0.02
+		var high := smoothstep(man.tall * 0.84, man.tall * 0.98, there.y)
+		if high > 0.0:
+			var reach := there - (man.place() + moved + Vector3(0, man.tall * 0.82, 0))
+			var front := reach.x * ahead.x + reach.z * ahead.y
+			far = lerpf(far, absf(reach.length() - man.arm * LONG) + maxf(0.20 - front, 0.0) + i * 0.01, high)
 		if far < best:
 			best = far
 			at = there
+			soon = i * LiveGame.STEP
 	if at.y < man.tall * 0.42 and Vector2(at.x, at.z).distance_to(man.at) < 1.1:
 		man.stoop_to = clampf((man.tall * 0.50 - at.y) / (man.tall * 0.42), 0.0, 1.0)
 	if best > man.arm + 0.42 + man.stoop_to:
 		return false
-	var right := Vector3(-man.face.y, 0, man.face.x) * 0.10
-	man.goes[0] = at - right
-	man.goes[1] = at + right
+	_around(man, at, now, soon)
 	return true
+
+
+## One hand on each side of where the ball comes past, seen along its way to him: wider than the ball while he waits, and they
+## close on it as it arrives.
+func _around(man: LiveMan, at: Vector3, now: Vector3, soon: float) -> void:
+	var right := Vector2(-man.face.y, man.face.x)
+	var way := Vector2(at.x - now.x, at.z - now.z) - man.speed * soon
+	if way.length() < 0.25:
+		way = -man.face
+	way = way.normalized()
+	# As far as his chest is turned to it, the hands are square to the ball's way. The rest he has to turn.
+	var off := clampf(right.angle_to(Vector2(way.y, -way.x)), -0.8, 0.8)
+	right = right.rotated(off)
+	var wide := lerpf(CLOSED, OPEN, smoothstep(0.03, 0.14, soon))
+	# A little behind the ball, so that it comes into them.
+	at += Vector3(way.x, 0, way.y) * 0.04
+	man.goes[0] = at - Vector3(right.x, 0, right.y) * wide
+	man.goes[1] = at + Vector3(right.x, 0, right.y) * wide
 
 
 ## The first moment and place at which he can have it: [seconds, place], or nothing.
 func _meet(man: LiveMan, most: float) -> Array:
+	if not man.knows_ball():
+		return []
 	var top := man.tall * 0.835 + man.arm
 	var t := 0.05
 	while t < most:
-		var there := game.ball.ahead(t)
+		var there := man.ball_ahead(game.ball, t)
 		var flat := Vector2(there.x, there.z)
 		if there.y < top + man.leap * 0.85 and absf(flat.x) < LiveGame.HALF_LONG + 0.4 and absf(flat.y) < LiveGame.HALF_WIDE + 0.4:
 			var need := man.time_to(flat)
@@ -1130,9 +1172,9 @@ func _go_for_ball(man: LiveMan, still_up: bool) -> void:
 			if not found.is_empty():
 				man.plan["meet"] = found[1]
 				man.plan["when"] = game.time + float(found[0])
-			elif _first_there(man):
+			elif _first_there(man) and man.knows_ball():
 				# Out of reach for now: he runs after it all the same.
-				var there := game.ball.ahead(minf(close / 6.0, 1.2))
+				var there := man.ball_ahead(game.ball, minf(close / 6.0, 1.2))
 				there.x = clampf(there.x, -LiveGame.HALF_LONG, LiveGame.HALF_LONG)
 				there.z = clampf(there.z, -LiveGame.HALF_WIDE, LiveGame.HALF_WIDE)
 				man.plan["meet"] = there
@@ -1176,11 +1218,18 @@ func _get_back(man: LiveMan) -> void:
 func _on_pass(man: LiveMan) -> bool:
 	var to: LiveMan = game.flight["to"]
 	if man == to:
-		var there := game.ball.ahead(maxf(float(game.flight["lands"]) - game.time, 0.05))
+		if not man.knows_ball():
+			# He keeps going and looks for it.
+			man.look = Vector2(game.ball.at.x, game.ball.at.z) - man.at
+			return true
+		var there := man.ball_ahead(game.ball, maxf(float(game.flight["lands"]) - game.time, 0.05))
 		var flat := Vector2(there.x, there.z)
 		man.low = 0.2
 		man.head_for(_behind(man, flat), 1.0, true)
 		man.turn_to(game.ball.at)
+		if float(game.flight["lands"]) - game.time < TURNS_FOR_IT:
+			# Chest to the ball before it is there.
+			man.look = Vector2(game.ball.at.x, game.ball.at.z) - man.at
 		if not hands_out(man) and flat.distance_to(man.at) < 3.0:
 			ready_hands(man)
 		return true

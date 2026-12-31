@@ -100,6 +100,10 @@ var moods: Array[float] = [0.0, 0.0, 0.0]
 var mood_until := 0.0
 ## For how long he has had the ball in view, and until when a teammate is about to throw it to him.
 var sight := 0.0
+## The ball as he last saw it, how long ago that was, and how long he can still judge from that where it goes: his IQ.
+var saw := BallFlight.new()
+var since_saw := 9.0
+var judges := 0.5
 var called := -9.0
 var strong_hand := 1
 var ball_hand := 1
@@ -127,6 +131,8 @@ func _init(from: Player, its_line: GameSim.Man, its_side: int) -> void:
 	turn = TURN.at(player.rating("agility"))
 	hand_speed = 4.6 + (player.rating("agility") - 25) * 0.02 + (player.rating("steal") - 25) * 0.022
 	reads = READS.at(player.rating("defensive_iq"))
+	var iq := (player.rating("offensive_iq") + player.rating("defensive_iq")) * 0.5
+	judges = clampf(0.15 + (iq - 25) * 0.0115, 0.15, 1.0)
 	strong_hand = 1 if player.hand == "R" else 0
 	ball_hand = strong_hand
 
@@ -163,6 +169,31 @@ func watch(ball: Vector3, time: float) -> void:
 		sight += time
 	elif gap.length() > 0.35:
 		sight = 0.0
+	if sees_ball():
+		since_saw = 0.0
+	else:
+		since_saw += time
+
+
+## Notes the ball while he sees it, also how it flies.
+func note(ball: BallFlight, holder: LiveMan) -> void:
+	if since_saw == 0.0:
+		saw.at = ball.at
+		saw.speed = Vector3(holder.speed.x, 0, holder.speed.y) if holder else ball.speed
+
+
+## Whether he sees the ball, or saw it so shortly ago that he can judge where it is.
+func knows_ball() -> bool:
+	return since_saw <= judges
+
+
+## Where he thinks the ball will be after this long. If he looked away he goes by what he saw: a hit or a tip since then he doesn't
+## know about, and the longer ago it is and the lower his IQ, the more he is off.
+func ball_ahead(ball: BallFlight, time: float) -> Vector3:
+	if since_saw == 0.0:
+		return ball.ahead(time)
+	var off := since_saw * (1.1 - judges) * 1.2
+	return saw.ahead(since_saw + time) + Vector3(cos(spot * 2.4 + tall * 40.0), 0, sin(spot * 2.4 + tall * 40.0)) * off
 
 
 ## Turns to the ball. On the run he looks over his shoulder and only turns as far as he needs to see it, until it is close.
@@ -178,6 +209,12 @@ func turn_to(ball: Vector3) -> void:
 
 func sees_ball() -> bool:
 	return sight >= NOTICES
+
+
+## Whether he faces a place enough to reach for it. What is behind him he turns to first.
+func faces(where: Vector3) -> bool:
+	var gap := Vector2(where.x, where.z) - at
+	return gap.dot(face) > gap.length() * 0.25 - 0.15
 
 
 func is_up() -> bool:

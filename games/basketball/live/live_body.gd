@@ -60,6 +60,8 @@ var _aside_ball: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _pushed: Array[float] = [0.0, 0.0]
 var _push_way: Array[Vector3] = [Vector3.UP, Vector3.UP]
 var _wrists: Array[BseEase] = [BseEase.new(), BseEase.new()]
+## How much the rule that a free arm stays in front of him counts now.
+var _front: Array[float] = [1.0, 1.0]
 var _slides: Array[BseEase] = [BseEase.new(), BseEase.new()]
 var _hands: Array[BseEase] = [BseEase.new(), BseEase.new()]
 var _elbows: Array[BseEase] = [BseEase.new(), BseEase.new()]
@@ -373,7 +375,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 			# A free hand keeps clear of the body it belongs to.
 			var room := goal - there_was
 			if room.length() < 0.44:
-				goal += (outward * 0.45 + forward * 0.75 - Vector3.UP * 0.2).normalized() * (0.44 - room.length()) * 1.1
+				goal += (outward * 0.45 + forward * 0.75 - Vector3.UP * 0.2).normalized() * (0.44 - room.length()) * 1.1 * (1.0 - figure.meets)
 		_collar(skeleton, i, held, goal, share, size)
 		start = skeleton.get_bone_global_pose(parts["upper"]).origin
 		var over := smoothstep(-0.15, 0.25, goal.y - start.y)
@@ -407,6 +409,11 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				like = outward * 0.28 + forward * 0.90 - Vector3.UP * 0.55
 				much = 4.5
 				across = 0.0
+			if not figure.pose.up and figure.hand_ball[i] + figure.meets > 0.0:
+				# Both hands up for a ball: the elbows are in front of him under the hands, not out like wings.
+				var high := smoothstep(-0.05, 0.20, goal.y - start.y) * minf(figure.hand_ball[i] + figure.meets, 1.0)
+				like = like.lerp(outward * 0.22 + forward * 0.85 - Vector3.UP * 0.60, high)
+				much = lerpf(much, 3.0, high)
 			like = like.lerp(outward * 0.85 - Vector3.UP * 0.45 - forward * 0.05, across)
 			much = lerpf(much, 1.6, across)
 		var hand := turned
@@ -460,11 +467,19 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	var on := figure.hand_ball[i] * share
 	var push := lerpf(WRIST_PUSH, WRIST_PUSH_BALL, on)
 	var fades := lerpf(FADES, FADES_BALL, on)
+	if share > 0.0:
+		push = lerpf(push, 420.0, figure.meets * (1.0 - on))
+		fades = lerpf(fades, 41.0, figure.meets * (1.0 - on))
 	if figure.pose.hooks_left if i == 0 else figure.pose.hooks_right:
 		# The rim doesn't move, so a hand on it doesn't come late.
 		push = 500.0
 		fades = 45.0
-	wrist = _round_him(_wrists[i].step(_round_him(chest_in * (wrist - trunk.origin), from), _time, push, fades), from)
+	# In a shot, a finish or a dribble the hands have their own ways to go.
+	var busy := figure.pose.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK] or (figure.pose.has_ball and figure.pose.dribbles)
+	_front[i] = move_toward(_front[i], 0.0 if busy else 1.0, _time * 6.0)
+	var front := _front[i] * (1.0 - on)
+	wrist = _in_front(_round_him(chest_in * (wrist - trunk.origin), from), from, front)
+	wrist = _in_front(_round_him(_wrists[i].step(wrist, _time, push, fades), from), from, front)
 	wrist = _slides[i].step(wrist, _time, push, fades * 2.0)
 	wrist = trunk.origin + held * wrist + into.basis * solid.aside[i]
 	wrist += into.basis * _aside_ball[i]
@@ -488,6 +503,14 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	looks[i] = (out.basis * (final * (parts["normal"] as Vector3))).normalized()
 	points[i] = (out.basis * (final * (parts["fingers"] as Vector3))).normalized()
 	missed[i] = palms[i] - out * goal if share > 0.0 else Vector3.ZERO
+
+
+## A free arm that is up stays in front of his shoulders, however fast he turns. Only a low hand swings back past his hip. Seen from the chest.
+static func _in_front(wrist: Vector3, shoulder: Vector3, much: float) -> Vector3:
+	var least := shoulder.z + lerpf(-0.60, 0.02, smoothstep(-0.50, -0.26, wrist.y - shoulder.y))
+	if wrist.z < least:
+		wrist.z = lerpf(wrist.z, least, much)
+	return wrist
 
 
 ## A hand goes round his own trunk and shoulder, never through them. Seen from the chest.

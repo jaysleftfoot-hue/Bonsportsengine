@@ -35,6 +35,8 @@ var hand_at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How much each hand follows the engine and not the animation, and how much it is on the ball.
 var hand_share: Array[float] = [0.0, 0.0]
 var hand_ball: Array[float] = [0.0, 0.0]
+## 1 when a free ball is nearly in his hands: they are there on time, out where it comes, and don't drift.
+var meets := 0.0
 var ball_at := Vector3.ZERO
 var lean := Vector2.ZERO
 var bend := 0.0
@@ -237,6 +239,11 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		hand_share[i] = move_toward(hand_share[i], 1.0 if goes else 0.0, time * (9.0 if goes else 4.0))
 		var on := after.on_left if i == 0 else after.on_right
 		hand_ball[i] = move_toward(hand_ball[i], 1.0 if on else 0.0, time * 10.0)
+	var near := INF
+	for i in 2:
+		if not after.has_ball and hand_share[i] > 0.0 and (after.goes_left if i == 0 else after.goes_right):
+			near = minf(near, hand_at[i].distance_to(ball_at))
+	meets = move_toward(meets, smoothstep(3.6, 1.6, near) if after.act == LiveMan.Do.NOTHING or after.act == LiveMan.Do.POKE else 0.0, time * 10.0)
 	_turn(face, speed, time)
 	_handle(before, after, share, time)
 	_loosen(speed, pushing, time, after)

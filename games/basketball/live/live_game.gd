@@ -170,6 +170,7 @@ func step() -> void:
 			man.steps.guide()
 		man.move(STEP, holder == man and dribbling)
 		man.watch(ball.at, STEP)
+		man.note(ball, holder)
 		_keep_in(man)
 	_bodies_meet()
 	_keep_feet()
@@ -729,7 +730,8 @@ func _poking(man: LiveMan) -> void:
 		man.stop()
 		return
 	var hand := 0 if man.shoulder(0).distance_to(ball.at) < man.shoulder(1).distance_to(ball.at) else 1
-	man.goes[hand] = ball.ahead(0.07) if bouncing else ball.at
+	var where := ball.ahead(0.07) if bouncing else ball.at
+	man.goes[hand] = where if man.faces(where) and man.knows_ball() else null
 	man.goes[1 - hand] = null
 	man.look = foe.at - man.at
 	var tip := man.hands[hand]
