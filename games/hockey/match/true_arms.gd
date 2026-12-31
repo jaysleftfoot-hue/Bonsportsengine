@@ -167,18 +167,24 @@ func _way(footing: SkaterFigure.Footing, shoulder: Vector3, elbow: Vector3, hand
 				least = costs
 				wants = by
 	if not lies and _strained(shoulder, hand, best.rotated(line, wants), chest, side, a, b) > 0.0:
-		# He lets the elbow down until the shoulder is at ease.
-		var least := INF
+		# He lets the elbow down until the shoulder is at ease: no further than it has to, coming from where it was if that was all right.
 		var from := wants
-		for i in TRIES + 1:
-			var by := lerpf(-most, most, float(i) / TRIES)
-			var tries := best.rotated(line, by)
-			var costs := _strained(shoulder, hand, tries, chest, side, a, b) + _wrong(footing, shoulder, hand, tries, side, a, b, lies) * 40.0 + absf(by - from) * 0.12 + absf(by - drawn) * 0.12
-			if thumb != Vector3.ZERO:
-				costs += _twisted(shoulder, hand, tries, thumb, a, b)
-			if costs < least:
-				least = costs
-				wants = by
+		var least := INF
+		var ease := drawn
+		if absf(drawn) > most or _strained(shoulder, hand, best.rotated(line, drawn), chest, side, a, b) > 0.0:
+			for i in 9:
+				var by := lerpf(-most, most, i / 8.0)
+				var costs := _strained(shoulder, hand, best.rotated(line, by), chest, side, a, b) + absf(by - from) * 0.12 + absf(by - drawn) * 0.12
+				if costs < least:
+					least = costs
+					ease = by
+		for i in 4:
+			var half := (from + ease) * 0.5
+			if _strained(shoulder, hand, best.rotated(line, half), chest, side, a, b) > 0.0:
+				from = half
+			else:
+				ease = half
+		wants = ease
 	var pace := PACE
 	var deep := _wrong(footing, shoulder, hand, best.rotated(line, drawn), side, a, b, lies)
 	if deep > 0.012 or _wrong(footing, shoulder, hand, best.rotated(line, wants), side, a, b, lies) > 0.012:
