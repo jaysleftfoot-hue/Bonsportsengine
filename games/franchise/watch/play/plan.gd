@@ -665,6 +665,10 @@ func _fielders(path: Dictionary) -> void:
 		if key == by:
 			continue
 		var at := BASES[base] + ({2: Vector3(-0.2, 0, -0.95), 3: Vector3(0.7, 0, -0.8)}[base] if deep and base in [2, 3] else {1: Vector3(-0.35, 0, -0.25), 2: Vector3(0.0, 0, 0.35), 3: Vector3(0.3, 0, -0.3), 4: Vector3(-0.5, 0, -0.55)}[base]) as Vector3
+		if base == 2 and not deep and (step["on"] as Array)[0] == null and flat(there).distance_to(BASES[2]) < 5.0:
+			# Nobody comes to second: he leaves the one who fields it next to the bag room to throw.
+			var clear: Vector3 = men[key].home - flat(there)
+			at = flat(there) + clear.normalized() * minf(4.0, clear.length())
 		if key == "C":
 			men[key].stand(0.35, "field")
 		men[key].go(0.35, PackedVector3Array([at]), legs(who[key]) * 0.88)
