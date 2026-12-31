@@ -31,6 +31,7 @@ func _init() -> void:
 		part.get_parent().remove_child(part)
 		part.owner = null
 		part.name = name
+		_belt(part)
 		skeleton.add_child(part)
 		part.skeleton = NodePath("..")
 		_parts[name] = part
@@ -144,6 +145,7 @@ func job(which: String) -> void:
 		for piece: Node3D in _worn_as[name]:
 			piece.visible = name == ("bat" if which == "run" else which)
 	_skin_material.set_shader_parameter("gloved", 1.0 if which != "field" and _batting_gloves else 0.0)
+	mover.padded = 0.030 if _role == "catcher" and which == "field" else 0.0
 	if glove:
 		glove.visible = which == "field"
 		bat.visible = which == "bat"
@@ -155,7 +157,10 @@ func _together(puts_on: Callable) -> Array:
 	puts_on.call()
 	var made: Array = []
 	for held in skeleton.get_children():
-		if held in before or not held is BoneAttachment3D:
+		if held in before:
+			continue
+		if not held is BoneAttachment3D:
+			made.append(held)
 			continue
 		var by_look := {}
 		for piece in held.get_children():
@@ -275,20 +280,11 @@ static func _bat(wood: Material) -> MeshInstance3D:
 
 ## Chest protector and leg guards of the catcher.
 func _armor() -> void:
-	var chest := _on("chest")
 	# White pads can't be told from a white shirt.
 	var second := team.secondary if team.secondary.get_luminance() < 0.75 else Color("7d838c")
-	var front := Gear.make("chest_protector", team.primary, second)
-	front.position += skeleton.get_bone_global_rest(skeleton.find_bone("chest")).basis.orthonormalized().inverse() * Vector3(0, 0.002, 0.004)
-	front.scale *= Vector3(1.05, 1.03, 1.07)
-	chest.add_child(front)
-	for side: String in ["_L", "_R"]:
-		var shin := _on("shin" + side)
-		# The bone goes down along +y; ahead of it is what was ahead when he stood.
-		var rest := skeleton.get_bone_global_rest(skeleton.find_bone("shin" + side)).basis.orthonormalized().inverse()
-		var y := Vector3.UP
-		var z := (rest * Vector3.BACK).normalized()
-		z = (z - y * z.dot(y)).normalized()
-		var guard := Gear.make("leg_guard", team.primary, second)
-		guard.basis = Basis(y.cross(z), y, z).scaled_local(Vector3(1.0, float(mover._sizes["shin" + side]) / 0.425, 1.0))
-		shin.add_child(guard)
+	# They hang on the bones of the cloth below, so no shirt or trousers come through, whatever his build and pose.
+	for kind: String in ["chest_protector", "leg_guard_L", "leg_guard_R"]:
+		var worn := Gear.make(kind, team.primary, second)
+		skeleton.add_child(worn)
+		worn.skeleton = NodePath("..")
+		worn.skin = _parts["shirt" if kind == "chest_protector" else "trousers_long"].skin

@@ -142,7 +142,7 @@ function chest() {
   // The harness over the shoulders, crossed on the back, and round the ribs.
   const strap = (list, wide = 13) => { const c = w.curve(list, 6); w.cord(c, wide, 1.8, CLOTHDARK, c.map(p => unit([p[0] * 0.6, p[1] > 200 ? 90 : 0, p[2]])), 6); };
   for (const s of [1, -1]) {
-    strap([[118 * s, 246, 34], [112 * s, 262, -14], [92 * s, 236, -76], [58 * s, 172, -118], [12 * s, 96, -134], [-60 * s, 20, -132], [-128 * s, -46, -96], [-166 * s, -74, -20], [-152 * s, -82, 60]]);
+    strap([[118 * s, 246, 34], [112 * s, 262, -14], [92 * s, 236, -76], [58 * s, 172, -118], [12 * s, 96, -134], [-60 * s, 20, -132], [-128 * s, -46, -96], [-166 * s, -74, -20], [-150 * s, -84, 56], [-122 * s, -86, 92]]);
   }
   w.cord([[-24, 98, -138], [24, 98, -138]], 24, 2.2, CLOTHDARK, [[0, 0, -1], [0, 0, -1]], 8);
   w.save('chest_protector');

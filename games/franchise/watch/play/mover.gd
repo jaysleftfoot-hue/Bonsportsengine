@@ -68,6 +68,10 @@ var _fingers: BseFingers
 var _pushes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How thick his middle and his thighs are next to those of a man of 200 pounds.
 var girth := 1.0
+## How much a chest protector adds to him in front, in metres.
+var padded := 0.0
+## Where his chest is above his hips when he stands.
+var _chest_up := Vector3(0, 0.31, 0)
 var _thumb := [[], []]
 var _held: Array[Transform3D] = [Transform3D(), Transform3D()]
 var _run := BodyPose.make({})
@@ -123,6 +127,7 @@ func measure() -> void:
 		_sizes["forearm" + side] = long.call("forearm" + side, "hand" + side)
 	_legs = (_sizes["thigh_L"] + _sizes["shin_L"]) / 0.979
 	_arms = (_sizes["upper_arm_L"] + _sizes["forearm_L"]) / 0.592
+	_chest_up = _on.get_bone_global_rest(_bone["chest"]).origin - _on.get_bone_global_rest(_bone["pelvis"]).origin
 	_fingers = BseFingers.new(_on)
 	_hand_frame.clear()
 	_curls = [[], []]
@@ -778,21 +783,48 @@ func _clear(target: Vector3, fingers: Vector3, gloved: bool) -> Vector3:
 				var thick := lerpf(0.105, 0.066, along) * girth + size
 				if out.length() < thick:
 					spot += (out.normalized() if out.length() > 0.01 else _turned[pelvis].z) * (thick - out.length())
-			# The middle is wider than it is deep.
-			var turned := _turned[pelvis] if spot.y < _at[spine].y else _turned[spine] * _rest[spine].inverse()
-			var in_him := turned.inverse() * (spot - _at[pelvis])
-			if in_him.y > -0.12 and in_him.y < 0.58:
-				var wide := lerpf(0.168, 0.200, smoothstep(0.05, 0.40, in_him.y)) * girth + size
-				var deep := lerpf(0.122, 0.142, smoothstep(0.05, 0.40, in_him.y)) * girth + size
-				var share := Vector2(in_him.x / wide, in_him.z / deep).length()
-				if share < 1.0 and share > 0.05:
-					var fades := smoothstep(-0.12, -0.04, in_him.y) * (1.0 - smoothstep(0.48, 0.58, in_him.y))
-					var more := lerpf(1.0, 1.0 / share, fades)
-					spot = _at[pelvis] + turned * Vector3(in_him.x * more, in_him.y, in_him.z * more)
+			spot += _out_of_him(spot, size)
 			target += spot - was
 		if first.distance_squared_to(target) < 0.00001:
 			break
 	return target
+
+
+## The way out of his hips, belly and chest for a spot in them. The middle is wider than it is deep.
+func _out_of_him(spot: Vector3, size: float) -> Vector3:
+	var pelvis: int = _bone["pelvis"]
+	var spine: int = _bone["spine"]
+	var chest: int = _bone["chest"]
+	# Seen from the part of the back it is at, so that it turns and leans with him.
+	var turned := _turned[pelvis] if spot.y < _at[spine].y else _turned[spine] * _rest[spine].inverse()
+	var in_him := turned.inverse() * (spot - _at[pelvis])
+	var by_chest := _turned[chest] * _rest[chest].inverse()
+	var up := by_chest.inverse() * (spot - _at[chest]) + _chest_up
+	var high := smoothstep(0.18, 0.34, up.y)
+	if high > 0.0:
+		in_him = in_him.lerp(up, high)
+		turned = turned.slerp(by_chest, high)
+	if in_him.y <= -0.12 or in_him.y >= 0.58:
+		return Vector3.ZERO
+	var wide := lerpf(0.180, 0.190, smoothstep(0.05, 0.40, in_him.y)) * girth + size
+	var deep := (lerpf(0.150, 0.136, smoothstep(0.20, 0.40, in_him.y)) if in_him.z > 0.0 else 0.128) * girth + size + (padded if in_him.z > 0.0 else 0.0)
+	# Flatter in front than an ellipse.
+	var share := pow(pow(absf(in_him.x) / wide, 2.5) + pow(absf(in_him.z) / deep, 2.5), 0.4)
+	if share >= 1.0 or share <= 0.05:
+		return Vector3.ZERO
+	var fades := smoothstep(-0.12, -0.04, in_him.y) * (1.0 - smoothstep(0.48, 0.58, in_him.y))
+	var more := lerpf(1.0, 1.0 / share, fades) - 1.0
+	return turned * Vector3(in_him.x * more, 0.0, in_him.z * more)
+
+
+## The longest way out of him anywhere between an elbow and a wrist.
+func _forearm_out(elbow: Vector3, wrist: Vector3) -> Vector3:
+	var most := Vector3.ZERO
+	for part: float in [0.0, 0.33, 0.66]:
+		var out := _out_of_him(elbow.lerp(wrist, part), 0.036)
+		if out.length_squared() > most.length_squared():
+			most = out
+	return most
 
 
 ## Closes a hand on the handle. The thumb moves over it instead of jumping.
@@ -853,6 +885,19 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	aside = aside.normalized()
 	_asides[i] = high.inverse() * aside
 	var elbow := _joint(shoulder, target, one, two, aside, 0.24)
+	for go in 3:
+		# The forearm goes round his belly, not through it: the elbow swings out, and a free hand comes along.
+		var out := _forearm_out(elbow, _end)
+		if out.length() < 0.002:
+			break
+		if go > 0 and holds <= 0.0:
+			target += out
+			to_hand = (target - shoulder).normalized()
+		var wide := elbow + out * 1.4 - shoulder
+		wide -= to_hand * wide.dot(to_hand)
+		if wide.length() > 0.01:
+			aside = wide.normalized()
+		elbow = _joint(shoulder, target, one, two, aside, 0.24)
 	for go in 2:
 		# No upper arm goes far behind the chest: the elbow comes round to the front instead.
 		var from_side := high.inverse() * (elbow - shoulder)
