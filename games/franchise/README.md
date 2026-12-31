@@ -43,3 +43,7 @@ football_college or basketball_pro.
 - `old_save_tests.gd -- user://franchises/<file>` opens an older save and plays on
 - `recruit_tests.gd` checks that working the recruiting board pays
 - pictures of every page: `Godot --path . --script res://tests/shots.gd -- <folder> <edition>`
+
+## Mods
+
+Leagues, rosters and logos of your own go into `mods`, in the folder of the game. **Mods and rosters** on the first screen opens it, imports players from a spreadsheet and makes a template. The README in there says how a mod is made. `mod_tests -- <edition>` checks it.

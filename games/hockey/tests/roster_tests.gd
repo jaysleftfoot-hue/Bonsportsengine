@@ -226,12 +226,12 @@ func _test_replacing() -> void:
 ## A league file dropped into the mods folder shows up as a pack, loads, and can be read as rosters.
 func _test_mods_folder() -> void:
 	LeagueLoader.prepare_mods_folder()
-	_check(FileAccess.file_exists(LeagueLoader.MODS_FOLDER.path_join(LeagueLoader.MODS_README)), "the mods folder has a README")
+	_check(FileAccess.file_exists(BseMods.folder().path_join(BseMods.README)), "the mods folder has a README")
 	var data := LeagueLoader.new().read_pack(LeagueLoader.DEFAULT_PACK)
 	data["name"] = "Test mod"
 	for team: Dictionary in data["teams"]:
 		team["players"] = [{"first_name": "Mod", "last_name": "Player " + str(team["id"]), "position": "C", "age": 25}]
-	var path := LeagueLoader.MODS_FOLDER.path_join("test_mod_%d.json" % OS.get_process_id())
+	var path := BseMods.folder().path_join("test_mod_%d.json" % OS.get_process_id())
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()

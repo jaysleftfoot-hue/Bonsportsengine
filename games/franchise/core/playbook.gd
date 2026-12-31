@@ -17,6 +17,7 @@ const ORDINARY := {false: 0.43, true: 0.50}
 static var data := {}
 static var _books := {}
 static var _pools := {}
+static var _lock := Mutex.new()
 
 
 static func read() -> void:
@@ -50,8 +51,14 @@ static func _ready_book(book: Dictionary) -> void:
 
 ## The cards of a book, made the first time somebody calls a play from it.
 static func _shuffle(book: Dictionary) -> Dictionary:
-	if book.has("decks"):
-		return book["decks"]
+	# Leagues can be simmed side by side, each on a thread of its own, and all of them use these books.
+	_lock.lock()
+	var decks: Dictionary = book["decks"] if book.has("decks") else _shuffle_new(book)
+	_lock.unlock()
+	return decks
+
+
+static func _shuffle_new(book: Dictionary) -> Dictionary:
 	var decks := {}
 	for formation: String in book["pages"]:
 		for play: String in book["pages"][formation]:

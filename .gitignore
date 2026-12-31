@@ -10,3 +10,8 @@ games/*/bse
 prototypes/*/bse
 launcher/bse
 games/*/override.cfg.local
+
+# What people put into their own mods folder stays out: leagues, rosters and logos.
+games/*/mods/*
+!games/*/mods/.gdignore
+!games/*/mods/README.txt

@@ -60,6 +60,9 @@ static var _usual := {}
 
 
 static func usual() -> Dictionary:
+	# Several leagues can be made at the same time, each on a thread of its own. They must not share a list.
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return JSON.parse_string(FileAccess.get_file_as_string(CLUBS))
 	if _usual.is_empty():
 		_usual = JSON.parse_string(FileAccess.get_file_as_string(CLUBS))
 	return _usual
@@ -433,9 +436,40 @@ static func _complete(w: World, club: Club) -> void:
 			var man := w._man(place, clampf(w.rng.randfn(club.level * 0.42 + 42.0 - depth * 4.0, 3.5), 42, 90), club)
 			man.number = -1
 			club.men.append(man)
+	_even(w, club)
 	for man in club.men:
 		if man.number < 0:
 			man.number = w.free_number(club, man)
+
+
+## Real rosters rarely have exactly what a team needs, such as two centers. Somebody who can do it plays there, so that the
+## team can start at once. His ratings stay as they are.
+static func _even(w: World, club: Club) -> void:
+	var least := Season.fewest(w)
+	var places: Array = Sport.PLACES[w.sport].keys()
+	for place: String in least:
+		while club.at(place).size() < least[place]:
+			var best: Man = null
+			var most := -INF
+			for man in club.men:
+				if man.place == place or Sport.kind(w.sport, man.place) != Sport.kind(w.sport, place) or club.at(man.place).size() <= int(least.get(man.place, 0)):
+					continue
+				var fits := -10.0 * absi(places.find(man.place) - places.find(place))
+				if w.sport == Sport.BASKETBALL:
+					fits += Hoops.overall_at(man, place)
+				elif w.sport == Sport.BASEBALL:
+					fits = man.ratings.get("Stamina", 0) if place == "SP" else -man.overall
+				else:
+					fits -= man.overall * 0.1
+				if fits > most:
+					most = fits
+					best = man
+			if best == null:
+				break
+			best.place = place
+			w.judge(best)
+	if Season.trouble(w, club) != "":
+		Season.tidy(w, club)
 
 
 static func _player(w: World, club: Club, row: Dictionary, man: Man, paid: Dictionary) -> Man:

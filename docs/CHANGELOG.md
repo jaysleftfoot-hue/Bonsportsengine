@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Mods and rosters in football, baseball and college basketball, like hockey's: leagues of one's own as a folder or a single file, players from a spreadsheet or a .json file with a look at them first, a new league or new rosters in a running one with a backup, export, a template, and logos. The shared part is `engine/bse/mods`. Hockey keeps its own code.
+- Every game has its own `mods` folder, in the game's folder beside the project or the program, hockey too. Before, it was hidden among Godot's own data; mods there are still found. Logos people add go in there as well. The engine holds no mods, only the code that reads them (`engine/bse/leagues`).
+- Pro basketball, 304 college baseball and 158 college football schools, playbooks, real-life schedules, draft classes, awards and recruit tiers are in the build, as delivered. Recordings: `recordings/franchise-basketball-2026-12-30`. The older recordings and ratings baselines are kept as they were.
+- An imported team that is short at a position moves somebody of its own there, so that real rosters can play at once.
+- Players who share a name keep their own history when rosters are replaced.
+- Mods and rosters in football, baseball, pro basketball and college basketball, like hockey's: leagues of one's own as a folder or a single file, players from a spreadsheet or a .json file with a look at them first, a new league or new rosters in a running one with a backup, export, a template, and logos. Hockey keeps its own reader.
 - Football: the depth chart shows both units in 3D, in their stances and in the team's colors. The pictures come from `prototypes/football/field/depth_pictures.gd`.
 - Baseball and football, pro and college, are in the build: `games/franchise`, one program with four games, with the game code exactly as it was. New around it: a reader, read-only ratings, a ratings baseline for each of the four, a year of each recorded in `recordings/franchise-2026-12-30`, and a card in the launcher. A card can say `simmed=true`: then the game has no stage and no trials yet, and `check_shared.sh` says so.
 - `prototypes/`: the looks of a ballpark and a football stadium.

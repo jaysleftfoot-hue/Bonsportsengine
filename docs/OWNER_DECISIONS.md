@@ -15,6 +15,10 @@ Durability was on the list by mistake. It already decided in watched games who g
 
 **The ratings check fails on `feature/mods`, for one reason in each game.** The baseline also keeps a fingerprint of the code that rosters come from, and mod support had to change that code: `games/basketball/core/league_loader.gd` and `games/franchise/core/world.gd`. Every player and every rating is the same: 21,440 in basketball, 50,224 in the four football and baseball games. The baseline was not touched. Until the owner has accepted the two changed files, the branch is not merged and not installed.
 
+**The ratings checks of the four older franchise games also differ since pro basketball came in (`feature/pro-basketball`).** This comes from what the owner asked for: more schools, tiers, draft classes. Compared player by player with the baseline of 2026-12-30: in pro baseball and pro football every player of a club is the same, and only the made-up draft classes differ (636 of 10,240 and 916 of 7,944). College baseball went from 9,000 to 45,600 players and college football from 23,040 to 60,672, so those leagues are made anew. The old baselines are kept. Pro basketball has a first baseline of its own.
+
+**Playbooks in pro football:** `books_tests -- pro` finds two that win too often, Read and Throw (.557) and Wide Zone (.545), where .545 is the most allowed. It is the same in the version as delivered.
+
 ## Later
 
 Net-front hands and the tendencies fight, play the puck, smother and streaky do nothing in watched games yet. They still work in games that are simmed without watching, and are kept as they are.

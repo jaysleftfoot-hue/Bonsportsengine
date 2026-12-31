@@ -1023,12 +1023,17 @@ static func limit(w: World) -> int:
 	return sum
 
 
+## How many a team needs at every position to play.
+static func fewest(w: World) -> Dictionary:
+	return {"PG": 2, "SG": 2, "SF": 2, "PF": 2, "C": 2} if w.sport == Sport.BASKETBALL else {"SP": 4, "RP": 5, "C": 1} if w.sport == Sport.BASEBALL else {"QB": 1, "HB": 1, "WR": 3, "TE": 1, "LT": 1, "LG": 1, "C": 1, "RG": 1, "RT": 1, "LE": 1, "DT": 2, "RE": 1, "LOLB": 1, "MLB": 1, "ROLB": 1, "CB": 3, "FS": 1, "SS": 1, "K": 1, "P": 1}
+
+
 ## What is wrong with a roster, or "".
 static func trouble(w: World, club: Club) -> String:
 	var many := club.men.size()
 	if many > limit(w):
 		return "You have %d players and only %d may stay. Release %d, or let your assistant do it." % [many, limit(w), many - limit(w)]
-	var least: Dictionary = {"PG": 2, "SG": 2, "SF": 2, "PF": 2, "C": 2} if w.sport == Sport.BASKETBALL else {"SP": 4, "RP": 5, "C": 1} if w.sport == Sport.BASEBALL else {"QB": 1, "HB": 1, "WR": 3, "TE": 1, "LT": 1, "LG": 1, "C": 1, "RG": 1, "RT": 1, "LE": 1, "DT": 2, "RE": 1, "LOLB": 1, "MLB": 1, "ROLB": 1, "CB": 3, "FS": 1, "SS": 1, "K": 1, "P": 1}
+	var least := fewest(w)
 	for place: String in least:
 		if club.at(place).size() < least[place]:
 			return "You need at least %d at %s. Sign somebody, or let your assistant do it." % [least[place], Sport.long_name(w.sport, place).to_lower()]

@@ -152,12 +152,11 @@ func roster_size() -> int:
 	return total
 
 
-## Where people can add graphics for a pack. Built-in packs can't be written to in a finished game, so theirs live with the saves.
+## Where people can add graphics for a pack. Those of the built-in leagues are in the mods folder too.
 static func own_graphics_folder(for_pack: String) -> String:
-	# A mod can be a single file, which has no room for pictures.
-	if for_pack.get_extension().to_lower() == "json":
-		return "user://graphics".path_join(for_pack.get_file().get_basename())
-	return for_pack.path_join("graphics") if for_pack.begins_with("user://") else "user://graphics".path_join(for_pack.get_file())
+	if for_pack.begins_with("user://leagues/"):
+		return for_pack.path_join("graphics")
+	return BseMods.picture_folder(for_pack, "default" if BseMods.is_mod(for_pack) else for_pack.get_file())
 
 
 func find_graphics() -> void:
@@ -166,7 +165,7 @@ func find_graphics() -> void:
 		# An id used as a folder name must not lead anywhere else.
 		if not team.id.is_valid_filename() or team.id.begins_with("."):
 			continue
-		for folder: String in [own_graphics_folder(pack), pack.path_join("graphics")]:
+		for folder: String in [own_graphics_folder(pack), own_graphics_folder(pack).replace(BseMods.folder().path_join("graphics"), BseMods.OLD_PICTURES), pack.path_join("graphics")]:
 			if not folder.path_join(team.id) in team.graphics:
 				team.graphics.append(folder.path_join(team.id))
 	ArenaDesign.assign(teams)
