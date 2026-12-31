@@ -162,8 +162,8 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		var from := -0.32
 		var to := 0.35
 		if act["move"] != "":
-			from = BallMoves.starts(act["move"])
-			to = BallMoves.ends(act["move"])
+			from = BallMoves.starts(act.get("as", act["move"]))
+			to = BallMoves.ends(act.get("as", act["move"]))
 		if tau >= from and tau <= to and float(act["at"]) > most:
 			# The next thing he does begins when the last is past its moment.
 			if now >= 0 and time - float(track.acts[now]["at"]) < 0.10 and float(act["at"]) > float(track.acts[now]["at"]):
@@ -173,6 +173,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var batting := job == "bat"
 	var act: Dictionary = track.acts[now] if now >= 0 else {}
 	var move: String = act.get("move", "")
+	var drawn: String = act.get("as", move) ## What it looks like: there are more ways to do a thing than things to do.
 	# A swing stays on the side where it began, also after he has let go of the bat.
 	var side := bats_left if batting or move in ["swing", "bunt", "take"] else lefty
 	var tau: float = time - float(act.get("at", 0.0))
@@ -219,9 +220,9 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		BodyPose.mix(_stands, still, 1.0 - exp(-11.0 * dt))
 		BodyPose.mix(_still, _stands, 1.0 - exp(-11.0 * dt))
 	var travel: Vector3 = BallMoves.TRAVEL.get(move, Vector3.ZERO)
-	var hopped := travel != Vector3.ZERO and tau >= PlayPlan.HOP
+	var hopped := travel != Vector3.ZERO and (hops if absf(tau - PlayPlan.HOP) < 0.04 else tau >= PlayPlan.HOP)
 	if move != "":
-		BallMoves.sample(move, side, tau, _goal, float(act.get("hard", 1.0)), style)
+		BallMoves.sample(drawn, side, tau, _goal, float(act.get("hard", 1.0)), style)
 		if hopped:
 			for i: int in [BodyPose.HIPS, BodyPose.FOOT_L, BodyPose.FOOT_R]:
 				_goal[i + 2] -= travel.z
@@ -236,7 +237,8 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		_act = now
 		_hopped = hopped
 	_since += dt
-	var share := smoothstep(0.0, 0.17, _since)
+	# Into something he goes quickly, out of it he takes his time.
+	var share := smoothstep(0.0, 0.17 if move != "" else (0.55 if batting else 0.30), _since)
 	BodyPose.mix(_shown, _old, 1.0)
 	BodyPose.mix(_shown, _goal, share)
 	BodyPose.mix(mover.pose, _shown, 1.0)
@@ -260,6 +262,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		eyes = 0.0
 	mover.look = eyes if snap else lerpf(mover.look, eyes, 1.0 - exp(-6.0 * dt))
 	mover.glove = 0.0
+	mover.quick = 1.0 if snap else move_toward(mover.quick, 1.0 if move in ["pitch", "throw"] else 0.0, dt * 8.0)
 	mover.bat_off = Vector3.ZERO
 	if act.has("glove") and job == "field":
 		# For a low ball he starts to go down earlier and takes longer to come up.
@@ -282,16 +285,39 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	mover.bats_left = bats_left
 	figure.bats(bats_left)
 	mover.advance(dt)
+	_scrapes(fast, dt)
 
 
-## Where somebody with the ball touches him: the nearest place on his legs, and the way from the glove to it. INF when he is too
+var _dust: DirtCloud
+
+
+## Dirt flies while he slides over it.
+func _scrapes(fast: float, dt: float) -> void:
+	var share := mover.pose[BodyPose.LIES] * smoothstep(0.4, 3.0, fast) if mover.pose[BodyPose.LIES] > 0.45 else 0.0
+	if _dust == null:
+		if share <= 0.0:
+			return
+		_dust = DirtCloud.new()
+		add_child(_dust)
+	var ahead := Vector3(sin(yaw), 0, cos(yaw))
+	_dust.throws(Vector3(position.x, BallFlight.high(position), position.z) - ahead * (0.45 if mover.pose[BodyPose.PELVIS + 1] > 0.8 else -0.10), yaw, share, clampf(dt / maxf(get_process_delta_time(), 0.001), 0.0, 4.0))
+
+
+const LEGS := [["shin_L", "foot_L", 0.052], ["shin_R", "foot_R", 0.052], ["thigh_L", "shin_L", 0.075], ["thigh_R", "shin_R", 0.075]]
+const ARMS := [["forearm_L", "hand_L", 0.040], ["forearm_R", "hand_R", 0.040], ["upper_arm_L", "forearm_L", 0.055], ["upper_arm_R", "forearm_R", 0.055]]
+
+
+## Where somebody with the ball touches him: the nearest place on his legs or arms, and the way from the glove to it. INF when he is too
 ## far away for that.
 func touched(by: BallActor) -> Array:
 	var from := by.position + Vector3(0, 0.55, 0)
 	var least := 1.45
 	var made := [Vector3.INF, Vector3.DOWN]
 	var frame := figure.skeleton.global_transform
-	for row: Array in [["shin_L", "foot_L", 0.052], ["shin_R", "foot_R", 0.052], ["thigh_L", "shin_L", 0.075], ["thigh_R", "shin_R", 0.075]]:
+	var parts := LEGS
+	if mover.pose[BodyPose.LIES] > 0.5 and mover.pose[BodyPose.PELVIS + 1] > 0.8:
+		parts = ARMS # He came in with his hands ahead.
+	for row: Array in parts:
 		var a: Vector3 = frame * mover._at[mover._bone[row[0]]]
 		var b: Vector3 = frame * mover._at[mover._bone[row[1]]]
 		var on := Geometry3D.get_closest_point_to_segment(from, a, b)

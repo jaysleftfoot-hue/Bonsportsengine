@@ -22,7 +22,9 @@ const ELBOW_R := 46
 const BAT := 49 ## Which way the bat points, from the knob.
 const CHOKE := 52 ## How far the hands are apart on it.
 const BOTH := 53 ## 1 with both hands on the bat, 0 with only the one at the knob.
-const SIZE := 54
+const LIES := 54 ## How much of him lies on the ground: his seat, back or belly comes down till it touches it.
+const LOOSE := 55 ## For each foot how much it hangs from its shin instead of standing. The heel lifted is then how far it points.
+const SIZE := 57
 
 const HIP_HIGH := 1.087
 const CHEST := Vector3(0, 1.377, -0.03)
@@ -30,7 +32,7 @@ const CHEST := Vector3(0, 1.377, -0.03)
 const USUAL := {
 	"hips": Vector3(0, -0.02, 0), "pelvis": Vector3.ZERO, "trunk": Vector3.ZERO, "head": Vector2.ZERO, "fl": Vector3(0.15, 0, 0.02), "flr": Vector2(0.12, 0), "fr": Vector3(-0.15, 0, -0.02), "frr": Vector2(-0.12, 0),
 	"knees": Vector2(0.12, 0.12), "hl": Vector3(0.30, 0.86, 0.08), "hr": Vector3(-0.30, 0.86, 0.08), "pl": Vector3(-1, 0, -0.1), "pr": Vector3(1, 0, -0.1), "gl": Vector3.ZERO, "gr": Vector3.ZERO, "grip": Vector2(0.45, 0.45),
-	"el": Vector3(0.45, -0.2, -1), "er": Vector3(-0.45, -0.2, -1), "bat": Vector3(0, 1, 0), "choke": 0.085, "both": 1.0,
+	"el": Vector3(0.45, -0.2, -1), "er": Vector3(-0.45, -0.2, -1), "bat": Vector3(0, 1, 0), "choke": 0.085, "both": 1.0, "lies": 0.0, "loose": Vector2.ZERO,
 }
 
 
@@ -43,12 +45,13 @@ static func make(words: Dictionary) -> PackedFloat32Array:
 	v.resize(SIZE)
 	for part: Array in [["hips", HIPS], ["pelvis", PELVIS], ["trunk", TRUNK], ["fl", FOOT_L], ["fr", FOOT_R], ["el", ELBOW_L], ["er", ELBOW_R]]:
 		write(v, part[1], all[part[0]])
-	for part: Array in [["head", HEAD], ["flr", FOOT_L + 3], ["frr", FOOT_R + 3], ["knees", KNEES], ["grip", GRIP]]:
+	for part: Array in [["head", HEAD], ["flr", FOOT_L + 3], ["frr", FOOT_R + 3], ["knees", KNEES], ["grip", GRIP], ["loose", LOOSE]]:
 		var two: Vector2 = all[part[0]]
 		v[part[1]] = two.x
 		v[part[1] + 1] = two.y
 	v[CHOKE] = all["choke"]
 	v[BOTH] = all["both"]
+	v[LIES] = all["lies"]
 	var frame := chest(v)
 	var back := frame.basis.inverse()
 	var body := words.has("body")
@@ -101,7 +104,7 @@ static func mirrored(v: PackedFloat32Array) -> PackedFloat32Array:
 			if from in [FOOT_L, FOOT_R]:
 				m[to + 3] = -v[from + 3]
 				m[to + 4] = v[from + 4]
-	for at: int in [KNEES, GRIP]:
+	for at: int in [KNEES, GRIP, LOOSE]:
 		m[at] = v[at + 1]
 		m[at + 1] = v[at]
 	m[BAT] = -v[BAT]
@@ -121,5 +124,5 @@ static func mix_top(into: PackedFloat32Array, with: PackedFloat32Array, share: f
 		return
 	for i in range(TRUNK, FOOT_L):
 		into[i] += (with[i] - into[i]) * share
-	for i in range(HAND_L, SIZE):
+	for i in range(HAND_L, LIES):
 		into[i] += (with[i] - into[i]) * share

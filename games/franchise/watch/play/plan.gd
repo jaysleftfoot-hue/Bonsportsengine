@@ -233,7 +233,7 @@ func steal(safe: bool) -> void:
 	var fast := legs(who[key])
 	var base := BASES[2]
 	var way := (base - BASES[1]).normalized()
-	var got: float = men[key].slide(off, PackedVector3Array([base - way * SHORT]), fast)
+	var got: float = men[key].slide(off, PackedVector3Array([base - way * SHORT]), fast, _style(key, 0.42, 0.25))
 	var cover := "SS" if left else "2B"
 	men[cover].go(0.1, PackedVector3Array([base]), 7.6)
 	# The throw comes just too late, or just in time.
@@ -754,7 +754,7 @@ func _run(key: String, off: float, base: int, slides := false, more := []) -> fl
 	if slides:
 		var way := (points[-1] - (from if points.size() < 2 else points[-2])).normalized()
 		points[-1] -= way * SHORT
-		return track.slide(off, points, fast)
+		return track.slide(off, points, fast, _style(key, 0.12 if base == 4 else 0.25, 0.0 if base == 4 else 0.35))
 	return track.go(off, points, fast)
 
 
@@ -879,7 +879,7 @@ func _forced(key: String, base: int, there: float, off: float) -> void:
 	if off > 1.1:
 		off = 1.1
 		fast *= 0.86
-	track.slide(off, PackedVector3Array([to]), fast)
+	track.slide(off, PackedVector3Array([to]), fast, _style(key, 0.0, 0.40))
 
 
 ## Two outs on one ball: second, then first.
@@ -919,8 +919,8 @@ func _caught(path: Dictionary, want: String, on: Array, outs: int, time: float, 
 		else:
 			there = _throw_at(by, time + 0.62, "1B", _take("1B", 1, men[by].place(time), "stretch"), "stretch")
 		men["R1"].go(0.2, PackedVector3Array([men["R1"].home + (BASES[2] - BASES[1]).normalized() * 3.5]), 6.0)
-		men["R1"].go(minf(time + 0.15, there - 0.2), PackedVector3Array([BASES[1]]), 5.6)
-		men["R1"].act(there + 0.3, "slide")
+		var back: Vector3 = men["R1"].place(minf(time + 0.15, there - 0.2))
+		men["R1"].slide(minf(time + 0.15, there - 0.2), PackedVector3Array([BASES[1] + (back - BASES[1]).normalized() * SHORT]), 5.6, "_head")
 		_call(1, there + 0.25, true)
 		moment = there
 		spot = BASES[1]
@@ -1056,7 +1056,13 @@ func _into(key: String, base: int) -> void:
 	var over := points.slice(1)
 	over[-1] = BASES[base] - (BASES[base] - BASES[base - 1]).normalized() * SHORT
 	var off: float = leg["from"]
-	track.slide(off, over, leg["fast"])
+	track.slide(off, over, leg["fast"], _style(key, 0.10 if base == 4 else 0.25, 0.0 if base == 4 else 0.30))
+
+
+## Which way he slides: each man has his own, and changes it now and then. No dice of the play are thrown for it.
+func _style(key: String, heads: float, pops: float) -> String:
+	var luck := float(absi(hash([who[key].id, key, int(men[key].home.x * 10.0), int(pitch.get("from", 0.0) * 1000.0)])) % 1000) / 1000.0
+	return "_head" if luck < heads else "_pop" if luck < heads + pops else ""
 
 
 ## When a runner's foot got to the bag in a slide.

@@ -157,7 +157,8 @@ func go(time: float, over: PackedVector3Array, fast: float, stops := true, keeps
 
 
 ## Runs over these spots and slides into the last one. Tells when his foot is there.
-func slide(time: float, over: PackedVector3Array, fast: float) -> float:
+## how: "" on his seat, "_pop" up again right away, "_head" with his hands ahead.
+func slide(time: float, over: PackedVector3Array, fast: float, how := "") -> float:
 	var there := go(time, over, fast, false)
 	var leg: Dictionary = legs[-1]
 	var row := _slide(leg["far"][-1], fast, leg["first"])
@@ -165,7 +166,7 @@ func slide(time: float, over: PackedVector3Array, fast: float) -> float:
 	leg["stops"] = true
 	there = time + row[2] + row[3]
 	leg["to"] = there
-	act(there, "slide")
+	act(there, "slide", {"as": "slide" + how})
 	return there
 
 
