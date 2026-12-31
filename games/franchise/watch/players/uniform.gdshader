@@ -179,10 +179,10 @@ void fragment() {
 			ink = vec4(maker_ink, print_at(maker, at, vec2(0.112, 0.742), vec2(0.044), 1.0).a);
 		}
 	} else if (front) {
-		ink = baseball ? print_at(word, at, vec2(0.0, 1.392), vec2(0.345, 0.130), 1.0) : print_at(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0);
+		ink = baseball ? print_at(word, at, vec2(0.0, 1.400), vec2(0.285, 0.1074), 1.0) : print_at(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0);
 		vec4 own = print_at(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0);
 		if (baseball) {
-			own = print_at(number, at, vec2(0.088, 1.288), vec2(0.108, 0.094), 1.0);
+			own = print_at(number, at, vec2(0.078, 1.300), vec2(0.100, 0.087), 1.0);
 		}
 		ink = own.a > ink.a ? own : ink;
 		float made = print_at(maker, at, vec2(-0.082, 1.442), vec2(0.034), 1.0).a;

@@ -51,7 +51,7 @@ func _initialize() -> void:
 		root.add_child(man)
 		man.dress(who, club, "home", role)
 		var name := move if move != "" else (stills[i] if not stills.is_empty() else "run")
-		var at_bat := name in ["swing", "take", "bunt", "bat"]
+		var at_bat := name in ["swing", "take", "bunt", "bat", "carry"]
 		man.job("bat" if at_bat else "field")
 		var moment := 0.0
 		if move != "":

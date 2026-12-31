@@ -55,6 +55,10 @@ func _initialize() -> void:
 		for one in trail.races:
 			one.effort = 0
 			one.scouting = false
+			# Pressing every button may have filled the board.
+			if one.sides.has(w.user.id) and one.is_open():
+				one.sides[w.user.id]["offer"] = false
+				one.sides[w.user.id]["visit"] = -1
 		trail.regions.clear()
 		var one: BseRace = trail.races.filter(func(race: BseRace) -> bool: return race.is_open() and not race.sides.has(w.user.id))[60]
 		var before := trail.points_left()
@@ -120,8 +124,8 @@ func _initialize() -> void:
 		app.play()
 		await rest()
 	check(w.phase == "season" and w.year == start + 1, "The summer ends and %d starts (%s)" % [w.year, ", ".join(seen.keys())])
-	# A team may have the first week off.
-	for i in 2:
+	# A team may have the first two weeks off.
+	for i in 3:
 		if w.user_played() == 0:
 			app.play()
 			await rest()

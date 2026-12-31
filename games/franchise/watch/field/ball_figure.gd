@@ -9,6 +9,8 @@ var glove: Node3D
 const FLAT_HAIR: Array[String] = ["bald", "buzz cut", "crew cut", "caesar", "waves", "fade", "short"]
 var _role := ""
 var _batting_gloves := true
+var _helmet: MeshInstance3D
+var _helmet_right: Mesh
 ## The uniform of the shared body, by the name a part has there and the one it gets here.
 const CLOTHES := {"shirt": "shirt", "pants_long": "trousers_long", "pants_short": "trousers_short", "belt": "belt", "stirrup_L": "stirrup_L", "stirrup_R": "stirrup_R", "skin": "arms", "crew": "crew"}
 var _under := _plain("nylon", 0.09)
@@ -129,6 +131,12 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	job("field")
 
 
+## The flap of his helmet covers the ear on the side of the pitcher.
+func bats(left: bool) -> void:
+	if _helmet:
+		_helmet.mesh = Gear.other_side(_helmet_right) if left else _helmet_right
+
+
 ## Dresses him for the field, for the plate ("bat") or for the bases ("run").
 func job(which: String) -> void:
 	for name: String in _worn_as:
@@ -229,10 +237,10 @@ func _hat(club: Team, role: String) -> void:
 	var hat := Gear.make(kind, main, main if umpire else club.secondary)
 	hat.position = HAT
 	hat.scale = Vector3(size.x, 1.0, size.z)
-	if kind == "batting_helmet" and player.hand == "L":
-		# The flap is on the side that faces the pitcher.
-		hat.scale.x *= -1.0
 	head.add_child(hat)
+	if kind == "batting_helmet":
+		_helmet = hat
+		_helmet_right = hat.mesh
 	if umpire:
 		var mask := Gear.make("umpire_mask", BLACK, BLACK, Color("a9763c") if player.id % 2 else Color("1d1e21"))
 		mask.position = HAT

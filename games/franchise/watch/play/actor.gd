@@ -48,7 +48,10 @@ func dress() -> void:
 	who.age = man.age
 	PlayerRandomizer.fill(who, "ball %d %s" % [man.id, man.last])
 	who.height = man.height
-	who.wingspan = man.height + 1
+	# Only for the picture: most reach a little farther than they are tall, some much farther.
+	var luck := RandomNumberGenerator.new()
+	luck.seed = man.id * 7919 + 17
+	who.wingspan = man.height + roundi(clampf(luck.randfn(2.6, 1.8), -1.0, 7.0))
 	who.weight = man.weight
 	lefty = man.hand == "L"
 	figure.dress(who, get_meta("club"), get_meta("which"), role)
@@ -182,6 +185,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
 		mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / (0.085 if move == "swing" else 0.35), 2.0))
 	mover.bats_left = bats_left
+	figure.bats(bats_left)
 	mover.advance(dt)
 
 

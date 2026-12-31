@@ -144,6 +144,13 @@ func advance(delta: float) -> void:
 		for i in range(BodyPose.FOOT_L, BodyPose.HAND_L):
 			_now[i] += (_run[i] - _now[i]) * runs
 		if arms_run > 0.001:
+			if bat_piece != null and bat_piece.visible:
+				# What he carries he swings only a little.
+				for i in range(BodyPose.BAT, BodyPose.SIZE):
+					_run[i] = pose[i]
+				var with: int = BodyPose.HAND_R if bats_left else BodyPose.HAND_L
+				for i in 3:
+					_run[with + i] += (pose[with + i] - _run[with + i]) * 0.65
 			BodyPose.mix_top(_now, _run, arms_run)
 	_build()
 	costs = Time.get_ticks_usec() - started
@@ -332,6 +339,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 	if batting:
 		bat = (high * BodyPose.read(v, BodyPose.BAT)).normalized()
 	var low := Vector3.ZERO
+	var both := v[BodyPose.BOTH] if batting else 0.0
 	# The hand at the knob is the one towards the pitcher.
 	var first := (1 if bats_left else 0) if batting else (0 if glove_side == "L" else 1)
 	for turn in 2:
@@ -361,11 +369,12 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			else:
 				# His other fist goes on the handle right above the first one, wherever that puts the wrist.
 				var fist := low + bat * v[BodyPose.CHOKE]
-				target = fist - _grip_off
-				_arm(i, high, target, hint, palm, fingers, bat)
+				var free := target
+				target = free.lerp(fist - _grip_off, both)
+				_arm(i, high, target, hint, palm, fingers, bat, both)
 				_grip_off = _fist(i) - _at[_bone["hand" + side]]
-				target = fist - _grip_off
-		_arm(i, high, target, hint, palm, fingers, bat if batting else Vector3.ZERO)
+				target = free.lerp(fist - _grip_off, both)
+		_arm(i, high, target, hint, palm, fingers, bat, 0.0 if not batting else (1.0 if turn == 0 else both))
 		if batting and turn == 1:
 			_grip_off = _fist(i) - _at[_bone["hand" + side]]
 		var hand: int = _bone["hand" + side]
@@ -385,12 +394,16 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 		var above := _fist(1 - first)
 		var along := above - fist
 		along = along.normalized() if along.length() > 0.06 else bat
-		along = along.lerp(bat, 0.35).normalized()
+		along = along.lerp(bat, 1.0 - 0.65 * both).normalized()
 		bat_piece.transform = Transform3D(Build.along(along), fist - along * 0.060)
 		for i in 2:
 			# The fingers close on the handle where it really is. They only move again when it has moved in the hand.
 			var hand: int = _bone["hand" + ["_L", "_R"][i]]
 			var there := Transform3D(_turned[hand], _at[hand]).affine_inverse() * bat_piece.transform
+			if i != first and both < 0.9:
+				# This one is off the bat.
+				_close(i, v[BodyPose.GRIP + i], false)
+				continue
 			if _shut[i] == GRIPS and there.origin.distance_to(_held[i].origin) < 0.003 and there.basis.y.dot(_held[i].basis.y) > 0.999:
 				continue
 			if _hidden[i]:
@@ -410,7 +423,7 @@ func _fist(i: int) -> Vector3:
 var _grip_off := Vector3.ZERO
 
 
-func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fingers: Vector3, bat: Vector3) -> void:
+func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fingers: Vector3, bat: Vector3, holds: float) -> void:
 	var side: String = ["_L", "_R"][i]
 	var x: float = [1.0, -1.0][i]
 	var clavicle: int = _bone["clavicle" + side]
@@ -438,15 +451,15 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	var fore := _frame(end - elbow, out) * _frame(rl.y, Vector3.FORWARD).inverse() * rl
 	_put(lower, fore)
 	var y := fore.y
-	if bat != Vector3.ZERO:
+	if fingers.length_squared() < 0.25:
+		fingers = fingers + y
+	if holds > 0.0:
 		# The handle lies across the fingers, thumbs towards the barrel, and the wrist stays as straight as it can.
 		var straight := y - bat * y.dot(bat)
 		var fy := (straight.normalized() + bat * 0.30).normalized() if straight.length() > 0.05 else palm
 		var thumb := -x * (bat - fy * bat.dot(fy)).normalized()
-		fingers = fy
-		palm = thumb.cross(fy)
-	elif fingers.length_squared() < 0.25:
-		fingers = fingers + y
+		fingers = fingers.normalized().lerp(fy, holds)
+		palm = palm.lerp(thumb.cross(fy), holds)
 	var wanted := _frame(fingers, palm) * _hand_frame[i].inverse()
 	# As far as a wrist goes: first how it bends, then how the forearm rolls.
 	var resting := fore * (rl.inverse() * _rest[hand])

@@ -161,7 +161,7 @@ func only_pitch(what: String, last := false) -> void:
 		men["U0"].act(0.75, "strike")
 		if last:
 			ends = 3.0
-			men["B"].stand(1.0, "stand")
+			men["B"].stand(0.9, "carry")
 			men["B"].go(1.5, PackedVector3Array([Vector3(men["B"].home.x * 3.0, 0, 4.0)]), 1.5)
 			if int(step.get("outs_after", 0)) >= 3:
 				_leave(1.3)
@@ -171,7 +171,7 @@ func only_pitch(what: String, last := false) -> void:
 
 func _walk() -> void:
 	ends = 4.2
-	men["B"].stand(0.9, "stand")
+	men["B"].stand(0.9, "carry")
 	men["B"].go(1.1, PackedVector3Array([Vector3(1.4, 0, -1.4), BASES[1]]), 3.4)
 	var forced := true
 	for k in 3:
@@ -216,7 +216,7 @@ func wild_one() -> void:
 		var key := "R%d" % (k + 1)
 		if men.has(key):
 			men[key].go(0.35, PackedVector3Array([BASES[k + 2]]), legs(who[key]) * 0.93)
-	men["B"].stand(0.6, "stand")
+	men["B"].stand(0.6, "carry")
 	men["B"].go(0.6, PackedVector3Array([Vector3(signf(men["B"].home.x) * 3.2, 0, 1.0)]), 2.5)
 	moment = got
 	spot = Vector3(0, 0, 1.5)

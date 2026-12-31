@@ -22,26 +22,31 @@ const ARM := 0.597
 const SHOULDER := 0.193
 const HAND := 0.195
 const LEG_RANGE := 0.035
-## Ball players are built like the model from head to foot, only with a slightly smaller head.
-const LEGGY := 0.0
+## The model has the long legs of a basketball player. Ball players have their hips at 0.53 of their height, and a slightly smaller head.
+const LEGGY := -0.06
 const HEAD := 0.93
 ## How far above its joint the head goes.
 const SKULL := 0.200
 ## The frame of a ball player next to the model's: broad shoulders, strong hips and thick legs.
 ## Shoulders and hips in metres for each side, and how much wider and deeper each part is.
 const BROAD := 0.017
-const HIPS_IN := -0.004
+const HIPS_IN := 0.012
+## How much of the arm down to the wrist is above the elbow.
+const UPPER_ARM := 0.55
+const MODEL_UPPER := 0.492
 const FRAME := {
-	"pelvis": Vector2(0.0, 0.030), "spine": Vector2(-0.030, -0.010), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.030, 0.030),
-	"thigh": Vector2(0.110, 0.110), "shin": Vector2(0.050, 0.050),
+	"pelvis": Vector2(-0.015, 0.015), "spine": Vector2(-0.030, -0.010), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.030, 0.030),
+	"thigh": Vector2(0.035, 0.035), "shin": Vector2(0.050, 0.050),
 }
 const HEAVY_BUILD := 0.075
-const MOST_HEAVY := 2.2
+const MOST_HEAVY := 6.0
 ## How much wider and deeper a heavy of 1 makes each part of the body.
 const THICKER := {
 	"pelvis": Vector2(0.075, 0.095), "spine": Vector2(0.085, 0.120), "chest": Vector2(0.055, 0.075), "clavicle": Vector2(0.050, 0.050), "upper": Vector2(0.095, 0.095),
 	"forearm": Vector2(0.065, 0.065), "twist": Vector2(0.050, 0.050), "thigh": Vector2(0.090, 0.090), "shin": Vector2(0.065, 0.065),
 }
+## Up to here weight is all over him. What he weighs beyond it sits round the middle, not on his arms and shoulders.
+const SOLID := 1.7
 const WIDER := 0.013
 const HEAVY_WIDER := 0.007
 const FITS := {"snug": -1.0, "regular": 0.0, "loose": 1.0}
@@ -53,6 +58,9 @@ const NEXT := {"clavicle": "upper_arm", "upper_arm": "forearm", "forearm": "hand
 var legs := 1.0
 var trunk := 1.0
 var arms := 1.0
+## The same for each part of the arm.
+var upper_arms := 1.0
+var forearms := 1.0
 ## The size of what the bones leave alone.
 var even := 1.0
 ## How far each shoulder is moved out, in metres.
@@ -72,8 +80,10 @@ func _init(player: Player) -> void:
 	trunk = bones - (legs - bones) * LEG / BACK
 	# As heavy as he is for the space his bones take up.
 	heavy = clampf((sqrt(player.weight / MODEL_WEIGHT / tall) / even - 1.0) / HEAVY_BUILD, -MOST_HEAVY, MOST_HEAVY)
-	shoulders = BROAD + WIDER * _swing(looks["shoulders"]) + HEAVY_WIDER * heavy + SHOULDER * 0.45 * (bones - 1.0)
+	shoulders = BROAD + WIDER * _swing(looks["shoulders"]) + HEAVY_WIDER * minf(heavy, SOLID) + SHOULDER * 0.45 * (bones - 1.0)
 	arms = (player.wingspan * 0.0254 / even / 2.0 - SHOULDER - shoulders - HAND) / ARM
+	upper_arms = arms * UPPER_ARM / MODEL_UPPER
+	forearms = arms * (1.0 - UPPER_ARM) / (1.0 - MODEL_UPPER)
 	fit = FITS[looks["jersey_fit"]]
 
 
@@ -108,8 +118,10 @@ func apply(model: Node3D, skeleton: Skeleton3D, rest: Dictionary) -> void:
 			start.x += signf(start.x) * shoulders
 		elif kind == "thigh":
 			start.x -= signf(start.x) * HIPS_IN
-		elif kind in ["forearm", "twist", "hand"]:
-			start *= arms
+		elif kind == "forearm":
+			start *= upper_arms
+		elif kind in ["twist", "hand"]:
+			start *= forearms
 		elif kind in ["shin", "foot"]:
 			start *= legs
 		else:
@@ -130,19 +142,24 @@ func fitted(skin: Skin) -> Skin:
 		var start: Vector3 = starts[bone]
 		var size := Basis()
 		var kind := bone.get_slice("_", 0)
-		var thicker: Vector2 = THICKER.get(kind, Vector2.ZERO) * heavy + FRAME.get(kind, Vector2.ZERO) + Vector2.ONE * float(LOOSER.get(kind, 0.0)) * fit
+		var thicker: Vector2 = THICKER.get(kind, Vector2.ZERO) * _weighs(kind) + FRAME.get(kind, Vector2.ZERO) + Vector2.ONE * float(LOOSER.get(kind, 0.0)) * fit
 		if bone in ["pelvis", "spine", "chest"]:
 			size = Basis.from_scale(Vector3(1.0 + thicker.x, trunk, 1.0 + thicker.y))
 			if bone == "chest":
 				size = size.scaled(Vector3(1.0 + shoulders / SHOULDER * 0.8, 1.0, 1.0))
 		elif NEXT.has(bone.left(-2)) and starts.has(NEXT[bone.left(-2)] + bone.right(2)):
 			var end: Vector3 = starts[NEXT[bone.left(-2)] + bone.right(2)]
-			var longer := legs if kind in ["thigh", "shin"] else (1.0 + shoulders / SHOULDER if kind == "clavicle" else arms)
+			var longer := legs if kind in ["thigh", "shin"] else (1.0 + shoulders / SHOULDER if kind == "clavicle" else (upper_arms if kind == "upper" else forearms))
 			size = _stretched((end - start).normalized(), longer, 1.0 + thicker.x)
 		else:
 			continue
 		fitting.set_bind_pose(i, skin.get_bind_pose(i) * Transform3D(size, start - size * start))
 	return fitting
+
+
+func _weighs(kind: String) -> float:
+	var more := maxf(heavy - SOLID, 0.0)
+	return heavy - more + more * float({"pelvis": 0.95, "spine": 1.15, "chest": 0.75, "thigh": 0.6}.get(kind, 0.3))
 
 
 ## Makes things longer one way and thicker the other two.
