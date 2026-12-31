@@ -2715,9 +2715,11 @@ class Footing extends SkeletonModifier3D:
 		_stand(skeleton)
 		if is_down or falls or _is_goalie:
 			edges.forget()
+			_folds.fill(0.0)
 		else:
 			edges.run(skeleton, self, delta)
 			_stand(skeleton)
+			_straighten(skeleton, delta)
 		var stick := skeleton.get_bone_global_pose(_stick)
 		var height := blade_height(stick)
 		var meant := _meant_height(skeleton, height)
@@ -2946,6 +2948,26 @@ class Footing extends SkeletonModifier3D:
 			var sunk := -_lowest(foot, _steel[i])
 			if sunk > 0.002:
 				move_foot(skeleton, legs[i], foot, Vector3(0, sunk, 0))
+
+	## How fast a push straightens a knee at most, in radians a second.
+	const STRAIGHTENS := 14.0
+	## How far each knee was folded in the last picture, in radians.
+	var _folds := PackedFloat32Array([0.0, 0.0])
+
+	## The last bit of a push is where a knee opens fastest. It never snaps straight: the skate is a moment behind instead.
+	func _straighten(skeleton: Skeleton3D, delta: float) -> void:
+		for i in 2:
+			var hip := skeleton.get_bone_global_pose(legs[i][0]).origin
+			var knee := skeleton.get_bone_global_pose(legs[i][1]).origin
+			var foot := skeleton.get_bone_global_pose(legs[i][2])
+			var fold := (knee - hip).angle_to(foot.origin - knee)
+			var least := _folds[i] - STRAIGHTENS * delta
+			if delta > 0.0 and fold < least:
+				var line := foot.origin - hip
+				var far := BseLimb.nearest(hip.distance_to(knee), knee.distance_to(foot.origin), least)
+				move_foot(skeleton, legs[i], foot, line * (far / line.length() - 1.0))
+				fold = least
+			_folds[i] = fold
 
 	## Moves a foot as far as the leg reaches. The knee folds about its own hinge: a leg that is nearly straight points nowhere, and going
 	## by where its knee happens to be would twist it.
