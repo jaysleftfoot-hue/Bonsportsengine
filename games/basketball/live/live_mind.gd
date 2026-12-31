@@ -62,7 +62,7 @@ func think() -> void:
 		play["shot"] = true
 		on_shot(game.flight["by"])
 	for man in game.men:
-		if man.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK, LiveMan.Do.PASS]:
+		if man.fall > 0.0 or man.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK, LiveMan.Do.PASS]:
 			continue
 		if man == game.holder:
 			_with_ball(man)
@@ -103,6 +103,8 @@ func _dead_ball() -> void:
 		var close := 1e9
 		var there := game.ball.ahead(0.4)
 		for man in game.men:
+			if man.fall > 0.0:
+				continue
 			var far := man.at.distance_to(Vector2(there.x, there.z)) - (1.2 if man == target else 0.0)
 			if far < close:
 				close = far
@@ -339,6 +341,8 @@ func room(man: LiveMan, side: int) -> float:
 	var goal := game.hoop(man.side)
 	var close := 9.0
 	for foe: LiveMan in game.fives[1 - side]:
+		if foe.fall > 0.0:
+			continue
 		var gap := foe.at + foe.speed * 0.2 - man.at
 		var far := gap.length()
 		if far < 4.0 and gap.dot(goal - man.at) < 0.0:
@@ -447,7 +451,7 @@ func _decide(man: LiveMan, goal: Vector2, far: float, iq: int) -> void:
 	var best_value := 0.0
 	var ahead := man.at.x * game.way(man.side) > 0.6
 	for to: LiveMan in game.fives[man.side]:
-		if to == man:
+		if to == man or to.fall > 0.0:
 			continue
 		if ahead and to.at.x * game.way(man.side) < 0.8:
 			continue
@@ -985,7 +989,9 @@ func _defend(man: LiveMan) -> void:
 			return
 	if ball_man == foe:
 		var to := _guard_spot(man)
-		man.low = 1.0 if man.at.distance_to(foe.at) < 3.5 else 0.0
+		# The closer he is the lower he sits, and some sit lower than others.
+		var gap := man.at.distance_to(foe.at)
+		man.low = lerpf(0.95, 0.50, clampf((gap - 1.2) / 2.3, 0.0, 1.0)) - 0.15 * fmod(man.player.id * 0.61, 1.0) if gap < 4.5 else 0.3
 		man.head_for(to, 1.0, foe.speed.length() < 1.5)
 		man.look = foe.at - man.at
 		if man.want.length() > 4.6 and man.want.normalized().dot(man.face) < 0.2:
@@ -1007,7 +1013,8 @@ func _defend(man: LiveMan) -> void:
 		man.low = 0.4
 		man.head_for(to, 1.0, true)
 		return
-	man.low = 0.45
+	# Knees soft, not in a crouch: lower the closer the ball is to him.
+	man.low = lerpf(0.42, 0.20, clampf((man.at.distance_to(at_ball) - 3.0) / 4.0, 0.0, 1.0)) - 0.06 * fmod(man.player.id * 0.37, 1.0)
 	# Off the ball: between his man and the hoop, and closer to the ball the further the ball is away.
 	var away := foe.at.distance_to(at_ball)
 	var sag := clampf(0.15 + (away - 4.0) * 0.045, 0.15, 0.46)

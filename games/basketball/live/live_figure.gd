@@ -88,6 +88,19 @@ var tipped := 0.0
 ## How far his legs swing out from under his shoulders while he hangs on the rim, and how far his dunk is.
 var dangles := Vector2.ZERO
 var dunk := -1.0
+## What a bump does to him: how far his trunk is thrown out of the upright (radians, in the world), how far it is turned, and how
+## much he throws his arms out for it.
+var reel := Vector2.ZERO
+var wrench := 0.0
+var reels := 0.0
+## A fall as it shows: how far it is (see LiveMan), how much of it counts, and what his body does (see LiveFall).
+var tumble := 0.0
+var falls := 0.0
+var fallen := PackedFloat32Array()
+## How far out of the lowest stance he stands: nobody away from the ball crouches like the man on it.
+var tall := 0.0
+var _reel_speed := Vector2.ZERO
+var _wrench_speed := 0.0
 var _plants: Array = [null, null]
 var _plant_lift: Array = [0.0, 0.0]
 var _plant_from := 0.0
@@ -170,6 +183,11 @@ func jump_to(now: LiveFrame.Pose) -> void:
 	hand_at[0] = now.left
 	hand_at[1] = now.right
 	_slide = Vector2.ZERO
+	reel = Vector2.ZERO
+	wrench = 0.0
+	_reel_speed = Vector2.ZERO
+	_wrench_speed = 0.0
+	falls = 1.0 if now.fall > 0.0 else 0.0
 	for i in 2:
 		feet[i].at = _home(i, 0.14)
 		feet[i].yaw = hips
@@ -232,10 +250,13 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	var pushing := ((speed - _was) / maxf(time, 0.001)).limit_length(8.0) if time > 0.0 and not after.up else Vector2.ZERO
 	_was = speed
 	lean = lean.lerp(pushing * 0.017, 1.0 - exp(-time * 6.0))
-	lean += after.knock * 0.10 * minf(time * 30.0, 1.0)
 	lean = lean.limit_length(0.21)
+	_reel(before, after, share, time)
 	for i in 2:
 		var goes := after.goes_left if i == 0 else after.goes_right
+		if reels > 0.45 and not after.has_ball and after.act == LiveMan.Do.NOTHING:
+			# Hit hard he needs his arms for himself.
+			goes = false
 		hand_share[i] = move_toward(hand_share[i], 1.0 if goes else 0.0, time * (9.0 if goes else 4.0))
 		var on := after.on_left if i == 0 else after.on_right
 		if on and hand_ball[i] < 1.0 and not after.dribbles:
@@ -251,7 +272,9 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	_turn(face, speed, time)
 	_handle(before, after, share, time)
 	_loosen(speed, pushing, time, after)
-	if before.knows_feet and after.knows_feet and not aloft:
+	if tumble > 0.0:
+		_tumble(after, time)
+	elif before.knows_feet and after.knows_feet and not aloft:
 		_follow(before, after, share, speed, time)
 	else:
 		_follows = false
@@ -265,6 +288,67 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	if aims > 0.0:
 		watch = watch.lerp(after.rim, aims)
 	_stand()
+
+
+## A bump throws his trunk the way it goes, and turns him when it catches him on one side. He swings back like a spring that is a
+## little loose, with his arms out. And how far a fall is.
+func _reel(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, time: float) -> void:
+	var now := after.knock * minf(time / LiveGame.STEP, 1.0)
+	if after.up:
+		now *= 0.7
+	_reel_speed += now * 1.25
+	var face := after.face
+	var across := Vector2(-face.y, face.x)
+	var from := -now
+	# It hits him where he is widest that way: 0.12 m in front of his middle, 0.22 m beside it.
+	var touched := face * 0.12 * from.normalized().dot(face) + across * 0.22 * from.normalized().dot(across)
+	_wrench_speed -= touched.cross(now) * 34.0
+	for part in 2:
+		var half := time * 0.5
+		_reel_speed += (-reel * 34.0 - _reel_speed * 6.4) * half
+		reel += _reel_speed * half
+		_wrench_speed += (-wrench * 42.0 - _wrench_speed * 7.5) * half
+		wrench += _wrench_speed * half
+	reel = reel.limit_length(0.42)
+	wrench = clampf(wrench, -0.55, 0.55)
+	reels = move_toward(reels, clampf(reel.length() * 5.5 + _reel_speed.length() * 0.25 - 0.45, 0.0, 1.0), time * 7.0)
+	if before.fall > 0.0 and after.fall <= 0.0:
+		tumble = lerpf(before.fall, 3.0, share)
+	else:
+		tumble = lerpf(before.fall, after.fall, share) if after.fall >= before.fall else after.fall
+	falls = move_toward(falls, 1.0 if tumble > 0.0 and tumble < 2.9 else 0.0, time * (7.0 if tumble > 0.0 and tumble < 1.0 else 4.0))
+	if tumble > 0.0:
+		fallen = LiveFall.body(after.on_back, tumble, after.fall_hard)
+
+
+## Where his feet and hands are while he falls and gets up.
+func _tumble(now: LiveFrame.Pose, time: float) -> void:
+	_follows = false
+	_steps = false
+	_plants = [null, null]
+	spread = move_toward(spread, 0.0, time * 0.8)
+	motion.weight = move_toward(motion.weight, 0.0, time * 5.0)
+	var size := shape().legs
+	var fast := 2.2 + now.speed.length() * float(tumble < 2.0)
+	for i in 2:
+		var foot := feet[i]
+		var k := LiveFall.L_AHEAD if i == 0 else LiveFall.R_AHEAD
+		var goal := _home(i, fallen[LiveFall.WIDE], fallen[k] * size)
+		var gap := goal - foot.at
+		foot.step = -1.0
+		# On his way up his feet stand still, and he comes over them.
+		var stays := tumble > 2.15 and fallen[k + 1] <= 0.01 and gap.length() < 0.24
+		if not stays:
+			foot.at += gap.limit_length(minf(gap.length() * (1.0 - exp(-time * 16.0)), fast * time))
+		foot.yaw = rotate_toward(foot.yaw, hips, time * 6.0)
+		foot.lift = move_toward(foot.lift, maxf(fallen[k + 1], 0.0) * size, time * 2.5)
+		foot.tip = move_toward(foot.tip, fallen[k + 2], time * 6.0)
+		foot.is_down = foot.lift < 0.004
+		var h := LiveFall.L_HAND if i == 0 else LiveFall.R_HAND
+		var hand := _home(i, fallen[h], fallen[h + 2] * size)
+		hand_at[i] = Vector3(hand.x, high + fallen[h + 1], hand.y)
+		hand_share[i] = move_toward(hand_share[i], 1.0 if tumble < 2.85 else 0.0, time * 6.0)
+		hand_ball[i] = 0.0
 
 
 func _stand() -> void:
@@ -284,7 +368,7 @@ func _turn(face: Vector2, speed: Vector2, time: float) -> void:
 	var off_by := angle_difference(hips, to)
 	_turn_speed = lerpf(_turn_speed, clampf(off_by * 13.0, -11.0, 11.0), 1.0 - exp(-time * 22.0))
 	hips = wrapf(hips + _turn_speed * time, -PI, PI)
-	twist = clampf(angle_difference(hips, _yaw(face)), -TWIST_MOST, TWIST_MOST)
+	twist = clampf(angle_difference(hips, _yaw(face)) + wrench, -TWIST_MOST, TWIST_MOST)
 
 
 ## What a dribble does to the body: down with the ball and up with it, the shoulders with the hand, the weight to where he goes.
@@ -359,7 +443,7 @@ func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose)
 			_sink_speed += minf(1.2 + 1.3 * _most_high, 2.6)
 			_fell = -1.0
 			_most_high = 0.0
-		var rest := 0.045 * alert * (1.0 - minf(bend, 1.0)) + pushing.length() * lerpf(0.007, 0.004, handling)
+		var rest := lerpf(0.010, 0.030, fmod(id * 0.43, 1.0)) * alert * (1.0 - minf(bend, 1.0)) + pushing.length() * lerpf(0.0055, 0.004, handling)
 		for part in 2:
 			_sink_speed += ((rest - sink) * 260.0 - _sink_speed * 19.0) * time * 0.5
 			sink += _sink_speed * time * 0.5
@@ -576,7 +660,7 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 		_plant(speed, now.leaves)
 		return
 	_plants = [null, null]
-	var wide := lerpf(0.12, 0.27, now.low) if fast < 3.0 else lerpf(0.08, 0.14, now.low)
+	var wide := lerpf(0.15, 0.33, now.low) if fast < 3.0 else lerpf(0.08, 0.14, now.low)
 	# To the side, a dribbler keeps his wide stance for longer than on his way ahead.
 	var planted := now.has_ball and now.dribbles and fast < lerpf(1.1, 1.9, absf(beside) / maxf(fast, 0.1))
 	wide = lerpf(wide, maxf(wide, 0.24), absf(motion.sideways))
@@ -677,7 +761,12 @@ func _shuffle(time: float, wide: float, now: LiveFrame.Pose) -> void:
 		elif now.act == LiveMan.Do.SHOOT and now.form:
 			home = _home(i, now.form.stance, now.form.lead if i == now.main_hand else -now.form.lead)
 			hurry = 2.2
-		var near := 0.13
+		var near := lerpf(0.13, 0.09, now.low)
+		if reels > 0.0:
+			# Thrown off balance he steps under himself, and quickly.
+			home += reel * 0.9
+			hurry += 0.6 * reels
+			near = 0.10
 		if now.free:
 			# At the line: shoulder width, the foot of the shooting side a little in front.
 			home = _home(i, 0.17, 0.05 if i == now.main_hand else -0.05)
@@ -726,7 +815,7 @@ func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: floa
 		move = "run"
 	elif now.has_ball:
 		move = "dribble" if now.dribbles else "hold"
-	elif now.low > 0.45:
+	elif now.low > (0.38 if _move == "defend" else 0.45):
 		move = "defend"
 	elif now.low > 0.12:
 		move = "ready"
@@ -734,6 +823,7 @@ func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: floa
 		# Hands on his hips while nothing happens.
 		move = "photo_hips"
 	walk = move_toward(walk, clampf(fast / 1.6, 0.0, 1.0) if move == "stand" and not now.up else 0.0, time * 4.0)
+	tall = move_toward(tall, clampf((1.10 - now.low) / 0.92, 0.0, 1.0) if move in ["ready", "defend"] else 0.0, time * 3.0)
 	if move != _move:
 		play(move, 0.22 if move != "run" else 0.16)
 		_move = move

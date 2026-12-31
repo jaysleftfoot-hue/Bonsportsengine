@@ -78,6 +78,16 @@ var stagger := 0.0
 var knock := Vector2.ZERO
 var set_for := 0.0
 
+## How fast the last bumps carry his body off his feet, in m/s, and for how long he has just landed. His feet have to catch up with
+## it, and can only go so far (see holds_out).
+var off := Vector2.ZERO
+var lands := 0.0
+## Off his feet: how far that is, 0 when he stands, up to 1 on his way down, up to 2 on the floor, up to 3 on his way up again.
+## Which way he fell, onto his back or his hands and knees, and how hard, from 0 to 1.
+var fall := 0.0
+var fall_way := Vector2.RIGHT
+var on_back := true
+var fall_hard := 0.0
 ## Hanging on the rim: where each hand has it (nothing for a hand that hasn't), for how much longer, and how far and how fast his legs
 ## swing out from under his shoulders, in radians.
 var grips: Array = [null, null]
@@ -227,6 +237,8 @@ func is_up() -> bool:
 
 
 func begin(what: Do, how := {}) -> void:
+	if fall > 0.0:
+		return
 	act = what
 	since = 0.0
 	plan = how
@@ -260,8 +272,111 @@ func can_reach(where: Vector3, more := 0.0) -> bool:
 	return minf(shoulder(0).distance_to(where), shoulder(1).distance_to(where)) < arm + more
 
 
+# --- Off his feet ---
+
+## A body that moves this fast goes so far past its feet before it is over the point where they still hold it (metres per m/s).
+const CARRY := 0.33
+## How far his feet get in that time: behind him, and in front of him. Beside him it is in between.
+const STEP_BACK := 0.98
+const STEP_AHEAD := 1.32
+const FALLS_FOR := 0.50
+const GETS_UP_FOR := 1.20
+
+
+## A bump changes his speed. His feet notice later. Whoever sees it coming leans against it.
+func hit(change: Vector2, from: Vector2) -> void:
+	off += change * (0.80 if from.dot(face) > 0.3 else 1.0)
+
+
+## The fastest bump his feet can still catch up with, this way: strong legs and a low stance help, and off the ground there are no feet.
+func holds_out(way: Vector2) -> float:
+	var ahead := way.dot(face)
+	var steps := lerpf(STEP_BACK, STEP_AHEAD, ahead * 0.5 + 0.5)
+	steps *= 0.80 + 0.20 * strong + 0.12 * low
+	if lands > 0.0:
+		steps *= 0.70
+	return steps / CARRY
+
+
+func loses_balance() -> bool:
+	return fall <= 0.0 and hangs <= 0.0 and not is_up() and off.length() > 1.0 and off.length() > holds_out(off.normalized())
+
+
+## Down he goes, the way the bump sends him.
+func go_down() -> void:
+	stop()
+	fall_way = off.normalized() if off.length() > 0.1 else -face
+	on_back = fall_way.dot(face) < 0.35
+	fall_hard = clampf((off.length() / holds_out(fall_way) - 0.95) * 1.6, 0.0, 1.0)
+	fall = 0.001
+	stagger = 0.0
+	hunch = 0.0
+	stoop = 0.0
+	set_for = 0.0
+	off = Vector2.ZERO
+
+
+## Back on his feet at once, for when nobody sees it.
+func stand_up() -> void:
+	fall = 0.0
+	off = Vector2.ZERO
+
+
+## Falls, slides as far as the floor lets him, lies there and gets up again.
+func _lie(time: float) -> void:
+	var was := fall
+	low = 0.0
+	crouch = 0.0
+	hunch = 0.0
+	toes = 0.0
+	stoop = 0.0
+	off = Vector2.ZERO
+	want = Vector2.ZERO
+	goes[0] = null
+	goes[1] = null
+	if fall < 1.0:
+		fall = minf(fall + time / FALLS_FOR, 1.0)
+		speed = speed.move_toward(Vector2.ZERO, 2.0 * time)
+	elif fall < 2.0:
+		fall = minf(fall + time / (0.25 + 0.95 * fall_hard), 2.0)
+		# Skin and cloth on a wooden floor.
+		speed = speed.move_toward(Vector2.ZERO, 4.6 * time)
+	else:
+		fall += time / (GETS_UP_FOR + 0.25 * fall_hard)
+		# From his back he comes forward over his feet. From his knees the feet come under him.
+		var forward := 0.75 * smoothstep(2.25, 2.4, fall) * smoothstep(2.85, 2.7, fall) if on_back else 0.0
+		speed = speed.move_toward(face * forward, 5.0 * time)
+	at += speed * time
+	var turned := 0.0
+	if was < 1.3:
+		# He turns in the air, so that he comes down on his back or on his hands.
+		turned = clampf(face.angle_to(-fall_way if on_back else fall_way), -5.0 * time, 5.0 * time)
+		face = face.rotated(turned).normalized()
+	for i in 2:
+		hand_was[i] = hands[i]
+		var place := from_him(-0.25 if on_back else 0.45, 0.42 if i == 1 else -0.42, 0.10)
+		hands[i] = (hands[i] + Vector3(speed.x, 0, speed.y) * time).move_toward(place, 3.5 * time)
+		hand_pace[i] = (hands[i] - hand_was[i]) / time
+	if fall >= 3.0:
+		fall = 0.0
+		set_for = 0.0
+
+
+## The nearest part of him on the floor: a man who lies is long.
+func nearest_part(to: Vector2) -> Vector2:
+	if fall < 0.4 or fall > 2.75:
+		return at
+	var out := smoothstep(0.4, 0.8, fall) * smoothstep(2.75, 2.3, fall)
+	return Geometry2D.get_closest_point_to_segment(to, at - face * out * (0.55 if on_back else 1.0), at + face * out * (0.80 if on_back else 0.65))
+
+
 func move(time: float, with_ball: bool) -> void:
 	since += time
+	if fall > 0.0:
+		_lie(time)
+		return
+	off *= exp(-5.0 * time) if not is_up() else 1.0
+	lands = 0.25 if is_up() else maxf(lands - time, 0.0)
 	stoop = move_toward(stoop, stoop_to, 3.2 * time)
 	stoop_to = 0.0
 	stagger = maxf(stagger - time, 0.0)

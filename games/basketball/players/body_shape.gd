@@ -23,17 +23,17 @@ const SHOULDER := 0.193
 const HAND := 0.195
 const LEG_RANGE := 0.035
 ## Basketball players are long in the leg and small in the head next to the model: from the belt down is about six tenths of them.
-const LEGGY := 0.045
+const LEGGY := 0.022
 const HEAD := 0.90
 ## How far above its joint the head goes.
 const SKULL := 0.200
-## The frame of a basketball player next to the model's: broad shoulders over a narrow waist, hips close together and slim legs.
+## The frame of a basketball player next to the model's: broad shoulders over a narrow waist, hips close together and long, strong limbs.
 ## Shoulders and hips in metres for each side, and how much wider and deeper each part is.
 const BROAD := 0.017
 const HIPS_IN := 0.012
 const FRAME := {
-	"pelvis": Vector2(-0.075, -0.050), "spine": Vector2(-0.070, -0.050), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.030, 0.030),
-	"thigh": Vector2(-0.045, -0.045), "shin": Vector2(-0.050, -0.050),
+	"pelvis": Vector2(-0.075, -0.050), "spine": Vector2(-0.070, -0.050), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.085, 0.085),
+	"forearm": Vector2(0.105, 0.105), "twist": Vector2(0.115, 0.115), "thigh": Vector2(0.025, 0.025), "shin": Vector2(0.070, 0.070),
 }
 const HEAVY_BUILD := 0.075
 const MOST_HEAVY := 2.2
@@ -57,6 +57,8 @@ var arms := 1.0
 var even := 1.0
 ## How far each shoulder is moved out, in metres.
 var shoulders := 0.0
+## The size of his feet next to the rest that no bone makes longer: a shoe grows nearly as much as the man.
+var feet := 1.0
 ## From lean below 0 to heavy above it.
 var heavy := 0.0
 var fit := 0.0
@@ -66,6 +68,7 @@ func _init(player: Player) -> void:
 	var looks := player.looks
 	var tall := player.height / MODEL_HEIGHT
 	even = pow(tall, EVEN_SHARE)
+	feet = pow(tall, 0.85 - EVEN_SHARE)
 	var bones := (TOP * tall / even + SKULL * (1.0 - HEAD) - UNCHANGING) / (TOP - UNCHANGING)
 	legs = bones * (1.0 + LEGGY + LEG_RANGE * _swing(looks["legs"]))
 	# What the legs gain, the back loses.
@@ -83,7 +86,7 @@ static func _swing(value: Variant) -> float:
 
 ## How high his skeleton's floor is, in its own space.
 func floor_height() -> float:
-	return ANKLE * (legs - 1.0)
+	return ANKLE * (legs - feet)
 
 
 ## Sets the size of the model and its bones. `rest` holds the rests as they were modelled, by bone.
@@ -93,6 +96,8 @@ func apply(model: Node3D, skeleton: Skeleton3D, rest: Dictionary) -> void:
 	skeleton.motion_scale = legs
 	model.position.y = -floor_height() * even
 	skeleton.set_bone_pose_scale(skeleton.find_bone("head"), Vector3.ONE * HEAD)
+	for side in ["_L", "_R"]:
+		skeleton.set_bone_pose_scale(skeleton.find_bone("foot" + side), Vector3.ONE * feet)
 	var turned := {}
 	for index in skeleton.get_bone_count():
 		var bone := skeleton.get_bone_name(index)
