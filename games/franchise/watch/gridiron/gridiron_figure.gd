@@ -4,6 +4,12 @@ extends BallFigure
 ## gloves. The bodies of the physics move him, so he has no moves of his own.
 
 const HELMET := Vector3(0, 0.108, 0.004)
+const WARDROBE := "res://bse/body/clothes/pads.glb"
+const GEAR_SHADER := preload("res://watch/gridiron/gear.gdshader")
+## Whose clothes each job wears: they are sewn for four different bodies. The others wear those of the plain strong one.
+const SEWN := {"line": "_line", "back": "_back", "backer": "_back", "wide": "_lean", "cover": "_lean"}
+## The shoes and socks of the basketball player he is made from.
+const INDOORS: Array[String] = ["shoe", "sole", "lace", "sock"]
 
 ## Lays him over his body in the physics.
 var wearer: BseWearer
@@ -13,10 +19,59 @@ func _init() -> void:
 	super()
 	mover.free()
 	animations.active = false
+	_put("cleats", "cleats", _cleats)
+	for pair: Array in [[_cleats, 0, "leather", 0.14, 0.6], [_strap, 1, "leather", 0.10, 0.5], [_long_socks, 2, "nylon", 0.12, 0.5]]:
+		pair[0].shader = GEAR_SHADER
+		pair[0].set_shader_parameter("part", pair[1])
+		_covered(pair[0], pair[2], pair[3], pair[4])
+
+
+var _cleats := ShaderMaterial.new()
+var _strap := ShaderMaterial.new()
+var _long_socks := ShaderMaterial.new()
+
+## Everything that hangs in the wardrobe, ready to wear, by its name there: [mesh, skin]. Everybody shares it.
+static var _hung_up := {}
+
+
+static func _from_wardrobe(what: String) -> Array:
+	if _hung_up.is_empty():
+		var made: Node3D = load(WARDROBE).instantiate()
+		for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+			var name := str(part.name)
+			JointSkin.fix(part)
+			if name.begins_with("pants"):
+				part.name = "trousers"
+			_belt(part)
+			_hung_up[name] = [part.mesh, part.skin]
+		made.free()
+	return _hung_up[what]
+
+
+## Puts a piece from the wardrobe on him, in place of what he wears there. Before wear(), which fits it to him.
+func _put(what: String, as_: String, paint: Material) -> void:
+	if not _parts.has(as_):
+		var part := MeshInstance3D.new()
+		part.name = as_
+		skeleton.add_child(part)
+		part.skeleton = NodePath("..")
+		_parts[as_] = part
+	var found := _from_wardrobe(what)
+	_parts[as_].mesh = found[0]
+	_skins[as_] = found[1]
+	_parts[as_].material_override = paint
 
 
 func _outfit() -> String:
-	return "res://bse/body/clothes/pads.glb"
+	return WARDROBE
+
+
+## The clothes that were sewn for a man of his build.
+func _sewn_for(job_: String) -> void:
+	var build: String = SEWN.get(job_, "")
+	_put("shirt" + build, "shirt", _jersey)
+	_put("pants_short" + build, "trousers_short", _shorts)
+	_put("belt" + build, "belt", _strap)
 
 
 func _shape() -> BodyShape:
@@ -26,6 +81,7 @@ func _shape() -> BodyShape:
 ## job is his place on the team: line, end, back, wide, passer, backer or cover.
 func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_role = job_
+	_sewn_for(job_)
 	wear(who, club, which)
 	ball.visible = false
 	_grip.active = false
@@ -39,24 +95,31 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_jersey.set_shader_parameter("piped", false)
 	_shorts.set_shader_parameter("piped", true)
 	for name: String in _parts:
-		if name.get_slice("_", 0) in ["skin", "arm", "shorts", "jersey", "leg", "elbow", "knee", "ankle"] or name.begins_with("wristband"):
+		if name.get_slice("_", 0) in ["skin", "arm", "shorts", "jersey", "leg", "elbow", "knee", "ankle"] + INDOORS or name.begins_with("wristband"):
 			_show(name, false)
 	_show("trousers_short", true)
 	_under.albedo_color = BLACK if who.id % 3 else club.primary
-	# Never the color of the shirt: a belt that goes into the fold of the hip would look like a shirt that hangs out.
-	_belt_leather.albedo_color = WHITE if (kit["shorts"] as Color).get_luminance() < 0.04 else BLACK
-	_socks.albedo_color = club.primary
-	# The long sock goes into the short white one, not half through it.
-	_socks.grow = true
-	_socks.grow_amount = -0.005
+	_strap.set_shader_parameter("color", WHITE if (kit["shorts"] as Color).get_luminance() < 0.04 else BLACK)
+	for side: String in ["_L", "_R"]:
+		_parts["stirrup" + side].material_override = _long_socks
+	# White up to the calf or in one color, as he likes it.
+	_long_socks.set_shader_parameter("color", club.primary)
+	_long_socks.set_shader_parameter("accent", WHITE)
+	_long_socks.set_shader_parameter("half_way", [0.30, 0.255, 0.0][_pick("socks", 3)])
 	_skin_material.set_shader_parameter("shirt", -1.0)
 	_skin_material.set_shader_parameter("sock", 2.0)
-	_worn["shoe"].set_shader_parameter("color", WHITE if who.id % 3 else BLACK)
-	_worn["shoe"].set_shader_parameter("accent", club.primary)
-	_worn["shoe"].set_shader_parameter("design", 1)
-	_worn["sock"].set_shader_parameter("color", WHITE)
-	for name: String in ["shoe", "sock"]:
-		_worn[name].set_shader_parameter("mark", null)
+	_skin_material.set_shader_parameter("strong", {"passer": 0.5, "line": 0.55, "wide": 0.8, "cover": 0.9}.get(job_, 1.0))
+	_skin_material.set_shader_parameter("under_sleeve", 0.285)
+	_worn["elbow"].set_shader_parameter("outward", 0.0065)
+	_worn["wristband"].set_shader_parameter("outward", 0.0015)
+	_show("crew", false)
+	var dark := _pick("cleats", 3) > 0
+	_cleats.set_shader_parameter("color", BLACK if dark else WHITE)
+	_cleats.set_shader_parameter("accent", [club.primary, WHITE if dark else BLACK, club.primary][_pick("overlay", 3)])
+	_cleats.set_shader_parameter("plate", Color("dcdcd8") if _pick("plate", 2) else Color("1c1d20"))
+	_cleats.set_shader_parameter("lace", WHITE if _pick("lace", 2) or not dark else BLACK)
+	_cleats.set_shader_parameter("design", _pick("cut", 3))
+	_jersey.set_shader_parameter("number", Uniforms.block_picture(kit, who.number) if who.number > 0 else null)
 	for name: String in looks._headgear:
 		(looks._headgear[name] as MeshInstance3D).visible = false
 	# Some wear a sleeve on one arm or both. Everyone but the passer has gloves; linemen's are thick, a receiver's sticky.
@@ -148,7 +211,7 @@ func hang(delta: float, speed: Vector3) -> void:
 		_swung.x = maxf(_swung.x, 0.0)
 	_swings = _swings.clamp(Vector2(-0.6, -0.7), Vector2(2.2, 0.7))
 	var hung := _towel.get_child(0) as MeshInstance3D
-	hung.transform = Transform3D(Basis(Vector3.BACK, _swings.y) * Basis(Vector3.RIGHT, -_swings.x), Vector3(_towel_side * 0.085, 0.075, 0.150 + 0.022 * maxf(_shape_heavy(), 0.0)))
+	hung.transform = Transform3D(Basis(Vector3.BACK, _swings.y) * Basis(Vector3.RIGHT, -_swings.x), Vector3(_towel_side * 0.085, 0.066, 0.126 + 0.016 * maxf(_shape_heavy(), 0.0)))
 
 
 func _shape_heavy() -> float:
