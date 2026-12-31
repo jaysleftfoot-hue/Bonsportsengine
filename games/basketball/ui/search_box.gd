@@ -100,12 +100,12 @@ func _add_players(wanted: String) -> void:
 		var player: Player = entry[0]
 		var team: Team = entry[1]
 		var place: String = team.id if team else "Recruit"
-		_add(player.full_name(), "%s  %s  %s" % [player.position, ProspectGrade.of(player) if ProspectGrade.hides(player) else str(player.overall()), place], UiKit.team_picture(team) if team else null, player_chosen.emit.bind(player))
+		_add(player.full_name(), "%s  %s  %s" % [player.position, "★".repeat(player.stars) if ProspectGrade.hides(player) else str(player.overall()), place], UiKit.team_picture(team) if team else null, player_chosen.emit.bind(player))
 
 
-## Players on a roster first. The order of recruits says no more than their grades.
+## Players on a roster first. The order of recruits says no more than their stars.
 static func _worth(player: Player) -> int:
-	return ProspectGrade.level(player) - 100 if ProspectGrade.hides(player) else player.overall()
+	return player.stars - 100 if ProspectGrade.hides(player) else player.overall()
 
 
 func _add(title: String, note: String, icon: Texture2D, action: Callable) -> void:

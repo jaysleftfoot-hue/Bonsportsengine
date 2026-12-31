@@ -31,13 +31,15 @@ func _initialize() -> void:
 		app.visit("Home")
 		await snap(edition + "_00_opening_day")
 	# Some players on the board first, then most of a season.
-	for man: Man in (w.recruits.slice(20, 32) + w.portal.slice(4, 6) if w.college else w.prospects.slice(0, 12)):
+	if w.college:
+		w.trail.fill_board()
+	for man: Man in w.prospects.slice(0, 12):
 		man.wanted = true
-		man.effort = 4 if w.college else 0
-		if w.college and w.standing_with(man) == 0:
-			man.interest[-1] = {"club": w.user, "share": 20.0}
 	while w.cursor < w.games.size() * 0.62:
+		var day := w.today
 		Season.step(w)
+		if w.college and w.today / 7 != day / 7:
+			w.trail.fill_board()
 	var pages: Array = []
 	for section: Array in app.sections:
 		for page: Array in section[2]:
@@ -50,7 +52,9 @@ func _initialize() -> void:
 	for page: String in pages:
 		if wanted.is_empty() or page.to_lower().replace(" ", "_") in wanted:
 			if page == "recruit":
-				app.card(w.recruits[4])
+				var mine := w.trail.board()
+				mine.sort_custom(func(a: BseRace, b: BseRace) -> bool: return w.trail.host.known(a) > w.trail.host.known(b))
+				app.card((w.trail.host as RecruitDesk).who(mine[0]))
 			else:
 				app.visit(page)
 			await snap("%s_%s" % [edition, page.to_lower().replace(" ", "_")])

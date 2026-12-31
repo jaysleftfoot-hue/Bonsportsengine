@@ -41,7 +41,7 @@ func _spread(values: Array) -> float:
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var seasons := int(args[0]) if not args.is_empty() else 12
-	# A second argument plays another league pack, such as a mod: -- 4 user://mods/nhl.json
+	# A second argument plays another league pack, such as a mod: -- 4 res://mods/nhl.json
 	var pack: String = args[1] if args.size() > 1 else LeagueLoader.DEFAULT_PACK
 	var leagues: Array[League] = []
 	var games: Array = []

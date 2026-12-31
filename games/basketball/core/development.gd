@@ -16,6 +16,7 @@ static func summer(league: League, team: Team, player: Player) -> void:
 	speed *= 1.0 + (team.coach.teaching - 65) * 0.006
 	if player.redshirting:
 		speed *= 1.12
+	speed *= Player.GROWS[maxi(player.tier, 0)]
 	var room := maxf(player.potential - player.exact_overall(), 0.0)
 	var better := room * speed + rng.randfn(0.0, 1.3)
 	better = clampf(better, -2.0, maxf(room, 0.5))

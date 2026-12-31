@@ -232,7 +232,7 @@ static func pitchers(on: Canvas) -> void:
 	var turn := func(man: Man) -> String: return names[club.depth("SP").find(man)] if club.depth("SP").find(man) < names.size() else "-"
 	var rows := func(first: Array) -> Array:
 		return [first, ["Pitcher", 3.4, "man", func(man: Man) -> Man: return man], ["Throws", 1.0, "num", func(man: Man) -> String: return man.hand], ["Overall", 1.1, "overall", func(man: Man) -> int: return man.overall],
-			["W-L", 1.0, "num", func(man: Man) -> String: return man.stats["W-L"]], ["ERA", 1.0, "num", func(man: Man) -> String: return Shared.show(man, "ERA")], ["Strikeouts", 1.3, "num", func(man: Man) -> int: return man.stats["K"]], ["Pitching IQ", 1.3, "num", func(man: Man) -> int: return man.ratings["Pitching IQ"]]]
+			["W-L", 1.0, "num", func(man: Man) -> String: return man.stats["W-L"]], ["ERA", 1.0, "num", func(man: Man) -> String: return Shared.show(man, "ERA")], ["Strikeouts", 1.3, "num", func(man: Man) -> int: return man.stats["K"]], ["Control", 1.3, "num", func(man: Man) -> int: return man.ratings["Control"]]]
 	var starters := DataTable.make(on, Rect2(32, 146, 804, 210), rows.call(["Starts", 1.3, "strong", turn]), club.depth("SP"), 36.0)
 	var jobs: Array[String] = ["Closer", "Setup", "Setup", "Middle", "Middle", "Middle", "Long", "Long", "Long", "Long"]
 	var pen := DataTable.make(on, Rect2(32, 408, 804, 190), rows.call(["Job", 1.3, "strong", func(man: Man) -> String: return jobs[clampi(club.depth("RP").find(man), 0, 9)]]), club.depth("RP"), 32.0)

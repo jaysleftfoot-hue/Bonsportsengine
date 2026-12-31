@@ -2,7 +2,17 @@
 
 ## Unreleased
 
-- Mods and rosters in football, baseball and college basketball, like hockey's: leagues of one's own as a folder or a single file, players from a spreadsheet or a .json file with a look at them first, a new league or new rosters in a running one with a backup, export, a template, and logos. The shared part is `engine/bse/mods`. Hockey keeps its own code.
+- The first menu has one row for each sport, with Pro and College beside each other, whichever program a game is in. `games` in a `sport.cfg` says where its buttons go. The franchise program opens with one game only when told `game=<edition>`.
+- Installed on 2026-12-31 in hockey, college basketball and the franchise program, with backups.
+- Baseball has the ratings of MLB The Show, merged from the installed game. Recordings of baseball: `recordings/show-ratings-2026-12-31`.
+- College recruiting is new in basketball, football and baseball, with one shared core (`engine/bse/recruiting`). Every recruit cuts his list from eight schools to three and decides in his own way. Weekly points go into calls, scouting, home and campus visits and work in a state; sponsor deals, promises of playing time, friends, flips, gems and busts and coaches with habits of their own do the rest. The staff recruits until the user takes over. Pages: My board, Find recruits, Battles, Pipelines, Classes. Saves from before still open.
+- College basketball: recruits show four key stats as letters instead of overall and potential, and every player has a development tier (Normal, Impact, Star, Elite) that decides how fast he gets better. A gem is Impact or better, a bust Impact at most. New fields of a player: `tier` and `pay`. No old field has changed.
+- Football: kickers, punters and fullbacks are no longer among the top recruits.
+- Every game has its own `mods` folder, in the game's folder beside the project or the program, hockey too. Before, it was hidden among Godot's own data; mods there are still found. Logos people add go in there as well. The engine holds no mods, only the code that reads them (`engine/bse/leagues`).
+- Pro basketball, 304 college baseball and 158 college football schools, playbooks, real-life schedules, draft classes, awards and recruit tiers are in the build, as delivered. Recordings: `recordings/franchise-basketball-2026-12-30`. The older recordings and ratings baselines are kept as they were.
+- An imported team that is short at a position moves somebody of its own there, so that real rosters can play at once.
+- Players who share a name keep their own history when rosters are replaced.
+- Mods and rosters in football, baseball, pro basketball and college basketball, like hockey's: leagues of one's own as a folder or a single file, players from a spreadsheet or a .json file with a look at them first, a new league or new rosters in a running one with a backup, export, a template, and logos. Hockey keeps its own reader.
 - Football: the depth chart shows both units in 3D, in their stances and in the team's colors. The pictures come from `prototypes/football/field/depth_pictures.gd`.
 - Baseball and football, pro and college, are in the build: `games/franchise`, one program with four games, with the game code exactly as it was. New around it: a reader, read-only ratings, a ratings baseline for each of the four, a year of each recorded in `recordings/franchise-2026-12-30`, and a card in the launcher. A card can say `simmed=true`: then the game has no stage and no trials yet, and `check_shared.sh` says so.
 - `prototypes/`: the looks of a ballpark and a football stadium.

@@ -46,7 +46,7 @@ func broken(changes: Dictionary, wanted: String) -> void:
 
 func _initialize() -> void:
 	edition = OS.get_cmdline_user_args()[0]
-	pack_at = "user://mods/zz_" + edition
+	pack_at = "res://mods/zz_" + edition
 	files_at = "user://zz_" + edition
 	var college := edition.ends_with("college")
 	var usual: Array = Mods.usual()[edition]["clubs"]

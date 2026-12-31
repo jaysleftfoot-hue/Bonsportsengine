@@ -137,7 +137,7 @@ func _push(place: Transform3D, half: float, figures: Array) -> Vector3:
 					out = back
 				continue
 			var thick: Vector2 = part[2]
-			var deep := lerpf(thick.x, thick.y, near[1].distance_to(a) / maxf(a.distance_to(b), 0.01)) * SolidBodies.FIRM + THICK - near[0].distance_to(near[1])
+			var deep := BseSolid.thickness(near[1], a, b, thick) * SolidBodies.FIRM + THICK - near[0].distance_to(near[1])
 			if deep > most:
 				most = deep
 				var way := near[0] - near[1]

@@ -197,11 +197,17 @@ func _build_to_do() -> void:
 		jobs.append(["%s hurt: %s" % [UiKit.plural(hurt.size(), "player"), ", ".join(hurt.map(func(player: Player) -> String: return "%s (%d d)" % [player.short_name(), player.injury_days]))], "Lineup", "hurt", UiKit.BAD])
 	if league.phase == League.LEAVING and not league.unhappy().is_empty():
 		jobs.append(["%s to transfer. You have %s left." % [UiKit.plural(league.unhappy().size(), "player") + (" wants" if league.unhappy().size() == 1 else " want"), UiKit.plural(league.talks_left, "talk")], "Portal", "trades", UiKit.WARNING])
+	var trail := league.trail
 	if not league.staff_recruits and league.phase != League.LEAVING:
 		var open := Recruiting.openings(league, team)
+		var sure := trail.class_of(team.id).filter(func(one: BseRace) -> bool: return one.wavers).size()
+		if sure > 0:
+			jobs.append(["%s not sure about you any more. Call them." % (UiKit.plural(sure, "recruit") + (" is" if sure == 1 else " are")), "Recruiting", "signing", UiKit.BAD])
 		if open > 0:
 			var free := Recruiting.points_left(league)
-			if league.board.is_empty():
+			if trail.by_staff():
+				jobs.append(["%s to fill. Your staff works on it until you take over." % UiKit.plural(open, "scholarship"), "Recruiting", "signing", UiKit.ACCENT])
+			elif league.board.is_empty():
 				jobs.append(["%s for next season and nobody on your board." % UiKit.plural(open, "scholarship"), "Recruiting", "signing", UiKit.WARNING])
 			elif free > 0:
 				jobs.append(["%d recruiting points are not used. You have %s to fill." % [free, UiKit.plural(open, "scholarship")], "Recruiting", "signing", UiKit.ACCENT])

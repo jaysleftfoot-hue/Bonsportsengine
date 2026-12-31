@@ -49,8 +49,6 @@ var id := 0
 var last_day := -9
 ## The school or club he has said yes to, before he joins it.
 var promised: Club
-## Points a week spent on him by the user.
-var effort := 0
 ## Millions a year in the pros, thousands of sponsor money in college.
 var pay := 1.0
 var years := 1
@@ -63,7 +61,6 @@ var mood := 70
 var stars := 0
 var rank := 0
 var note := ""
-var interest: Array[Dictionary] = []
 var scouted := 0
 var wanted := false
 var badge := ""
@@ -106,7 +103,7 @@ func key_stats() -> Array:
 
 
 func sport_of() -> String:
-	return Sport.BASEBALL if ratings.has("Hitting IQ") or ratings.has("Pitching IQ") else Sport.FOOTBALL
+	return Sport.BASEBALL if ratings.has("Plate vision") or ratings.has("BB/9") else Sport.FOOTBALL
 
 
 func full() -> String:

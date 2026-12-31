@@ -6,6 +6,7 @@ func _initialize() -> void:
 	var words := OS.get_cmdline_user_args()
 	var editions: Array = ["baseball_pro", "baseball_college", "football_pro", "football_college", "basketball_pro"] if words[0] == "all" else [words[0]]
 	World.names()
+	Playbook.warm()
 	var runs: Array[SeasonRun] = []
 	var threads: Array[Thread] = []
 	for edition: String in editions:

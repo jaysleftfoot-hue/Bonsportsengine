@@ -39,17 +39,24 @@ var director := {}
 ## Set when the athletic director let the user go and he has to choose a new school.
 var is_fired := false
 var recruits: Array[Recruit] = []
+## Everything about winning recruits: who likes whom, the user's plan, and what schools are known for.
+var trail: BseRecruiting
 ## The user's board, by player id.
-var board: Array[int] = []
+var board: Array:
+	get:
+		return trail.board().map(func(one: BseRace) -> int: return one.id) if trail else []
+## Recruiting news from the whole country, the newest first: { day, text, player, team }.
+var wire: Array = []
+## Players who were promised playing time and didn't get it, by id.
+var lied_to: Array = []
 ## Whether the staff does all the recruiting for the user.
-var staff_recruits := false
-var visits_left := 6
+var staff_recruits := false:
+	set(on):
+		staff_recruits = on
+		if trail:
+			trail.set_staff(on)
 var recruiting_week := 0
 var recruit_level := 58.5
-## Who will come next season, by team id.
-var committed := {}
-## Who the other coaches are after, by team id.
-var targets := {}
 ## Players who want to leave: [team, player]. In LEAVING the user can talk to his own.
 var leaving: Array = []
 var talks_left := 0
@@ -124,7 +131,7 @@ func forget_recruits() -> void:
 
 
 func commits_of(team: Team) -> Array:
-	return committed.get(team.id, [])
+	return trail.class_of(team.id).map(func(one: BseRace) -> Recruit: return recruit(one.id)) if trail else []
 
 
 ## From nearly 0 for the smallest school to 1 for the biggest.
@@ -255,8 +262,8 @@ func prepare_season() -> void:
 	conference_brackets.clear()
 	national = null
 	leaving.clear()
-	committed.clear()
-	targets.clear()
+	lied_to.clear()
+	wire.clear()
 	_places.clear()
 	_mean = -1.0
 	for team in teams:
@@ -282,8 +289,9 @@ func prepare_season() -> void:
 	Rankings.vote(self)
 	for team in teams:
 		team.last_rank = 0
-	Recruiting.new_class(self)
 	forget_recruits()
+	Recruiting.new_class(self)
+	give_tiers()
 	if user_team:
 		Director.set_goal(self)
 
@@ -298,8 +306,19 @@ func _choose_redshirts(team: Team) -> void:
 			player.redshirting = true
 
 
+## Everybody on a team who has no tier yet: new teams, walk-ons and imported players.
+func give_tiers() -> void:
+	var all: Array[Player] = []
+	for team in teams:
+		all.append_array(team.roster)
+	Recruiting.tiers(self, all)
+
+
 func take_over(team: Team) -> void:
 	user_team = team
+	if trail:
+		trail.hands = false
+		trail.regions.clear()
 	is_fired = false
 	team.auto_order = true
 	director = {"trust": 60.0, "seasons": 0}
@@ -311,6 +330,7 @@ func start_season() -> void:
 	if phase != PRESEASON:
 		return
 	phase = SEASON
+	give_tiers()
 	for team in teams:
 		if team.auto_order:
 			team.set_order()
@@ -346,8 +366,10 @@ func play_day() -> void:
 				if player.injury_days == 0:
 					player.injury = ""
 	day += 1
-	if phase == SEASON and day % 7 == 6:
-		_week()
+	if day % 7 == 6:
+		if phase == SEASON:
+			_week()
+		_recruit()
 	_move_on()
 
 
@@ -425,9 +447,7 @@ func finish_game(fixture: Fixture, result: GameResult) -> void:
 		if bracket.report(fixture):
 			break
 	if fixture.home == user_team:
-		for one in recruits:
-			if one.visit_day == fixture.day:
-				Recruiting.finish_visit(self, one, fixture)
+		trail.game_over(fixture.day, fixture.winner() == user_team, fixture.away.rank > 0)
 
 
 ## Box scores of other people's games are thrown away the day after, or saves would get huge.
@@ -448,12 +468,17 @@ func _tidy() -> void:
 func _week() -> void:
 	Rankings.rate(self)
 	Rankings.vote(self)
-	recruiting_week += 1
-	Recruiting.week(self)
 	if user_team and user_team.rank > 0 and user_team.last_rank == 0:
 		add_news("%s is ranked: number %d in the country." % [user_team.school, user_team.rank], [user_team])
 	elif user_team and user_team.rank == 0 and user_team.last_rank > 0:
 		add_news("%s dropped out of the Top 25." % user_team.school, [user_team])
+
+
+## A week of recruiting. Signing day is when the season is over.
+func _recruit() -> void:
+	recruiting_week += 1
+	(trail.host as CourtDesk).forget()
+	trail.step(clampf(float(day) / day_of("05-18"), 0.0, 0.99))
 
 
 func _move_on() -> void:
@@ -546,6 +571,12 @@ func _find_leavers() -> void:
 	farewell.clear()
 	leaving.clear()
 	talks_left = 3
+	lied_to = trail.check_promises(func(id: int, school: String) -> Variant:
+		var team := team_by_id(school)
+		var player := team.find(id) if team else null
+		if player == null:
+			return null
+		return player.redshirting or Player.average(player.stats, "min") >= 12.0)
 	var young: Array = []
 	for team in teams:
 		var order := team.roster.duplicate()
@@ -610,12 +641,14 @@ func open_portal() -> void:
 
 func portal_week() -> void:
 	recruiting_week += 1
+	var weeks := int(rules.get("portal_weeks", 4))
 	# In spring everybody has time, so a week counts for more.
 	for turn in 2:
-		Recruiting.week(self)
+		(trail.host as CourtDesk).forget()
+		trail.step(minf((recruiting_week * 2 - 1 + turn) / (weeks * 2.0 + 0.5), 0.99))
 	day += 7
-	if recruiting_week >= int(rules.get("portal_weeks", 4)):
-		Recruiting.sign_the_rest(self)
+	if recruiting_week >= weeks:
+		Recruiting.finish(self)
 		next_year()
 
 
@@ -638,6 +671,7 @@ func next_year() -> void:
 			_older(player)
 			player.transferred = player.transferred or one.from != ""
 			player.scouted = 1.0
+			player.pay = roundi(one.race.side(team.id)["money"])
 			player.number = 0
 			team.roster.append(player)
 		while team.roster.size() < 11:
@@ -689,14 +723,15 @@ func _change_coach(team: Team) -> void:
 
 func to_dict() -> Dictionary:
 	var data := {"version": VERSION}
-	for key: String in ["name", "pack", "rules", "sponsors", "tournament_name", "conferences", "start_date", "first_year", "year", "day", "phase", "news", "history", "director", "is_fired", "board", "staff_recruits", "visits_left", "recruiting_week", "recruit_level", "targets", "talks_left", "farewell", "_next_id"]:
+	for key: String in ["name", "pack", "rules", "sponsors", "tournament_name", "conferences", "start_date", "first_year", "year", "day", "phase", "news", "history", "director", "is_fired", "staff_recruits", "recruiting_week", "recruit_level", "wire", "lied_to", "talks_left", "farewell", "_next_id"]:
 		data[key] = get(key)
 	data["user"] = user_team.id if user_team else ""
 	# Whole 64-bit numbers don't survive as JSON numbers.
 	data["rng"] = [str(rng.seed), str(rng.state)]
 	data["teams"] = teams.map(func(team: Team) -> Dictionary: return team.to_dict())
 	data["fixtures"] = fixtures.map(func(fixture: Fixture) -> Dictionary: return fixture.to_dict())
-	data["recruits"] = recruits.map(func(one: Recruit) -> Dictionary: return one.to_dict())
+	data["recruits"] = recruits.map(func(one: Recruit) -> Dictionary: return one.player.to_dict())
+	data["trail"] = trail.to_dict() if trail else {}
 	data["leaving"] = leaving.map(func(entry: Array) -> Array: return [entry[0].id, entry[1].id])
 	var brackets := {}
 	for id: String in conference_brackets:
@@ -713,7 +748,7 @@ static func from_dict(data: Dictionary) -> League:
 	var league := League.new()
 	for key: String in ["name", "pack", "rules", "tournament_name", "start_date", "news", "history", "director", "is_fired", "staff_recruits", "recruit_level", "farewell"]:
 		league.set(key, data[key])
-	for key: String in ["first_year", "year", "day", "phase", "visits_left", "recruiting_week", "talks_left", "_next_id"]:
+	for key: String in ["first_year", "year", "day", "phase", "recruiting_week", "talks_left", "_next_id"]:
 		league.set(key, int(data[key]))
 	for entry: Dictionary in league.news:
 		entry["day"] = int(entry["day"])
@@ -724,10 +759,11 @@ static func from_dict(data: Dictionary) -> League:
 	for entry: Dictionary in data["conferences"]:
 		entry["strength"] = int(entry["strength"])
 		league.conferences.append(entry)
-	for id: Variant in data["board"]:
-		league.board.append(int(id))
-	for id: String in data["targets"]:
-		league.targets[id] = (data["targets"][id] as Array).map(func(one: Variant) -> int: return int(one))
+	league.wire = data.get("wire", [])
+	for entry: Dictionary in league.wire:
+		entry["day"] = int(entry["day"])
+		entry["player"] = int(entry["player"])
+	league.lied_to = (data.get("lied_to", []) as Array).map(func(id: Variant) -> int: return int(id))
 	var loader := LeagueLoader.new()
 	league.names = loader.read(league.pack, "names.json")
 	league.odds = PlayerRandomizer.read(league.pack)
@@ -740,11 +776,6 @@ static func from_dict(data: Dictionary) -> League:
 	league.user_team = league.team_by_id(str(data["user"]))
 	for entry: Dictionary in data["fixtures"]:
 		league.fixtures.append(Fixture.from_dict(entry, league))
-	for entry: Dictionary in data["recruits"]:
-		var one := Recruit.from_dict(entry)
-		league.recruits.append(one)
-		if one.committed != "":
-			league.committed.get_or_add(one.committed, []).append(one)
 	for entry: Array in data["leaving"]:
 		var team := league.team_by_id(str(entry[0]))
 		league.leaving.append([team, team.find(int(entry[1]))])
@@ -756,10 +787,23 @@ static func from_dict(data: Dictionary) -> League:
 	for team in league.teams:
 		for player in team.roster:
 			PlayerRandomizer.fill(player, "%d/%s" % [player.id, player.full_name()], league.odds)
-	for one in league.recruits:
-		PlayerRandomizer.fill(one.player, "%d/%s" % [one.player.id, one.player.full_name()], league.odds)
 	league.rng.seed = int(data["rng"][0])
 	league.rng.state = int(data["rng"][1])
+	if data.has("trail"):
+		var desk := CourtDesk.new()
+		desk.league = league
+		league.trail = BseRecruiting.from_dict(data["trail"], desk)
+		for entry: Dictionary in data["recruits"]:
+			var player := Player.from_dict(entry)
+			league.recruits.append(Recruit.make(player, league.trail.race(player.id)))
+		desk.meet()
+	else:
+		var news := league.news.duplicate()
+		Recruiting.mend(league, data["recruits"], data.get("board", []))
+		league.news = news
+		league.give_tiers()
+	for one in league.recruits:
+		PlayerRandomizer.fill(one.player, "%d/%s" % [one.player.id, one.player.full_name()], league.odds)
 	# Not the luck of the games: a loaded league plays the same game another way.
 	league.luck.randomize()
 	return league

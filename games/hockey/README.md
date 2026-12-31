@@ -222,9 +222,9 @@ If something is wrong with a file, the New league screen says which file and wha
 
 ## Mods
 
-Press **Open mods folder** under **Mods and rosters** on the main menu (or in Settings) and drop a mod in: either a single league `.json` file, or a folder with a `league.json` inside (plus, if you like, `names.json`, `players.json` and a `graphics` folder with one folder per team id). It shows up as "Mod: ..." in the New league list. The folder is `user://mods` and holds a README for players. Mods only make new leagues; saved leagues and the built-in league are untouched. A mod's file can also be read by Settings > Import custom roster.
+Press **Open mods folder** under **Mods and rosters** on the main menu (or in Settings) and drop a mod in: either a single league `.json` file, or a folder with a `league.json` inside (plus, if you like, `names.json`, `players.json` and a `graphics` folder with one folder per team id). It shows up as "Mod: ..." in the New league list. The folder is `mods`, in the game's own folder, and holds a README for players. Mods only make new leagues; saved leagues and the built-in league are untouched. A mod's file can also be read by Settings > Import custom roster.
 
-To test a mod's scoring: `godot --headless --path . --script res://tools/sim_report.gd -- 4 user://mods/my_mod`.
+To test a mod's scoring: `godot --headless --path . --script res://tools/sim_report.gd -- 4 res://mods/my_mod`.
 
 ## Import rosters from a spreadsheet
 

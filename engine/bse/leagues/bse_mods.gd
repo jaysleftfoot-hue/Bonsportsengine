@@ -1,9 +1,12 @@
 class_name BseMods
 extends RefCounted
 ## Leagues, players and pictures that people add to a game themselves. A mod is a folder with a league.json in it, or a single
-## .json file, in user://mods. It is only ever read as text and as pictures: nothing in a mod is run or loaded as a resource.
+## .json file, in the mods folder of the game itself. It is only ever read as text and as pictures: nothing in a mod is run or loaded as a resource.
 
-const FOLDER := "user://mods"
+const FOLDER := "mods"
+## Where mods and pictures were kept before. Still read, never written to.
+const OLD := "user://mods"
+const OLD_PICTURES := "user://graphics"
 const README := "README.txt"
 const MAIN := "league.json"
 const PICTURES: Array[String] = ["png", "webp", "jpg", "jpeg"]
@@ -13,10 +16,28 @@ const MOST_PIXELS := 4096
 const KEPT_PIXELS := 512
 
 static var _pictures := {}
+static var _folder := ""
 
 
-## Every mod in a folder, by path.
-static func find(folder := FOLDER) -> Array[String]:
+## The mods folder: in the game's own folder, beside the program or the project. Only where that can't be written to is it with
+## the saves.
+static func folder() -> String:
+	if _folder == "":
+		_folder = OS.get_executable_path().get_base_dir().path_join(FOLDER) if OS.has_feature("template") else "res://" + FOLDER
+		if not DirAccess.dir_exists_absolute(_folder):
+			DirAccess.make_dir_recursive_absolute(_folder)
+		# Without this file the editor would take every picture in here for one of the game's own.
+		if write_text(_folder.path_join(".gdignore"), "", false) != OK:
+			_folder = OLD
+	return _folder
+
+
+## Every mod, by path.
+static func find() -> Array[String]:
+	return find_in(folder()) + (find_in(OLD) if folder() != OLD else [] as Array[String])
+
+
+static func find_in(folder: String) -> Array[String]:
 	var found: Array[String] = []
 	if not DirAccess.dir_exists_absolute(folder):
 		return found
@@ -34,7 +55,7 @@ static func is_file(pack: String) -> bool:
 
 
 static func is_mod(pack: String) -> bool:
-	return pack.begins_with(FOLDER + "/")
+	return pack.begins_with(folder() + "/") or pack.begins_with(OLD + "/")
 
 
 ## Where a pack's league is written: in the file itself, or in the folder.
@@ -50,9 +71,9 @@ static func title(pack: String, name := "") -> String:
 
 ## Makes the mods folder with a short README for players. Returns it as a path on this computer.
 static func prepare(help: String) -> String:
-	DirAccess.make_dir_recursive_absolute(FOLDER)
-	write_text(FOLDER.path_join(README), help, false)
-	return ProjectSettings.globalize_path(FOLDER)
+	DirAccess.make_dir_recursive_absolute(folder())
+	write_text(folder().path_join(README), help, false)
+	return ProjectSettings.globalize_path(folder())
 
 
 ## Writes a text file. An existing one is only replaced when told to.
@@ -90,12 +111,19 @@ static func number_problem(values: Dictionary, key: String, limits: Array) -> St
 
 # Pictures
 
-## Where people put pictures for a pack. home keeps the leagues of one game apart, where a mod can hold several. A single file has no room for them, and the game's own folder can't be written to.
+## Where people put pictures for a pack. home keeps the leagues of one game apart, where a mod can hold several. A single file has no room for them, so its pictures are in "graphics" in the mods folder, like those of the game's own league.
 static func picture_folder(pack: String, home := "default") -> String:
 	if not is_mod(pack):
-		return "user://graphics".path_join(home)
-	var root := "user://graphics".path_join(pack.get_file().get_basename()) if is_file(pack) else pack.path_join("graphics")
+		return folder().path_join("graphics").path_join(home)
+	var root := folder().path_join("graphics").path_join(pack.get_file().get_basename()) if is_file(pack) else pack.path_join("graphics")
 	return root if home == "default" else root.path_join(home)
+
+
+## Every place that can hold a pack's pictures, the first one first.
+static func picture_folders(pack: String, home := "default") -> Array[String]:
+	var now := picture_folder(pack, home)
+	var before := now.replace(folder().path_join("graphics"), OLD_PICTURES)
+	return [now] if before == now else [now, before]
 
 
 ## A folder for every team, with instructions beside them. teams: [[id, name], ...]. Returns it as a path on this computer.
@@ -128,11 +156,11 @@ static func picture(pack: String, id: String, name := "logo", home := "default")
 	if not _pictures.has(key):
 		_pictures[key] = null
 		if is_safe(id):
-			for ending in PICTURES:
-				var path := picture_folder(pack, home).path_join(folder_name(id)).path_join("%s.%s" % [name, ending])
-				if FileAccess.file_exists(path):
-					_pictures[key] = _load(path)
-					break
+			for place in picture_folders(pack, home):
+				for ending in PICTURES:
+					var path := place.path_join(folder_name(id)).path_join("%s.%s" % [name, ending])
+					if _pictures[key] == null and FileAccess.file_exists(path):
+						_pictures[key] = _load(path)
 	return _pictures[key]
 
 

@@ -34,9 +34,16 @@ func refresh() -> void:
 		return
 	var team := _uniform_of(_player)
 	var one := league.recruit(_player.id)
+	# Nobody has numbers for a recruit, only a few things his staff looks at.
 	var hidden := ProspectGrade.hides(_player)
 	_build_hero(team, one)
 	UiKit.clear(_ratings)
+	if hidden:
+		_build_prospect()
+		UiKit.clear(_side)
+		_build_who(one)
+		return
+	_ratings.columns = 4
 	# Mental first: it counts most. Then the columns fill from left to right.
 	var columns: Array[VBoxContainer] = []
 	for i in 4:
@@ -51,14 +58,26 @@ func refresh() -> void:
 		var level: int = whole["sort"] if whole is Dictionary else whole
 		UiKit.headline(head, str(whole["text"]) if whole is Dictionary else str(whole), UiKit.HEADING, UiKit.rating_color(level))
 		for key: String in Player.GROUPS[title]:
-			var value := ProspectGrade.level(_player, key) if hidden else _player.rating(key)
+			var value := _player.rating(key)
 			var line := UiKit.row(box, 6)
 			UiKit.short_label(line, Player.TITLES[key], UiKit.SMALL).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			UiKit.headline(line, ProspectGrade.of(_player, key) if hidden else str(value), UiKit.TITLE, UiKit.rating_color(value))
+			UiKit.headline(line, str(value), UiKit.TITLE, UiKit.rating_color(value))
 			Meter.make(box, value, 99, UiKit.rating_color(value), 10)
 	UiKit.clear(_side)
 	_build_stats()
 	_build_who(one)
+
+
+## A recruit: his key stats in big letters, and what is known about how he will develop.
+func _build_prospect() -> void:
+	_ratings.columns = 2
+	for key: String in Player.KEYS[_player.position]:
+		var level := ProspectGrade.level(_player, key)
+		var box := UiKit.panel(_ratings, Player.TITLES[key])
+		(box.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := UiKit.row(box, 14)
+		UiKit.headline(line, ProspectGrade.of(_player, key), 44, UiKit.rating_color(level)).custom_minimum_size.x = 74
+		Meter.make(line, level, 99, UiKit.rating_color(level), 14)
 
 
 func _build_hero(team: Team, one: Recruit) -> void:
@@ -83,8 +102,16 @@ func _build_hero(team: Team, one: Recruit) -> void:
 		UiKit.button(buttons, "Open in Recruiting", func() -> void: office.go_to("Recruiting", one))
 	if _player in league.unhappy() and league.phase == League.LEAVING:
 		UiKit.button(buttons, "Talk to him about staying", func() -> void: tab_wanted.emit("Portal"))
-	RatingDial.overall(row, _player, 112)
-	RatingDial.make(row, _player.potential_text(), _player.potential_level(), "Potential", 112).tooltip_text = PotentialGrade.explain(_player)
+	if ProspectGrade.hides(_player):
+		var facts := UiKit.column(row, 6)
+		facts.alignment = BoxContainer.ALIGNMENT_CENTER
+		facts.size_flags_horizontal = Control.SIZE_SHRINK_END
+		UiKit.headline(facts, "★".repeat(_player.stars), UiKit.HEADING, UiKit.WARNING)
+		UiKit.fact(facts, "Development", _player.tier_hint(), Color.WHITE, UiKit.TITLE + 2)
+		UiKit.fact(facts, "Scouted", "%d%%" % roundi(_player.scouted * 100.0), Color.WHITE, UiKit.TITLE + 2)
+	else:
+		RatingDial.overall(row, _player, 112)
+		RatingDial.make(row, _player.potential_text(), _player.potential_level(), "Potential", 112).tooltip_text = PotentialGrade.explain(_player)
 	UiKit.margin(row, 4, 0)
 
 
@@ -130,6 +157,8 @@ func _build_who(one: Recruit) -> void:
 		var about := Personality.describe(league, _player)
 		UiKit.as_name(UiKit.label(box, about[0], UiKit.TITLE))
 		UiKit.paragraph(box, about[1], UiKit.BODY)
+	if not ProspectGrade.hides(_player):
+		UiKit.paragraph(box, "Development: %s.%s" % [_player.tier_text(), " Sponsors pay him $%d K a year." % _player.pay if _player.pay > 0 else ""], UiKit.BODY)
 	if _player.freak != "":
 		UiKit.paragraph(box, "Freak athlete, %s: %s" % [Freaks.title(_player).to_lower(), Freaks.about(_player)], UiKit.BODY, UiKit.WARNING)
 	UiKit.paragraph(box, "%s: %s" % [_player.style(), Styles.about(_player.style())], UiKit.BODY, UiKit.MUTED)

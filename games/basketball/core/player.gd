@@ -27,6 +27,15 @@ const WEIGHTS := {
 const YEARS: Array[String] = ["HS", "FR", "SO", "JR", "SR"]
 const YEAR_NAMES: Array[String] = ["High school", "Freshman", "Sophomore", "Junior", "Senior"]
 const LAST_YEAR := 4
+## How fast somebody gets better, and by how much more or less than usual.
+const TIERS: Array[String] = ["Normal", "Impact", "Star", "Elite"]
+const GROWS: Array[float] = [0.85, 1.05, 1.25, 1.5]
+## The few things a recruiter shows about somebody at a position.
+const KEYS := {
+	"PG": ["offensive_iq", "ball_handle", "three_point", "perimeter_defense"], "SG": ["offensive_iq", "three_point", "driving_layup", "perimeter_defense"],
+	"SF": ["defensive_iq", "three_point", "driving_layup", "defensive_rebound"], "PF": ["defensive_iq", "close_shot", "interior_defense", "defensive_rebound"],
+	"C": ["defensive_iq", "post_control", "block", "defensive_rebound"],
+}
 const STATS: Array[String] = ["gp", "gs", "sec", "pts", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "orb", "drb", "ast", "stl", "blk", "tov", "pf"]
 
 var id := 0
@@ -65,6 +74,10 @@ var scout_error := 0.0
 var scouted := 0.0
 ## "gem" or "bust" once it is known.
 var verdict := ""
+## Which of TIERS he is, -1 when nobody has decided yet.
+var tier := -1
+## Thousands of sponsor money a year.
+var pay := 0
 ## This season's totals, and those of the national tournament and conference tournament on their own.
 var stats := {}
 var career: Array = []
@@ -154,6 +167,15 @@ func potential_level() -> int:
 	return PotentialGrade.level(seen_potential())
 
 
+func tier_text() -> String:
+	return TIERS[maxi(tier, 0)]
+
+
+## What a recruiter knows about how he will develop. A gem is Impact or better, a bust Impact at most.
+func tier_hint() -> String:
+	return {"gem": "Impact or better", "bust": "Impact at most"}.get(verdict, "As expected" if scouted >= Recruiting.KNOWN else "Not known yet")
+
+
 func per_game(key: String) -> float:
 	return average(stats, key)
 
@@ -181,7 +203,7 @@ func style() -> String:
 
 func to_dict() -> Dictionary:
 	var data := {}
-	for key: String in ["id", "first_name", "last_name", "position", "number", "height", "wingspan", "weight", "hand", "year", "age", "redshirted", "redshirting", "transferred", "ratings", "potential", "personality", "looks", "gear", "freak", "hometown", "state", "stars", "scout_error", "scouted", "verdict", "stats", "career", "awards", "injury", "injury_days"]:
+	for key: String in ["id", "first_name", "last_name", "position", "number", "height", "wingspan", "weight", "hand", "year", "age", "redshirted", "redshirting", "transferred", "ratings", "potential", "personality", "looks", "gear", "freak", "hometown", "state", "stars", "scout_error", "scouted", "verdict", "tier", "pay", "stats", "career", "awards", "injury", "injury_days"]:
 		data[key] = get(key)
 	return data
 

@@ -1,7 +1,7 @@
 extends "res://tests/test_base.gd"
 ## Leagues, roster files and logos that people bring themselves.
 
-const PACK := "user://mods/zz_test"
+const PACK := "res://mods/zz_test"
 const FILE := "user://zz_test.csv"
 
 

@@ -2,12 +2,10 @@ class_name LeagueLoader
 extends RefCounted
 ## Finds league packs and turns one into a League.
 ## A pack is a folder with a league.json and, optionally, a names.json and a players.json (see PlayerRandomizer).
-## Packs live in res://leagues (built in), user://leagues or user://mods (added by players).
-## A mod in user://mods can be a pack folder, or a single league .json file dropped straight in.
+## Packs live in res://leagues (built in), user://leagues or the mods folder of the game (added by players).
+## A mod in there can be a pack folder, or a single league .json file dropped straight in.
 
-const MODS_FOLDER := "user://mods"
-const PACK_FOLDERS: Array[String] = ["res://leagues", "user://leagues", MODS_FOLDER]
-const MODS_README := "README.txt"
+const PACK_FOLDERS: Array[String] = ["res://leagues", "user://leagues"]
 const DEFAULT_PACK := "res://leagues/default"
 const DEFAULT_RULES := {
 	"games_per_team": 60, "days_between_games": 2,
@@ -74,15 +72,11 @@ static func find_packs() -> Array[String]:
 			var path := folder.path_join(pack)
 			if FileAccess.file_exists(path.path_join("league.json")):
 				packs.append(path)
-		if folder == MODS_FOLDER:
-			for file in DirAccess.get_files_at(folder):
-				if file.get_extension().to_lower() == "json":
-					packs.append(folder.path_join(file))
-	return packs
+	return packs + BseMods.find()
 
 
 static func is_mod(pack: String) -> bool:
-	return pack.begins_with(MODS_FOLDER + "/")
+	return BseMods.is_mod(pack)
 
 
 ## The name of the league in a pack, as lists show it.
@@ -93,13 +87,7 @@ static func title_of(pack: String) -> String:
 
 ## Makes the mods folder, with a short README for players, and returns it as a path on this computer.
 static func prepare_mods_folder() -> String:
-	DirAccess.make_dir_recursive_absolute(MODS_FOLDER)
-	var readme := MODS_FOLDER.path_join(MODS_README)
-	if not FileAccess.file_exists(readme):
-		var file := FileAccess.open(readme, FileAccess.WRITE)
-		if file:
-			file.store_string(MODS_HELP)
-	return ProjectSettings.globalize_path(MODS_FOLDER)
+	return BseMods.prepare(MODS_HELP)
 
 
 const MODS_HELP := """BON SPORTS: PRO HOCKEY MANAGER, MODS

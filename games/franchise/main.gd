@@ -1,10 +1,13 @@
 extends Control
 ## Five franchises in one window: baseball and football, pro and college, and pro basketball. Games are simmed.
 ## Start options after "--": edition=baseball_pro|baseball_college|football_pro|football_college|basketball_pro team=<id> page=<name>.
+## game=<edition> opens the first screen with only that game on it. The engine's menu uses it.
 
 const EDITIONS: Array = [["baseball", false, "Pro baseball"], ["baseball", true, "College baseball"], ["football", false, "Pro football"], ["football", true, "College football"], ["basketball", false, "Pro basketball"]]
 
 var world: World
+## The one game the first screen shows, as "football_college". Empty means all of them.
+var only := ""
 var look: Look
 ## [name, picture, [page, page...]] with a page as [name, what builds it].
 var sections: Array = []
@@ -36,6 +39,7 @@ func _ready() -> void:
 		if "=" in word:
 			options[word.get_slice("=", 0)] = word.get_slice("=", 1)
 	get_tree().auto_accept_quit = false
+	only = options.get("game", "")
 	if options.has("edition"):
 		var wanted: String = options["edition"]
 		show_world(World.make(wanted.get_slice("_", 0), wanted.ends_with("college"), options.get("team", "")))
@@ -204,7 +208,7 @@ func _sections() -> Array:
 	var moves: Array = []
 	var league: Array = []
 	if world.college:
-		moves = [["My board", Shared.board], ["Find recruits", Shared.recruits], ["Transfer portal", Shared.portal], ["Sponsor money", Shared.money]]
+		moves = [["My board", RecruitPages.board], ["Find recruits", RecruitPages.find], ["Battles", RecruitPages.battles], ["Pipelines", RecruitPages.states], ["Classes", RecruitPages.classes], ["Sponsor money", Shared.money]]
 		league = [["Conferences", Shared.standings], ["Top 25", Shared.rankings], ["Postseason" if ball else "Playoff", Shared.road], ["Leaders", Shared.leaders], ["Draft class", ClassPages.leaving]]
 	else:
 		moves = [["Trades", Shared.trades], ["Free agents", Shared.free_agents], ["Draft board" if ball else "Scouting", Shared.draft], ["Budget" if ball else "Salary cap", Shared.money]]
@@ -267,7 +271,11 @@ func top_name() -> String:
 
 
 func card(man: Man) -> void:
-	dive(func(on: Canvas) -> void: Shared.player(on, man))
+	# Somebody who can still be recruited has a page of his own.
+	if world.college and world.race_of(man) and (man in world.recruits or man in world.portal):
+		dive(func(on: Canvas) -> void: RecruitPages.one_man(on, man), "Recruit")
+	else:
+		dive(func(on: Canvas) -> void: Shared.player(on, man))
 
 
 func again() -> void:

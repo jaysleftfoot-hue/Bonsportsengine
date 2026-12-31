@@ -18,7 +18,7 @@ speed from 1x to 16x, and Skip to end plays the rest at once.
 | Folder | What |
 |---|---|
 | `leagues/default` | Schools, names, brands, networks, looks: all plain json |
-| `core` | League, teams, players, recruiting, the calendar |
+| `core` | League, teams, players, the calendar, and `court_desk.gd`, which tells the shared recruiting (`bse/recruiting`) about basketball |
 | `sim` | The game, possession by possession |
 | `live` | The 3D game you watch: ball, bodies, decisions, rules, figures, camera, sound |
 | `ui` | Menus |

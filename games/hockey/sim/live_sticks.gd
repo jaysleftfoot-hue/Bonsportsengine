@@ -168,7 +168,7 @@ func _fly(game: LiveGame, man: LiveGame.Man, way: Vector2) -> void:
 func _throw(piece: Piece, rise: float, flips: float) -> void:
 	piece.up = 0.25
 	piece.rise = rise
-	piece.air_all = (rise + sqrt(rise * rise + 2.0 * PuckMotion.GRAVITY * piece.up)) / PuckMotion.GRAVITY
+	piece.air_all = BseFlight.up_time(rise, piece.up)
 	piece.air = piece.air_all
 	piece.flips = flips
 
@@ -237,7 +237,7 @@ func _hold(game: LiveGame, piece: Piece) -> void:
 		piece.spin = game._rng.randf_range(-3.0, 3.0)
 		_throw(piece, 0.3, 0.0)
 		piece.up = 0.8
-		piece.air_all = (piece.rise + sqrt(piece.rise * piece.rise + 2.0 * PuckMotion.GRAVITY * piece.up)) / PuckMotion.GRAVITY
+		piece.air_all = BseFlight.up_time(piece.rise, piece.up)
 		piece.air = piece.air_all
 
 

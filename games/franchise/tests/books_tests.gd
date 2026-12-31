@@ -7,6 +7,7 @@ func _initialize() -> void:
 	var college := words[0] == "college"
 	var many := int(words[1]) if words.size() > 1 else 3000
 	World.names()
+	Playbook.warm()
 	var list := {}
 	for one: Dictionary in Playbook.all(college):
 		if not list.has(one["style"]):

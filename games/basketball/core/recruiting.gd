@@ -1,18 +1,13 @@
 class_name Recruiting
 extends RefCounted
-## Finding out about recruits and winning them over. Every school has the same points a week. The user decides who gets them and
-## what each recruit is told about; the other coaches do the same for their own schools.
-##
-## What a recruit thinks of a school is worked out the same way for everyone. The user gets no hidden help: finding out what he
-## cares about, and only chasing the ones a school can really get, is the whole trick.
+## College basketball's side of recruiting: who is in a class, how fast everybody develops, who leaves for the portal and what the
+## screens may show. How recruits are won and lost is in BseRecruiting, which works the same for every college game.
 
-const BOARD := 35
-## What can be spent on one recruit in a week.
-const STEPS: Array[int] = [0, 25, 50, 100]
-const TALK_WEEKS := 4
-const POSITION_GROUP := {"PG": ["PG", "SG"], "SG": ["SG", "PG", "SF"], "SF": ["SF", "SG", "PF"], "PF": ["PF", "SF", "C"], "C": ["C", "PF"]}
-## Points it takes to know somebody completely.
-const TO_KNOW := 300.0
+## The staff looks after this many at a time at most.
+const BOARD := BseRecruiting.BOARD
+## Known this well, the truth about him is out.
+const KNOWN := 0.75
+const WHIMS: Array[String] = ["playing_time", "winning", "home", "coach", "campus", "facilities", "spotlight", "development"]
 
 
 static func is_unsure(player: Player) -> bool:
@@ -23,11 +18,13 @@ static func is_unsure(player: Player) -> bool:
 
 static func new_class(league: League) -> void:
 	league.recruits.clear()
-	league.board.clear()
-	league.visits_left = int(league.rules.get("visits", 6))
 	var count := league.teams.size() * int(league.rules.get("recruits_per_team", 4)) * 15 / 16
 	var rng := league.rng
 	var middle := league.recruit_level
+	var players: Array[Player] = []
+	# What each of them happens to like, drawn right after he is made. The order of the draws stays as it always was, so that a
+	# league with the same seed has the same players in it.
+	var whims := {}
 	for i in count:
 		var position := Player.POSITIONS[i % 5]
 		# A few are far better than the rest.
@@ -35,34 +32,23 @@ static func new_class(league: League) -> void:
 		var player := PlayerMaker.make(league, skill, position, 0)
 		if rng.randf() < Freaks.SHARE:
 			Freaks.make(rng, player)
-		league.recruits.append(_recruit(league, player))
-	_rank(league)
+		players.append(player)
+		whims[player] = WHIMS.map(func(_topic: String) -> float: return rng.randfn(0.0, 0.75))
+	players.sort_custom(_better)
+	for i in count:
+		rng.randfn(0.0, 5.0)
+		players[i].stars = 5 if i < 28 else (4 if i < 130 else (3 if i < 420 else (2 if i < 740 else 1)))
+	tiers(league, players)
+	if league.trail == null:
+		league.trail = CourtDesk.make(league)
+	var races := _races(league, players, {}, whims)
+	(league.trail.host as CourtDesk).meet()
+	league.trail.open(races)
+	_likes(league.trail, races)
 
 
-static func _recruit(league: League, player: Player, from := "") -> Recruit:
-	var rng := league.rng
-	var made := Recruit.new()
-	made.player = player
-	made.from = from
-	var by := Personality.strength(league)
-	var lean := {
-		"playing_time": 1.0 + (0.9 if from != "" else 0.0) + Personality.lean(player, "ambition") * 0.3 * by,
-		"winning": 1.0 + Personality.lean(player, "ambition") * 0.9 * by,
-		"home": 0.8 + Personality.lean(player, "loyalty") * 0.8 * by,
-		"coach": 0.9 + Personality.lean(player, "loyalty") * 0.4 * by,
-		"campus": 0.6 - Personality.lean(player, "drive") * 0.4 * by,
-		"facilities": 0.7 + Personality.lean(player, "money") * 0.6 * by,
-		"spotlight": 0.7 + Personality.lean(player, "spotlight") * 0.8 * by,
-		"development": 0.8 + Personality.lean(player, "drive") * 0.8 * by,
-	}
-	var total := 0.0
-	for key: String in lean:
-		# Most have two or three things that really matter to them.
-		lean[key] = maxf(lean[key], 0.1) * exp(rng.randfn(0.0, 0.75))
-		total += lean[key]
-	for key: String in lean:
-		made.cares[key] = lean[key] / total
-	return made
+static func _better(a: Player, b: Player) -> bool:
+	return public_value(a) > public_value(b)
 
 
 ## What people say about somebody: now, later, and how wrong they are.
@@ -70,327 +56,156 @@ static func public_value(player: Player) -> float:
 	return player.exact_overall() + (player.potential - player.exact_overall()) * 0.55 + player.scout_error
 
 
-static func _rank(league: League) -> void:
-	league.recruits.sort_custom(func(a: Recruit, b: Recruit) -> bool: return public_value(a.player) > public_value(b.player))
-	var count := league.recruits.size()
-	for i in count:
-		var recruit := league.recruits[i]
-		recruit.place = i + 1
-		if recruit.from == "":
-			recruit.player.stars = 5 if i < 28 else (4 if i < 130 else (3 if i < 420 else (2 if i < 740 else 1)))
-		recruit.bar = (56.0 if recruit.from == "" else 34.0) + 22.0 * (1.0 - float(i) / count) + league.rng.randfn(0.0, 5.0)
+## A race for everybody, the best first. from: the schools they leave, by player.
+static func _races(league: League, players: Array[Player], from := {}, whims := {}) -> Array[BseRace]:
+	var trail := league.trail
+	var races: Array[BseRace] = []
+	for i in players.size():
+		var player := players[i]
+		var race := BseRace.new()
+		race.id = player.id
+		race.place = i + 1
+		race.stars = player.stars
+		race.position = player.position
+		race.region = player.state
+		race.from = from.get(player, "")
+		trail.prepare(race, _lean(league, player, race.from != "", whims.get(player, [])))
+		# The very best can ask for a fortune, and most are happy with a little.
+		race.asks = maxf(snappedf(2300.0 * exp(-i / 105.0) * trail.rng.randf_range(0.7, 1.35), 5.0), 10.0)
+		if race.from != "":
+			race.stage = BseRace.TOP_8
+			race.decides = clampf(race.decides, 0.4, 0.95)
+			race.stars = 5 if i < players.size() * 0.03 else (4 if i < players.size() * 0.14 else (3 if i < players.size() * 0.5 else 2))
+		races.append(race)
+		league.recruits.append(Recruit.make(player, race))
+	# Some have played together since they were ten.
+	for i in races.size() / 16:
+		var one := races[trail.rng.randi_range(0, races.size() - 1)]
+		for attempt in 12:
+			var other := races[trail.rng.randi_range(0, races.size() - 1)]
+			if other != one and other.region == one.region and one.friend == 0 and other.friend == 0:
+				one.friend = other.id
+				other.friend = one.id
+				break
+	return races
 
 
-# --- What a school has to offer ---
+static func _likes(trail: BseRecruiting, races: Array[BseRace]) -> void:
+	for i in races.size():
+		trail.first_likes(races[i], float(i) / races.size())
+
+
+## What somebody cares about, from who he is. Most have two or three things that really matter to them.
+static func _lean(league: League, player: Player, leaves: bool, whims: Array) -> Dictionary:
+	var by := Personality.strength(league)
+	var lean := {
+		"playing_time": 1.0 + (0.9 if leaves else 0.0) + Personality.lean(player, "ambition") * 0.3 * by,
+		"winning": 1.0 + Personality.lean(player, "ambition") * 0.9 * by,
+		"money": 0.8 + Personality.lean(player, "money") * 0.9 * by,
+		"home": 0.8 + Personality.lean(player, "loyalty") * 0.8 * by,
+		"coach": 0.9 + Personality.lean(player, "loyalty") * 0.4 * by,
+		"campus": 0.6 - Personality.lean(player, "drive") * 0.4 * by,
+		"facilities": 0.7 + Personality.lean(player, "money") * 0.3 * by,
+		"spotlight": 0.7 + Personality.lean(player, "spotlight") * 0.8 * by,
+		"development": 0.8 + Personality.lean(player, "drive") * 0.8 * by,
+	}
+	for key: String in lean:
+		lean[key] = maxf(lean[key], 0.1) * exp(whims[WHIMS.find(key)] if key in WHIMS and not whims.is_empty() else league.trail.rng.randfn(0.0, 0.75))
+	return lean
+
+
+## A league that was saved before recruiting was made anew. Who had said yes stays with his word, and the user keeps his board.
+static func mend(league: League, saved: Array, board: Array) -> void:
+	league.trail = CourtDesk.make(league)
+	var from := {}
+	var said := {}
+	var players: Array[Player] = []
+	for entry: Dictionary in saved:
+		var player := Player.from_dict(entry["player"])
+		players.append(player)
+		if entry["from"] != "":
+			from[player] = entry["from"]
+		said[player.id] = entry["committed"]
+	players.sort_custom(_better)
+	tiers(league, players)
+	var races := _races(league, players, from)
+	(league.trail.host as CourtDesk).meet()
+	league.trail.open(races)
+	_likes(league.trail, races)
+	for race in races:
+		if league.team_by_id(said[race.id]):
+			league.trail.commit(race, said[race.id])
+	if league.user_team and not league.staff_recruits and not board.is_empty():
+		for id: Variant in board:
+			var race := league.trail.race(int(id))
+			if race and race.is_open():
+				league.trail.set_effort(race, 1)
+		league.trail.share_out()
+
+
+# --- Development ---
+
+## Decides how fast somebody gets better, for everybody who has no tier yet: about half are Normal, three in ten Impact, one in
+## seven Star and one in twenty Elite. A gem is Impact or better, a bust Impact at most.
+static func tiers(league: League, players: Array[Player]) -> void:
+	var new := players.filter(func(player: Player) -> bool: return player.tier < 0)
+	if new.is_empty():
+		return
+	# Its own luck, so that it changes nothing else about a league.
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash("tiers %d %d %d" % [league.year, new.size(), new[0].id])
+	var worth := {}
+	for player: Player in new:
+		worth[player] = player.potential + luck.randfn(0.0, 5.0)
+	new.sort_custom(func(a: Player, b: Player) -> bool: return worth[a] > worth[b])
+	var year := luck.randf_range(0.85, 1.15)
+	for i in new.size():
+		var player: Player = new[i]
+		var share := (i + 0.5) / new.size() / year
+		player.tier = 3 if share < 0.05 else (2 if share < 0.19 else (1 if share < 0.48 else 0))
+		if player.year == 0:
+			player.tier = maxi(player.tier, 1) if truth(player) == "gem" else (mini(player.tier, 1) if truth(player) == "bust" else player.tier)
+
+
+## What finding out all about him turns up: "gem", "bust" or nothing.
+static func truth(player: Player) -> String:
+	return "gem" if player.scout_error <= -5.0 else ("bust" if player.scout_error >= 5.0 else "")
+
+
+## Finding out about a recruit: his grades get closer to the truth, and what he cares about comes out.
+static func scout(player: Player, share: float) -> void:
+	player.scouted = minf(player.scouted + share, 1.0)
+	if player.scouted >= KNOWN and player.verdict == "" and player.year == 0:
+		player.verdict = truth(player)
+
+
+# --- For the screens ---
 
 ## Scholarships a team has free for next season.
 static func openings(league: League, team: Team) -> int:
-	var staying := 0
-	for player in team.roster:
-		if player.years_left() > 0:
-			staying += 1
-	return int(league.rules.get("scholarships", 13)) - staying - league.commits_of(team).size()
+	return maxi(league.trail.room(team.id), 0)
 
 
-## 0 to 100 for one of Team.TOPICS, as this recruit sees it.
-static func grade(league: League, recruit: Recruit, team: Team, topic: String) -> float:
-	match topic:
-		"playing_time":
-			var ahead := 0
-			var soon := recruit.player.exact_overall() + 3.0
-			for player in team.roster:
-				if player.years_left() > 0 and player.position in POSITION_GROUP[recruit.player.position] and player.exact_overall() > soon:
-					ahead += 1
-			for other in league.commits_of(team):
-				if other.player.position == recruit.player.position:
-					ahead += 1
-			return clampf(98.0 - ahead * 17.0, 8.0, 98.0)
-		"winning":
-			return clampf(team.prestige * 0.62 + team.win_share() * 32.0 + (10.0 if team.rank > 0 else 0.0), 5.0, 99.0)
-		"home":
-			return clampf(100.0 - PlayerMaker.miles(league, recruit.player.state, team.state) / 19.0, 5.0, 99.0)
-		"coach":
-			return float(team.coach.overall())
-		"campus":
-			return float(team.campus)
-		"facilities":
-			return float(team.facilities)
-		"spotlight":
-			return clampf(team.prestige * 0.5 + league.conference(team.conference)["strength"] * 0.4 + (12.0 if team.rank > 0 else 0.0), 5.0, 99.0)
-	return float(team.coach.teaching)
+static func points_left(league: League) -> int:
+	return league.trail.points_left()
 
 
-## What he thinks of a school altogether, 0 to 100. The best recruits don't look at the smallest schools, whatever they are told.
-static func appeal(league: League, recruit: Recruit, team: Team) -> float:
-	var total := 0.0
-	for topic: String in recruit.cares:
-		total += recruit.cares[topic] * grade(league, recruit, team, topic)
-	var wants := 92.0 - 88.0 * float(recruit.place) / maxf(league.recruits.size(), 1.0)
-	return clampf(total - maxf(wants - team.prestige - 8.0, 0.0) * 0.75, 0.0, 100.0)
-
-
-## A letter for a grade, for the screens.
+## A letter for a grade.
 static func letter(value: float) -> String:
 	return PotentialGrade.GRADES[clampi(roundi((97.0 - value) / 6.5), 0, PotentialGrade.GRADES.size() - 1)]
 
 
-## The interest a week of attention gives, before luck.
-static func gain(league: League, recruit: Recruit, team: Team, points: float, pitch: String) -> float:
-	var liking := appeal(league, recruit, team) / 62.0
-	var telling := 0.75
-	if pitch != "":
-		# Telling him about something works when he cares about it and it is good.
-		telling = 0.3 + minf(float(recruit.cares.get(pitch, 0.0)) / 0.2, 1.8) * grade(league, recruit, team, pitch) / 85.0
-	return (0.6 + points * 0.052 * telling) * liking * liking * (0.75 + team.coach.recruiting / 260.0)
-
-
-# --- Every week ---
-
-static func week(league: League) -> void:
-	for team in league.teams:
-		if team == league.user_team and not league.staff_recruits:
-			_user_week(league)
-		else:
-			_team_week(league, team)
-	_decide(league)
-
-
-## The user's points at work.
-static func _user_week(league: League) -> void:
-	var team := league.user_team
-	for id in league.board:
-		var recruit := league.recruit(id)
-		if recruit == null or not recruit.is_open():
-			continue
-		scout(recruit, recruit.points * 0.6 + 8.0)
-		var more := gain(league, recruit, team, recruit.points, recruit.pitch) * Difficulty.warmth(league) * league.rng.randf_range(0.8, 1.2)
-		if recruit.points > 0:
-			recruit.interest[team.id] = float(recruit.interest.get(team.id, 0.0)) + more
-
-
-## Finding out about a recruit: his grades get closer to the truth, and what he cares about comes out.
-static func scout(recruit: Recruit, points: float) -> void:
-	var player := recruit.player
-	player.scouted = minf(player.scouted + points / TO_KNOW, 1.0)
-	recruit.known = maxi(recruit.known, int(player.scouted * 5.0 + 0.5))
-	if player.scouted >= 0.75 and player.verdict == "" and player.year == 0:
-		if player.scout_error <= -5.0:
-			player.verdict = "gem"
-		elif player.scout_error >= 5.0:
-			player.verdict = "bust"
-
-
-## Another coach at work: a list of recruits he can get, and points for the best of them.
-static func _team_week(league: League, team: Team) -> void:
-	var rng := league.rng
-	var open := openings(league, team)
-	var list: Array = league.targets.get(team.id, [])
-	list = list.filter(func(id: int) -> bool:
-		var recruit := league.recruit(id)
-		return recruit != null and recruit.is_open())
-	if open <= 0:
-		league.targets[team.id] = []
-		return
-	var wanted := mini(open * 3 + 2, 14)
-	var count := league.recruits.size()
-	if list.size() < wanted and count > 0:
-		# A school of this size gets recruits from about here on the list, and dreams a little.
-		var middle := (1.0 - league.prestige_place(team)) * count
-		var spread := count * (0.09 + league.recruiting_week * 0.006)
-		var tries := 0
-		var found: Array = []
-		while tries < wanted * 3:
-			tries += 1
-			var recruit := league.recruits[clampi(roundi(rng.randfn(middle - count * 0.02, spread)), 0, count - 1)]
-			if recruit.is_open() and recruit.from != team.id and not recruit.player.id in list and not found.any(func(entry: Array) -> bool: return entry[1] == recruit):
-				found.append([public_value(recruit.player) * 0.8 + appeal(league, recruit, team) * 0.6 + _need(team, recruit.player.position), recruit])
-		found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-		for entry: Array in found.slice(0, wanted - list.size()):
-			list.append((entry[1] as Recruit).player.id)
-	league.targets[team.id] = list
-	var points := float(league.rules.get("recruiting_points", 500))
-	var left := points
-	for i in list.size():
-		var recruit := league.recruit(list[i])
-		var spend := minf(100.0 if i < open else 50.0, left)
-		left -= spend
-		if spend <= 0.0:
-			break
-		if i < open * 2 and not team.id in recruit.offers:
-			recruit.offers.append(team.id)
-		# Good recruiters find out what a recruit wants to hear.
-		var pitch: String = recruit.topics()[0 if rng.randf() < team.coach.recruiting / 130.0 else rng.randi_range(1, 4)]
-		recruit.interest[team.id] = float(recruit.interest.get(team.id, 0.0)) + gain(league, recruit, team, spend, pitch) * rng.randf_range(0.8, 1.2)
-
-
-static func _need(team: Team, position: String) -> float:
-	var have := 0
-	for player in team.roster:
-		if player.years_left() > 0 and player.position == position:
-			have += 1
-	return 6.0 - have * 4.0
-
-
-## Recruits choose when they like one school enough and clearly the most.
-static func _decide(league: League) -> void:
-	for recruit in league.recruits:
-		if not recruit.is_open() or recruit.interest.is_empty():
-			continue
-		var best := ""
-		var second := 0.0
-		for id: String in recruit.interest:
-			if not id in recruit.offers:
-				continue
-			if best == "" or recruit.interest[id] > recruit.interest[best]:
-				second = recruit.interest[best] if best != "" else 0.0
-				best = id
-			elif recruit.interest[id] > second:
-				second = recruit.interest[id]
-		if best == "":
-			continue
-		var weeks := float(league.recruiting_week)
-		var liked: float = recruit.interest[best]
-		if liked < recruit.bar - weeks * 0.9 or liked < second * maxf(1.2 - weeks * 0.008, 1.02):
-			continue
-		var team := league.team_by_id(best)
-		if openings(league, team) <= 0:
-			recruit.interest.erase(best)
-			recruit.offers.erase(best)
-			continue
-		commit(league, recruit, team)
-
-
-static func commit(league: League, recruit: Recruit, team: Team) -> void:
-	recruit.committed = team.id
-	recruit.points = 0
-	league.committed.get_or_add(team.id, []).append(recruit)
-	var what := ("%d-star %s" % [recruit.player.stars, recruit.player.position]) if recruit.from == "" else ("%s from %s" % [recruit.player.position, league.team_by_id(recruit.from).school])
-	if team == league.user_team:
-		league.add_news("%s, a %s, is coming to %s!" % [recruit.player.full_name(), what, team.school], [team])
-	elif recruit.player.id in league.board:
-		league.add_news("%s chose %s." % [recruit.player.full_name(), team.school], [team, league.user_team])
-	elif recruit.from == "" and recruit.player.stars == 5:
-		league.add_news("%s, a five-star %s, chose %s." % [recruit.player.full_name(), recruit.player.position, team.school], [team])
-
-
-# --- What the user can do ---
-
-static func points_used(league: League) -> int:
-	var total := 0
-	for id in league.board:
-		var recruit := league.recruit(id)
-		if recruit and recruit.is_open():
-			total += recruit.points
-	return total
-
-
-static func points_left(league: League) -> int:
-	return int(league.rules.get("recruiting_points", 500)) - points_used(league)
-
-
-## Puts a recruit on the board or takes him off. Returns what is wrong, or "".
-static func toggle(league: League, recruit: Recruit) -> String:
-	var id := recruit.player.id
-	if id in league.board:
-		league.board.erase(id)
-		recruit.points = 0
-		return ""
-	if league.board.size() >= BOARD:
-		return "Your board is full. It has room for %d." % BOARD
-	league.board.append(id)
-	return ""
-
-
-static func offer(league: League, recruit: Recruit) -> String:
-	var team := league.user_team
-	if team.id in recruit.offers:
-		recruit.offers.erase(team.id)
-		return ""
-	if not recruit.is_open():
-		return "He has already chosen."
-	if openings(league, team) <= 0:
-		return "You have no scholarships left for next season."
-	recruit.offers.append(team.id)
-	recruit.interest[team.id] = float(recruit.interest.get(team.id, 0.0)) + 4.0 * appeal(league, recruit, team) / 60.0
-	return ""
-
-
-## Invites him to the next home game. Winning it helps, and so does a good opponent.
-static func invite(league: League, recruit: Recruit) -> String:
-	if recruit.visited or recruit.visit_day >= 0:
-		return "He has already been invited."
-	if league.visits_left <= 0:
-		return "You have no visits left this year."
-	if league.phase == League.PORTAL:
-		recruit.visit_day = league.day
-		league.visits_left -= 1
-		finish_visit(league, recruit, null)
-		return ""
-	for fixture in league.fixtures:
-		if fixture.result == null and fixture.day >= league.day and fixture.home == league.user_team and not fixture.neutral:
-			recruit.visit_day = fixture.day
-			league.visits_left -= 1
-			return ""
-	return "There are no home games left."
-
-
-static func finish_visit(league: League, recruit: Recruit, fixture: Fixture) -> void:
-	var team := league.user_team
-	recruit.visited = true
-	recruit.visit_day = -1
-	if not recruit.is_open():
-		return
-	var worth := 9.0
-	if fixture:
-		worth = 13.0 if fixture.winner() == team else 6.0
-		if fixture.away.rank > 0:
-			worth += 3.0
-	recruit.interest[team.id] = float(recruit.interest.get(team.id, 0.0)) + worth * appeal(league, recruit, team) / 60.0
-	scout(recruit, 60.0)
-	league.add_news("%s visited campus%s" % [recruit.player.full_name(), "." if fixture == null else (" and saw a win. He loved it." if fixture.winner() == team else " and saw a loss. He was polite about it.")], [team])
-
-
-## The staff's own idea of a board, for a user who wants help: recruits this school can get, at places it needs.
+## Lets the staff suggest names and plan the week.
 static func fill_board(league: League) -> void:
-	var team := league.user_team
-	var count := league.recruits.size()
-	var middle := (1.0 - league.prestige_place(team)) * count
-	var found: Array = []
-	for i in range(clampi(int(middle - count * 0.16), 0, count), clampi(int(middle + count * 0.12), 0, count)):
-		var recruit := league.recruits[i]
-		if recruit.is_open() and recruit.from != team.id and not recruit.player.id in league.board:
-			found.append([-recruit.place * 0.05 + appeal(league, recruit, team) + _need(team, recruit.player.position) * 1.5, recruit])
-	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	for entry: Array in found:
-		if league.board.size() >= 12:
-			break
-		league.board.append((entry[1] as Recruit).player.id)
-	spread_points(league)
-
-
-## Shares the points that are left over the board, the ones who like us most first, and tells them what we know they care about.
-static func spread_points(league: League) -> void:
-	var team := league.user_team
-	var list: Array = league.board.map(func(id: int) -> Recruit: return league.recruit(id)).filter(func(recruit: Recruit) -> bool: return recruit != null and recruit.is_open())
-	list.sort_custom(func(a: Recruit, b: Recruit) -> bool: return float(a.interest.get(team.id, 0.0)) > float(b.interest.get(team.id, 0.0)))
-	for recruit: Recruit in list:
-		recruit.points = 0
-	for recruit: Recruit in list:
-		recruit.points = mini(points_left(league), 100 if list.find(recruit) < 3 else 50)
-		if recruit.points not in STEPS:
-			recruit.points = 25 if recruit.points >= 25 else 0
-		if recruit.known > 0:
-			var known := recruit.topics().slice(0, recruit.known)
-			known.sort_custom(func(a: String, b: String) -> bool: return recruit.cares[a] * grade(league, recruit, team, a) > recruit.cares[b] * grade(league, recruit, team, b))
-			recruit.pitch = known[0]
-		if openings(league, team) > 0 and not team.id in recruit.offers and list.find(recruit) < openings(league, team) * 2:
-			offer(league, recruit)
+	league.trail.fill_board()
 
 
 # --- The portal ---
 
 ## Whether a player would rather play somewhere else, from 0 to 1.
 static func wants_out(league: League, team: Team, player: Player, place: int) -> float:
+	if player.id in league.lied_to:
+		return 0.6
 	var chance := 0.06
 	# Sitting on the bench.
 	chance += clampf((place - 6) * 0.06, 0.0, 0.36)
@@ -403,45 +218,50 @@ static func wants_out(league: League, team: Team, player: Player, place: int) ->
 	return clampf(chance, 0.01, 0.8)
 
 
-## Everybody who left a school becomes a recruit again.
+## Signing day for the high schools, and then everybody who left a school becomes a recruit again. Seniors who found nothing yet
+## can still sign in spring.
 static func open_portal(league: League, leaving: Array) -> void:
-	league.recruits.assign(league.recruits.filter(func(recruit: Recruit) -> bool: return recruit.is_open()))
+	var trail := league.trail
+	var desk: CourtDesk = trail.host
+	desk.forget()
+	trail.signing_day()
+	var from := {}
+	var players: Array[Player] = []
 	for entry: Array in leaving:
 		var team: Team = entry[0]
 		var player: Player = entry[1]
 		team.roster.erase(player)
 		team.order.erase(player.id)
 		player.scouted = 0.5
-		league.recruits.append(_recruit(league, player, team.id))
-	_rank(league)
-	league.board.clear()
-	league.targets.clear()
-	league.visits_left = 3
+		from[player] = team.id
+		players.append(player)
+	var late := league.recruits.filter(func(one: Recruit) -> bool: return one.is_open())
+	players.sort_custom(_better)
+	var races := _races(league, players, from)
 	league.forget_recruits()
+	desk.meet()
+	_likes(trail, races)
+	# One list, the best first.
+	for one: Recruit in late:
+		one.race.stage = BseRace.TOP_8
+		one.race.next_week = false
+		one.race.decides = trail.rng.randf_range(0.4, 0.95)
+		one.race.fits.clear()
+		races.append(one.race)
+	var worth := {}
+	for race in races:
+		race.fits.clear()
+		worth[race] = desk.opinion(race)
+	races.sort_custom(func(a: BseRace, b: BseRace) -> bool: return worth[a] > worth[b])
+	for i in races.size():
+		races[i].place = i + 1
+	trail.reopen(races, 0)
 
 
 ## The last day: schools with free scholarships take the best of who is left.
-static func sign_the_rest(league: League) -> void:
-	var order := league.teams.duplicate()
-	order.sort_custom(func(a: Team, b: Team) -> bool: return a.prestige > b.prestige)
-	for turn in 13:
-		for team: Team in order:
-			if team == league.user_team and not league.staff_recruits:
-				continue
-			if openings(league, team) <= int(turn > 8):
-				continue
-			var from := int((1.0 - league.prestige_place(team)) * league.recruits.size() * 0.75)
-			var best: Recruit = null
-			var most := -999.0
-			for i in range(from, mini(from + 260, league.recruits.size())):
-				var recruit := league.recruits[i]
-				if not recruit.is_open() or recruit.from == team.id:
-					continue
-				var worth := public_value(recruit.player) + _need(team, recruit.player.position)
-				if worth > most:
-					most = worth
-					best = recruit
-				if i > from + 60 and best:
-					break
-			if best:
-				commit(league, best, team)
+static func finish(league: League) -> void:
+	var trail := league.trail
+	(trail.host as CourtDesk).forget()
+	trail.signing_day()
+	trail.sign_the_rest()
+	trail.close_year(league.year)

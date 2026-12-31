@@ -106,7 +106,7 @@ static func home(on: Canvas) -> void:
 		look.panel(to, Rect2(24, 140, 292, 536), "This week")
 		look.panel(to, Rect2(908, 140, 348, 536), "Top stories"))
 	var y := 186.0
-	var ready: Array = [["Set the game plan", "Not set", "Game plan"], ["Check the depth chart", "", "Depth chart"], ["Work the board" if world.college else "Scout the draft", "", "My board" if world.college else "Scouting"], ["Read the Top 25" if world.college else "Playoff picture", "", "Top 25" if world.college else "Playoff picture"], ["Transfer portal" if world.college else "Trade block", "%d in it" % world.portal.size() if world.college else "", "Transfer portal" if world.college else "Trades"]]
+	var ready: Array = [["Set the game plan", "Not set", "Game plan"], ["Check the depth chart", "", "Depth chart"], ["Work the board" if world.college else "Scout the draft", "", "My board" if world.college else "Scouting"], ["Read the Top 25" if world.college else "Playoff picture", "", "Top 25" if world.college else "Playoff picture"], ["Commitment battles" if world.college else "Trade block", "", "Battles" if world.college else "Trades"]]
 	for one: Array in ready:
 		var line := Press.make(on, Rect2(30, y, 280, 42), one[0], func() -> void: app.visit(one[2]), "line")
 		line.under = one[1] if one[2] != "Game plan" or world.plan == [1, 1, 1, 1, 1, 1] else "Done"

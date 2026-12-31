@@ -61,4 +61,4 @@ func _line(box: VBoxContainer, player: Player, note: String) -> void:
 	_player_link(row, player).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiKit.label(row, note, UiKit.SMALL, UiKit.GOOD if note in ["coming", "transfer"] else UiKit.MUTED)
 	var hidden := ProspectGrade.hides(player)
-	UiKit.headline(row, ProspectGrade.of(player) if hidden else str(player.overall()), UiKit.TITLE + 1, UiKit.rating_color(ProspectGrade.level(player) if hidden else player.overall())).custom_minimum_size.x = 30
+	UiKit.headline(row, "%d★" % player.stars if hidden else str(player.overall()), UiKit.TITLE + 1, UiKit.WARNING if hidden else UiKit.rating_color(player.overall())).custom_minimum_size.x = 30

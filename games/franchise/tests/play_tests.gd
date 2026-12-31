@@ -35,6 +35,11 @@ func _initialize() -> void:
 	var w: World = app.world
 	var path: String = app.path
 	check(FileAccess.file_exists(path), "A new franchise is saved at once")
+	# A team that is off in the first week waits a week.
+	if not w.games.any(func(game: Dictionary) -> bool: return game["day"] <= w.games[0]["day"] + 6 and w.user in [game["home"], game["away"]]):
+		print("  %s is off in the first week" % w.user.full())
+		app.play()
+		await rest()
 	app.play()
 	await rest()
 	check(w.user_played() == 1 and app._shown_name == "Box score", "Play next game plays one game and shows the box score")
@@ -46,13 +51,23 @@ func _initialize() -> void:
 	await _press_all(edition)
 	# Moves.
 	if w.college:
-		var man: Man = w.recruits[30]
-		man.wanted = false
-		var before := Season.hours_left(w)
+		var trail := w.trail
+		for one in trail.races:
+			one.effort = 0
+			one.scouting = false
+		trail.regions.clear()
+		var one: BseRace = trail.races.filter(func(race: BseRace) -> bool: return race.is_open() and not race.sides.has(w.user.id))[60]
+		var before := trail.points_left()
 		app.visit("My board")
-		man.wanted = true
-		man.effort = 10
-		check(Season.hours_left(w) == before - 10, "Hours on a recruit count")
+		check(trail.set_effort(one, 2) == "" and trail.points_left() == before - 25, "A call every week costs points")
+		check(trail.offer(one) == "" and trail.set_money(one, 50.0) == "" and trail.promise(one) == "", "An offer, a deal and a promise")
+		check(trail.home_visit(one) == "" and trail.points_left() == before - 65 and trail.home_visit(one) != "", "One visit to his home")
+		RecruitPages.open(app.here, (trail.host as RecruitDesk).who(one))
+		await process_frame
+		check(app._shown_name == "Recruit", "His page opens")
+		app.play("week")
+		await rest()
+		check(float(one.sides[w.user.id]["like"]) > 3.0 and w.recruits.has((trail.host as RecruitDesk).who(one)), "He likes the school more after a week of work")
 	else:
 		var man: Man = null
 		for one: Man in w.free_agents:

@@ -36,10 +36,13 @@ static func desk(world: World, club: Club) -> Array:
 		var man: Man = hurt[0]
 		notes.append(["%s is hurt" % man.full(), "%s, out about %d week%s. Look at who's next in line." % [man.hurt, man.weeks_out, "" if man.weeks_out == 1 else "s"], "hurt", func(app: Control) -> void: app.visit({Sport.BASEBALL: "Lineup", Sport.FOOTBALL: "Depth chart"}.get(world.sport, "Rotation"))])
 	if world.college:
-		var close := world.recruits.filter(func(man: Man) -> bool: return man.wanted)
-		notes.append(["%d recruits on your board" % close.size(), "%d of them have you first." % close.filter(func(man: Man) -> bool: return world.standing_with(man) == 1).size(), "recruit", func(app: Control) -> void: app.visit("My board")])
-		if not world.portal.is_empty():
-			notes.append(["%d players in the portal" % world.portal.size(), "The best is %s, %s." % [world.portal[0].full(), Sport.long_name(world.sport, world.portal[0].place).to_lower()], "portal", func(app: Control) -> void: app.visit("Transfer portal")])
+		if world.trail:
+			var trail := world.trail
+			var close := trail.board()
+			var soon := close.filter(func(one: BseRace) -> bool: return one.next_week)
+			if not soon.is_empty():
+				notes.append(["%s decides next week" % trail.host.name_of(soon[0]), "%s. One more push could settle it." % trail.outlook(soon[0]), "star", func(app: Control) -> void: app.visit("My board")])
+			notes.append(["%d recruits on your board" % close.size(), "%d said yes. You have %d points left this week." % [trail.class_of(club.id).size(), trail.points_left()] if not trail.by_staff() else "%d said yes. Your staff does the work." % trail.class_of(club.id).size(), "recruit", func(app: Control) -> void: app.visit("My board")])
 		notes.append(["The new Top 25 is out", "You are %s." % ("number %d" % club.rank if club.rank else "not in it yet"), "star", func(app: Control) -> void: app.visit("Top 25")])
 	else:
 		var ending := club.men.filter(func(man: Man) -> bool: return man.years == 1)
@@ -113,7 +116,7 @@ static func side_card(on: Canvas, man: Man) -> void:
 			look.say(to, Rect2(150, 140, wide - 160, 22), "Development", look.label, 17 if ball else 14, look.quiet)
 			look.say(to, Rect2(150, 161, wide - 160, 26), man.tier_hint(), look.strong, 19 if ball else 16, {"gem": Color("6fe08c"), "bust": Look.BAD}.get(man.badge, look.ink))
 			look.say(to, Rect2(16, 196, wide - 32, 24), "Key stats, %d%% scouted" % man.scouted, look.label, 17 if ball else 14, look.quiet)
-			key_stats(to, Rect2(12, 224, wide - 24, high - 224 - 54), man)
+			key_stats(to, Rect2(12, 224, wide - 24, high - 224 - 8), man)
 			return
 		if ball:
 			if world.college:
@@ -145,7 +148,8 @@ static func side_card(on: Canvas, man: Man) -> void:
 				Look.bar(to, Rect2(168, at + step / 2 - 4, wide - 168 - 58, 8), value / 99.0, look.mark)
 				look.say(to, Rect2(wide - 52, at, 36, step), Man.grade(value) if secret else str(value), look.strong, 16, Look.GOOD if value >= 85 else (Look.BAD if value < 58 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT))
 	Person.face(on, man, Rect2(8, 6, 122, 126), man.club if man.club else null)
-	Press.make(on, Rect2(12, high - 46, wide - 24, 36), "Player card", func() -> void: on.app.card(man), "plain")
+	if not (world.college and secret):
+		Press.make(on, Rect2(12, high - 46, wide - 24, 36), "Player card", func() -> void: on.app.card(man), "plain")
 
 
 static func roster(on: Canvas) -> void:
@@ -206,6 +210,8 @@ static func player(on: Canvas, man: Man) -> void:
 	var club := man.club
 	var row := _facts(world, man)
 	var pose := ("star_%d" % (1 if man.place in ["SP", "RP"] else (2 if man.place in ["SS", "2B", "3B", "CF"] else (0 if man.overall % 2 == 0 else 3)))) if ball else "face"
+	# Which of the two rating pages is open.
+	var view := [0]
 	if ball:
 		# The Show's card: him on the left, the wheel in the middle, the numbers on the right.
 		on.paint(func(to: Canvas) -> void:
@@ -221,7 +227,14 @@ static func player(on: Canvas, man: Man) -> void:
 				look.say(to, Rect2(540, 162, 274, 28), "%d%% scouted" % man.scouted, look.label, 18, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
 				key_stats(to, Rect2(380, 206, 434, 384), man)
 			else:
-				look.wheel(to, Vector2(597, 372), 88, man, secret))
+				if view[0] == 0:
+					look.wheel(to, Vector2(597, 384), 84, man, secret)
+				else:
+					_ratings(to, Rect2(378, 192, 438, 404), man, secret))
+		if not (world.college and secret):
+			on.tabs(Rect2(378, 150, 438, 32), ["Overview", "All ratings"], view[0], func(i: int) -> void:
+				view[0] = i
+				on.queue_redraw())
 		var plate := on.sheet(Rect2(24, 498, 330, 106))
 		plate.paint(func(to: Canvas) -> void:
 			to.draw_rect(Rect2(0, 0, 330, 106), look.box_top)
@@ -251,7 +264,7 @@ static func player(on: Canvas, man: Man) -> void:
 			look.say(to, Rect2(1144, all.position.y + 34, 100, 90), man.potential, look.head, 48, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, Rect2(1144, all.position.y + 134, 100, 22), "Potential", look.label, 16, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		Person.face(on, man, Rect2(28, all.position.y + 4, 176, 192), club)
-		var groups: Dictionary = Sport.RATINGS[Sport.kind(world.sport, man.place)]
+		var groups: Dictionary = Sport.groups(world.sport, man.place)
 		on.paint(func(to: Canvas) -> void:
 			var room := look.panel(to, Rect2(24, all.position.y + 208, 700, all.size.y - 208), "Key stats" if world.college and secret else "Ratings", "%d%% scouted" % man.scouted if world.college and secret else "")
 			if world.college and secret:
@@ -309,6 +322,32 @@ static func player(on: Canvas, man: Man) -> void:
 				to.draw_rect(line, look.stripe)
 			look.say(to, line.grow_individual(-10, 0, -10, 0), row[i][0], look.label, 18 if ball else 15, look.quiet)
 			look.say(to, line.grow_individual(-140, 0, -10, 0), row[i][1], look.strong, 17 if ball else 15, look.ink, HORIZONTAL_ALIGNMENT_RIGHT))
+
+
+## Every rating of a baseball player, in two columns of groups.
+static func _ratings(to: Canvas, room: Rect2, man: Man, secret: bool) -> void:
+	var look := to.look
+	var groups := Sport.groups(Sport.BASEBALL, man.place)
+	var right: Array = ["Running", "Bunting", "Body"] if not Ballplayer.pitches(man.place) else ["Stuff", "Body"]
+	if man.place == "C":
+		right = ["Fielding", "Running"]
+	elif not Ballplayer.pitches(man.place):
+		right.push_front("Fielding")
+	var wide := (room.size.x - 14) / 2.0
+	var y := [room.position.y, room.position.y]
+	for group: String in groups:
+		var side := int(group in right)
+		var x := room.position.x + side * (wide + 14)
+		to.draw_rect(Rect2(x, y[side], wide, 24), Color(look.mark, 0.18))
+		look.say(to, Rect2(x + 8, y[side], wide - 16, 24), group.to_upper(), look.label, 17, look.ink)
+		y[side] += 26.0
+		for name: String in groups[group]:
+			var value: int = man.ratings.get(name, 50)
+			look.say(to, Rect2(x + 8, y[side], wide - 50, 20), name, look.label, 17, look.ink)
+			look.say(to, Rect2(x, y[side], wide - 8, 24), Man.grade(value) if secret else str(value), look.head, 21, Look.GOOD if value >= 85 else (Look.BAD if value < 58 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
+			Look.bar(to, Rect2(x + 8, y[side] + 20, wide - 52, 4), value / 99.0, look.mark)
+			y[side] += 28.0
+		y[side] += 6.0
 
 
 static func _facts(world: World, man: Man) -> Array:
@@ -584,21 +623,27 @@ static func free_agents(on: Canvas) -> void:
 		"Sign him", func(man: Man) -> String: return Season.sign_him(world, man))
 
 
+## The positions, in the few groups people look for: [words, positions].
+static func groups(world: World) -> Array:
+	var places: Array = ["All"]
+	for place: String in Sport.PLACES[world.sport]:
+		places.append(place)
+	var groups: Array = [["Everyone", places]]
+	if world.sport == Sport.BASEBALL:
+		groups.append_array([["Pitchers", ["SP", "RP"]], ["Infield", ["C", "1B", "2B", "3B", "SS"]], ["Outfield", ["LF", "CF", "RF", "DH"]]])
+	elif world.sport == Sport.BASKETBALL:
+		groups.append_array([["Guards", ["PG", "SG"]], ["Forwards", ["SF", "PF"]], ["Centers", ["C"]]])
+	else:
+		groups.append_array([["Quarterbacks", ["QB"]], ["Skill", ["HB", "FB", "WR", "TE"]], ["Line", ["LT", "LG", "C", "RG", "RT"]], ["Front seven", ["LE", "DT", "RE", "LOLB", "MLB", "ROLB"]], ["Secondary", ["CB", "FS", "SS"]]])
+	return groups
+
+
 ## A list with a card beside it and one thing to do with the man chosen.
 static func _market(on: Canvas, men: Array, columns: Array, word: String, does: Callable, other := "", instead := Callable()) -> void:
 	var all := _space(on)
 	var left := Rect2(all.position, Vector2(all.size.x - 382, all.size.y))
 	var side := on.sheet(Rect2(all.end.x - 370, all.position.y, 370, all.size.y - 54))
-	var places: Array = ["All"]
-	for place: String in Sport.PLACES[on.world.sport]:
-		places.append(place)
-	var groups: Array = [["Everyone", places]]
-	if on.world.sport == Sport.BASEBALL:
-		groups.append_array([["Pitchers", ["SP", "RP"]], ["Infield", ["C", "1B", "2B", "3B", "SS"]], ["Outfield", ["LF", "CF", "RF", "DH"]]])
-	elif on.world.sport == Sport.BASKETBALL:
-		groups.append_array([["Guards", ["PG", "SG"]], ["Forwards", ["SF", "PF"]], ["Centers", ["C"]]])
-	else:
-		groups.append_array([["Quarterbacks", ["QB"]], ["Skill", ["HB", "FB", "WR", "TE"]], ["Line", ["LT", "LG", "C", "RG", "RT"]], ["Front seven", ["LE", "DT", "RE", "LOLB", "MLB", "ROLB"]], ["Secondary", ["CB", "FS", "SS"]]])
+	var groups := Shared.groups(on.world)
 	on.paint(func(to: Canvas) -> void: on.look.box_strip(to, left))
 	if other != "":
 		side.size.y -= 48
@@ -628,88 +673,6 @@ static func draft(on: Canvas) -> void:
 
 static func prospect_columns(_world: World) -> Array:
 	return [["Rank", 0.7, "num", func(man: Man) -> int: return man.rank, func(man: Man) -> int: return -man.rank], ["Player", 3.1, "man", func(man: Man) -> Man: return man], ["Plays", 0.9, "num", func(man: Man) -> String: return man.place, func(man: Man) -> String: return man.place], ["Today", 0.9, "grade", func(man: Man) -> String: return man.today()], ["Potential", 1.1, "grade", func(man: Man) -> String: return man.potential], ["Scouted", 1.6, "share", func(man: Man) -> float: return man.scouted, func(man: Man) -> int: return man.scouted], ["Badge", 0.8, "badge", func(man: Man) -> String: return man.badge], ["My board", 1.0, "badge", func(man: Man) -> String: return "check" if man.wanted else "", func(man: Man) -> int: return int(man.wanted)]]
-
-
-static func _recruit_columns(world: World) -> Array:
-	return [["Rank", 0.7, "num", func(man: Man) -> int: return man.rank, func(man: Man) -> int: return -man.rank], ["Player", 2.9, "man", func(man: Man) -> Man: return man], ["Plays", 0.8, "num", func(man: Man) -> String: return man.place, func(man: Man) -> String: return man.place], ["Stars", 1.4, "stars", func(man: Man) -> int: return man.stars, func(man: Man) -> int: return man.stars], ["Best at", 1.9, "text", func(man: Man) -> String: return best_at(man)], ["Leader", 2.1, "club", func(man: Man) -> Club: return man.promised if man.promised else (man.interest[0]["club"] if not man.interest.is_empty() else null)], ["You are", 0.9, "num", func(man: Man) -> String: return ("Yours" if man.promised == world.user else "Gone") if man.promised else (World.ordinal(world.standing_with(man)) if world.standing_with(man) else "-"), func(man: Man) -> int: return -(world.standing_with(man) if world.standing_with(man) else 9)], ["Badge", 0.7, "badge", func(man: Man) -> String: return man.badge]]
-
-
-static func recruits(on: Canvas) -> void:
-	_market(on, on.world.recruits, _recruit_columns(on.world), "Put on or take off my board", func(man: Man) -> String:
-		return _want(on, man))
-
-
-static func _want(on: Canvas, man: Man) -> String:
-	if man.promised:
-		return "%s has already chosen %s." % [man.full(), man.promised.city]
-	if man.club == on.club:
-		return "He's yours, but he wants to leave. Winning may change his mind."
-	man.wanted = not man.wanted
-	man.effort = clampi(Season.hours_left(on.world), 0, 5) if man.wanted else 0
-	if man.wanted and on.world.standing_with(man) == 0:
-		man.interest[-1] = {"club": on.club, "share": 8.0}
-	return "%s is %s your board.%s" % [man.full(), "on" if man.wanted else "off", " He gets %d hours a week." % man.effort if man.wanted else ""]
-
-
-static func portal(on: Canvas) -> void:
-	_market(on, on.world.portal, [["Rank", 0.7, "num", func(man: Man) -> int: return man.rank], ["Player", 2.9, "man", func(man: Man) -> Man: return man], ["Plays", 0.8, "num", func(man: Man) -> String: return man.place, func(man: Man) -> String: return man.place], ["Overall", 1.0, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall], ["Class", 1.0, "num", func(man: Man) -> String: return Man.CLASSES[man.year]], ["Leaves", 2.0, "club", func(man: Man) -> Club: return man.club], ["Why", 2.3, "text", func(man: Man) -> String: return man.note]], "Put on or take off my board", func(man: Man) -> String: return _want(on, man))
-
-
-## The recruiting board: who you are after, and the race for the one chosen.
-static func board(on: Canvas) -> void:
-	var look := on.look
-	var world := on.world
-	var all := _space(on)
-	var ball := world.sport == Sport.BASEBALL
-	var men: Array = (world.recruits + world.portal).filter(func(man: Man) -> bool: return man.wanted)
-	var left := Rect2(all.position, Vector2(all.size.x - 432, all.size.y))
-	on.paint(func(to: Canvas) -> void:
-		look.panel(to, left, "My board", "%d said yes, %d of %d hours a week left" % [men.filter(func(man: Man) -> bool: return man.promised == on.club).size(), Season.hours_left(world), Season.HOURS]))
-	if men.is_empty():
-		on.paint(func(to: Canvas) -> void: look.say(to, left, "Nobody here yet. Add players from Find recruits or the portal, then spend hours on them.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
-		return
-	var side := on.sheet(Rect2(all.end.x - 420, all.position.y, 420, all.size.y))
-	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 38), left.size - Vector2(16, 46)), _recruit_columns(world).slice(1, 7) + [["Hours", 0.8, "bold", func(man: Man) -> int: return man.effort, func(man: Man) -> int: return man.effort]], men, 48)
-	table.opened.connect(on.app.card)
-	table.chosen.connect(func(man: Man) -> void:
-		side.wipe()
-		side.paint(func(to: Canvas) -> void:
-			to.draw_rect(Rect2(0, 0, 420, side.size.y), look.box)
-			to.draw_rect(Rect2(0, 0, 420, 138), look.deep)
-			look.say(to, Rect2(150, 14, 260, 24), man.first, look.label, 20 if ball else 16, Color.WHITE)
-			look.say(to, Rect2(150, 36, 260, 36), man.last.to_upper(), look.head, 32 if ball else 25, Color.WHITE)
-			look.say(to, Rect2(150, 74, 260, 22), "%s, %s" % [Sport.long_name(world.sport, man.place), man.from()], look.label, 17 if ball else 14, Color.WHITE)
-			look.star_row(to, Vector2(150, 114), man.stars, 20)
-			look.say(to, Rect2(16, 146, 300, 28), "Who he likes", look.head if ball else look.strong, 20 if ball else 16, look.ink)
-			look.say(to, Rect2(16, 146, 388, 28), "Cares about: %s" % man.note.to_lower(), look.label, 16 if ball else 13, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
-			var tall := (side.size.y - 276) / 6.0
-			for i in man.interest.size():
-				var one: Club = man.interest[i]["club"]
-				var y := 176 + i * tall
-				if one == on.club:
-					to.draw_rect(Rect2(8, y, 404, tall - 3), Color(look.mark, 0.18))
-				Emblem.draw(to, one, Rect2(16, y + 3, tall - 9, tall - 9))
-				look.say(to, Rect2(24 + tall, y, 150, tall - 3), one.city, look.strong, 16 if ball else 14, look.ink)
-				var strong := one.primary if one.primary.get_luminance() > 0.16 else one.secondary
-				Look.bar(to, Rect2(206, y + tall / 2 - 7, 156, 11), man.interest[i]["share"] / 100.0, Look.light_enough(strong, 3.0))
-				look.say(to, Rect2(364, y, 44, tall - 3), "%d%%" % roundi(man.interest[i]["share"]), look.label, 17 if ball else 14, look.ink, HORIZONTAL_ALIGNMENT_RIGHT))
-		Person.face(side, man, Rect2(10, 8, 126, 130), man.club)
-		var spend := func(more: int) -> void:
-			if man.promised:
-				on.app.say("%s has already chosen %s." % [man.full(), man.promised.city])
-				return
-			man.effort = clampi(man.effort + clampi(more, -99, Season.hours_left(world)), 0, Season.MOST_HOURS)
-			on.app.set_meta("row", man)
-			on.app.again()
-		Press.make(side, Rect2(12, side.size.y - 94, 194, 38), "Less time", spend.bind(-2), "plain")
-		Press.make(side, Rect2(214, side.size.y - 94, 194, 38), "More time", spend.bind(2), "main")
-		Press.make(side, Rect2(12, side.size.y - 48, 194, 38), "Player card", func() -> void: on.app.card(man), "plain")
-		Press.make(side, Rect2(214, side.size.y - 48, 194, 38), "Take off board", func() -> void:
-			man.wanted = false
-			man.effort = 0
-			on.app.again(), "plain"))
-	# The one just given more time stays chosen.
-	table.pick(maxi(men.find(on.app.get_meta("row")) if on.app.has_meta("row") else 0, 0))
 
 
 static func rankings(on: Canvas) -> void:
