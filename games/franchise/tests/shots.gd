@@ -1,0 +1,86 @@
+extends SceneTree
+## Takes a picture of every page, in the middle of a season and then through the summer.
+## Start: --script res://tests/shots.gd -- <folder> <edition> [team or -] [page,page or -] [summer]
+
+var folder := ""
+
+
+func _initialize() -> void:
+	var words := OS.get_cmdline_user_args()
+	folder = words[0]
+	var app: Control = load("res://main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	if words[1] == "start":
+		await snap("start_title")
+		app.dive(func(on: Canvas) -> void: Office.choose(on, "baseball", false))
+		await snap("start_choose_pro")
+		app.back()
+		app.dive(func(on: Canvas) -> void: Office.choose(on, "football", true))
+		await snap("start_choose_college")
+		app.back()
+		app.dive(func(on: Canvas) -> void: Office.files(on))
+		await snap("start_files")
+		quit()
+		return
+	var edition := words[1]
+	app.show_world(World.make(edition.get_slice("_", 0), edition.ends_with("college"), words[2] if words.size() > 2 and words[2] != "-" else ""))
+	var wanted: Array = words[3].split(",") if words.size() > 3 and words[3] != "-" else []
+	var w: World = app.world
+	if wanted.is_empty():
+		app.visit("Home")
+		await snap(edition + "_00_opening_day")
+	# Some players on the board first, then most of a season.
+	for man: Man in (w.recruits.slice(20, 32) + w.portal.slice(4, 6) if w.college else w.prospects.slice(0, 12)):
+		man.wanted = true
+		man.effort = 4 if w.college else 0
+		if w.college and w.standing_with(man) == 0:
+			man.interest[-1] = {"club": w.user, "share": 20.0}
+	while w.cursor < w.games.size() * 0.62:
+		Season.step(w)
+	var pages: Array = []
+	for section: Array in app.sections:
+		for page: Array in section[2]:
+			pages.append(page[0])
+	pages.append_array(["player", "teams", "ahead"])
+	for page: String in pages:
+		if wanted.is_empty() or page.to_lower().replace(" ", "_") in wanted:
+			app.visit(page)
+			await snap("%s_%s" % [edition, page.to_lower().replace(" ", "_")])
+	if words.size() > 4:
+		await summer(app, w, edition)
+	quit()
+
+
+func summer(app: Control, w: World, edition: String) -> void:
+	var number := 0
+	var seen := {}
+	var start := w.year
+	while (w.year == start or w.phase != "season") and number < 90:
+		number += 1
+		var key := w.phase + (str(w.bracket.size()) if w.phase == "playoffs" else ("y" if w.phase == "draft" and Season.on_clock(w) == w.user else ""))
+		if not seen.has(key) and w.phase != "season":
+			seen[key] = true
+			app.visit("Home")
+			await snap("%s_s%02d_%s" % [edition, seen.size(), key])
+		if w.phase in ["season", "playoffs"]:
+			var phase := w.phase
+			var size := w.bracket.size()
+			while w.phase == phase and w.bracket.size() == size:
+				Season.step(w)
+		elif w.phase == "draft" and Season.on_clock(w) == w.user:
+			Season.take(w, Season.advice(w))
+		else:
+			if w.phase == "camp":
+				Season.tidy(w, w.user)
+			Season.next(w)
+	for page: String in ["Home", "History", "player"]:
+		app.visit(page)
+		await snap("%s_t_%s" % [edition, page.to_lower()])
+
+
+func snap(name: String) -> void:
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [folder, name])

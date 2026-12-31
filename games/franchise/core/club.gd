@@ -1,0 +1,235 @@
+class_name Club
+extends RefCounted
+## A team or a school, with its players and its season so far.
+
+var id := ""
+var city := ""
+var name := ""
+var group := 0
+var division := ""
+var state := ""
+var primary := Color.WHITE
+var secondary := Color.BLACK
+## How good it is meant to be, 0 to 100. From the program's fame in college, made up in the pros.
+var level := 70.0
+## Which of the letter shapes its emblem has.
+var badge := 0
+
+var men: Array[Man] = []
+## Players in the farm clubs below it (pro baseball).
+var pool: Array[Man] = []
+var turn := 0
+var titles := 0
+var won := 0
+var lost := 0
+var group_won := 0
+var group_lost := 0
+var scored := 0
+var allowed := 0
+## True for a win, oldest first.
+var results: Array[bool] = []
+## Place in the top 25, or 0.
+var rank := 0
+var overall := 0
+var offense := 0
+var defense := 0
+var budget := 0
+## Still owed to players who were released this year.
+var dead := 0.0
+
+
+func full() -> String:
+	return "%s %s" % [city, name]
+
+
+func record() -> String:
+	return "%d-%d" % [won, lost]
+
+
+func share() -> float:
+	return won / maxf(won + lost, 1.0)
+
+
+func percent() -> String:
+	return ("%.3f" % share()).trim_prefix("0") if share() < 1.0 else "1.000"
+
+
+func streak() -> String:
+	if results.is_empty():
+		return "-"
+	var many := 0
+	for i in range(results.size() - 1, -1, -1):
+		if results[i] != results[-1]:
+			break
+		many += 1
+	return ("W%d" if results[-1] else "L%d") % many
+
+
+func last(count: int) -> String:
+	var recent := results.slice(-count)
+	var good := recent.count(true)
+	return "%d-%d" % [good, recent.size() - good]
+
+
+func at(place: String) -> Array[Man]:
+	var found: Array[Man] = []
+	for man in men:
+		if man.place == place:
+			found.append(man)
+	found.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
+	return found
+
+
+func best() -> Man:
+	var top := men[0]
+	for man in men:
+		if man.overall > top.overall:
+			top = man
+	return top
+
+
+func payroll() -> float:
+	var sum := dead
+	for man in men:
+		sum += man.pay
+	return sum
+
+
+## The order the coach has them in at a position.
+var _depth := {}
+## Baseball's batting order: [player, where he plays].
+var _lineup: Array = []
+
+
+func depth(place: String) -> Array:
+	if not _depth.has(place):
+		_depth[place] = at(place)
+	return _depth[place]
+
+
+## The healthy ones, in the coach's order. Never empty while anybody at all can play.
+func fit(place: String) -> Array:
+	var found := depth(place).filter(func(man: Man) -> bool: return man.weeks_out <= 0)
+	if found.is_empty():
+		found = depth(place).duplicate()
+	if found.is_empty():
+		found = men.filter(func(man: Man) -> bool: return man.weeks_out <= 0 and Sport.kind(sport, man.place) == Sport.kind(sport, place))
+		found.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
+	if found.is_empty():
+		found = [men[0]]
+	return found
+
+
+var sport := ""
+
+
+func lineup() -> Array:
+	if _lineup.is_empty():
+		var used: Array = []
+		for place: String in ["C", "SS", "CF", "2B", "3B", "1B", "LF", "RF", "DH"]:
+			var man := _free(place, used)
+			used.append(man)
+			_lineup.append([man, place])
+		# Men who get on base first, then the strongest hitters.
+		_lineup.sort_custom(func(a: Array, b: Array) -> bool: return _bat(a[0]) > _bat(b[0]))
+		var lead := 0
+		for i in range(1, 5):
+			if _legs(_lineup[i][0]) > _legs(_lineup[lead][0]):
+				lead = i
+		_lineup.push_front(_lineup.pop_at(lead))
+	return _lineup
+
+
+func _free(place: String, used: Array) -> Man:
+	var best: Man = null
+	var top := -99.0
+	for man in men:
+		if man in used or man.place in ["SP", "RP"]:
+			continue
+		var worth := float(man.overall) - (0.0 if man.place == place or place == "DH" else (6.0 if _near(man.place, place) else 14.0)) - (60.0 if man.weeks_out > 0 else 0.0)
+		if worth > top:
+			top = worth
+			best = man
+	return best if best else men[0]
+
+
+static func _near(one: String, two: String) -> bool:
+	for group: Array in [["LF", "CF", "RF"], ["2B", "SS", "3B"], ["1B", "3B", "DH", "LF"]]:
+		if one in group and two in group:
+			return true
+	return false
+
+
+## Today's nine: the coach's order, with somebody else for a man who is hurt.
+func ready_lineup() -> Array:
+	var used := lineup().map(func(row: Array) -> Man: return row[0])
+	var ready: Array = []
+	for row: Array in _lineup:
+		if (row[0] as Man).weeks_out > 0:
+			var other := _free(row[1], used)
+			used.append(other)
+			ready.append([other, row[1]])
+		else:
+			ready.append(row)
+	return ready
+
+
+func next_starter(day: int) -> Man:
+	var men_ready := fit("SP")
+	for i in men_ready.size():
+		var man: Man = men_ready[(turn + i) % men_ready.size()]
+		if day - man.last_day >= 4:
+			turn = (turn + i + 1) % men_ready.size()
+			return man
+	men_ready = men_ready.duplicate()
+	men_ready.append_array(fit("RP"))
+	men_ready.sort_custom(func(a: Man, b: Man) -> bool: return a.last_day < b.last_day)
+	return men_ready[0]
+
+
+func closer() -> Man:
+	return fit("RP")[0]
+
+
+func next_reliever(day: int, used: Array, last: bool) -> Man:
+	var pen := fit("RP")
+	if last and not pen[0] in used:
+		return pen[0]
+	var best: Man = null
+	for i in range(pen.size() - 1, -1, -1):
+		var man: Man = pen[i]
+		if man in used or man.place != "RP" or i == 0 and pen.size() > 3:
+			continue
+		if best == null or man.last_day < best.last_day - 1 or man.last_day <= best.last_day and man.overall > best.overall:
+			best = man
+	return best if best else (pen[0] if not pen[0] in used else null)
+
+
+func _bat(man: Man) -> int:
+	return int(man.ratings.get("Contact", 20)) + int(man.ratings.get("Power", 20)) + int(man.ratings.get("Hitting IQ", 20))
+
+
+func _legs(man: Man) -> int:
+	return int(man.ratings.get("Speed", 20)) + int(man.ratings.get("Contact", 20)) + int(man.ratings.get("Discipline", 20))
+
+
+func forget_orders() -> void:
+	_depth.clear()
+	_lineup.clear()
+
+
+## Somebody came or went: keeps the coach's order for everybody else.
+func refresh() -> void:
+	for place: String in _depth.keys():
+		var order: Array = (_depth[place] as Array).filter(func(man: Man) -> bool: return man in men)
+		for man in at(place):
+			if not man in order:
+				var spot := 0
+				while spot < order.size() and (order[spot] as Man).overall >= man.overall:
+					spot += 1
+				order.insert(spot, man)
+		_depth[place] = order
+	for row: Array in _lineup:
+		if not row[0] in men:
+			_lineup = []
+			break

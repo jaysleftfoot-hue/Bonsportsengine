@@ -7,5 +7,6 @@ __pycache__/
 
 # The shared engine is linked into each game by tools/link, not copied.
 games/*/bse
+prototypes/*/bse
 launcher/bse
 games/*/override.cfg.local

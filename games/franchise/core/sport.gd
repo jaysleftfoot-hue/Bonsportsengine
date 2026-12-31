@@ -1,0 +1,76 @@
+class_name Sport
+extends RefCounted
+## What the two sports are made of: positions, how many a team has, body sizes and ratings.
+
+const BASEBALL := "baseball"
+const FOOTBALL := "football"
+
+## Position: [pro roster, college roster, height, weight, spread of weight, long name].
+const PLACES := {
+	BASEBALL: {
+		"SP": [5, 4, 75, 215, 14, "Starting pitcher"], "RP": [8, 10, 75, 212, 14, "Relief pitcher"], "C": [2, 3, 73, 215, 10, "Catcher"],
+		"1B": [2, 2, 75, 226, 12, "First base"], "2B": [1, 2, 71, 190, 9, "Second base"], "3B": [1, 2, 73, 210, 10, "Third base"], "SS": [2, 2, 73, 194, 9, "Shortstop"],
+		"LF": [1, 2, 73, 206, 11, "Left field"], "CF": [2, 2, 73, 194, 9, "Center field"], "RF": [1, 2, 74, 212, 11, "Right field"], "DH": [1, 1, 75, 230, 13, "Designated hitter"],
+	},
+	FOOTBALL: {
+		"QB": [3, 5, 75, 220, 9, "Quarterback"], "HB": [4, 6, 70, 212, 10, "Halfback"], "FB": [1, 1, 72, 242, 7, "Fullback"], "WR": [5, 11, 73, 200, 11, "Wide receiver"], "TE": [3, 5, 77, 250, 8, "Tight end"],
+		"LT": [2, 3, 78, 316, 9, "Left tackle"], "LG": [2, 3, 76, 314, 9, "Left guard"], "C": [2, 3, 75, 306, 8, "Center"], "RG": [2, 3, 76, 316, 9, "Right guard"], "RT": [2, 3, 77, 318, 9, "Right tackle"],
+		"LE": [2, 4, 77, 272, 10, "Left end"], "DT": [4, 7, 75, 312, 12, "Defensive tackle"], "RE": [2, 4, 77, 268, 10, "Right end"],
+		"LOLB": [2, 3, 75, 246, 8, "Left outside linebacker"], "MLB": [3, 5, 73, 238, 7, "Middle linebacker"], "ROLB": [2, 3, 75, 246, 8, "Right outside linebacker"],
+		"CB": [6, 9, 71, 194, 8, "Cornerback"], "FS": [2, 3, 72, 202, 7, "Free safety"], "SS": [2, 3, 73, 210, 7, "Strong safety"],
+		"K": [1, 1, 72, 198, 9, "Kicker"], "P": [1, 1, 74, 208, 9, "Punter"],
+	},
+}
+## The eight ratings of each kind of player, grouped. IQ is always one of them and always counts most.
+const RATINGS := {
+	"hitter": {"Hitting": ["Contact", "Power", "Discipline"], "Defense": ["Fielding", "Arm"], "Legs": ["Speed"], "Mental": ["Hitting IQ", "Fielding IQ"]},
+	"pitcher": {"Stuff": ["Velocity", "Movement", "Control"], "Body": ["Stamina", "Durability"], "Mental": ["Pitching IQ", "Composure", "Holding runners"]},
+	"passer": {"Arm": ["Throw power", "Short accuracy", "Deep accuracy", "On the run"], "Legs": ["Speed"], "Mental": ["Reading defenses", "Pocket sense", "Offensive IQ"]},
+	"runner": {"Legs": ["Speed", "Acceleration", "Elusiveness"], "Power": ["Break tackle", "Carrying"], "Hands": ["Catching"], "Mental": ["Vision", "Offensive IQ"]},
+	"catcher": {"Legs": ["Speed", "Acceleration"], "Hands": ["Catching", "In traffic"], "Routes": ["Route running", "Release"], "Mental": ["Finding space", "Offensive IQ"]},
+	"blocker": {"Power": ["Strength", "Run block"], "Technique": ["Pass block", "Footwork", "Hand use"], "Body": ["Stamina"], "Mental": ["Assignments", "Offensive IQ"]},
+	"rusher": {"Power": ["Strength", "Power moves"], "Quickness": ["Finesse moves", "First step"], "Tackling": ["Tackling", "Run defense"], "Mental": ["Play recognition", "Defensive IQ"]},
+	"backer": {"Legs": ["Speed"], "Tackling": ["Tackling", "Hit power", "Shed blocks"], "Coverage": ["Zone coverage", "Blitzing"], "Mental": ["Play recognition", "Defensive IQ"]},
+	"cover": {"Legs": ["Speed", "Acceleration"], "Coverage": ["Man coverage", "Zone coverage", "Press"], "Tackling": ["Tackling"], "Mental": ["Ball skills", "Defensive IQ"]},
+	"kicker": {"Leg": ["Kick power", "Kick accuracy", "Hang time"], "Body": ["Stamina", "Durability"], "Mental": ["Composure", "Bad weather", "Football IQ"]},
+}
+const KINDS := {
+	"SP": "pitcher", "RP": "pitcher", "QB": "passer", "HB": "runner", "FB": "runner", "WR": "catcher", "TE": "catcher", "LT": "blocker", "LG": "blocker", "RG": "blocker", "RT": "blocker",
+	"LE": "rusher", "DT": "rusher", "RE": "rusher", "LOLB": "backer", "MLB": "backer", "ROLB": "backer", "CB": "cover", "FS": "cover", "K": "kicker", "P": "kicker",
+}
+const OFFENSE: Array[String] = ["QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT"]
+const DEFENSE: Array[String] = ["LE", "DT", "RE", "LOLB", "MLB", "ROLB", "CB", "FS", "SS"]
+
+
+static func kind(sport: String, place: String) -> String:
+	if place == "C":
+		return "blocker" if sport == FOOTBALL else "hitter"
+	if place == "SS":
+		return "cover" if sport == FOOTBALL else "hitter"
+	return KINDS.get(place, "hitter")
+
+
+static func long_name(sport: String, place: String) -> String:
+	return PLACES[sport][place][5]
+
+
+static func rating_names(sport: String, place: String) -> Array[String]:
+	var names: Array[String] = []
+	for group: Array in (RATINGS[kind(sport, place)] as Dictionary).values():
+		names.append_array(group)
+	return names
+
+
+## The columns of the main numbers for a position: [key, heading].
+static func stat_columns(sport: String, place: String) -> Array:
+	if sport == BASEBALL:
+		if kind(sport, place) == "pitcher":
+			return [["W-L", "W-L"], ["ERA", "ERA"], ["IP", "Innings"], ["K", "Strikeouts"], ["BB", "Walks"], ["WHIP", "WHIP"], ["SV", "Saves"]]
+		return [["AVG", "Average"], ["HR", "Homers"], ["RBI", "RBI"], ["OPS", "OPS"], ["R", "Runs"], ["SB", "Steals"]]
+	match kind(sport, place):
+		"passer": return [["YDS", "Yards"], ["TD", "Touchdowns"], ["INT", "Intercepted"], ["PCT", "Completed"], ["RTG", "Passer rating"]]
+		"runner": return [["YDS", "Yards"], ["ATT", "Carries"], ["AVG", "Per carry"], ["TD", "Touchdowns"], ["REC", "Catches"]]
+		"catcher": return [["REC", "Catches"], ["YDS", "Yards"], ["AVG", "Per catch"], ["TD", "Touchdowns"], ["DROP", "Drops"]]
+		"blocker": return [["GS", "Starts"]]
+		"kicker": return [["FGM", "Made"], ["PCT", "Percent"], ["LONG", "Longest"], ["PTS", "Points"]]
+	return [["TKL", "Tackles"], ["SACK", "Sacks"], ["TFL", "For loss"], ["INT", "Interceptions"], ["PD", "Passes defended"]]
