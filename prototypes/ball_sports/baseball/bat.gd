@@ -126,7 +126,7 @@ func hold(h: float) -> void:
 
 
 ## Bat and bodies are solid to each other: his own trunk, head and legs, and whoever stands near.
-var men: Array[Man] = []
+var men: Array[BseAthlete] = []
 var where := ""
 var _parts: Array[int] = [0, 1, 2, 3, 8, 9, 10, 11]
 
