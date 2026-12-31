@@ -641,7 +641,7 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 	_off = move_toward(_off, 0.0, time * 6.0)
 	_tree.set("parameters/sit/blend_amount", smoothstep(0.0, 1.0, _off))
 	var speed := skater.vel.length()
-	_turn_body(skater, speed, time)
+	_turn_body(skater, speed, time, skater.pos.distance_to(sim.puck))
 
 	# The sim moves in steps, so its changes of speed are smoothed out over a few of them.
 	_accel = _accel.lerp(((skater.vel - skater.was_vel) / MatchDirector.STEP).limit_length(10.0), 1.0 - exp(-12.0 * time))
@@ -707,13 +707,20 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 	_tree.advance(time)
 
 
+## How far he turns his body to the line he glides on, when he looks well away from it, in radians.
+const SQUARES_UP := 0.35
+
 ## Comes round to where he's going without a jerk, and keeps up with a long turn instead of trailing behind it.
-func _turn_body(skater: MatchDirector.Skater, speed: float, time: float) -> void:
+func _turn_body(skater: MatchDirector.Skater, speed: float, time: float, from_puck: float) -> void:
 	var look := atan2(-skater.facing.x, -skater.facing.y)
 	var turning := skater.spin
 	if not _is_goalie and not aims and skater.down <= 0.0 and speed > 2.0:
 		# In a turn the sim's facing trails behind the way the player is going, which would look like skidding.
 		var share := smoothstep(0.45, 0.8, skater.vel.dot(skater.facing) / speed) * smoothstep(2.0, 3.5, speed)
+		# Nobody skates sideways for long. Away from the puck he has his body nearer to the line he glides on, forwards or backwards, and
+		# his head does the looking.
+		var off := angle_difference(atan2(-skater.vel.x, -skater.vel.y), look)
+		look -= sin(2.0 * off) * SQUARES_UP * smoothstep(2.0, 3.5, from_puck) * smoothstep(2.0, 3.5, speed)
 		look = lerp_angle(look, atan2(-skater.vel.x, -skater.vel.y), share)
 		turning = lerpf(turning, skater.vel.cross(_accel) / (speed * speed), share)
 	_turns_in = move_toward(_turns_in, AIM_DELAY if aims else TURN_DELAY, time * 0.4)
@@ -802,7 +809,7 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 	_balance.accel = Vector2.ZERO if _is_goalie or skater.leaving and _hop_left > 0.0 else _accel.lerp(skater.accel.limit_length(10.0), 0.6)
 	_balance.way = skater.vel / speed if speed > 0.5 else skater.facing
 	_balance.shown = _motion.x * (1.0 - _easy) + _easy_motion.x * 0.5 * _easy
-	_balance.hips = lerpf(_balance.hips, _hips_for(skater, speed), 1.0 - exp(-9.0 * time))
+	_balance.hips = lerpf(_balance.hips, _hips_for(skater, speed), 1.0 - exp(-12.0 * time))
 	_balance.carriage = _carriage.now(_easy, _stride_left / (STRIDE_TIME * _carriage.lasts), clampf(speed - 0.8, 0.0, 1.0)) if skater.down <= 0.0 else Vector2.ZERO
 	_balance.press = Vector2.ZERO
 	if sim.phase == MatchDirector.Phase.PLAY and not _is_goalie:
@@ -813,6 +820,8 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 		_balance.press = _balance.press.limit_length(1.0)
 	# Between whistles nobody is cutting hard: they stand up and coast to where they are going.
 	var eases := 1.0 if sim.phase == MatchDirector.Phase.PLAY else 0.3
+	_footing.edges.speed = skater.vel
+	_footing.edges.stops = maxf(_stop, _off)
 	_footing.is_seen = _is_headless or _is_goalie or _footing.carrying or skater.down > 0.0 or _is_in_picture()
 	# Also out of the picture: his blade moves with his body, and the puck with his blade, whoever is looking.
 	_balance.advance(time, clampf((speed - 0.8) / 2.0, 0.0, 1.0) * eases if skater.down <= 0.0 else 0.0, true)
@@ -822,15 +831,20 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 		impact.advance(time)
 
 
-## How far his skates should turn from where he faces to run along the ice. Forwards and backwards are both fine, and beyond
-## about sixty degrees he really does skid.
+## Whether his skates run backwards just now, and how far past straight across he goes before they change over, in radians.
+var _runs_back := false
+const CHANGES_OVER := 0.3
+
+## How far his skates should turn from where he faces to run along the ice. Forwards and backwards are both fine: he stays with the one
+## until the other is clearly nearer, and then his hips open and come round to it.
 func _hips_for(skater: MatchDirector.Skater, speed: float) -> float:
 	if _is_goalie or speed < 0.8 or skater.down > 0.0:
 		return 0.0
 	var off := angle_difference(rotation.y, atan2(-skater.vel.x, -skater.vel.y))
-	if absf(off) > PI / 2.0:
+	_runs_back = absf(off) > PI / 2.0 + (-CHANGES_OVER if _runs_back else CHANGES_OVER)
+	if _runs_back:
 		off -= signf(off) * PI
-	return clampf(off, -BodyMotion.MOST_HIPS, BodyMotion.MOST_HIPS) * smoothstep(1.5, 1.05, absf(off)) * (1.0 - _stop) * smoothstep(0.8, 1.8, speed)
+	return clampf(off, -BodyMotion.MOST_HIPS, BodyMotion.MOST_HIPS) * (1.0 - _stop) * smoothstep(0.8, 1.8, speed)
 
 
 ## Checks without a picture look at everybody.
@@ -2430,6 +2444,8 @@ class Footing extends SkeletonModifier3D:
 	var _spine := -1
 	var _chest := -1
 	var _pelvis := -1
+	## Turns his skates along the lines they glide.
+	var edges := EdgeLine.new()
 	## The reach as far as his upper body has followed it.
 	var _followed := Vector3.ZERO
 	## A blow is still going through him: his legs are kept true.
@@ -2572,6 +2588,10 @@ class Footing extends SkeletonModifier3D:
 		if delta > 0.0:
 			_turns_now = _turned_to
 		_stand(skeleton)
+		if is_down or falls or _is_goalie:
+			edges.forget()
+		else:
+			edges.run(skeleton, self, delta)
 		var stick := skeleton.get_bone_global_pose(_stick)
 		var height := blade_height(stick)
 		var meant := _meant_height(skeleton, height)
