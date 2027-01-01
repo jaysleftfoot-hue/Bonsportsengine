@@ -226,7 +226,7 @@ func _group(mesh: String, bone: String) -> String:
 	if mesh == "Head": return "face"
 	if mesh.begins_with("cleats"): return "shoe" + side
 	if mesh.begins_with("stirrup"): return "sock" + side
-	if mesh == "belt": return "belt"
+	if mesh == "belt" or mesh == "towel": return mesh
 	if mesh.begins_with("wristband") or mesh.begins_with("elbow"): return "forearm" + side if base != "upper_arm" else "upper arm" + side
 	if base in ["forearm", "twist"]: return "forearm" + side
 	if base == "upper_arm": return "upper arm" + side
