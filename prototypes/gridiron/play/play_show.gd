@@ -19,6 +19,7 @@ var _last := 0
 var _measure := false
 ## The camera runs beside this man instead of the ball.
 var _follow := ""
+var _over := 0.0
 
 
 func _init(words: PackedStringArray) -> void:
@@ -79,7 +80,15 @@ func _process(delta: float) -> void:
 		var man: Man = _snap.man_at(_follow)
 		var at := man.hips() * Vector3(1, 0, 1) + Vector3.UP * 0.95
 		_camera.fov = 32.0 if not "zoom" in OS.get_cmdline_user_args() else 11.0
-		_camera.position = at + Vector3(1.2, 0.25, 5.2)
+		# Somebody between him and the camera, now or in a moment: it goes up and looks over him.
+		var blocked := 0.0
+		for other: Man in _snap.crowd.men:
+			if other != man:
+				var by := other.hips() - at + (other.speed - man.speed) * 0.35
+				if absf(by.x - 0.6) < 1.5 and by.z > 0.9 and by.z < 6.5:
+					blocked = 1.0
+		_over = lerpf(_over, blocked, 1.0 - exp(-delta * 4.0 / _slow))
+		_camera.position = at + Vector3(1.2, 0.25 + 3.3 * _over, 5.2)
 		_camera.look_at(at + (Vector3.UP * 0.45 if "zoom" in OS.get_cmdline_user_args() else Vector3.ZERO))
 		for turn: String in ["front", "target", "back", "rear"]:
 			# His throwing hand up close, seen from his front, from his man, from behind him or from where the ball is taken back to.

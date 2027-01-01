@@ -409,19 +409,32 @@ func _clip_leg(i: int, turn: Basis) -> void:
 	_goal[13 + i] = knee[1]
 
 
+## How long he still comes up from his knee, in seconds at most, and how high his hips are when that is done.
+var _stands_up := 0.0
+const STANDS_UP := 1.2
+const STANDS_UP_TO := 0.80
+
+
 func make_pose(step: float) -> void:
 	if limp:
+		_stands_up = 0.0
 		_leant = facing.y
 		clip_ends()
 		_twist = Vector4.ZERO
 		_coil(step)
 		return
+	# Off one knee he first comes all the way up, and then he turns and goes.
+	if _stands_up > 0.0:
+		_stands_up = 0.0 if hips().y > STANDS_UP_TO * size and spin.length() < 2.0 else maxf(_stands_up - step, 0.0)
+		if _stands_up <= 0.0:
+			foot_to = [Vector3.INF, Vector3.INF]
+		want = Vector3.ZERO
 	# He turns round first, as fast as feet can.
 	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
 	if whips > 0.0:
 		most = whips * step
 	# Out of a run hips and shoulders turn with the path: whoever turns them ahead of it has his feet beside him and goes over.
-	var turns_to := face
+	var turns_to := face if _stands_up <= 0.0 else _yaw
 	if speed.length() > 3.0 and want.length() > 2.0 and whips == 0.0 and absf(angle_difference(face, atan2(want.x, want.z))) < 0.5:
 		var goes := atan2(speed.x, speed.z)
 		turns_to = goes + clampf(angle_difference(goes, face), -LEADS, LEADS)
@@ -1399,6 +1412,14 @@ func _get_on(step: float) -> void:
 		knee_down = false
 		_lean = 0.6
 		_low = 0.62
+		_stands_up = STANDS_UP
+		# He pushes up from the feet he has under him: neither is taken away before he is up.
+		for i in 2:
+			foot_to[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
+			# Where he stood before he fell is forgotten.
+			plant[i] = foot_to[i]
+			_shift[i] = -1.0
+			_late[i] = Vector3.ZERO
 		_into = Vector2.ZERO
 		_feet = Vector2.ZERO
 		want = Vector3.ZERO
