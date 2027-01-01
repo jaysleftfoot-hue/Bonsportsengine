@@ -1,0 +1,62 @@
+{
+	"networks": [
+		{
+			"id": "faux", "name": "FAUX Sports", "short": "FAUX", "slogan": "Practically live.",
+			"role": "regional", "design": "wedge", "mark": "faux",
+			"colors": { "main": "#e0560e", "dark": "#121829", "accent": "#ffc629", "ink": "#ffffff" }
+		},
+		{
+			"id": "xyz", "name": "XYZ Sports", "short": "XYZ", "slogan": "We'll get to the rest.",
+			"role": "regional", "design": "pill", "mark": "xyz",
+			"colors": { "main": "#16191d", "dark": "#16191d", "accent": "#ffd21f", "ink": "#ffffff" }
+		},
+		{
+			"id": "csb", "name": "CSB Sports", "short": "CSB", "slogan": "Continental Story Broadcasting",
+			"role": "regional", "design": "tiles", "mark": "csb",
+			"colors": { "main": "#1546c4", "dark": "#0a1c48", "accent": "#7cd0ff", "ink": "#ffffff" }
+		},
+		{
+			"id": "nbd", "name": "NBD Sports", "short": "NBD", "slogan": "National Broadcasting Division",
+			"role": "regional", "design": "ribbon", "mark": "nbd",
+			"colors": { "main": "#343a44", "dark": "#14161a", "accent": "#74e0b4", "ink": "#ffffff" }
+		},
+		{
+			"id": "yapn", "name": "YAPN", "short": "YAPN", "slogan": "Your All-Sports Programming Network",
+			"role": "prime_time", "design": "stack", "mark": "yapn",
+			"colors": { "main": "#cc1029", "dark": "#131417", "accent": "#ffc629", "ink": "#ffffff" }
+		},
+		{
+			"id": "boom", "name": "BOOM Sports", "short": "BOOM", "slogan": "Loud on purpose.",
+			"role": "prime_time", "design": "ring", "mark": "boom",
+			"colors": { "main": "#0b0c0e", "dark": "#0b0c0e", "accent": "#c4ff3a", "ink": "#ffffff" }
+		},
+		{
+			"id": "bsn", "name": "BonSportsNetwork", "short": "BSN", "slogan": "The exclusive home of the playoffs",
+			"role": "playoffs", "design": ["bsn_slate", "bsn_rail", "bsn_crest", "bsn_crown"], "mark": "bsn",
+			"event": "Playoffs", "final": "Final",
+			"colors": { "main": "#0d1a38", "dark": "#060b19", "accent": "#e0b95c", "ink": "#f3f7fd" }
+		}
+	],
+	"editions": {
+		"baseball_pro": {
+			"prime_time_per_week": 4,
+			"bsn": { "slogan": "The exclusive home of The Bon Series", "event": "BLB Playoffs", "final": "The Bon Series" }
+		},
+		"football_pro": {
+			"prime_time_per_week": 3,
+			"bsn": { "slogan": "The exclusive home of The Bon Bowl", "event": "BFL Playoffs", "final": "The Bon Bowl" }
+		},
+		"basketball_pro": {
+			"prime_time_per_week": 5,
+			"bsn": { "slogan": "The exclusive home of The Bon Finals", "event": "BBL Playoffs", "final": "The Bon Finals" }
+		},
+		"baseball_college": {
+			"prime_time_per_week": 6,
+			"bsn": { "slogan": "The exclusive home of the road to Bonmaha", "event": "The road to Bonmaha", "final": "Bonmaha final", "design": ["bsn_slate", "bsn_slate", "bsn_rail", "bsn_rail", "bsn_crest", "bsn_crown"] }
+		},
+		"football_college": {
+			"prime_time_per_week": 4,
+			"bsn": { "slogan": "The exclusive home of the BonsterBowlSeries", "event": "BonsterBowlSeries", "final": "BonsterBowl" }
+		}
+	}
+}
