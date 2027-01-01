@@ -510,8 +510,9 @@ static func _games(on: Canvas, man: Man, one: BseRace) -> void:
 
 # The transfer rules of this save
 
-const EASE: Array = [["Nobody", 0.0], ["Few", 0.5], ["Normal", 1.0], ["Many", 2.0], ["Wild", 4.0]]
-const MOST: Array = [["No limit", 0], ["1", 1], ["2", 2], ["3", 3], ["5", 5], ["8", 8]]
+## How far the sliders go: four times as many as normal, and the players of one school. One step more is no limit.
+const EASIEST := 4.0
+const MOST := {"football": 25, "baseball": 12}
 
 
 static func transfers(on: Canvas) -> void:
@@ -520,10 +521,12 @@ static func transfers(on: Canvas) -> void:
 	var all := Shared._space(on)
 	var left := Rect2(all.position, Vector2(540, all.size.y))
 	var right := Rect2(left.end.x + 12, all.position.y, all.end.x - left.end.x - 12, all.size.y)
-	var easy := EASE.map(func(row: Array) -> float: return row[1]).find(w.transfers)
-	var most := MOST.map(func(row: Array) -> int: return row[1]).find(w.transfer_most)
+	var most: int = MOST.get(w.sport, 12)
+	# Worked out once as it would be at normal, so that the page follows the slider.
 	var risk := {}
-	var sum := 0.0
+	var sums: Array[float] = []
+	var now := w.transfers
+	w.transfers = 1.0
 	for club in w.clubs:
 		var here := 0.0
 		for man in club.men:
@@ -532,29 +535,39 @@ static func transfers(on: Canvas) -> void:
 				here += chance
 				if club == w.user:
 					risk[man] = chance
-		sum += here if w.transfer_most == 0 else minf(here, w.transfer_most)
+		sums.append(here)
+	w.transfers = now
 	var x := left.position.x + 16
 	var y := left.position.y + 50
 	on.paint(func(to: Canvas) -> void:
 		look.panel(to, left, "Transfer rules", "For this save only")
-		look.say(to, Rect2(x, y, 508, 28), "How easily players leave", look.strong, 18, look.ink)
-		look.say(to, Rect2(x, y + 92, 508, 28), "The most who can leave one school in a summer", look.strong, 18, look.ink)
-		var words := "Nobody transfers, so the portal stays empty." if w.transfers == 0.0 else "With these rules about %.1f players a school want to leave each summer, %d in the whole country. They are the same for every school." % [sum / w.clubs.size(), roundi(sum)]
+		look.say(to, Rect2(x, y, 380, 28), "How easily players leave", look.strong, 18, look.ink)
+		look.say(to, Rect2(x + 308, y, 200, 28), "Nobody" if w.transfers <= 0.0 else ("Normal" if is_equal_approx(w.transfers, 1.0) else "%d%%" % roundi(w.transfers * 100)), look.strong, 20, look.mark, HORIZONTAL_ALIGNMENT_RIGHT)
+		look.say(to, Rect2(x, y + 92, 400, 28), "The most who can leave one school in a summer", look.strong, 18, look.ink)
+		look.say(to, Rect2(x + 388, y + 92, 120, 28), "No limit" if w.transfer_most == 0 else str(w.transfer_most), look.strong, 20, look.mark, HORIZONTAL_ALIGNMENT_RIGHT)
+		var sum := 0.0
+		for one in sums:
+			sum += one * w.transfers if w.transfer_most == 0 else minf(one * w.transfers, w.transfer_most)
+		var words := "Nobody transfers, so the portal stays empty." if w.transfers <= 0.0 else "With these rules about %.1f players a school want to leave each summer, %d in the whole country. They are the same for every school." % [sum / w.clubs.size(), roundi(sum)]
 		look.tell(to, Rect2(x, y + 186, 508, 90), words, 17, look.mark)
 		look.tell(to, Rect2(x, y + 280, 508, 120), ("This summer's list is already made. Changes count from next summer." if w.leavers_year == w.year else "The list is made on signing day. You can change the rules until then, and again every year.") + " You can try to keep your own players before the portal opens.", 16, look.quiet))
-	on.tabs(Rect2(x, y + 34, 508, 38), EASE.map(func(row: Array) -> String: return row[0]), easy, func(i: int) -> void:
-		w.transfers = EASE[i][1]
-		on.app.keep()
-		on.app.again())
-	on.tabs(Rect2(x, y + 126, 508, 38), MOST.map(func(row: Array) -> String: return row[0]), most, func(i: int) -> void:
-		w.transfer_most = MOST[i][1]
-		on.app.keep()
-		on.app.again())
 	var men := risk.keys()
 	men.sort_custom(func(a: Man, b: Man) -> bool: return risk[a] > risk[b] if not is_equal_approx(risk[a], risk[b]) else a.overall > b.overall)
 	on.paint(func(to: Canvas) -> void: look.panel(to, right, "Your players", "Who might leave"))
-	var table := DataTable.make(on, Rect2(right.position + Vector2(8, 42), right.size - Vector2(16, 50)), [["Player", 2.6, "man", func(man: Man) -> Man: return man], ["Plays", 0.8, "num", func(man: Man) -> String: return man.place], ["Overall", 1.0, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall], ["Feels", 1.7, "text", func(man: Man) -> String: return "Unhappy" if man.mood < 52 else ("Wants to play" if w.trail_depth(man) >= w._starters(man.place) else "Happy")], ["Could leave", 1.3, "text", func(man: Man) -> String: return "No" if risk[man] <= 0.0 else ("Likely" if risk[man] >= 0.3 else ("Maybe" if risk[man] >= 0.05 else "Unlikely")), func(man: Man) -> float: return risk[man]]], men.slice(0, 40), Shared._row(on))
+	var could := func(man: Man) -> String:
+		var chance: float = risk[man] * w.transfers
+		return "No" if chance <= 0.0 else ("Likely" if chance >= 0.3 else ("Maybe" if chance >= 0.05 else "Unlikely"))
+	var table := DataTable.make(on, Rect2(right.position + Vector2(8, 42), right.size - Vector2(16, 50)), [["Player", 2.6, "man", func(man: Man) -> Man: return man], ["Plays", 0.8, "num", func(man: Man) -> String: return man.place], ["Overall", 1.0, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall], ["Feels", 1.7, "text", func(man: Man) -> String: return "Unhappy" if man.mood < 52 else ("Wants to play" if w.trail_depth(man) >= w._starters(man.place) else "Happy")], ["Could leave", 1.3, "text", could, func(man: Man) -> float: return risk[man]]], men.slice(0, 40), Shared._row(on))
 	table.opened.connect(func(man: Man) -> void: on.app.card(man))
+	var shown := func() -> void:
+		on.queue_redraw()
+		table.queue_redraw()
+	SlideBar.make(on, Rect2(x, y + 34, 508, 34), "How easily players leave", 0.0, EASIEST, 0.1, w.transfers, func(value: float) -> void:
+		w.transfers = snappedf(value, 0.1)
+		shown.call(), on.app.keep)
+	SlideBar.make(on, Rect2(x, y + 126, 508, 34), "The most who can leave one school", 1.0, most + 1.0, 1.0, w.transfer_most if w.transfer_most > 0 else most + 1.0, func(value: float) -> void:
+		w.transfer_most = int(value) if int(value) <= most else 0
+		shown.call(), on.app.keep)
 
 
 # Finding recruits

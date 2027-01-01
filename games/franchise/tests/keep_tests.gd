@@ -73,6 +73,17 @@ func _initialize() -> void:
 		for i in 60:
 			await process_frame
 		root.get_texture().get_image().save_png("%s/rules_%s.png" % [args[1], args[0]])
+		var bars := app.find_children("*", "HSlider", true, false)
+		check(bars.size() == 2, "two sliders for the rules")
+		bars[0].value = 2.5
+		bars[1].value = 3
+		check(is_equal_approx(w.transfers, 2.5) and w.transfer_most == 3, "the sliders change the rules")
+		for i in 10:
+			await process_frame
+		root.get_texture().get_image().save_png("%s/rules_%s_moved.png" % [args[1], args[0]])
+		bars[1].value = bars[1].max_value
+		check(w.transfer_most == 0, "all the way to the right is no limit")
+		bars[0].value = 1.0
 		app.play()
 		for i in 60:
 			await process_frame
