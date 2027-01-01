@@ -158,6 +158,8 @@ var _move := ""
 var _slide := Vector2.ZERO
 var _air := 0.0
 var _waited := 0.0
+## The time since he was drawn last, for those who aren't drawn in every picture.
+var waited := 0.0
 var _turns := 0
 ## Clothes and gear that he doesn't wear, with where they belong. In the game they would only cost time.
 var _spare: Array = []
@@ -1051,6 +1053,11 @@ func react(kind: int, seconds: float) -> void:
 
 
 ## Somebody who sits is only worked out when he moves. In between the picture keeps his last pose.
+## Whether his bones are only worked out when he is told to.
+func rest_bones(on: bool) -> void:
+	_still(on)
+
+
 func _still(on: bool) -> void:
 	var how := Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if on else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 	if skeleton.modifier_callback_mode_process != how:

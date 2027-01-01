@@ -243,7 +243,17 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 	for who in crew.all:
 		if two.others.has(who.id):
 			var after: LiveFrame.Pose = two.others[who.id]
-			who.figure.show_between(one.others.get(who.id, after), after, share, passed, _ball_wanted)
+			# Nobody looks closely at somebody who only stands there: he moves at every third picture.
+			var figure: LiveFigure = who.figure
+			figure.waited += passed
+			var stands: bool = passed > 0.0 and after.sign == 0 and not after.has_ball and after.speed.length() < 0.15 and figure.waited < 0.06
+			figure.rest_bones(stands)
+			if stands and (Engine.get_process_frames() + who.id) % 3 != 0:
+				continue
+			figure.show_between(one.others.get(who.id, after), after, share, figure.waited, _ball_wanted)
+			if stands:
+				figure.skeleton.advance(figure.waited)
+			figure.waited = 0.0
 	if passed > 0.0:
 		_ball_off = _ball_off.move_toward(Vector3.ZERO, passed * 1.6)
 

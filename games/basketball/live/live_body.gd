@@ -139,6 +139,10 @@ var _round: Array[float] = [0.0, 0.0]
 ## How much of the game went by since he was last bent, in seconds. What he does and how his arms get there keep the same time,
 ## however long a picture takes, in a replay and at any speed.
 var passes := 0.0
+## All his bones as they were worked out last, in which picture and where he stood.
+var _found: Array[Transform3D] = []
+var _found_in := -1
+var _found_at := Transform3D.IDENTITY
 ## Where he is solid, and how far he is pushed aside by others.
 var solid: LiveSolid
 var _time := 0.016
@@ -201,6 +205,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var into := out.affine_inverse()
 	_time = passes
 	passes = 0.0
+	# The engine often asks twice in one picture. Nothing has changed by then, so he stands as he was worked out.
+	if _time <= 0.0 and _found_in == Engine.get_process_frames() and _found_at == out and not _found.is_empty():
+		for bone in _found.size():
+			skeleton.set_bone_pose(bone, _found[bone])
+		return
 	_trunk(skeleton, size, _time)
 	if figure.falls > 0.0:
 		_lie_down(skeleton, into)
@@ -233,6 +242,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if figure.sits < 1.0 or solid.parts.is_empty():
 		solid.measure(_time)
 		solid.give_way(_time, [figure.hand_ball[0] > 0.5, figure.hand_ball[1] > 0.5])
+	_found.resize(skeleton.get_bone_count())
+	for bone in _found.size():
+		_found[bone] = skeleton.get_bone_pose(bone)
+	_found_in = Engine.get_process_frames()
+	_found_at = out
 	if track and _time > 0.0:
 		jerks = track.step(_time)
 
