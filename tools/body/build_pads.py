@@ -23,6 +23,7 @@ from mathutils.bvhtree import BVHTree
 
 import build_clothes as sewn
 import body
+import muscle
 import build_players as build
 import rig as rigging
 from build_clothes import arm_place, loosened, piece, say
@@ -739,7 +740,7 @@ def cleat(figure):
 
 def kept(make, title, *given):
     """A garment made before with the same instructions is taken from the workshop's shelf."""
-    text = "".join(inspect.getsource(f) for f in (make, *([hung, collar_line] if make is jersey else []), muscles, thick_neck, sewn.low_crotch, neat, with_pads, boxed, drape, snug, oval, leg_turn, piece, loosened, sewn.smoothed_figure)) + repr([THIGH_PAD, KNEE_PAD, WAIST, COLLAR, NECK]) + repr(given[1:]) + repr(QUICK)
+    text = "".join(inspect.getsource(f) for f in (make, *([hung, collar_line] if make is jersey else []), muscles, thick_neck, sewn.low_crotch, neat, with_pads, boxed, drape, snug, oval, leg_turn, piece, loosened, sewn.smoothed_figure)) + repr([THIGH_PAD, KNEE_PAD, WAIST, COLLAR, NECK]) + repr(given[1:]) + repr(QUICK) + inspect.getsource(muscle.athletic) + repr([muscle.ARM, muscle.LEG, muscle.LEG_MUSCLES, muscle.DEFINED])
     path = os.path.join(SHELF, "%s_%s_%s.npz" % (make.__name__, title, hashlib.md5(text.encode()).hexdigest()[:12]))
     if not os.path.exists(path):
         points, tris, values = make(*given)
@@ -872,27 +873,29 @@ def pads(pictures, wanted):
 
     # Only what shows of the skin: below the sleeves and the neck. The head is a model of its own.
     top = clothes[wanted[0]][0]
-    gone = sewn.bare(figure, [(top[0], top[1], np.minimum(top[2][:, 4], top[2][:, 5]))], [0.030])
-    gone |= (figure.points[:, 2] < 1.22) & (figure.w[:, [i for i, n in enumerate(figure.names) if n.split("_")[0] in ("pelvis", "spine", "chest", "thigh", "shin", "foot", "toe")]].sum(axis=1) > 0.6)
+    skin = figure.fine()
+    gone = sewn.bare(skin, [(top[0], top[1], np.minimum(top[2][:, 4], top[2][:, 5]))], [0.030])
+    gone |= (skin.points[:, 2] < 1.22) & (skin.w[:, [i for i, n in enumerate(skin.names) if n.split("_")[0] in ("pelvis", "spine", "chest", "thigh", "shin", "foot", "toe")]].sum(axis=1) > 0.6)
     # Nor is anything seen of his shoulders, and when he lifts an arm they would come up through the pads.
     joint, elbow = figure.bones["upper_arm_L"][1], figure.bones["upper_arm_L"][2]
     way = (elbow - joint) / np.linalg.norm(elbow - joint)
     cuff = top[0][(top[2][:, 5] < 0.002) & (top[0][:, 0] > 0.2)]
     inside = ((cuff - joint) @ way).min() - 0.020
-    folded = np.column_stack([np.abs(figure.points[:, 0]), figure.points[:, 1:]])
-    gone |= (folded[:, 0] > 0.135) & ((folded - joint) @ way < inside) & (figure.points[:, 2] > 1.20)
-    head = np.array([figure.head_face(i) for i in range(len(figure.polygons))])
-    polygons = [f for f, h in zip(figure.polygons, head) if not h and not gone[list(f)].all()]
-    points = figure.points - figure.normals * figure.seam(False)[:, None]
+    folded = np.column_stack([np.abs(skin.points[:, 0]), skin.points[:, 1:]])
+    gone |= (folded[:, 0] > 0.135) & ((folded - joint) @ way < inside) & (skin.points[:, 2] > 1.20)
+    head = np.array([skin.head_face(i) for i in range(len(skin.polygons))])
+    polygons = [f for f, h in zip(skin.polygons, head) if not h and not gone[list(f)].all()]
+    points = skin.points - skin.normals * skin.seam(False)[:, None]
     # Under the shirt he is a little thinner: cloth and skin move differently there, and nobody sees it.
     deep = collar_line(points) + 1.5 * np.maximum(np.hypot(points[:, 0], points[:, 1] - 0.022) - 0.088, 0) - points[:, 2]
-    points = points - figure.normals * (0.014 * smoothstep(0.004, 0.036, deep) * smoothstep(0.215, 0.185, np.abs(points[:, 0])) * (points[:, 2] > 1.40))[:, None]
+    points = points - skin.normals * (0.014 * smoothstep(0.004, 0.036, deep) * smoothstep(0.215, 0.185, np.abs(points[:, 0])) * (points[:, 2] > 1.40))[:, None]
     used = np.unique(np.concatenate([np.array(f) for f in polygons]))
     number = np.full(len(points), -1)
     number[used] = np.arange(len(used))
     polygons = [tuple(int(number[i]) for i in f) for f in polygons]
-    shade = build.bake_shading(points[used], figure.normals[used], build.tree_of([(figure.points, figure.polygons), top[:2], legs[:2]]))
-    bones = np.column_stack([figure.w[used], zero((len(used), len(names) - figure.w.shape[1]))])
+    shade = build.bake_shading(points[used], skin.normals[used], build.tree_of([(skin.points, skin.polygons), top[:2], legs[:2]]))
+    bones = np.column_stack([skin.w[used], zero((len(used), len(names) - skin.w.shape[1]))])
+    detail = build.skin_detail(skin)
     build.add("skin", points[used], polygons, detail["uv"][used], detail["uv2"][used], np.column_stack([shade, detail["color"][used]]), names, bones, rig)
     say("skin")
 

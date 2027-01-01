@@ -24,6 +24,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 import body
+import muscle
 import build_players as build
 import rig as rigging
 from shapes import smoothstep, unit, vec
@@ -88,8 +89,8 @@ def smoothed_figure():
     ahead = np.clip((figure.bones["thigh_L"][1][1] - 0.005 - q[:, 1]) / 0.06, -1, 1)
     bump = lambda at, wide: np.exp(-(((down - at) / wide) ** 2))
     legs = figure.w[:, [i for i, n in enumerate(figure.names) if n.split("_")[0] in ("thigh", "shin", "pelvis")]].sum(axis=1)
-    more = 0.016 * bump(0.27, 0.14) * np.maximum(ahead, 0) + 0.014 * bump(0.24, 0.13) * np.maximum(-ahead, 0) + 0.014 * bump(0.02, 0.09) * np.maximum(-ahead, 0)
-    more += 0.007 * bump(0.20, 0.16) + 0.014 * bump(0.63, 0.085) * np.maximum(-ahead, 0) + 0.003 * bump(0.63, 0.1)
+    more = 0.006 * bump(0.27, 0.14) * np.maximum(ahead, 0) + 0.006 * bump(0.24, 0.13) * np.maximum(-ahead, 0) + 0.014 * bump(0.02, 0.09) * np.maximum(-ahead, 0)
+    more += 0.003 * bump(0.20, 0.16)
     figure.points = full_thumbs(figure, q + normals * (more * legs)[:, None], normals)
     figure.normals = body.normals_of(figure.points, figure.polygons)
     figure.tree = BVHTree.FromPolygons([tuple(q) for q in figure.points], figure.polygons)
@@ -98,7 +99,7 @@ def smoothed_figure():
 
 def kept(make, *given):
     """A garment made before with the same instructions is taken from the workshop's shelf."""
-    text = "".join(inspect.getsource(f) for f in (make, smoothed_figure, low_crotch, full_thumbs, piece, loosened, drape, arm_place)) + repr(given)
+    text = "".join(inspect.getsource(f) for f in (make, smoothed_figure, low_crotch, full_thumbs, piece, loosened, drape, arm_place, muscle.athletic)) + repr(given) + repr([muscle.ARM, muscle.LEG, muscle.LEG_MUSCLES, muscle.DEFINED])
     path = os.path.join(SHELF, "%s_%s.npz" % (make.__name__, hashlib.md5(text.encode()).hexdigest()[:12]))
     if not os.path.exists(path):
         points, tris, values = make(FIGURE[0], *given)
@@ -431,17 +432,19 @@ def dressed(pictures, outfit, above, below, sock, stiff):
         put("stirrup_" + side, part, v[:, [0, 1]], v[:, [2, 3]], [np.ones(len(v))] * 2, [], 1, [])
 
     # Only what shows of the skin: below the sleeves and the neck. The head is a model of its own.
-    gone = bare(figure, [(top[0], top[1], np.minimum(top[2][:, 4], top[2][:, 5]))], [0.030])
-    gone |= (figure.points[:, 2] < 1.22) & (figure.w[:, [i for i, n in enumerate(names) if n.split("_")[0] in ("pelvis", "spine", "chest", "thigh", "shin", "foot", "toe")]].sum(axis=1) > 0.6)
-    head = np.array([figure.head_face(i) for i in range(len(figure.polygons))])
-    polygons = [f for f, h in zip(figure.polygons, head) if not h and not gone[list(f)].all()]
-    points = figure.points - figure.normals * figure.seam(False)[:, None]
+    skin = figure.fine()
+    gone = bare(skin, [(top[0], top[1], np.minimum(top[2][:, 4], top[2][:, 5]))], [0.030])
+    gone |= (skin.points[:, 2] < 1.22) & (skin.w[:, [i for i, n in enumerate(names) if n.split("_")[0] in ("pelvis", "spine", "chest", "thigh", "shin", "foot", "toe")]].sum(axis=1) > 0.6)
+    head = np.array([skin.head_face(i) for i in range(len(skin.polygons))])
+    polygons = [f for f, h in zip(skin.polygons, head) if not h and not gone[list(f)].all()]
+    points = skin.points - skin.normals * skin.seam(False)[:, None]
     used = np.unique(np.concatenate([np.array(f) for f in polygons]))
     number = np.full(len(points), -1)
     number[used] = np.arange(len(used))
     polygons = [tuple(int(number[i]) for i in f) for f in polygons]
-    shade = build.bake_shading(points[used], figure.normals[used], build.tree_of([naked, top[:2], long[:2]]))
-    build.add("skin", points[used], polygons, detail["uv"][used], detail["uv2"][used], np.column_stack([shade, detail["color"][used]]), names, figure.w[used], rig)
+    shade = build.bake_shading(points[used], skin.normals[used], build.tree_of([naked, top[:2], long[:2]]))
+    detail = build.skin_detail(skin)
+    build.add("skin", points[used], polygons, detail["uv"][used], detail["uv2"][used], np.column_stack([shade, detail["color"][used]]), names, skin.w[used], rig)
     say("skin")
     if pictures:
         for obj in bpy.data.objects:
