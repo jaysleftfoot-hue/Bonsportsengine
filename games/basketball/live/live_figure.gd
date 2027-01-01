@@ -37,6 +37,8 @@ var hand_share: Array[float] = [0.0, 0.0]
 var hand_ball: Array[float] = [0.0, 0.0]
 ## 1 when a free ball is nearly in his hands: they are there on time, out where it comes, and don't drift.
 var meets := 0.0
+## What each hand shows (see LiveGesture): empty when it does something else.
+var shown: Array[Array] = [[], []]
 var ball_at := Vector3.ZERO
 var lean := Vector2.ZERO
 var bend := 0.0
@@ -48,6 +50,10 @@ var phase := 0.0
 ## 1 while he sits on the bench.
 var sits := 0.0
 var seat := Vector2.INF
+## How he sits: what his hands do, how far he leans over, and what he does about a big play, for how long.
+var leans_over := 0.16
+var _cheers := 0
+var _cheers_for := 0.0
 ## 1 at the height of a jump for a layup, with one knee up.
 var knee := 0.0
 
@@ -127,6 +133,7 @@ var _fell := -1.0
 var _most_high := 0.0
 var _clock := 0.0
 var _idle := 0.0
+var _waits := 0.0
 var _was := Vector2.ZERO
 var _move := ""
 var _slide := Vector2.ZERO
@@ -262,8 +269,9 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	lean = lean.lerp(pushing * 0.017, 1.0 - exp(-time * 6.0))
 	lean = lean.limit_length(0.21)
 	_reel(before, after, share, time)
+	_show_hands(after, time)
 	for i in 2:
-		var goes := after.goes_left if i == 0 else after.goes_right
+		var goes: bool = (after.goes_left if i == 0 else after.goes_right) or shown[i]
 		if reels > 0.45 and not after.has_ball and after.act == LiveMan.Do.NOTHING:
 			# Hit hard he needs his arms for himself.
 			goes = false
@@ -291,6 +299,9 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		_step(speed, time, after)
 	_shoot(after, time)
 	_choose_move(speed, face, after, time)
+	for i in 2:
+		if shown[i]:
+			hand_at[i] = _beside(i, shown[i][0])
 	watch = ball_now
 	if eyes > 0.0:
 		var ahead := place + face * 6.0
@@ -298,6 +309,32 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	if aims > 0.0:
 		watch = watch.lerp(after.rim, aims)
 	_stand()
+
+
+## What he does with his hands while they have nothing to play: a signal, or how somebody stands who waits.
+func _show_hands(now: LiveFrame.Pose, time: float) -> void:
+	var kind := now.sign
+	var since := now.signed
+	_waits = _waits + time if alert < 0.2 and now.speed.length() < 0.3 and now.act == LiveMan.Do.NOTHING and not now.has_ball and not now.free and now.fall <= 0.0 else 0.0
+	if kind == 0 and _waits > 1.2 and not now.goes_left and not now.goes_right:
+		since = _waits
+		kind = [0, 0, LiveGesture.FOLDED, 0, 0, LiveGesture.HEAD][_mood()]
+	for i in 2:
+		shown[i] = LiveGesture.hand(kind, i, now.main_hand, since) if kind else []
+
+
+## How he waits: 0 with his hands on his hips, 1 on his knees, 2 folded, 3 and 4 hanging, 5 on his head. He changes it now and then.
+func _mood() -> int:
+	return (id + int((_clock + id % 7) / 9.0)) % 6
+
+
+## A place seen from his chest, in shares of his height, in the world.
+func _beside(i: int, at: Vector3) -> Vector3:
+	var tall_now := player.height * 0.0254
+	var yaw := hips + twist * 0.88 + coil
+	var forward := Vector3(sin(yaw), 0, cos(yaw))
+	var left := Vector3(forward.z, 0, -forward.x)
+	return Vector3(place.x, high - (sink + 0.10 * bend) - 0.50 * sits, place.y) + forward * 0.45 * sits * sin(leans_over) + (left * at.x * (1.0 if i == 0 else -1.0) + Vector3.UP * at.y + forward * at.z) * tall_now
 
 
 ## A bump throws his trunk the way it goes, and turns him when it catches him on one side. He swings back like a spring that is a
@@ -827,10 +864,10 @@ func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: floa
 		move = "defend"
 	elif now.low > 0.12:
 		move = "ready"
-	elif alert < 0.2 and _idle > 1.2 and id % 3 == 0:
+	elif alert < 0.2 and _idle > 1.2 and _mood() == 0 and now.sign == 0:
 		# Hands on his hips while nothing happens.
 		move = "photo_hips"
-	var tired := move == "stand" and alert < 0.2 and _idle > 1.0 and id % 3 == 1 and not now.has_ball and fast < 0.15 and now.act == LiveMan.Do.NOTHING and high < 0.01
+	var tired := move == "stand" and alert < 0.2 and _idle > 1.0 and _mood() == 1 and not staff and now.sign == 0 and not now.has_ball and fast < 0.15 and now.act == LiveMan.Do.NOTHING and high < 0.01
 	rests = move_toward(rests, 1.0 if tired else 0.0, time * (1.3 if tired else 2.4))
 	var beside := Vector2(cos(hips), -sin(hips)).dot(Vector2(watch.x, watch.z) - place)
 	guards = lerpf(guards, clampf(beside * 1.6, -1.0, 1.0), 1.0 - exp(-time * 5.0))
@@ -858,7 +895,7 @@ func sit(where: Vector2, passed: float) -> void:
 	_turns = (_turns + 1) % 5
 	var stays := sits >= 1.0 and seat == where
 	_still(stays)
-	if stays and _turns != id % 5:
+	if stays and _turns != id % 5 and _cheers_for <= 0.0:
 		return
 	var time := _waited
 	body.passes += time
@@ -910,17 +947,33 @@ func sit(where: Vector2, passed: float) -> void:
 	lean = Vector2.ZERO
 	animations.advance(time)
 	sits = move_toward(sits, 1.0 if _slide.length() < 0.25 else 0.0, time * 1.8)
+	_clock += time
+	_cheers_for = maxf(_cheers_for - time, 0.0)
+	# Everybody sits in his own way, and not all night.
+	var kind: int = _cheers if _cheers_for > 0.0 else [LiveGesture.NONE, LiveGesture.LEAN, LiveGesture.FOLDED, LiveGesture.BACK, LiveGesture.CHIN, LiveGesture.LAP, LiveGesture.LEAN][(id * 3 + int((_clock + id * 1.7) / 14.0)) % 7]
+	leans_over = lerpf(leans_over, LiveGesture.leans(kind) + 0.05 * sin(id * 1.3), 1.0 - exp(-time * 3.5))
+	for i in 2:
+		shown[i] = LiveGesture.hand(kind, i, id % 2, _clock) if kind else []
+		if shown[i] and shown[i].size() == 4:
+			hand_at[i] = _beside(i, shown[i][0])
 	for i in 2:
 		hand_ball[i] = 0.0
 		hand_share[i] = sits
 		var foot := feet[i]
-		foot.at = _home(i, 0.17 + 0.03 * (id % 3), 0.42 * sits + (0.05 if (id + i) % 2 else 0.0))
+		foot.at = _home(i, 0.17 + 0.035 * (id % 3), (0.38 + 0.05 * (id % 4)) * sits + (0.09 if (id + i) % 2 else 0.0) * float(id % 3))
 		foot.yaw = hips + (0.2 if i == 0 else -0.2)
 		foot.lift = 0.0
 		foot.tip = 0.0
 		foot.is_down = true
 		foot.step = -1.0
 	_stand()
+
+
+## The bench likes it, or doesn't.
+func react(kind: int, seconds: float) -> void:
+	if sits >= 1.0:
+		_cheers = kind
+		_cheers_for = seconds
 
 
 ## Somebody who sits is only worked out when he moves. In between the picture keeps his last pose.

@@ -181,7 +181,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	for i in 2:
 		var on := figure.hand_ball[i] * figure.hand_share[i]
 		var touches := holds and on > 0.05
-		_fingers.fold(skeleton, i, touches, ball, Ball.RADIUS / size, _time, not touches and (figure.pose.hooks_left if i == 0 else figure.pose.hooks_right))
+		_fingers.fold(skeleton, i, touches, ball, Ball.RADIUS / size, _time, 0 if touches else (LiveGesture.HOOKED if (figure.pose.hooks_left if i == 0 else figure.pose.hooks_right) else (figure.shown[i][3] if figure.shown[i] else 0)))
 		clear[i] = _fingers.clear[i] * size if touches else 1.0
 		var deep := 0.008 - clear[i]
 		if deep > 0.0:
@@ -269,7 +269,7 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var dangles := one.dangles.rotated(one.hips)
 	at += Vector3(sin(dangles.x), (2.0 - cos(dangles.x) - cos(dangles.y)) * 0.5, sin(dangles.y)) * 0.52 * legs
 	skeleton.set_bone_pose_position(_bone["pelvis"], at)
-	var tilt := Basis(Vector3.RIGHT, way.y * 1.0 + 0.60 * rests- 0.20 * one.tall * calm + 0.14 * one.bend * (1.0 - shoots) + 0.45 * one.stoop + 0.16 * one.sits + body[4] * moves + shot[1] * maxf(shoots, flies)) * Basis(Vector3.BACK, -way.x) * Basis(Vector3.RIGHT, -dangles.y) * Basis(Vector3.BACK, dangles.x)
+	var tilt := Basis(Vector3.RIGHT, way.y * 1.0 + 0.60 * rests- 0.20 * one.tall * calm + 0.14 * one.bend * (1.0 - shoots) + 0.45 * one.stoop + one.leans_over * one.sits + body[4] * moves + shot[1] * maxf(shoots, flies)) * Basis(Vector3.BACK, -way.x) * Basis(Vector3.RIGHT, -dangles.y) * Basis(Vector3.BACK, dangles.x)
 	# Hips one way, shoulders the other.
 	var yaw := one.swing * 0.17 * one.strides * calm
 	var roll := one.sway * 0.035 + one.swing * 0.05 * one.strides * calm + one.shift * 0.5
@@ -331,9 +331,20 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 func _swing_arms(skeleton: Skeleton3D, much: float) -> void:
 	var held := skeleton.get_bone_global_pose(_bone["chest"]).basis.orthonormalized() * _chest_rest
 	var arms := figure.motion.arms
+	# The faster he runs, the more his elbows stay at a right angle and the further his arms swing: from the hip up to the chest.
+	var runs := smoothstep(2.4, 5.5, figure.pose.speed.length()) * (1.0 - absf(figure.motion.sideways))
 	for i in 2:
-		var upper := held * Vector3(arms[i * 6], arms[i * 6 + 1], arms[i * 6 + 2]).normalized()
-		var lower := held * Vector3(arms[i * 6 + 3], arms[i * 6 + 4], arms[i * 6 + 5]).normalized()
+		var upper := Vector3(arms[i * 6], arms[i * 6 + 1], arms[i * 6 + 2]).normalized()
+		var lower := Vector3(arms[i * 6 + 3], arms[i * 6 + 4], arms[i * 6 + 5]).normalized()
+		if runs > 0.0:
+			var ahead_by := atan2(upper.z, -upper.y)
+			var folds := upper.angle_to(lower)
+			ahead_by += runs * (0.15 + 0.40 * ahead_by)
+			folds = lerpf(folds, clampf(folds, 1.45, 1.72) + 0.45 * maxf(ahead_by, 0.0), runs)
+			upper = Vector3(upper.x, -cos(ahead_by), sin(ahead_by)).normalized()
+			lower = Vector3(lower.x * lerpf(1.0, 0.75, runs), -cos(ahead_by + folds), sin(ahead_by + folds)).normalized()
+		upper = held * upper
+		lower = held * lower
 		var hinge := upper.cross(lower)
 		if hinge.length() < 0.08:
 			continue
@@ -541,11 +552,16 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		var wish := _wish(i, forward, outward, into, goal)
 		var normal: Vector3 = wish[0]
 		goal = wish[1] + into.basis * _push_way[i] * _pushed[i]
-		if figure.sits > 0.0 or (figure.rests > 0.0 and figure.falls <= 0.0):
-			# On his knees.
+		if (figure.sits > 0.0 or (figure.rests > 0.0 and figure.falls <= 0.0)) and (not figure.shown[i] or figure.shown[i].size() > 4):
+			# On his knees, or between them.
 			var knee := skeleton.get_bone_global_pose(_thigh[i]["lower"]).origin
 			goal = knee + Vector3(0, 0.075, -0.05)
 			normal = Vector3(0, -1, 0.1)
+			if figure.shown[i]:
+				var off: Vector3 = figure.shown[i][4]
+				var other := skeleton.get_bone_global_pose(_thigh[1 - i]["lower"]).origin
+				goal = knee.lerp(other, off.x) + Vector3(0, off.y, off.z)
+				normal = figure.shown[i][1] * Vector3(side, 1, 1)
 		if figure.falls > 0.0:
 			# Flat on the floor when it gets there, the fingers away from him.
 			var lands := figure.falls * smoothstep(0.55, 0.12, figure.hand_at[i].y - figure.high)
@@ -555,7 +571,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		elif figure.hand_ball[i] <= 0.0 and figure.sits <= 0.0 and figure.rests <= 0.0:
 			# A free hand keeps clear of the body it belongs to.
 			var room := goal - there_was
-			if room.length() < 0.44:
+			if room.length() < 0.44 and not figure.shown[i]:
 				goal += (outward * 0.45 + forward * 0.75 - Vector3.UP * 0.2).normalized() * (0.44 - room.length()) * 1.1 * (1.0 - figure.meets)
 		_collar(skeleton, i, held, goal, share, size)
 		start = skeleton.get_bone_global_pose(parts["upper"]).origin
@@ -615,6 +631,9 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				# Close to his chest he holds it with the fingers up, the wrists beside it and not behind it.
 				var close := smoothstep(0.50, 0.30, Vector2(goal.x - trunk.origin.x, goal.z - trunk.origin.z).length())
 				fingers = fingers.lerp(Vector3.UP * 0.75 + forward * 0.50 + outward * 0.05, close * 0.9)
+			if figure.shown[i] and figure.shown[i][2] != Vector3.ZERO:
+				var points_to: Vector3 = figure.shown[i][2]
+				fingers = outward * points_to.x + Vector3.UP * points_to.y + forward * points_to.z
 			if figure.falls > 0.0:
 				fingers = fingers.lerp(along * 0.5 + outward * 0.4 + forward * (0.7 if not figure.pose.on_back else -0.1), figure.falls)
 			fingers = (fingers - normal * fingers.dot(normal)).normalized()
@@ -660,7 +679,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	# In a shot, a finish or a dribble the hands have their own ways to go.
 	var busy := figure.pose.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK] or (figure.pose.has_ball and figure.pose.dribbles)
 	_front[i] = move_toward(_front[i], 0.0 if busy else 1.0, _time * 6.0)
-	var front := _front[i] * (1.0 - on) * (1.0 - figure.falls)
+	var front := _front[i] * (1.0 - on) * (1.0 - figure.falls) * (0.0 if figure.shown[i] else 1.0)
 	wrist = _in_front(_round_him(chest_in * (wrist - trunk.origin), from), from, front)
 	wrist = _in_front(_round_him(_wrists[i].step(wrist, _time, push, fades), from), from, front)
 	wrist = _slides[i].step(wrist, _time, push, fades * 2.0)
@@ -870,6 +889,9 @@ func _wish(i: int, forward: Vector3, outward: Vector3, into: Transform3D, hand: 
 	var strong := i == one.pose.main_hand
 	var on := one.hand_ball[i]
 	var act := one.pose.act
+	if one.shown[i] and on <= 0.0:
+		var looks_to: Vector3 = one.shown[i][1]
+		return [(outward * looks_to.x + Vector3.UP * looks_to.y + forward * looks_to.z).normalized(), goal]
 	# From the middle of the ball to the palm.
 	var from := goal - ball
 	from = from.normalized() if from.length_squared() > 0.0004 else outward

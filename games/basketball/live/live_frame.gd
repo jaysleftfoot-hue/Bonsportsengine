@@ -72,6 +72,9 @@ class Pose:
 	var walks := false
 	## The foot he jumps off in a layup or a dunk off one foot.
 	var off_foot := 0
+	## What he shows with his hands (see LiveGesture), for how long he has, and with main_hand.
+	var sign := 0
+	var signed := 0.0
 
 
 var time := 0.0
@@ -80,8 +83,9 @@ var spin := Vector3.ZERO
 ## Somebody has the ball in his hands, and how fast it moves with them.
 var held := false
 var pace := Vector3.ZERO
-## By the player's id.
+## By the player's id. The officials and the coaches are in `others`.
 var men := {}
+var others := {}
 
 
 ## Between two places without a corner at either of them, for how fast it was at both. A step is too long for straight lines.

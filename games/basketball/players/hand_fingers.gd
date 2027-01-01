@@ -16,6 +16,11 @@ const RELAXED: Array[float] = [0.34, 0.55, 0.32]
 ## Hooked over a rim.
 const HOOKED: Array[float] = [0.75, 1.20, 0.70]
 const THUMB_HOOKED: Array[float] = [0.45, 0.45, 0.40]
+## The hands of an official: a fist, and a flat hand.
+const CLOSED: Array[float] = [1.35, 1.65, 1.05]
+const THUMB_CLOSED: Array[float] = [0.55, 0.70, 0.80]
+const FLAT: Array[float] = [0.02, 0.06, 0.04]
+const THUMB_FLAT: Array[float] = [0.05, 0.08, 0.05]
 const THUMB_RELAXED: Array[float] = [0.12, 0.25, 0.25]
 ## How far thumb, index, middle, ring and pinky stand to the side of the middle of the hand: hanging easy, and spread over a ball.
 const TOGETHER: Array[float] = [0.55, 0.06, 0.01, -0.04, -0.10]
@@ -75,7 +80,7 @@ func _init(skeleton: Skeleton3D) -> void:
 
 
 ## Folds the fingers of a hand round a ball in the skeleton's space, or lets them hang easy. time 0 does it at once.
-func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float, time: float, hooks := false) -> void:
+func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float, time: float, hooks := 0) -> void:
 	clear[i] = 1.0
 	var middle := Vector3.ZERO
 	var over := 0.0
@@ -91,10 +96,17 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 		var least := THUMB_LEAST if is_thumb else FINGER_LEAST
 		var most := THUMB_MOST if is_thumb else FINGER_MOST
 		var easy := THUMB_RELAXED if is_thumb else RELAXED
-		if hooks:
-			easy = THUMB_HOOKED if is_thumb else HOOKED
+		match hooks:
+			LiveGesture.HOOKED:
+				easy = THUMB_HOOKED if is_thumb else HOOKED
+			LiveGesture.FIST:
+				easy = THUMB_CLOSED if is_thumb else CLOSED
+			LiveGesture.OPEN:
+				easy = THUMB_FLAT if is_thumb else FLAT
+			LiveGesture.THREE_UP:
+				easy = THUMB_CLOSED if is_thumb else (CLOSED if int(finger["at"]) == 4 else FLAT)
 		var still: Array = finger["still"]
-		if holds or hooks:
+		if holds or hooks > 0:
 			still.clear()
 		elif not still.is_empty():
 			# A free finger that has come to rest stays as it is.
@@ -153,5 +165,5 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 			else:
 				rests = rests and absf(now[part] - easy[part]) < 0.002
 				turns.append(turned)
-		if rests and not hooks:
+		if rests and hooks == 0:
 			finger["still"] = turns

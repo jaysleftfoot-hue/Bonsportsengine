@@ -24,6 +24,8 @@ uniform bool on_arm = false;
 
 // Pushes it out, for a headband over thick hair.
 uniform float outward = 0.0;
+// Long trousers end on the shoe: what is a sock on a player is the lowest part of them.
+uniform bool trousers = false;
 
 void vertex() {
 	VERTEX += NORMAL * outward;
@@ -33,6 +35,9 @@ void vertex() {
 		vec3 swell = (vec3(UV.x) - vec3(0.27, 0.60, 0.92)) / vec3(0.085, 0.060, 0.080);
 		vec3 much = exp(-swell * swell);
 		VERTEX += NORMAL * (0.0050 * much.x + 0.0040 * much.y - 0.0036 * much.z);
+	}
+	if (trousers) {
+		VERTEX += NORMAL * 0.027 * smoothstep(0.040, 0.085, 1.0 - UV.y);
 	}
 	// Inside the shoe there is less room.
 	VERTEX -= NORMAL * (part == 3 ? 0.007 * smoothstep(0.025, -0.010, 1.0 - UV.y) : 0.0);
@@ -100,9 +105,12 @@ void fragment() {
 		dye = mix(color, accent, band(at.y, 0.016, 0.021));
 		dye = mix(dye, accent * 0.8, smoothstep(0.004, 0.002, at.y));
 	} else if (part == 3) {
-		float top = min(1.0 - UV2.y, cut - at.y);
+		float top = trousers ? at.y - 0.050 : min(1.0 - UV2.y, cut - at.y);
 		if (top < 0.0) {
 			discard;
+		}
+		if (trousers) {
+			top = 9.0;
 		}
 		dye = mix(dye, accent, max(band(top, 0.018, 0.026), band(top, 0.033, 0.041)) * step(0.10, cut));
 		float print = marked(vec2(abs(at.x), at.y), vec2(0.075, 0.105), 0.034);

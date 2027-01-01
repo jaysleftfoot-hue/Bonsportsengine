@@ -102,6 +102,24 @@ static func font_named(name: String) -> Font:
 	return _fonts[name]
 
 
+## Some fonts put a dot into the 0, which no jersey has: where that outline ends, or -1.
+static func _dot(points: PackedVector3Array, ends: PackedInt32Array) -> int:
+	if ends.size() != 3:
+		return -1
+	var least := INF
+	var found := -1
+	var from := 0
+	for last in ends:
+		var box := Rect2(points[from].x, points[from].y, 0, 0)
+		for i in range(from, last + 1):
+			box = box.expand(Vector2(points[i].x, points[i].y))
+		if box.get_area() < least:
+			least = box.get_area()
+			found = last
+		from = last + 1
+	return found
+
+
 ## The outline of a letter as [SVG path, how far to the next one, how high], for a font size of 1.
 static func glyph(font_name: String, letter: String) -> Array:
 	var key := font_name + letter
@@ -116,7 +134,12 @@ static func glyph(font_name: String, letter: String) -> Array:
 	var path := ""
 	var top := 0.0
 	var from := 0
-	for last: int in shape.get("contours", PackedInt32Array()):
+	var ends: PackedInt32Array = shape.get("contours", PackedInt32Array())
+	var dot := _dot(points, ends) if letter == "0" else -1
+	for last: int in ends:
+		if last == dot:
+			from = last + 1
+			continue
 		var ring: Array[Vector3] = []
 		for i in range(from, last + 1):
 			var one := points[i]

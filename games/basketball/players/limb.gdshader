@@ -26,6 +26,9 @@ uniform vec2 right_leg = vec2(2.0);
 uniform vec3 arm_color : source_color = vec3(0.9);
 uniform vec3 leg_color : source_color = vec3(0.9);
 
+// 1 for an official in stripes, 2 for a coach in a suit: both wear long trousers.
+uniform int staff = 0;
+
 // Where the shorts end, as far down the leg as 1 is the ankle.
 uniform float hem = 0.0;
 
@@ -83,7 +86,11 @@ void vertex() {
 	} else if (!trunk) {
 		float down = 1.0 - UV.y;
 		// The cloth lies on the leg: a thigh that comes up never goes through it.
-		VERTEX -= NORMAL * (0.024 * smoothstep(hem - 0.015, hem - 0.055, down) + 0.030 * smoothstep(hem - 0.040, hem - 0.110, down));
+		VERTEX -= NORMAL * (staff > 0 ? 0.5 : 1.0) * (0.024 * smoothstep(hem - 0.015, hem - 0.055, down) + 0.030 * smoothstep(hem - 0.040, hem - 0.110, down));
+		if (staff > 0) {
+			// Trousers hang straight down from the knee and end on the shoe.
+			VERTEX += NORMAL * (0.030 * smoothstep(hem - 0.10, hem - 0.06, down) - 0.006 * smoothstep(hem, 0.62, down) + 0.006 * smoothstep(0.70, 0.90, down));
+		}
 		// Kneecap and calf.
 		float calf = (down - 0.66) / 0.08;
 		float cap = (down - 0.5) / 0.06;
@@ -107,6 +114,13 @@ void fragment() {
 	float cloth = smoothstep(0.0, 0.0015, covered);
 	float tape = (UV2.x > 0.0 ? taped.x : taped.y) ? smoothstep(0.55, 0.45, COLOR.a) : 0.0;
 	vec3 over = tape > 0.5 ? vec3(0.80, 0.78, 0.74) * mix(0.8, 1.0, mottle) : (trunk || UV.x >= 0.0 ? shirt_color : sock_color) * mix(0.90, 1.05, mottle) * (1.0 - 0.35 * (1.0 - smoothstep(0.010, 0.013, covered)) * smoothstep(0.008, 0.010, covered));
+	if (staff == 1 && UV.x >= 0.0) {
+		float stripe = UV2.y / 0.040;
+		over = mix(vec3(0.72), vec3(0.016), mix(smoothstep(0.20, 0.30, abs(fract(stripe) - 0.5)), 0.5, smoothstep(0.5, 1.2, fwidth(stripe))));
+		over = mix(over, vec3(0.016), smoothstep(0.016, 0.014, covered));
+	} else if (staff == 2 && trunk && UV.x < 0.0 && abs(UV2.x) < 0.115) {
+		over = vec3(0.70);
+	}
 	float worn = max(cloth, tape);
 	vec2 arm_sleeve = UV2.x > 0.0 ? left_arm : right_arm;
 	vec2 leg_sleeve = UV2.x > 0.0 ? left_leg : right_leg;

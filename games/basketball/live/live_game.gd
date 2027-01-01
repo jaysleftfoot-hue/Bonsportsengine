@@ -23,6 +23,8 @@ var phase := Phase.TIP
 var quick := false
 var time := 0.0
 var ball := BallFlight.new()
+## An official holds the ball out for the man who gets it.
+var kept := false
 var handle := LiveDribble.new(self)
 var men: Array[LiveMan] = []
 var fives: Array = [[], []]
@@ -197,10 +199,15 @@ func _walk_off() -> void:
 			leaving.remove_at(i)
 
 
+var _strolled := 0.0
+
+
 func _stroll() -> void:
 	for man in men:
-		man.head_for(man.goal, 0.35)
-		man.look = man.want if man.want.length() > 0.3 else Vector2(0, -1)
+		# One after the other, and not all at the same pace.
+		_strolled = _strolled + STEP if man == men[0] else _strolled
+		man.head_for(man.goal if _strolled > 0.3 + 0.45 * ((man.spot * 3 + man.side) % 5) else man.at, 0.30 + 0.03 * (man.spot % 3))
+		man.look = man.want if man.want.length() > 0.3 else huddle(man.side) - man.at
 		man.move(STEP, false)
 	_walk_off()
 	_bodies_meet()
@@ -948,6 +955,9 @@ func _move_ball() -> void:
 		_knock_away()
 		return
 	var from := ball.at
+	if kept:
+		_hands_on(from)
+		return
 	ball.move(STEP)
 	_walls()
 	for what in ball.touched:
@@ -1228,6 +1238,7 @@ func _hand_on_ball(man: LiveMan, hand: int, both: bool) -> void:
 func take(man: LiveMan) -> void:
 	var was := flight
 	holder = man
+	kept = false
 	last_touch = man
 	flight = {}
 	dribbling = false
@@ -1458,6 +1469,7 @@ func _dead(side: int, at: Vector2, why: String) -> void:
 	dribbling = false
 	bouncing = false
 	flight = {"kind": "loose", "since": time, "side": side, "rim": true, "dead": true}
+	kept = false
 	if why != "made":
 		_stop_in_play()
 	if phase == Phase.DEAD:
@@ -1491,9 +1503,47 @@ func _timeouts() -> void:
 func _break_for(seconds: float) -> void:
 	phase = Phase.BREAK
 	wait = seconds
+	_strolled = 0.0
 	for man in men:
 		man.stop()
-		man.goal = Vector2((-5.5 if man.side == 0 else 5.5) + man.spot * 0.8 - 1.6, -HALF_WIDE + 0.6)
+		if man.steps and man.steps.on:
+			# His feet are his own again.
+			man.steps.stop()
+		# Half a circle round the coach, open to the bench.
+		man.goal = huddle(man.side) + Vector2.from_angle(deg_to_rad(8.0 + 41.0 * man.spot) if man.side == 0 else deg_to_rad(172.0 - 41.0 * man.spot)) * HUDDLE
+	kept = false
+
+
+## How far from the coach they stand in a break, and where he does.
+const HUDDLE := 1.50
+
+
+static func huddle(side: int) -> Vector2:
+	return Vector2(-7.4 if side == 0 else 7.4, -HALF_WIDE - 0.10)
+
+
+## Where an official gives somebody the ball after a break, and the way from there to him.
+func handed_at() -> Vector3:
+	var to: Vector2 = restart["at"] if restart.has("at") else (spot(free_shooter.side, LINE + 0.29, 0) if free_shooter else Vector2(0, HALF_WIDE + 0.35))
+	var flat := to + hands_from() * 0.66
+	return Vector3(flat.x, 1.06, flat.y)
+
+
+func hands_from() -> Vector2:
+	if not restart.has("at"):
+		return Vector2(0, -1)
+	var at: Vector2 = restart["at"]
+	if absf(at.x) > HALF_LONG:
+		return Vector2(0, 1.0 if at.y >= 0.0 else -1.0)
+	return Vector2(-1.0 if at.x > 0.0 else 1.0, 0)
+
+
+func _keep_for_him() -> void:
+	if quick or holder or phase == Phase.TIP:
+		return
+	ball.at = handed_at()
+	ball.speed = Vector3.ZERO
+	kept = true
 
 
 func _go_on() -> void:
@@ -1509,6 +1559,7 @@ func _go_on() -> void:
 		mind.set_up_free()
 	else:
 		_next_period()
+	_keep_for_him()
 
 
 ## In a game nobody watches, everybody is at his place at once.
