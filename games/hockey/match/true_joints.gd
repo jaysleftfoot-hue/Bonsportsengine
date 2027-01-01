@@ -51,8 +51,9 @@ static func column(skeleton: Skeleton3D) -> void:
 
 
 ## The same for somebody who holds a stick: his hands and the stick stay where they were, and only his shoulders come along. Where his arm
-## doesn't reach that far any more, the stick comes as far as it has to, and not into the ice.
-static func back(skeleton: Skeleton3D, footing: SkaterFigure.Footing) -> void:
+## doesn't reach that far any more, the stick comes as far as it has to, and not into the ice. The lower hand, which holds it this firmly, goes
+## with the stick.
+static func back(skeleton: Skeleton3D, footing: SkaterFigure.Footing, holds := 0.0) -> void:
 	var stick := skeleton.get_bone_global_pose(footing._stick)
 	var limbs: Array[PackedInt32Array] = [footing._arm, footing._top_arm]
 	var hands: Array[Transform3D] = [skeleton.get_bone_global_pose(limbs[0][2]), skeleton.get_bone_global_pose(limbs[1][2])]
@@ -70,6 +71,12 @@ static func back(skeleton: Skeleton3D, footing: SkaterFigure.Footing) -> void:
 		if short.length_squared() > 0.000001:
 			stick = _on_the_ice(skeleton, footing, held, stick)
 		skeleton.set_bone_global_pose(footing._stick, stick)
+		if holds > 0.0 and not footing._is_goalie:
+			var fist := hands[0] * Vector3(0, SkaterFigure.Footing.FIST, 0)
+			var now := skeleton.get_bone_global_pose(limbs[0][2]) * Vector3(0, SkaterFigure.Footing.FIST, 0)
+			var goes := stick * (held.affine_inverse() * fist)
+			if now.distance_squared_to(goes) > 0.000001:
+				footing.take_hold(skeleton, stick, (fist - held.origin).dot((held * footing._blade[0] - held.origin).normalized()), holds)
 
 
 static func neck(skeleton: Skeleton3D) -> void:

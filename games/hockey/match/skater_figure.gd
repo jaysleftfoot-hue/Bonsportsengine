@@ -358,6 +358,7 @@ func _out_of_gate(spot: Vector3, after: float) -> Vector3:
 func rest(spot: Vector3, standing: bool, gesture: String, delta: float, rate: float) -> void:
 	var cheering := gesture == "cheer"
 	var time := delta * rate
+	_footing.gone_by = delta
 	var side_of_ice := signf(spot.z)
 	var wall := MatchDirector.HALF_WIDTH
 	if not _resting:
@@ -657,6 +658,7 @@ func is_goalie() -> bool:
 func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float, delta: float, rate: float) -> void:
 	var time := delta * rate
 	_footing.rate = rate
+	_footing.gone_by = delta
 	if _resting:
 		_come_on(skater)
 	var spot := skater.seen(ahead)
@@ -1993,7 +1995,7 @@ class Arm:
 		var tilt := at.y - 0.45
 		var over := maxf(absf(at.x) - FLEX, 0.0) + maxf(at.y - ASIDE.y, 0.0) + maxf(-at.y - ASIDE.x, 0.0)
 		var wrung := maxf(at.z - TWIST, 0.0)
-		return at.x * at.x * 0.6 + tilt * tilt * 0.5 + at.z * at.z * 0.3 + swing * swing * LAZY + (over * over + wrung * wrung) * 8.0 + at.w * at.w * 4.0
+		return at.x * at.x * 0.6 + tilt * tilt * 0.5 + at.z * at.z * 0.5 + swing * swing * LAZY + (over * over + wrung * wrung) * 8.0 + at.w * at.w * 4.0
 
 
 
@@ -2140,7 +2142,7 @@ class Footing extends SkeletonModifier3D:
 	const CLEAR_IN := 0.07
 	const REACH_IN := 0.05
 	## How quickly a hand turns round the shaft and the stick is moved for the hands, in radians and metres a second.
-	const TURN_PACE := 18.0
+	const TURN_PACE := 14.0
 	## Where the top fist is, from the end of the stick in metres.
 	const TOP_FIST := Vector2(0.05, 0.12)
 	## Further out of reach than this, in metres, he lets go and reaches with one hand, as real players do. He takes hold again
@@ -2330,6 +2332,9 @@ class Footing extends SkeletonModifier3D:
 	var own := Vector3.ZERO
 	## How fast the game is played.
 	var rate := 1.0
+	## The time that went by for the rest of him since his last picture, in seconds. Arms that go by a clock of their own trail behind his
+	## body, or run ahead of it, whenever a picture takes longer or shorter than the game thinks. Less than 0 when nobody says.
+	var gone_by := -1.0
 	## How much what these arms do on top of the clips speeds up or slows down at most, in m/s²: the blade, the hands and, in
 	## rad/s², an elbow round its arm. What moves evenly is followed exactly, however fast it is.
 	const BLADE_PULL := 200.0
@@ -2788,7 +2793,7 @@ class Footing extends SkeletonModifier3D:
 		if not is_seen and not again and Engine.get_process_frames() - _shaped_on < UNSEEN_EVERY and not _shaped.is_empty():
 			# Nobody sees him: he stays as he was for a picture or two, and the time counts next time.
 			if delta > 0.0:
-				_unseen_for += delta
+				_unseen_for += _went_by(skeleton, delta)
 			for bone: int in _shaped:
 				skeleton.set_bone_pose(bone, _shaped[bone])
 			return
@@ -2799,7 +2804,7 @@ class Footing extends SkeletonModifier3D:
 		_came.resize(skeleton.get_bone_count())
 		for bone in _came.size():
 			_came[bone] = skeleton.get_bone_pose(bone)
-		_shape(skeleton, 0.0 if again else (delta if delta > 0.0 else skeleton.get_process_delta_time()) + _unseen_for)
+		_shape(skeleton, 0.0 if again else _went_by(skeleton, delta) + _unseen_for)
 		_unseen_for = 0.0
 		_shaped.clear()
 		for bone in _came.size():
@@ -2807,6 +2812,11 @@ class Footing extends SkeletonModifier3D:
 			if pose != _came[bone]:
 				_shaped[bone] = pose
 		_shaped_on = Engine.get_process_frames()
+
+	func _went_by(skeleton: Skeleton3D, delta: float) -> float:
+		if gone_by >= 0.0:
+			return gone_by
+		return delta if delta > 0.0 else skeleton.get_process_delta_time()
 
 	func _is_as_it_came(skeleton: Skeleton3D) -> bool:
 		for bone in _came.size():
@@ -2827,6 +2837,7 @@ class Footing extends SkeletonModifier3D:
 			edges.run(skeleton, self, delta)
 			_stand(skeleton)
 			_straighten(skeleton, delta)
+			_hang_toes(skeleton)
 		var stick := skeleton.get_bone_global_pose(_stick)
 		var height := blade_height(stick)
 		var meant := _meant_height(skeleton, height)
@@ -2980,7 +2991,7 @@ class Footing extends SkeletonModifier3D:
 			var lies := _still_lies > 0.0 or falls
 			picks.run(skeleton, self, delta)
 			_true.top_free = maxf(hangs, empty * loose) * (1.0 - picks.share)
-			TrueJoints.back(skeleton, self)
+			TrueJoints.back(skeleton, self, firm * (1.0 - let_go))
 			_true.run(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies, _solid if lies and empty < 1.0 else null, delta)
 			if lies:
 				# On his feet TrueArms has the say over his arms. Down there it is the joints, one by one.
@@ -3089,6 +3100,28 @@ class Footing extends SkeletonModifier3D:
 				move_foot(skeleton, legs[i], foot, by)
 				fold = (skeleton.get_bone_global_pose(legs[i][1]).origin - hip).angle_to(skeleton.get_bone_global_pose(legs[i][2]).origin - skeleton.get_bone_global_pose(legs[i][1]).origin)
 			_folds[i] = fold
+
+	## How high an ankle is over the ice whose skate is on its way up, in metres.
+	const IN_AIR := Vector2(0.145, 0.185)
+
+	## A skate in the air hangs its toes as far as it takes for his ankle not to fold further than it does in a boot, and as far as they are clear
+	## of the ice.
+	func _hang_toes(skeleton: Skeleton3D) -> void:
+		for i in 2:
+			var foot := skeleton.get_bone_global_pose(legs[i][2])
+			var air := smoothstep(IN_AIR.x, IN_AIR.y, foot.origin.y)
+			if air <= 0.0:
+				continue
+			var steel := _steel[i]
+			var toe := foot.basis * (steel[0] - steel[3])
+			var long := toe.length()
+			toe /= long
+			var over := asin(clampf(foot.origin.direction_to(skeleton.get_bone_global_pose(legs[i][1]).origin).dot(toe), -1.0, 1.0)) - BodyMotion.SHIN_OVER
+			if over <= 0.0:
+				continue
+			over = minf(over * air, maxf(_lowest(foot, steel), 0.0) / (long * 0.65))
+			foot.basis = Basis(Vector3.UP.cross(toe).normalized(), over) * foot.basis
+			skeleton.set_bone_global_pose(legs[i][2], foot)
 
 	## Moves a foot as far as the leg reaches. The knee folds about its own hinge: a leg that is nearly straight points nowhere, and going
 	## by where its knee happens to be would twist it.
@@ -3572,6 +3605,23 @@ class Footing extends SkeletonModifier3D:
 		var off := (end + along * nearest).distance_to(shoulder) - FIST
 		var half := sqrt(maxf(most * most - off * off, 0.0))
 		return Vector2(nearest - half, nearest + half)
+
+	## Puts his lower fist back on the shaft after the stick or his shoulder was moved, `place` metres down from the end of the stick or as near
+	## to that as his arm gets to. `share` is how firmly he holds it.
+	func take_hold(skeleton: Skeleton3D, stick: Transform3D, place: float, share: float) -> void:
+		var along := (stick * _blade[0] - stick.origin).normalized()
+		var hand := skeleton.get_bone_global_pose(_arm[2])
+		var shoulder := skeleton.get_bone_global_pose(_arm[0]).origin
+		var elbow := skeleton.get_bone_global_pose(_arm[1]).origin
+		var long := (shoulder.distance_to(elbow) + elbow.distance_to(hand.origin)) * 0.998
+		# The wrist stays on its side of the shaft, so it is the wrist's own line that his arm has to get to.
+		var line := stick.origin - hand.basis.y.normalized() * FIST
+		var nearest := (shoulder - line).dot(along)
+		var off := (line + along * nearest).distance_to(shoulder)
+		var half := sqrt(maxf(long * long - off * off, 0.0))
+		var top := (skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0) - stick.origin).dot(along)
+		place = clampf(place, maxf(nearest - half, top + CLOSEST), maxf(nearest + half, top + CLOSEST))
+		BseLimb.move_end(skeleton, _arm, hand, (line + along * place - hand.origin) * share)
 
 	## Closes a fist round the shaft. The hand turns round the shaft and the elbow round the line from the shoulder, a little
 	## every frame, to where his wrist is as straight as it gets with the hand hanging over the shaft.

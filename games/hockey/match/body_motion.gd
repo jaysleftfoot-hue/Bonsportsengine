@@ -51,6 +51,12 @@ const CROUCH_FOLD := 0.17
 ## The furthest a skate ends up from under the middle of his hips by it, in metres, and how quickly he gets into it, in shares a second.
 const WIDEST := 0.42
 const CROUCHES := 4.0
+## How far a shin leans over its boot before he sits back instead, in radians, how far back he sits for each radian more and at most, in
+## metres, and how high an ankle is that still has its skate on the ice.
+const SHIN_OVER := 0.47
+const SITS_BACK := 0.42
+const MOST_BACK := 0.07
+const ON_SKATE := Vector2(0.16, 0.21)
 
 ## What the skates do to him, in m/s², in the world: (x, z).
 var accel := Vector2.ZERO
@@ -82,6 +88,8 @@ var _spine := -1
 var _chest := -1
 var _head := -1
 var _stick := -1
+## Which way the toes point, told by the bone of the foot.
+var _toes := Vector3.BACK
 var _lean := Vector2.ZERO
 var _lean_speed := Vector2.ZERO
 var _sway := Vector2.ZERO
@@ -107,6 +115,7 @@ func _init(skeleton: Skeleton3D, footing: SkaterFigure.Footing) -> void:
 	_chest = skeleton.find_bone("chest")
 	_head = skeleton.find_bone("head")
 	_stick = skeleton.find_bone("stick")
+	_toes = skeleton.get_bone_global_rest(skeleton.find_bone("foot_L")).basis.orthonormalized().inverse() * Vector3.BACK
 	_upper_arms = [skeleton.find_bone("upper_arm_L"), skeleton.find_bone("upper_arm_R")]
 
 
@@ -214,6 +223,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 			# The skates tip over onto their edges with him, where they stood.
 			var foot := skeleton.get_bone_global_pose(_footing.legs[i][2])
 			BseLimb.move_end(skeleton, _footing.legs[i], Transform3D(tilt * feet[i].basis, foot.origin), feet[i].origin - foot.origin + _stands_wide(feet[i].origin, pivot, aside))
+		_sit_back(skeleton)
 	if _sway.length_squared() > STILL or _carries.y > 0.002 or _crouch > 0.01:
 		# Straightening up is leaning back a little from where he faces.
 		var back := skeleton.global_basis.z
@@ -228,6 +238,29 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if _braced > 0.01 or absf(_turned_in) > STILL_HIPS:
 		_set_himself(skeleton)
 	_footing.lay_stick(skeleton, blade)
+
+
+## A boot is stiff: where a knee would go too far over his toes his hips go back, and the skates stay where they are.
+## For one that is in the air see Footing._hang_toes.
+func _sit_back(skeleton: Skeleton3D) -> void:
+	var back := Vector3.ZERO
+	for leg in _footing.legs:
+		var foot := skeleton.get_bone_global_pose(leg[2])
+		var toes := (foot.basis.orthonormalized() * _toes).normalized()
+		var over := asin(clampf(foot.origin.direction_to(skeleton.get_bone_global_pose(leg[1]).origin).dot(toes), -1.0, 1.0)) - SHIN_OVER
+		if over > 0.0:
+			var by := minf(over * SITS_BACK, MOST_BACK) * (1.0 - smoothstep(ON_SKATE.x, ON_SKATE.y, foot.origin.y))
+			if by > back.length():
+				back = -(toes * Vector3(1, 0, 1)).normalized() * by
+	if back == Vector3.ZERO:
+		return
+	var feet: Array[Transform3D] = [skeleton.get_bone_global_pose(_footing.legs[0][2]), skeleton.get_bone_global_pose(_footing.legs[1][2])]
+	var pelvis := skeleton.get_bone_global_pose(_pelvis)
+	pelvis.origin += back
+	skeleton.set_bone_global_pose(_pelvis, pelvis)
+	for i in 2:
+		var foot := skeleton.get_bone_global_pose(_footing.legs[i][2])
+		BseLimb.move_end(skeleton, _footing.legs[i], Transform3D(feet[i].basis, foot.origin), feet[i].origin - foot.origin)
 
 
 ## Which way his hips face, over the ice.

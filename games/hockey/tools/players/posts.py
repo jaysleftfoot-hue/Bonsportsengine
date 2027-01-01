@@ -13,7 +13,7 @@ SOLE = 0.14
 # How far his head is turned towards the post, in degrees. The game turns it on from there, see PostHug.LOOK.
 LOOK = 40
 # How far the near skate is lifted between the two poses.
-LIFT = 0.095
+LIFT = 0.122
 
 
 def near_low(sign):

@@ -7,13 +7,13 @@ extends RefCounted
 
 ## The top hand from its shoulder with the puck on his forehand and with it in front of him or on his backhand: out to the
 ## side, down and in front, in metres.
-const BESIDE := Vector3(0.12, 0.48, 0.10)
-const BEFORE := Vector3(-0.06, 0.40, 0.33)
+const BESIDE := Vector3(0.24, 0.48, 0.16)
+const BEFORE := Vector3(0.12, 0.42, 0.30)
 ## Where his blade is for the one and for the other: metres from the middle of him towards the side of his top hand.
 const FOREHAND := -0.75
 const IN_FRONT := -0.10
 ## The closest together his fists get, for a puck he only just reaches with both, in metres.
-const CLOSEST := 0.17
+const CLOSEST := 0.21
 ## A free arm from its shoulder: out to the side, down and in front, how far it swings for each metre between his feet and at most.
 const FREE := Vector3(0.20, 0.43, 0.05)
 const SWINGS := 0.30
