@@ -2990,7 +2990,7 @@ class Footing extends SkeletonModifier3D:
 			var lies := _still_lies > 0.0 or falls
 			picks.run(skeleton, self, delta)
 			_true.top_free = maxf(hangs, empty * loose) * (1.0 - picks.share)
-			TrueJoints.back(skeleton, self)
+			TrueJoints.back(skeleton, self, firm * (1.0 - let_go))
 			_true.run(skeleton, self, 1.0 - firm * (1.0 - let_go) if lies else let_go, lies, _solid if lies and empty < 1.0 else null, delta)
 			if lies:
 				# On his feet TrueArms has the say over his arms. Down there it is the joints, one by one.
@@ -3582,6 +3582,23 @@ class Footing extends SkeletonModifier3D:
 		var off := (end + along * nearest).distance_to(shoulder) - FIST
 		var half := sqrt(maxf(most * most - off * off, 0.0))
 		return Vector2(nearest - half, nearest + half)
+
+	## Puts his lower fist back on the shaft after the stick or his shoulder was moved, `place` metres down from the end of the stick or as near
+	## to that as his arm gets to. `share` is how firmly he holds it.
+	func take_hold(skeleton: Skeleton3D, stick: Transform3D, place: float, share: float) -> void:
+		var along := (stick * _blade[0] - stick.origin).normalized()
+		var hand := skeleton.get_bone_global_pose(_arm[2])
+		var shoulder := skeleton.get_bone_global_pose(_arm[0]).origin
+		var elbow := skeleton.get_bone_global_pose(_arm[1]).origin
+		var long := (shoulder.distance_to(elbow) + elbow.distance_to(hand.origin)) * 0.998
+		# The wrist stays on its side of the shaft, so it is the wrist's own line that his arm has to get to.
+		var line := stick.origin - hand.basis.y.normalized() * FIST
+		var nearest := (shoulder - line).dot(along)
+		var off := (line + along * nearest).distance_to(shoulder)
+		var half := sqrt(maxf(long * long - off * off, 0.0))
+		var top := (skeleton.get_bone_global_pose(_top_arm[2]) * Vector3(0, FIST, 0) - stick.origin).dot(along)
+		place = clampf(place, maxf(nearest - half, top + CLOSEST), maxf(nearest + half, top + CLOSEST))
+		BseLimb.move_end(skeleton, _arm, hand, (line + along * place - hand.origin) * share)
 
 	## Closes a fist round the shaft. The hand turns round the shaft and the elbow round the line from the shoulder, a little
 	## every frame, to where his wrist is as straight as it gets with the hand hanging over the shaft.

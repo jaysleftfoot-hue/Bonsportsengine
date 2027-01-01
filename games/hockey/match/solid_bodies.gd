@@ -230,6 +230,9 @@ func last_out(skeleton: Skeleton3D, footing: SkaterFigure.Footing, holds: bool) 
 	if pulled != Vector3.ZERO:
 		var hand := skeleton.get_bone_global_pose(footing._top_arm[2])
 		BseLimb.move_end(skeleton, footing._top_arm, hand, fist - hand * Vector3(0, SkaterFigure.Footing.FIST, 0))
+		# The stick hangs on that hand and went along with it, but it is where it should be already, as far as that arm got.
+		stick.origin += skeleton.get_bone_global_pose(footing._top_arm[2]) * Vector3(0, SkaterFigure.Footing.FIST, 0) - fist
+		skeleton.set_bone_global_pose(footing._stick, stick)
 	if holds:
 		var hand := skeleton.get_bone_global_pose(footing._arm[2])
 		var grip := hand * Vector3(0, SkaterFigure.Footing.FIST, 0)
