@@ -2837,6 +2837,7 @@ class Footing extends SkeletonModifier3D:
 			edges.run(skeleton, self, delta)
 			_stand(skeleton)
 			_straighten(skeleton, delta)
+			_hang_toes(skeleton)
 		var stick := skeleton.get_bone_global_pose(_stick)
 		var height := blade_height(stick)
 		var meant := _meant_height(skeleton, height)
@@ -3099,6 +3100,28 @@ class Footing extends SkeletonModifier3D:
 				move_foot(skeleton, legs[i], foot, by)
 				fold = (skeleton.get_bone_global_pose(legs[i][1]).origin - hip).angle_to(skeleton.get_bone_global_pose(legs[i][2]).origin - skeleton.get_bone_global_pose(legs[i][1]).origin)
 			_folds[i] = fold
+
+	## How high an ankle is over the ice whose skate is on its way up, in metres.
+	const IN_AIR := Vector2(0.145, 0.185)
+
+	## A skate in the air hangs its toes as far as it takes for his ankle not to fold further than it does in a boot, and as far as they are clear
+	## of the ice.
+	func _hang_toes(skeleton: Skeleton3D) -> void:
+		for i in 2:
+			var foot := skeleton.get_bone_global_pose(legs[i][2])
+			var air := smoothstep(IN_AIR.x, IN_AIR.y, foot.origin.y)
+			if air <= 0.0:
+				continue
+			var steel := _steel[i]
+			var toe := foot.basis * (steel[0] - steel[3])
+			var long := toe.length()
+			toe /= long
+			var over := asin(clampf(foot.origin.direction_to(skeleton.get_bone_global_pose(legs[i][1]).origin).dot(toe), -1.0, 1.0)) - BodyMotion.SHIN_OVER
+			if over <= 0.0:
+				continue
+			over = minf(over * air, maxf(_lowest(foot, steel), 0.0) / (long * 0.65))
+			foot.basis = Basis(Vector3.UP.cross(toe).normalized(), over) * foot.basis
+			skeleton.set_bone_global_pose(legs[i][2], foot)
 
 	## Moves a foot as far as the leg reaches. The knee folds about its own hinge: a leg that is nearly straight points nowhere, and going
 	## by where its knee happens to be would twist it.
