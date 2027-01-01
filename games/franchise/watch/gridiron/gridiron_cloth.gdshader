@@ -229,4 +229,8 @@ void fragment() {
 	SPECULAR = is_shorts ? 0.36 : 0.28;
 	RIM = is_shorts ? 0.16 : 0.12;
 	RIM_TINT = 0.7;
+	// At the edge of a triangle the places can lie outside of it, and a single dot would outshine the whole stadium.
+	ALBEDO = clamp(ALBEDO, vec3(0.0), vec3(1.0));
+	ROUGHNESS = clamp(ROUGHNESS, 0.04, 1.0);
+	SPECULAR = clamp(SPECULAR, 0.0, 1.0);
 }

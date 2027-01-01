@@ -225,6 +225,7 @@ void fragment() {
 	}
 	if (UV.x >= 0.0) {
 		float high = muscle(UV.x, UV2) * (1.0 + 0.9 * strong) + forearm(UV.x, UV2) * strong * 1.6;
+		high = clamp(high, -0.012, 0.012);
 		NORMAL = raised(NORMAL, VERTEX, high * 0.7 * strong);
 		skin *= 1.0 + 14.0 * (1.0 + strong) * min(high, 0.0) + 4.0 * max(high, 0.0);
 	}
@@ -242,4 +243,10 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, mix(0.74, 0.44, grips), leather);
 	SPECULAR = mix((0.34 + 0.15 * sweat), mix(0.30, 0.55, grips), leather) * open;
 	SSS_STRENGTH = 0.18 * (1.0 - worn);
+	// At the edge of a triangle the places can lie outside of it, and a single dot would outshine the whole stadium.
+	ALBEDO = clamp(ALBEDO, vec3(0.0), vec3(1.0));
+	ROUGHNESS = clamp(ROUGHNESS, 0.04, 1.0);
+	SPECULAR = clamp(SPECULAR, 0.0, 1.0);
+	BACKLIGHT = clamp(BACKLIGHT, vec3(0.0), vec3(1.0));
+	SSS_STRENGTH = clamp(SSS_STRENGTH, 0.0, 1.0);
 }

@@ -419,7 +419,17 @@ func _clip_leg(i: int, turn: Basis) -> void:
 		if along.length() > 0.3 and plant[1 - i].is_finite():
 			along = along.normalized()
 			carries = (middle - x[14 - i]).dot(along) + speed.dot(along) * 0.33 > -SHORT_OF * size
+	# It is up already and he falls back from the other one: he puts it down again behind him, whatever the clip does.
+	var back := INF
+	if not plant[i].is_finite() and plant[1 - i].is_finite() and not clip.stands_on(clip_at, i):
+		var ahead_ := Vector3(sin(clip_way), 0, cos(clip_way))
+		back = (middle - x[14 - i]).dot(ahead_) + speed.dot(ahead_) * 0.33
+		if back < -SHORT_OF * size:
+			carries = false
 	if clip.stands_on(clip_at, i) or clip.stands_on(clip_at + CLIP_AHEAD, i) or not carries:
+		if not plant[i].is_finite() and not carries and back < 0.0:
+			var goes := middle + speed * 0.33
+			foot = turn.inverse() * (Vector3(goes.x, 0.09, goes.z) - under)
 		if not plant[i].is_finite() and x[13 + i].y < 0.13:
 			plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
 		if plant[i].is_finite():
