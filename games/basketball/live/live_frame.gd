@@ -55,6 +55,10 @@ class Pose:
 	## A dunk: how far it is (see LiveDunk, below 0 when he is in none), how many feet he goes up from, and which hands hold the rim.
 	var dunk := -1.0
 	var feet := 1
+	## How far he is in a jump, and which recorded one his body follows (see LiveMan.leap_on).
+	var leap := -1.0
+	var leap_kind := 2
+	var leap_take := 0
 	## He keeps his shoulders square instead of throwing one of them at the rim.
 	var square := false
 	var hooks_left := false
@@ -135,7 +139,10 @@ static func take(game: LiveGame) -> LiveFrame:
 		pose.one_foot = man.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and man.plan.get("running", true) and man.plan.get("feet", 1) == 1
 		pose.feet = man.plan.get("feet", 1) if man.act == LiveMan.Do.DUNK else 1
 		pose.dunk = man.plan.get("on", -1.0) if man.act == LiveMan.Do.DUNK else -1.0
-		pose.square = man.act == LiveMan.Do.DUNK and man.plan.get("style", "") in ["reverse", "two"]
+		pose.leap = man.leap_on()
+		pose.leap_kind = man.leap_kind()
+		pose.leap_take = man.leap_take()
+		pose.square = man.act == LiveMan.Do.DUNK and man.plan.get("style", "") in ["reverse", "two", "back"]
 		pose.hooks_left = man.grips[0] != null
 		pose.hooks_right = man.grips[1] != null
 		pose.swing = man.swing

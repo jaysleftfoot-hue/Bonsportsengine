@@ -128,7 +128,9 @@ var _drawn: Array[Dictionary] = [{}, {}]
 ## Which way each elbow folds, seen from the chest.
 var _hinges: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _fores: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
-var _lasts: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
+## Which way the fingers of each hand point, seen from his chest.
+var _pointed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _lasts: Array[LiveWrist] = [LiveWrist.new(), LiveWrist.new()]
 var _joins: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
 # How far each foot is turned on its ball because the hip over it has come round.
 var _swivel: Array[float] = [0.0, 0.0]
@@ -236,10 +238,12 @@ func cut() -> void:
 		for one: Array in [_wrists, _slides, _hands, _elbows]:
 			one[i] = BseEase.new()
 		for one: Array in [_ends, _lasts, _joins, _shoved, _lets, _gives, _blades]:
-			one[i] = BseFollow.new()
+			one[i] = LiveWrist.new() if one == _lasts else BseFollow.new()
 		_sides[i] = BseTurn.new()
 		_poles[i] = BseTurn.new()
 		_drawn[i] = {}
+		_pointed[i] = Vector3.ZERO
+		missed[i] = Vector3.ZERO
 		_aside_ball[i] = Vector3.ZERO
 		solid.aside[i] = Vector3.ZERO
 	for i in _turns.size():
@@ -345,7 +349,7 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 	var flies := one.flies
 	# A pass and a jump for the ball bend and turn his back as recorded, like a shot.
 	var bends_by := maxf(maxf(shoots, flies), one.throws)
-	var turns_by := maxf(maxf(shoots, 0.5 * flies), one.throws)
+	var turns_by := maxf(maxf(shoots, lerpf(0.5, 1.0, one.slams) * flies), one.throws)
 	at.y -= (0.24 * one.bend + 0.30 * one.stoop) * legs + one.spread * (1.0 - minf(one.bend, 1.0))
 	# Bent over with his hands on his knees he breathes with his whole back.
 	var rests := smoothstep(0.0, 1.0, one.rests) * calm
@@ -764,6 +768,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		var reached := wrist
 		var pole := like
 		var found: Array[Vector3] = []
+		var points_now := Vector3.ZERO
 		for turn in 3:
 			var along := (goal - start).normalized() if turn == 0 else (found[1] - found[0]).normalized()
 			# Fingers go on from the forearm, as far as the palm's direction lets them.
@@ -783,6 +788,10 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				fingers = outward * points_to.x + Vector3.UP * points_to.y + forward * points_to.z
 			if figure.falls > 0.0:
 				fingers = fingers.lerp(along * 1.0 + outward * 0.3 + forward * (0.7 if not figure.pose.on_back else -0.2), figure.falls)
+			if _pointed[i] != Vector3.ZERO and figure.pose.act != LiveMan.Do.SHOOT:
+				# A hand turns on the ball, it doesn't flip.
+				fingers = (held * _pointed[i]).lerp(fingers.normalized(), 1.0 - exp(-_time * 22.0))
+			points_now = fingers.normalized()
 			fingers = (fingers - normal * fingers.dot(normal)).normalized()
 			hand = BseArm.pair(fingers, normal) * BseArm.pair(parts["fingers"], parts["normal"]).inverse()
 			if turn > 0:
@@ -804,10 +813,12 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				_round[i] = lerpf(_round[i], liked, 1.0 - exp(-_time * 24.0))
 				pole = BseArm.round_way(held, reached - start, _round[i], side)
 			found = BseLimb.solve(start, reached, a, b, pole, FOLDS)
+		_pointed[i] = held.inverse() * points_now
 		wrist = wrist.lerp(reached, share)
 		turned = Basis(turned.get_rotation_quaternion().slerp(hand.get_rotation_quaternion(), share)) if share < 1.0 else hand
 		round = lerpf(round, _round[i], share)
 	else:
+		_pointed[i] = Vector3.ZERO
 		_round[i] = round
 	var chest_in := held.inverse()
 	var from := chest_in * (start - trunk.origin)
@@ -829,8 +840,12 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	_front[i] = move_toward(_front[i], 0.0 if busy else 1.0, _time * 6.0)
 	var front := _front[i] * (1.0 - on) * (1.0 - figure.falls) * (0.0 if figure.shown[i] else 1.0)
 	wrist = _in_front(_round_him(chest_in * (wrist - trunk.origin), from), from, front)
+	var ends := trunk.origin + held * wrist + into.basis * (solid.aside[i] + _aside_ball[i])
+	var right := wrist
 	wrist = _in_front(_round_him(_wrists[i].step(wrist, _time, push, fades), from), from, front)
 	wrist = _slides[i].step(wrist, _time, push, fades * 1.5)
+	# The ball goes its way smoothly already: a hand that has it goes straight along, and only its muscles make it late.
+	wrist = wrist.lerp(right, smoothstep(0.0, 1.0, on))
 	wrist = trunk.origin + held * wrist + into.basis * solid.aside[i]
 	wrist += into.basis * (_aside_ball[i] + _let_by(i, on))
 	if figure.falls > 0.0:
@@ -843,7 +858,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	arm = _no_faster(i, arm, wrist, start, held, a, b)
 	_bend(skeleton, i, out, arm, start, held, a, b, turned, limit, _time)
 	missed[i] = palms[i] - out * goal if share > 0.0 else Vector3.ZERO
-	_drawn[i] = {"arm": arm, "start": start, "held": held, "a": a, "b": b, "round": round, "limit": limit}
+	_drawn[i] = {"arm": arm, "start": start, "held": held, "a": a, "b": b, "round": round, "limit": limit, "ends": ends}
 
 
 ## The bones of one arm as it was worked out, and the hand turned as far as its wrist lets it.
@@ -1035,6 +1050,7 @@ func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	var middle := skeleton.get_bone_global_pose(_bone["chest"]).origin
 	var had: Array[Vector3] = was["arm"]
 	var at := held.inverse() * (had[1] - middle)
+	_lasts[i].ends = held.inverse() * ((was["ends"] as Vector3) - middle)
 	var goes := _lasts[i].step(at, _time, HARDEST * _harder, held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
 	var start: Vector3 = was["start"]
 	var wrist := middle + held * goes
@@ -1374,7 +1390,10 @@ func _wish(i: int, forward: Vector3, outward: Vector3, into: Transform3D, hand: 
 			from = outward * 0.95 - forward * 0.32 - Vector3.UP * 0.10
 		from = from.normalized()
 	var round_it := _sides[i]
-	if on <= 0.0 or not one.pose.has_ball or one.pose.dribbles:
+	if on <= 0.0 or not one.pose.has_ball:
+		round_it.reset()
+	elif one.pose.dribbles and (round_it.at == Vector3.ZERO or round_it.at.dot(from) > 0.995):
+		# In a dribble the hand is where the engine has it. Out of both hands it comes round to the top first.
 		round_it.reset()
 	else:
 		if round_it.at == Vector3.ZERO:

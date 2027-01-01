@@ -296,12 +296,20 @@ const PUSHES_FOR := 0.20
 const FOLLOWS := 0.50
 
 
+## Who had it in both hands last, and when.
+var _had: LiveMan
+var _had_at := -1.0
+
+
 ## Both palms on the ball around a place.
 func _both_hands(man: LiveMan, where: Vector3, line := Vector2.ZERO) -> void:
 	# With the ball in his hands he stands up from the dribble.
 	man.hunch = move_toward(man.hunch, 0.0, 2.6 * STEP)
 	if line == Vector2.ZERO:
 		line = man.face
+	where = man.bring(where, Vector3.INF if man == _had and time - _had_at < STEP * 1.5 else ball.at, STEP)
+	_had = man
+	_had_at = time
 	var right := Vector3(-line.y, 0, line.x) * 0.115
 	man.goes[0] = where - right
 	man.goes[1] = where + right
@@ -634,7 +642,7 @@ func _take_off(man: LiveMan, gap: Vector2) -> void:
 	var top := man.rise / LiveMan.PULL
 	var highest := man.tall * 0.835 + 0.08 + man.rise * man.rise / (2.0 * LiveMan.PULL)
 	var over := highest + sqrt(maxf(man.arm * man.arm - 0.12, 0.0)) - (Basket.HEIGHT + 0.18)
-	var slams := top + minf(sqrt(2.0 * maxf(over, 0.0) / LiveMan.PULL) * (0.60 if style in ["windmill", "tomahawk"] else 0.35), 0.14)
+	var slams := top + minf(sqrt(2.0 * maxf(over, 0.0) / LiveMan.PULL) * (0.60 if style in ["windmill", "tomahawk", "back"] else 0.35), 0.14)
 	man.plan["left_at"] = man.since
 	man.plan["slams"] = slams
 	man.plan["line"] = line
