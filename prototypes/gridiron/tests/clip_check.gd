@@ -483,6 +483,7 @@ func _puffed(file: String, mat: ShaderMaterial, arrays: Array, i: int) -> float:
 		return -0.0045 * smoothstep(0.445, 0.462, 1.0 - uv.y)
 	if file != "limb.gdshader": return 0.0
 	var uv2: Vector2 = arrays[Mesh.ARRAY_TEX_UV2][i]
+	uv2.y = 1.0 - uv2.y
 	if uv.x < 0.0: return 0.0
 	var tint: float = arrays[Mesh.ARRAY_COLOR][i].b if arrays[Mesh.ARRAY_COLOR] != null else 0.0
 	var out := 0.0

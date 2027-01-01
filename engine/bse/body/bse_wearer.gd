@@ -40,6 +40,8 @@ const SWINGS := 0.9
 const SWINGS_BY := 12.0
 ## From the middle of a finger to the skin under it.
 const FINGER := 0.010
+## A thumb is thicker.
+const THUMB := 0.0125
 ## Where a wrist is from the spot its palm lies on.
 var _rests: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _held: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
@@ -497,7 +499,7 @@ func _keeps_out(i: int) -> void:
 	var world := skeleton.global_transform
 	var deep := -0.02
 	for name: String in ["index_1", "middle_1", "pinky_1", "index_2", "middle_2", "ring_2", "pinky_2", "index_3", "pinky_3", "thumb_1", "thumb_2", "thumb_3"]:
-		deep = maxf(deep, FINGER - holds[i].call(world * skeleton.get_bone_global_pose(_bone[name + SIDES[i]]).origin))
+		deep = maxf(deep, (THUMB if name.begins_with("thumb") else FINGER) - holds[i].call(world * skeleton.get_bone_global_pose(_bone[name + SIDES[i]]).origin))
 	# A finger that just lies on it is no reason to stay away: the hand sinks onto it until the palm is there, and the fingers open for it.
 	_back[i] = clampf(_back[i] + (deep * 0.6 if deep > TOUCHED else maxf(-SINKS, deep * 0.6 - SINKS)), 0.0, BACK_MOST)
 
@@ -568,7 +570,7 @@ func _thumb_wraps(i: int, delta: float) -> void:
 			var away := lerpf(-0.35, SPREADS, b / 4.0)
 			var one := Basis(_opposes[i], swings) * Basis(_spreads[i], away)
 			var two_at := base + hand * (one * to_two)
-			var deep := minf(holds[i].call(world * two_at) - FINGER, 0.0)
+			var deep := minf(holds[i].call(world * two_at) - THUMB, 0.0)
 			var found: Array = [swings, away, 0.0, 0.0]
 			var above := one
 			var at := two_at
@@ -580,14 +582,14 @@ func _thumb_wraps(i: int, delta: float) -> void:
 				var high := THUMB_BENDS[part]
 				for round in 5:
 					var half := (least + high) * 0.5
-					if holds[i].call(world * (at + hand * (above * Basis(axis, half) * on))) > FINGER:
+					if holds[i].call(world * (at + hand * (above * Basis(axis, half) * on))) > THUMB:
 						least = half
 					else:
 						high = half
 				above = above * Basis(axis, least)
 				at += hand * (above * on)
 				found[part + 2] = least
-				off = holds[i].call(world * at) - FINGER
+				off = holds[i].call(world * at) - THUMB
 				deep += minf(off, 0.0)
 			var reached := hand.transposed() * (at - base)
 			var good := reached.dot(frame.z) - reached.dot(frame.y) * 0.9 + deep * 12.0 - maxf(off, 0.0) * 5.0 - absf(swings - _thumb[i][0]) * 0.004
@@ -599,7 +601,7 @@ func _thumb_wraps(i: int, delta: float) -> void:
 		_thumb[i][k] = lerpf(_thumb[i][k], best[k], quick)
 	_lay_thumb(i)
 	# On its way there it may not go through it either.
-	if holds[i].call(world * skeleton.get_bone_global_pose(_bone["thumb_3" + s]).origin) < FINGER * 0.5:
+	if holds[i].call(world * skeleton.get_bone_global_pose(_bone["thumb_3" + s]).origin) < THUMB * 0.5:
 		_thumb[i] = best.duplicate()
 		_lay_thumb(i)
 

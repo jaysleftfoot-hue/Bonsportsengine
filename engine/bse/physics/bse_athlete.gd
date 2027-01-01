@@ -14,7 +14,7 @@ const STRONG_BACK := 6.0
 ## How far he tips over feet that somebody holds before nothing brings him back, in radians.
 const TIPS := 0.35
 ## Where the points are on somebody of 1.93 m who stands straight, from the shared player model's bones.
-const STAND: Array[Vector3] = [Vector3(0, 1.10, -0.09), Vector3(0, 1.52, 0.07), Vector3(0, 1.80, 0.02), Vector3(0.193, 1.577, 0), Vector3(-0.193, 1.577, 0),
+const STAND: Array[Vector3] = [Vector3(0, 1.10, -0.09), Vector3(0, 1.52, 0.07), Vector3(0, 1.785, 0.025), Vector3(0.193, 1.577, 0), Vector3(-0.193, 1.577, 0),
 	Vector3(0.24, 1.292, -0.02), Vector3(-0.24, 1.292, -0.02), Vector3(0.25, 0.94, 0.10), Vector3(-0.25, 0.94, 0.10), Vector3(0.115, 1.06, 0), Vector3(-0.115, 1.06, 0),
 	Vector3(0.13, 0.59, 0.03), Vector3(-0.13, 0.59, 0.03), Vector3(0.14, 0.09, 0), Vector3(-0.14, 0.09, 0)]
 ## Each point's part of his weight, from measured body segments (de Leva 1996), split between the ends of every segment.
