@@ -26,15 +26,28 @@ var _over := 0.0
 func _init(words: PackedStringArray) -> void:
 	var kind := "run"
 	var number := 1
+	# So many inside runs out of the same formation before it, which the defenders remember. They are only worked out, not shown.
+	var runs := -1
 	for text in words:
-		if text in ["run", "pass"]: kind = text
-		elif text in ["side", "wide", "close", "behind", "low", "game"]: _view = text
+		if text in ["run", "pass", "fake"]: kind = text
+		elif text.begins_with("after="): runs = int(text.trim_prefix("after="))
+		elif text in ["side", "wide", "close", "behind", "low", "game", "backers"]: _view = text
 		elif text.begins_with("seed="): number = int(text.trim_prefix("seed="))
 		elif text.begins_with("slow="): _slow = float(text.trim_prefix("slow="))
 		elif text.begins_with("seconds="): _ends = float(text.trim_prefix("seconds="))
 		elif text.begins_with("follow="): _follow = text.trim_prefix("follow=")
 		elif text == "measure": _measure = true
-	_snap = Snap.new(number, kind)
+	if runs < 0:
+		_snap = Snap.new(number, kind)
+	else:
+		var drive := Drive.new(number)
+		var call := {"formation": "back behind", "strong": 1.0, "gap": 0.9}
+		for k in runs:
+			var before := drive.snap("run", call)
+			while before.time < 9.0 and before.over < 0.0:
+				before.step()
+			drive.watched(before)
+		_snap = drive.snap(kind, call)
 	_crew = PlayCrew.new(_snap)
 	add_child(_crew)
 	_camera.near = 0.1
@@ -69,11 +82,14 @@ func _process(delta: float) -> void:
 	to.y = 0.9 + maxf(to.y - 3.0, 0.0) * 0.5
 	_look = _look.lerp(to, 1.0 - exp(-delta * 4.5 / minf(_slow, 2.0)))
 	var from: Array = {"side": [38.0, Vector3(-2.0, 4.2, 14.0)], "wide": [42.0, Vector3(-16, 13, 20)], "close": [34.0, Vector3(3.5, 1.4, 7.0)], "behind": [45.0, Vector3(-13, 5, 0.01)], "low": [30.0, Vector3(6.5, 0.7, 4.0)],
-		"game": [38.0, Vector3(-15, 6.6, 0.01)]}[_view]
+		"game": [38.0, Vector3(-15, 6.6, 0.01)], "backers": [44.0, Vector3(-15.5, 7.5, 2.5)]}[_view]
 	if _view == "game":
 		# The way a football game is watched: from behind the offense, closing in and coming down as the play develops.
 		_near = lerpf(_near, 1.0 if _snap.ball.holder and _snap.time > 1.0 or _snap.over >= 0.0 else 0.0, 1.0 - exp(-delta * 1.1 / _slow))
 		from[1] = Vector3(lerpf(-16.0, -8.5, _near), lerpf(7.0, 3.6, _near), 0.01)
+	if _view == "backers":
+		# High behind the offense: both lines and those behind them, whoever has the ball.
+		_look = Vector3(clampf(_look.x, 2.5, 30.0), 0.9, _look.z)
 	_camera.fov = from[0]
 	_camera.position = _look + (from[1] as Vector3)
 	_camera.look_at(_look + (Vector3(3.0, 0.0, 0) if _view == "game" else Vector3.ZERO))
