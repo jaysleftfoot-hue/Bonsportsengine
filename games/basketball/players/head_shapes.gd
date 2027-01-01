@@ -313,3 +313,63 @@ static func _repeated(values: PackedVector3Array, count: int) -> PackedVector3Ar
 	for i in count:
 		result.append_array(values)
 	return result
+
+
+# --- Hair under a headband ---
+
+static var _banded := {}
+
+
+## How far from the middle of the middle head the outside of a headband is, in the direction of a point.
+static func _band_ring(point: Vector3) -> float:
+	var far := maxf(Vector2(point.x, point.z).length(), 0.001)
+	return pow(pow(absf(point.x) / far / 0.080, 2.6) + pow(absf(point.z) / far / (0.110 if point.z > 0.0 else 0.102), 2.6), -1.0 / 2.6)
+
+
+## A hair model as a headband holds it: pressed flat under the band, springing out again above and below it, and held back from
+## the forehead. half is half the band's height and out how far the band is pushed off the head. The same for everyone.
+static func banded(model: Mesh, key: String, half: float, out: float) -> ArrayMesh:
+	key += "/%.4f/%.4f" % [half, out]
+	if _banded.has(key):
+		return _banded[key]
+	var arrays := model.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var gone := PackedByteArray()
+	gone.resize(points.size())
+	for i in points.size():
+		var point := points[i]
+		var above := point.y - 1.8766 - 0.115 * point.z
+		var off := maxf(absf(above) - half - (0.010 if above > 0.0 else 0.004), 0.0)
+		if above < -half * 0.6 and point.z > 0.052 - 0.4 * maxf(-above - 0.045, 0.0):
+			gone[i] = 1
+		var far := Vector2(point.x, point.z).length()
+		var most := _band_ring(point) + out - 0.0095 + off * (2.2 if above > 0.0 else 1.1)
+		if far > most:
+			# What is pressed keeps a little of its thickness, or the locks would all lie in one plane.
+			var held := most - 0.0025 * (1.0 - exp((most - far) * 60.0)) if off < 0.002 else most
+			points[i] = Vector3(point.x * held / far, point.y, point.z * held / far)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	arrays[Mesh.ARRAY_INDEX] = _without(corners, gone)
+	var lods := {}
+	var stored: Dictionary = RenderingServer.mesh_get_surface(model.get_rid(), 0)
+	for lod: Dictionary in stored.get("lods", []):
+		var fewer := _without(_indices(lod["index_data"], stored["vertex_count"]), gone)
+		if not fewer.is_empty():
+			lods[lod["edge_length"]] = fewer
+	var mesh := ArrayMesh.new()
+	var eight := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if (arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array).size() == points.size() * 8 else 0
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, eight)
+	_banded[key] = mesh
+	return mesh
+
+
+## The triangles that have none of these points.
+static func _without(corners: PackedInt32Array, gone: PackedByteArray) -> PackedInt32Array:
+	var kept := PackedInt32Array()
+	for i in range(0, corners.size(), 3):
+		if gone[corners[i]] + gone[corners[i + 1]] + gone[corners[i + 2]] == 0:
+			kept.append(corners[i])
+			kept.append(corners[i + 1])
+			kept.append(corners[i + 2])
+	return kept

@@ -12,21 +12,14 @@ uniform bool plait = false;
 // Dyed ends, and how far they reach up: 0 = none.
 uniform vec3 tip_color : source_color = vec3(0.6, 0.4, 0.2);
 uniform float tips = 0.0;
-// Half the height of a headband, which holds the ropes back from the forehead.
-uniform float band = 0.0;
-varying vec3 place;
 
 void vertex() {
-	place = VERTEX;
 	if (barbered(vec2(UV2.x, 1.0 - UV2.y), 0.5) < 0.6) {
 		VERTEX = vec3(0.0);
 	}
 }
 
 void fragment() {
-	if (band > 0.0 && place.z > 0.035 && place.y < 1.8150 - 0.115 * place.z + band + 0.016 * smoothstep(0.04, 0.09, place.z)) {
-		discard;
-	}
 	float along = 1.0 - UV.y;
 	float twist = abs(fract(UV.x * 2.0 + along * winds + COLOR.g * 5.0) - 0.5) * 2.0;
 	if (plait) {

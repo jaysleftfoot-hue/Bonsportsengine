@@ -320,7 +320,6 @@ func _wear_hair() -> void:
 			# Nobody dyes what is nearly shaved off.
 			material.set_shader_parameter("tips", 0.0 if FUZZY.has(style) and FUZZY[style][1] < 0.008 else tips[1])
 	_fuzz.set_shader_parameter("band", band)
-	_rope.set_shader_parameter("band", band)
 	_hair_mesh.visible = style != "bald"
 	if not _hair_mesh.visible:
 		return
@@ -328,7 +327,10 @@ func _wear_hair() -> void:
 		_hair_mesh.mesh = HeadShapes.layers(head.mesh, FUZZY[style][0])
 		_fuzz.set_shader_parameter("hair_length", Vector2(FUZZY[style][1], FUZZY[style][2]))
 	else:
-		_hair_mesh.mesh = _part("hair_" + (ROPES[style][0] if ROPES.has(style) else style.replace(" ", "_")))["mesh"]
+		var model: String = "hair_" + (ROPES[style][0] if ROPES.has(style) else style.replace(" ", "_"))
+		_hair_mesh.mesh = _part(model)["mesh"]
+		if band > 0.0:
+			_hair_mesh.mesh = HeadShapes.banded(_hair_mesh.mesh, model, band, _band_out())
 	var material := _fuzz if FUZZY.has(style) else (_rope if ROPES.has(style) else _hair)
 	material.set_shader_parameter("color", _hair_color())
 	material.set_shader_parameter("grey", _grey())
@@ -341,6 +343,15 @@ func _wear_hair() -> void:
 	material.set_shader_parameter("wet", {"slicked back": 1.0, "man bun": 0.45, "flow": 0.45, "swept back": 0.25}.get(style, 0.0))
 	_hair_mesh.material_override = material
 	_hair_mesh.visibility_range_end = 0.0 if not FUZZY.has(style) or FUZZY[style][2] > 0.01 else PAINTED_BEYOND
+
+
+## How far his hair holds a headband off his head, in metres.
+func _band_out() -> float:
+	var style: String = _player.looks["hair_style"]
+	if FUZZY.has(style) or style == "bald":
+		return 0.0
+	return (0.002 if style.ends_with("braids") and not style.contains("box") else 0.007) if ROPES.has(style) else 0.004
+
 
 # --- Gear ---
 
@@ -355,8 +366,7 @@ func _wear_gear() -> void:
 	band.shader = preload("res://players/shoe.gdshader")
 	band.set_shader_parameter("part", 5)
 	band.set_shader_parameter("shine", 0.0)
-	var style: String = _player.looks["hair_style"]
-	band.set_shader_parameter("outward", (0.002 if style.ends_with("braids") and not style.contains("box") else 0.009) if ROPES.has(style) else (0.0 if FUZZY.has(style) else 0.004))
+	band.set_shader_parameter("outward", _band_out())
 	var color: Color = {"white": Color("ececea"), "black": Color("17181b")}.get(gear["headband_color"], bright)
 	band.set_shader_parameter("color", color)
 	band.set_shader_parameter("mark", Brands.mark(Brands.of(_team)))
