@@ -1,7 +1,7 @@
 shader_type spatial;
 // Draws the ice and its markings. Distances below are in feet, measured from centre ice.
 
-uniform vec3 ice_color : source_color = vec3(0.66, 0.73, 0.79);
+uniform vec3 ice_color : source_color = vec3(0.77, 0.805, 0.83);
 uniform vec3 red : source_color = vec3(0.72, 0.05, 0.13);
 uniform vec3 blue : source_color = vec3(0.07, 0.20, 0.50);
 uniform vec3 crease_color : source_color = vec3(0.42, 0.70, 0.88);
@@ -20,6 +20,10 @@ uniform bool has_event = false;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
 
 varying vec2 feet;
+
+// The lamps under the roof: how far apart they hang along and across the ice, and how high, in metres.
+const vec2 APART = vec2(7.6, 6.4);
+const float HIGH = 17.0;
 
 void vertex() {
 	feet = VERTEX.xz / 0.3048;
@@ -48,6 +52,24 @@ float scratches(vec2 p, float angle, float size) {
 	q.y += sin(q.x * 0.11 + angle * 7.0) * 1.5;
 	float n = texture(grain, q * vec2(0.006, 0.21) * size).r;
 	return smoothstep(0.66, 0.80, n);
+}
+
+// How much of a lamp is above this place, with soft edges: 1 right under one.
+float lamps(vec2 at, vec2 soft) {
+	vec2 off = abs(fract(at / APART + 0.5) - 0.5) * APART;
+	vec2 lit = 1.0 - smoothstep(vec2(0.3), vec2(0.3) + soft, off);
+	vec2 end = 1.0 - smoothstep(vec2(24.0, 9.0), vec2(29.0, 12.5), abs(at));
+	return lit.x * lit.y * end.x * end.y;
+}
+
+// The lamps mirrored in the ice as they are in a real sheet: smeared towards the one who looks, as the surface is never quite flat.
+float mirrored(vec2 at, vec3 back, float rough) {
+	float seen = 0.0;
+	for (int i = -2; i <= 2; i++) {
+		float up = max(back.y * (1.0 + float(i) * 0.11 * rough), 0.10);
+		seen += lamps(at + back.xz * (HIGH / up), vec2(1.1, 1.1) * rough) * (1.0 - 0.28 * abs(float(i)));
+	}
+	return seen / 3.32;
 }
 
 void fragment() {
@@ -79,26 +101,43 @@ void fragment() {
 		color = paint_event(color, event_art, (half_turn - vec2(12.7, 32.2)) / vec2(22.0, 16.0));
 	}
 	color = mix(color, crease_color, fill(crease));
-	color = mix(color, red, stroke(crease, 0.3));
-	color = mix(color, red, stroke(p.x - 89.0, 0.4));
+	color = mix(color, red, stroke(crease, 0.24));
+	color = mix(color, red, stroke(p.x - 89.0, 0.26));
 	color = mix(color, blue, stroke(p.x - 25.5, 1.0));
 	color = mix(color, red, stroke(p.x, 1.0) * (1.0 - fill(center - 12.6)));
 	if (has_event) {
 		color = paint_event(color, event_middle, feet / 29.6);
 	}
-	color = mix(color, blue, stroke(center - 15.0, 0.4));
+	color = mix(color, blue, stroke(center - 15.0, 0.26));
 	color = mix(color, has_event ? ice_color : blue, stroke(center - 0.7, 0.25) * float(has_event));
 	color = mix(color, blue, fill(center - 0.6));
-	color = mix(color, red, stroke(end_dot - 15.0, 0.4));
+	color = mix(color, red, stroke(end_dot - 15.0, 0.26));
 	color = mix(color, red, fill(end_dot - 1.0));
+	// The marks where the players line up: beside the circle, and four corners round the dot.
+	vec2 from_dot = abs(p - vec2(69.0, 22.0));
+	color = mix(color, red, fill(max(abs(from_dot.x - 2.9) - 0.1, abs(from_dot.y - 16.0) - 1.0)));
+	vec2 corner_at = from_dot - vec2(2.0, 0.75);
+	color = mix(color, red, fill(min(max(abs(corner_at.y) - 0.1, abs(corner_at.x - 2.0) - 2.0), max(abs(corner_at.x) - 0.1, abs(corner_at.y - 1.5) - 1.5))));
+	// Where a goalie may play the puck behind his net.
+	color = mix(color, red, stroke(p.y - 11.0 - (p.x - 89.0) * 0.273, 0.2) * step(89.0, p.x));
 	color = mix(color, red, fill(neutral_dot - 1.0));
 
 	float marks = max(max(scratches(feet, 0.35, 1.0), scratches(feet, 2.1, 1.25)), scratches(feet, 1.2, 0.8));
 	float cloudy = texture(grain, feet * 0.013).r;
 	// Paint sits under the ice, so scratches and frost show on top of it.
-	color = mix(color, vec3(0.78, 0.83, 0.87), marks * 0.09 + cloudy * 0.10);
+	color = mix(color, vec3(0.90, 0.92, 0.94), marks * 0.10 + cloudy * 0.08);
+	// Where they skate most the ice is worn: grooves that hold a little shade between them.
+	float worn = scratches(feet * 1.7 + 31.0, 0.9, 1.5) * smoothstep(0.35, 0.65, texture(grain, feet * 0.006 + 0.3).r);
+	color *= 1.0 - worn * 0.05;
 
-	ALBEDO = color * mix(0.92, 1.0, cloudy);
-	ROUGHNESS = mix(0.04, 0.14, cloudy) + marks * 0.25;
+	// Brighter under every lamp than between them.
+	vec2 at = feet * 0.3048;
+	float pool = lamps(at, vec2(4.2, 3.6));
+	ALBEDO = color * mix(0.95, 1.0, cloudy) * mix(0.90, 1.06, pool);
+	float rough = mix(0.04, 0.14, cloudy) + marks * 0.25;
+	ROUGHNESS = rough;
+	vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
+	float flatly = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
+	EMISSION = vec3(1.0, 0.985, 0.95) * mirrored(at, back, 1.0 + rough * 6.0) * (0.20 + 0.75 * flatly * flatly * flatly) * (1.0 - marks * 0.5);
 	SPECULAR = 0.9;
 }
