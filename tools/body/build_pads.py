@@ -249,9 +249,8 @@ def neat(points, tris, times=12):
     return points
 
 
-def jersey(figure, how, sleeve=0.285):
-    """A tight shirt over the pads, tucked in. Values: round the body, height, depth, along the arm, distance to the neck, to the
-    hem of the sleeve, and how much it lies on something hard."""
+def hung(figure, how, sleeve):
+    """The cloth of a shirt over the pads, tucked in, before it is cut to its shape."""
     under = with_pads(figure, how)
     p = figure.points
     shoulder, waist = figure.bones["upper_arm_L"][1], figure.bones["pelvis"][1][2] + WAIST
@@ -280,20 +279,44 @@ def jersey(figure, how, sleeve=0.285):
     loose = np.clip(np.maximum(hangs(at), 0.8 * pit) * (1 - hard), 0, 1)
     points = drape(under, points, faces, pin, loose, (0.004, 0.058), 40, 0.7)
     points = under.outside(points, 0.0032)
-    tris = body.triangles(faces)
+    return points, body.triangles(faces), np.column_stack([at, along, on_arm.astype(float), hard])
+
+
+def jersey(figure, how, title, sleeve=0.285):
+    """A tight shirt over the pads, tucked in. Values: round the body, height, depth, along the arm, distance to the neck, to the
+    hem of the sleeve, and how much it lies on something hard."""
+    points, tris, values = kept(hung, title, figure, how, sleeve)
+    at, along, on_arm, hard = values[:, :3], values[:, 3], values[:, 4], values[:, 5]
+    under = with_pads(figure, how)
+    shoulder, waist = figure.bones["upper_arm_L"][1], figure.bones["pelvis"][1][2] + WAIST
+    # Cloth can't crumple where the plates meet beside the neck: it is stretched over them.
+    top = smoothstep(shoulder[2] - 0.050, shoulder[2] - 0.010, at[:, 2]) * smoothstep(0.235, 0.205, np.abs(at[:, 0]))
+    lines = body.edges_of([tuple(int(i) for i in t) for t in tris])
+    for _ in range(3):
+        points = points + (body.eased(points, lines, 12) - points) * top[:, None]
+        points = points + (under.outside(points, 0.0036) - points) * top[:, None]
+    points = points + (body.eased(points, lines, 2) - points) * top[:, None]
     # On top of the pads the opening is close to the neck, with a small point in front.
     middle = figure.bones["neck"][1]
     side, deep = np.abs(points[:, 0]) / 0.086, (points[:, 1] - middle[1] + 0.012) / 0.098
     outward = np.where(points[:, 2] > shoulder[2] - 0.080, (np.hypot(side, deep) - 1) * 0.086, 0.05)
+    # Behind it goes straight across at the foot of the neck.
+    outward = np.maximum(outward, shoulder[2] + 0.050 + 0.5 * np.clip(points[:, 1] - middle[1] - 0.030, -0.12, 0.03) - points[:, 2])
     outward = np.minimum(outward, np.where(points[:, 1] < 0, 0.75 * np.abs(points[:, 0]) + (1.560 - points[:, 2]) * 0.9 + 0.002, 1))
-    points, tris, flat, along, on_arm, hard = body.clip(points, tris, outward, at, along, on_arm.astype(float), hard)
+    points, tris, flat, along, on_arm, hard = body.clip(points, tris, outward, at, along, on_arm, hard)
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, sleeve - along[:, 0], 0.1), flat, along, on_arm, hard)
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, 0.1, points[:, 2] - (waist - 0.036)), flat, along, on_arm, hard)
-    points = neat(points, tris)
-    ends = points[np.unique(body.border(tris))]
+    points = under.outside(neat(points, tris), 0.0036)
+    line = body.border(tris)
+    ends = np.unique(line)
+    points[ends] = body.eased(points, line, 2, 0.5)[ends]
+    ends = points[ends]
     neck = ends[(np.abs(ends[:, 0]) < 0.13) & (ends[:, 2] > shoulder[2] - 0.06)]
     hem = ends[(np.abs(ends[:, 0]) > 0.215)]
     say("neck edge", len(neck), "sleeve edge", len(hem))
+    # Print lies on the cloth as it hangs, so that numbers keep straight edges; round the arms it follows the sleeve.
+    still = body.eased(points, body.edges_of([tuple(int(i) for i in t) for t in tris]), 10)
+    flat = flat + (still - flat) * smoothstep(0.215, 0.180, np.abs(flat[:, 0]))[:, None]
     values = np.column_stack([body.around(flat), flat[:, 2], flat[:, 1], along[:, 0] * on_arm[:, 0], body.nearest_line(points, neck), body.nearest_line(points, hem), hard[:, 0]])
     return body.hemmed(points, tris, body.normals_of(points, tris), 0.006, values)
 
@@ -494,7 +517,7 @@ def cleat(figure):
 
 def kept(make, title, *given):
     """A garment made before with the same instructions is taken from the workshop's shelf."""
-    text = "".join(inspect.getsource(f) for f in (make, muscles, neat, with_pads, boxed, drape, piece, loosened, sewn.smoothed_figure)) + repr(given[1:]) + repr(QUICK)
+    text = "".join(inspect.getsource(f) for f in (make, *([hung] if make is jersey else []), muscles, neat, with_pads, boxed, drape, piece, loosened, sewn.smoothed_figure)) + repr(given[1:]) + repr(QUICK)
     path = os.path.join(SHELF, "%s_%s_%s.npz" % (make.__name__, title, hashlib.md5(text.encode()).hexdigest()[:12]))
     if not os.path.exists(path):
         points, tris, values = make(*given)
@@ -553,7 +576,7 @@ def pads(pictures, wanted):
     for title, how in BUILDS.items():
         if title not in wanted:
             continue
-        shirt = kept(jersey, title, figures[title], how)
+        shirt = kept(jersey, title, figures[title], how, title)
         legs = kept(trousers, title, figures[title], how)
         clothes[title] = (shirt, legs, belt(figures[title], legs, shirt))
         say("sewn", title)
@@ -654,7 +677,7 @@ if __name__ == "__main__":
         for title in only:
             how = BUILDS[title]
             figure = muscles(sewn.smoothed_figure(), how)
-            kept(jersey, title, figure, how)
+            kept(jersey, title, figure, how, title)
             kept(trousers, title, figure, how)
         if not only:
             pads(folder, [w[5:] for w in wanted if w.startswith("only=")] or list(BUILDS))

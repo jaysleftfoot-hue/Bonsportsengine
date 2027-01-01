@@ -9,7 +9,7 @@ func _outfit() -> String:
 
 ## He wears no pads, so he keeps his own clothes.
 func _sewn_for(_job: String) -> void:
-	_parts["belt"].material_override = _strap
+	_parts["belt"].material_override = _belt_leather
 
 
 func _shape() -> BodyShape:
@@ -30,7 +30,10 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_show("crew", true)
 	for name: String in ["color", "accent"]:
 		_long_socks.set_shader_parameter(name, BLACK)
-	_strap.set_shader_parameter("color", BLACK)
+	_belt_leather.albedo_color = BLACK
+	# He belongs to no team, so he has neither a name nor a player's number.
+	for print: String in ["word", "number", "last_name"]:
+		_jersey.set_shader_parameter(print, null)
 	_skin_material.set_shader_parameter("gloved", 0.0)
 	for name: String in ["strong", "under_sleeve"]:
 		_skin_material.set_shader_parameter(name, 0.0)

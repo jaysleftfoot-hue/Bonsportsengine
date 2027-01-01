@@ -110,7 +110,7 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_skin_material.set_shader_parameter("sock", 2.0)
 	_skin_material.set_shader_parameter("strong", {"passer": 0.5, "line": 0.55, "wide": 0.8, "cover": 0.9}.get(job_, 1.0))
 	_skin_material.set_shader_parameter("under_sleeve", 0.285)
-	_worn["elbow"].set_shader_parameter("outward", 0.0065)
+	_worn["elbow"].set_shader_parameter("outward", 0.0100)
 	_worn["wristband"].set_shader_parameter("outward", 0.0015)
 	_show("crew", false)
 	var dark := _pick("cleats", 3) > 0

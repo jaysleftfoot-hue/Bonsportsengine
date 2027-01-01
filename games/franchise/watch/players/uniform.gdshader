@@ -159,6 +159,10 @@ void fragment() {
 	bool front = is_shorts ? UV.x > 0.0 : depth < 0.012;
 	// The seam down the side of the jersey is where front and back meet.
 	float side = is_shorts ? abs(UV.x) : abs(depth - 0.012) * 1.25;
+	if (football && is_shorts && fwidth(UV.x) > 4.0 * (length(dFdx(VERTEX)) + length(dFdy(VERTEX)))) {
+		// On the inside of the leg the numbering jumps, and the stripe would be squeezed in there.
+		side = 1.0;
+	}
 	vec3 look = pattern(at, side, front);
 	vec3 color = base * (1.0 - look.z * (dot(base, vec3(0.33)) > 0.25 ? 1.0 : -4.0));
 	if (design == 6) {
