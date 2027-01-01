@@ -102,6 +102,8 @@ var _rolls := [0.0, 0.0]
 var _rolled := [0.0, 0.0]
 ## How each hand is turned on its forearm now, and how it was a picture ago.
 var _wrists := [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _opens := 0.0 ## How far the elbow of the glove has come round.
+var _glove_was := 0.0
 var _wrist_was := [Quaternion.IDENTITY, Quaternion.IDENTITY]
 var _asides: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _aside_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -226,7 +228,7 @@ func advance(delta: float) -> void:
 
 
 ## Everything that goes on from one picture to the next, to look at another pose in between and come back.
-const LASTING: Array[StringName] = [&"_bends", &"_batted", &"_eases", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_wrists", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean", &"_palms"]
+const LASTING: Array[StringName] = [&"_bends", &"_batted", &"_eases", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_wrists", &"_opens", &"_glove_was", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean", &"_palms"]
 
 
 func keep() -> Array:
@@ -249,6 +251,7 @@ func reset() -> void:
 	_lean = Vector3.ZERO
 	_asides = [Vector3.ZERO, Vector3.ZERO]
 	_wrists = [Quaternion.IDENTITY, Quaternion.IDENTITY]
+	_opens = 0.0
 	_thumb = [[], []]
 
 
@@ -757,6 +760,9 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 		var hint := high * BodyPose.read(v, [BodyPose.ELBOW_L, BodyPose.ELBOW_R][i])
 		var shut := v[BodyPose.GRIP + i]
 		var catches := not batting and glove_piece != null and glove_piece.visible and side == "_" + glove_side
+		if catches and glove <= 0.001:
+			_opens = 0.0
+			_glove_was = 0.0
 		if catches and glove > 0.001:
 			var from := (own.basis * glove_from).normalized()
 			var spot := own * glove_at
@@ -766,7 +772,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			from = (from + Vector3.UP * lays * (1.5 + 3.0 * v[BodyPose.LIES]) * (1.0 - absf(from.y))).normalized()
 			var shoulder := _at[chest] + high * Vector3(x * 0.19, 0.20, 0)
 			# Below the belt the fingers point down, above it up.
-			var up := smoothstep(-0.45, -0.15, spot.y - shoulder.y) * smoothstep(0.25, 0.55, spot.y) * 2.0 - 1.0
+			var up := smoothstep(-0.42, -0.28, spot.y - shoulder.y) * smoothstep(0.25, 0.55, spot.y) * 2.0 - 1.0
 			var aim := Vector3(x * 0.15, up, 0.25 * (1.0 - absf(up)) + 0.10)
 			var f := _frame(aim - from * aim.dot(from), from)
 			palm = palm.lerp(f.z, glove).normalized()
@@ -781,11 +787,23 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			var best := arm.cross(palm) * x
 			if flat.length() > 0.05 and best.length() > 0.2:
 				var off := flat.signed_angle_to(best, arm)
+				var opened := 0.0
 				if absf(off) > GLOVE_ROLLS:
 					var down := high * Vector3(x * 0.3, -1.0, -0.6)
 					var one := best.rotated(arm, GLOVE_ROLLS)
 					var two := best.rotated(arm, -GLOVE_ROLLS)
-					hint = flat.rotated(arm, flat.signed_angle_to(one if one.dot(down) > two.dot(down) else two, arm) * glove * (1.0 - smoothstep(0.80, 1.10, spot.y - _ground)))
+					opened = flat.signed_angle_to(one if one.dot(down) > two.dot(down) else two, arm)
+				# Only for a glove that points down, and no faster than an elbow comes round.
+				opened *= glove * (1.0 - smoothstep(-0.42, -0.28, spot.y - shoulder.y))
+				if _time <= 0.0:
+					_opens = opened
+				elif glove < _glove_was:
+					# And back the way it came.
+					_opens *= glove / _glove_was
+				else:
+					_opens = wrapf(_opens + clampf(angle_difference(_opens, opened), -ELBOW_TURNS * _time, ELBOW_TURNS * _time), -PI, PI)
+				_glove_was = glove
+				hint = flat.rotated(arm, _opens)
 		if not batting:
 			# The way out may change from one side to the other: the hand goes there, it doesn't jump.
 			var push := _clear(target, (fingers.normalized() if fingers.length_squared() > 0.01 else Vector3.DOWN), catches) - target
@@ -1014,6 +1032,7 @@ var _palms: Array[Vector3] = [Vector3.INF, Vector3.INF] ## Where his hands were,
 var quick := 0.0 ## 1 in a throw: his hands go as fast as the throw needs.
 const WRIST_SIDE := 0.60 ## How far a wrist goes to the side, with a bat in it.
 const HAND_FAST := 5.6
+const ELBOW_TURNS := 14.0
 const GLOVE_ROLLS := 1.15 ## How far his forearm rolls to open the glove before the elbow helps.
 const HAND_TURNS := 13.0 ## Radians a second a free hand turns on its forearm.
 var _ground := 0.0 ## How high the ground is under him.

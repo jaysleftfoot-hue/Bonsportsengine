@@ -963,7 +963,7 @@ func _two(by: String, quick: float, covers: Dictionary) -> void:
 	var pivot: String = covers[2]
 	var second := quick if pivot == by else _throw_at(by, quick - 0.12, pivot, _take(pivot, 2, men[by].place(quick), "turn"), "catch")
 	_forced("R1", 2, second, 0.3)
-	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.17)
+	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.22)
 	_call(2, second, true)
 	var there := _throw_at(pivot, second + 0.66, covers[1], _take(covers[1], 1, BASES[2], "stretch"), "stretch")
 	_to_first(there, true)

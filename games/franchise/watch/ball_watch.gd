@@ -610,7 +610,8 @@ func _show(dt: float, snap := false) -> void:
 		actor.show_at(plan.men[key], _clock, dt, ball, snap)
 		if key.begins_with("U"):
 			# He would stand in the picture from center field.
-			actor.visible = (_shot != "center" or actor.position.z > -25.0) and (_shot != "glove" or actor.position.distance_to(plan.first_spot) > 7.5)
+			# And a base coach would have his head in the one of a batter going round after a home run.
+			actor.visible = (_shot != "center" or actor.position.z > -25.0) and (_shot != "hero" or actor.role != "coach") and (_shot != "glove" or actor.position.distance_to(plan.first_spot) > 7.5)
 		elif _shot == "center" and actor.position.z < -25.0:
 			actor.visible = false
 		else:
