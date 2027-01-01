@@ -2155,8 +2155,8 @@ class Footing extends SkeletonModifier3D:
 	## How much of the arm that is free swings the way it does flat out, 0 to 1.
 	var sprints := 0.0
 	var _lets_go := false
-	## The bones of his gloves' fingers, lower hand first, as [bone, its turn on the closed fist, the axis it opens about, how
-	## far it opens], and how open each hand is, 0 to 1. A goalie's gloves have none.
+	## The bones of his gloves' fingers, lower hand first, as [bone, its turn when the hand is shut, its turn when it hangs
+	## open], and how open each hand is, 0 to 1. A goalie's gloves have none.
 	var _fingers: Array[Array] = [[], []]
 	var _open := PackedFloat32Array([0.0, 0.0])
 	var one_hand := false
@@ -2653,16 +2653,17 @@ class Footing extends SkeletonModifier3D:
 			_find_fingers(skeleton, (_arm if i == 0 else _top_arm)[2], "_L" if i == 0 else "_R", _fingers[i])
 		lengthen(0.0)
 
-	## How far a relaxed hand opens at each joint, in radians. The thumb only swings aside.
-	const OPENS := {"fingers_1": 0.50, "fingers_2": 0.85, "fingers_3": 0.55, "thumb_1": 0.45, "thumb_2": 0.35}
+	const HandShapes := preload("res://match/hand_shapes.gd")
 	## How far a fist is from the shaft when it begins to open and when it has, in metres, and how fast it opens and shuts.
 	const HOLDS := Vector2(0.015, 0.075)
 	const OPEN_PACE := 12.0
 
+	## Each bone of his fingers with its turn when the hand is shut and when it hangs open.
 	func _find_fingers(skeleton: Skeleton3D, hand: int, side: String, into: Array) -> void:
 		var palm := skeleton.get_bone_global_rest(hand)
 		var fist := palm * Vector3(0, FIST, 0)
-		for part: String in OPENS:
+		var thumbs := _shut_thumb(skeleton, palm, side)
+		for part: String in HandShapes.OPENS:
 			var bone := skeleton.find_bone(part + side)
 			if bone < 0:
 				continue
@@ -2676,7 +2677,26 @@ class Footing extends SkeletonModifier3D:
 			var off := func(by: float) -> float:
 				return (joint.origin + reach.rotated(axis.normalized(), by) - fist).length()
 			var way := 1.0 if off.call(0.3) > off.call(-0.3) else -1.0
-			into.append([bone, skeleton.get_bone_rest(bone).basis.get_rotation_quaternion(), (parent.basis.inverse() * axis).normalized() * way, OPENS[part]])
+			var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+			into.append([bone, thumbs.get(part, rest), Quaternion((parent.basis.inverse() * axis).normalized() * way, HandShapes.OPENS[part]) * rest])
+
+	## The turns of the two thumb bones that lay the thumb round the shaft.
+	func _shut_thumb(skeleton: Skeleton3D, palm: Transform3D, side: String) -> Dictionary:
+		var first := skeleton.find_bone("thumb_1" + side)
+		var last := skeleton.find_bone("thumb_2" + side)
+		if first < 0 or last < 0 or skeleton.find_bone("fingers_1" + side) < 0:
+			return {}
+		var mirror := Vector3(signf((palm.affine_inverse() * skeleton.get_bone_global_rest(last).origin).x), 1, 1)
+		var was := HandShapes.THUMB_MODELLED.map(func(at: Vector3) -> Vector3: return at * mirror)
+		var to := HandShapes.THUMB_SHUT.map(func(at: Vector3) -> Vector3: return at * mirror)
+		var inwards := palm.basis.orthonormalized().inverse()
+		var root := Basis(Quaternion((was[1] - was[0]).normalized(), (to[1] - to[0]).normalized())) * (inwards * skeleton.get_bone_global_rest(first).basis.orthonormalized())
+		var tip := _corner(to[2] - to[1], to[3] - to[2]) * _corner(was[2] - was[1], was[3] - was[2]).inverse() * (inwards * skeleton.get_bone_global_rest(last).basis.orthonormalized())
+		return {"thumb_1": root.get_rotation_quaternion(), "thumb_2": (root.inverse() * tip).get_rotation_quaternion()}
+
+	static func _corner(one: Vector3, two: Vector3) -> Basis:
+		var across := one.cross(two).normalized()
+		return Basis(one.normalized(), across, one.normalized().cross(across))
 
 	## A hand that is on the shaft is closed round it, and one that has come off it hangs open.
 	## How his shaft bends, and how it is bent now: which way and how far where his lower hand is, as the stick has it (xyz), and how far down
@@ -2695,9 +2715,8 @@ class Footing extends SkeletonModifier3D:
 				fist -= stick.basis * Vector3(bow.x, bow.y, bow.z)
 			var off := fist.distance_to(Geometry3D.get_closest_point_to_segment(fist, stick.origin, tip))
 			_open[i] = move_toward(_open[i], maxf(smoothstep(HOLDS.x, HOLDS.y, off), empty), delta * OPEN_PACE)
-			if _open[i] > 0.0:
-				for one: Array in _fingers[i]:
-					skeleton.set_bone_pose_rotation(one[0], Quaternion(one[2], one[3] * _open[i]) * (one[1] as Quaternion))
+			for one: Array in _fingers[i]:
+				skeleton.set_bone_pose_rotation(one[0], (one[1] as Quaternion).slerp(one[2], _open[i]))
 
 	## Sets how much longer than the model's the stick is.
 	func lengthen(by: float) -> void:
@@ -2811,7 +2830,7 @@ class Footing extends SkeletonModifier3D:
 			_lets_go = false
 			_kept = Vector3.ZERO
 			_kept_speed = Vector3.ZERO
-		var lets := Broadcast._ease(let_go, _let_go_speed, 1.0 if _lets_go else 0.0, LET_GO_NOW if _lets_go and _crosses else LET_GO_IN, delta)
+		var lets := Broadcast._ease(let_go, _let_go_speed, 1.0 if _lets_go else 0.0, LET_GO_NOW if _lets_go and _crosses or not _lets_go and spread.y > 0.0 else LET_GO_IN, delta)
 		let_go = clampf(lets[0], 0.0, 1.0) if absf(lets[0] - roundf(lets[0])) > 0.02 else roundf(lets[0])
 		_let_go_speed = lets[1]
 		own = spot
@@ -3182,7 +3201,7 @@ class Footing extends SkeletonModifier3D:
 			var holds := _arms[0] != null and not _lets_go and let_go == 0.0 and _apart >= 1.0
 			_sore = _sore + _time if holds and not shoots and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
 			_off_for = STAYS_OFF if _sore > SORE_FOR else maxf(_off_for - _time, 0.0)
-			if shoots and short > 0.0 and not (frees or one_hand or is_down):
+			if shoots and short > 0.0 and not (frees or is_down):
 				# The stick comes to that hand as far as it has to, swinging on its blade, and the top hand goes along.
 				var place := stick.origin + shaft * apart.y
 				var from := stick * _middle
