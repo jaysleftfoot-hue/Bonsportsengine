@@ -35,8 +35,8 @@ const NEWS_OLD := 6.0
 const MARGIN := 16.0
 const TEST_NOTICE := "FRIENDLY - DOES NOT COUNT"
 
-var bug: Scorebug
-var third: LowerThird
+var bug: BseScorebug
+var third: BseLowerThird
 var book: LiveTvBook
 
 var _view: Node3D

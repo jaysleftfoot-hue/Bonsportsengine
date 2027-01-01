@@ -161,8 +161,10 @@ static func box(on: Canvas, game: Dictionary) -> void:
 	var card: Dictionary = game["box"]
 	var line: Array = card["line"]
 	var mine_won: bool = (game["home_score"] > game["away_score"]) == (home == w.user)
+	var shown := Networks.plan(w, game)
+	var title := Networks.title(shown)
+	var top := Rect2(all.position, Vector2(all.size.x, 128))
 	on.paint(func(to: Canvas) -> void:
-		var top := Rect2(all.position, Vector2(all.size.x, 128))
 		to.draw_rect(top, look.box)
 		var heads: Array = []
 		var many: int = (line[0] as Array).size()
@@ -178,16 +180,18 @@ static func box(on: Canvas, game: Dictionary) -> void:
 			elif card["extra"]:
 				heads.append("OT")
 			heads.append("Total")
-		var wide := minf(52.0, 620.0 / heads.size())
-		var from := top.end.x - 250 - wide * heads.size()
+		# The score by innings or quarters, right of the network's score graphic.
+		var left := top.position.x + 640
+		var wide := minf(56.0, (top.end.x - left - 100) / heads.size())
+		var from := top.end.x - 12 - wide * heads.size()
 		for i in heads.size():
-			look.say(to, Rect2(from + i * wide, top.position.y + 6, wide, 22), heads[i], look.label, 16, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
+			look.say(to, Rect2(from + i * wide, top.position.y + 4, wide, 20), heads[i], look.label, 15, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
 		for side in 2:
 			var club: Club = [away, home][side]
-			var y := top.position.y + 28 + side * 48
-			to.draw_rect(Rect2(top.position.x, y, 360, 46), Look.dark_enough(club.primary, 5.0))
-			Emblem.draw(to, club, Rect2(top.position.x + 10, y + 3, 40, 40))
-			look.say(to, Rect2(top.position.x + 60, y, 300, 46), club.full() if club.full().length() < 26 else club.city, look.strong, 18, Color.WHITE)
+			var y := top.position.y + 25 + side * 32
+			to.draw_rect(Rect2(left, y, top.end.x - left - 8, 30), look.stripe)
+			Emblem.draw(to, club, Rect2(left + 5, y + 1, 28, 28))
+			look.say(to, Rect2(left + 38, y, from - left - 42, 30), club.id, look.strong, 16, look.ink)
 			var values: Array = []
 			if ball:
 				for i in many:
@@ -199,10 +203,13 @@ static func box(on: Canvas, game: Dictionary) -> void:
 				values.append(str(game["away_score" if side == 0 else "home_score"]))
 			for i in values.size():
 				var total := i == values.size() - (2 if ball else 1)
-				look.say(to, Rect2(from + i * wide, y, wide, 46), values[i], look.head if total else look.label, 28 if total else 19, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
-		look.say(to, Rect2(top.end.x - 236, top.position.y + 14, 226, 50), "YOU WIN" if mine_won else "YOU LOSE", look.head_tilted, 38, Look.GOOD if mine_won else Look.BAD, HORIZONTAL_ALIGNMENT_CENTER)
-		look.say(to, Rect2(top.end.x - 236, top.position.y + 66, 226, 22), w.user.record(), look.strong, 19, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
-		look.say(to, Rect2(top.end.x - 236, top.position.y + 92, 226, 22), w.date_text(game["day"]), look.label, 15, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+				look.say(to, Rect2(from + i * wide, y, wide, 30), values[i], look.head if total else look.label, 23 if total else 18, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
+		look.say(to, Rect2(left + 4, top.position.y + 92, 140, 32), "YOU WIN" if mine_won else "YOU LOSE", look.head_tilted, 28, Look.GOOD if mine_won else Look.BAD)
+		look.say(to, Rect2(left + 150, top.position.y + 92, 90, 32), w.user.record(), look.strong, 18, look.ink)
+		look.say(to, Rect2(left + 236, top.position.y + 92, top.end.x - left - 248, 32), w.date_text(game["day"]) if title == "" else title, look.label, 15, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+	var bug := FranchiseBug.bug(w.sport, shown, game)
+	FranchiseBug.put(on, bug, Rect2(top.position + Vector2(14, 8), Vector2(612, 112)))
+	bug.jump(FranchiseBug.final(w.sport, game))
 	var under := Rect2(all.position + Vector2(0, 138), all.size - Vector2(0, 138))
 	if ball:
 		_ball_box(on, card, [away, home], under)
@@ -353,6 +360,7 @@ static func bracket(on: Canvas) -> void:
 		return
 	on.paint(func(to: Canvas) -> void:
 		var room := on.look.panel(to, all, "The %d playoffs" % w.year, "%s, %s" % [w.user.full(), _state(w)])
+		FranchiseBug.sign_on(to, w.sport, Networks.read(w.edition(), w.pack)["playoffs"][0], Vector2(all.get_center().x, all.position.y + 17), 26)
 		_tree(to, room, w.bracket, {Sport.BASEBALL: [4, 4, 2, 1], Sport.FOOTBALL: [6, 4, 2, 1]}.get(w.sport, [8, 4, 2, 1]), Season.round_names(w), 0, w.seeding))
 
 
@@ -404,6 +412,7 @@ static func _college_bracket(on: Canvas, all: Rect2) -> void:
 		var sizes: Array = {64: [32, 16, 8, 4, 2, 1], 32: [16, 8, 4, 2, 1], 12: [4, 4, 2, 1]}.get(many, [4, 2, 1])
 		sheet.paint(func(to: Canvas) -> void:
 			var under := look.panel(to, place, "If the season ended today" if early else "The %d playoffs" % w.year, "" if early or series != mine else "%s, %s" % [w.user.full(), _state(w)])
+			FranchiseBug.sign_on(to, w.sport, Networks.read(w.edition(), w.pack)["playoffs"][0], Vector2(place.get_center().x, place.position.y + 17), 26)
 			_tree(to, under, trees[series], sizes, Campus.round_names(w, series, many), 2 if big else (1 if many == 32 and trees[series].size() > 1 else 0), fields[series]))
 	var first := 0 if not big or w.bracket.size() < 3 else 1
 	if w.sport == Sport.FOOTBALL and trees.size() > 1:

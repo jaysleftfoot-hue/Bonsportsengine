@@ -1,29 +1,20 @@
 class_name BugState
-extends RefCounted
-## What a score graphic shows at one moment. Side 0 is the home team and 1 the away team.
+extends BseBugState
+## What a score graphic shows at one moment of a basketball game, with fouls and timeouts. See BseBugState.
 ## The game engine of today fills it from its log. The 3D game will fill it from the live game, with the shot clock.
 
 const TIMEOUTS := 4
 
-var points: Array[int] = [0, 0]
 ## Team fouls of this half.
-var fouls: Array[int] = [0, 0]
-## Timeouts left.
-var timeouts: Array[int] = [TIMEOUTS, TIMEOUTS]
-## "1ST", "2ND", "OT" or "2OT". Empty when the clock says it all.
-var period := "1ST"
-## The time left, "HALF", "END" or "FINAL".
-var clock := "20:00"
-## How much of the half is left, from 0 to 1.
-var share := 1.0
-## The side with the ball, or -1.
-var ball := -1
-## Seconds, or -1 when it is off.
-var shot_clock := -1
-var finished := false
-var winner := -1
-## What just happened to be celebrated: "THREE", "DUNK", "AND ONE" or "", and who did it.
-var big := ""
+var fouls: Array[int]:
+	get:
+		return stat
+	set(value):
+		stat = value
+
+
+func _init() -> void:
+	timeouts = [TIMEOUTS, TIMEOUTS]
 
 
 ## The state after line `index` of a game's log. After the last one the game is over.
@@ -70,11 +61,6 @@ func bonus(side: int) -> String:
 		return ""
 	var against := fouls[1 - side]
 	return "DOUBLE BONUS" if against >= 10 else ("BONUS" if against >= 7 else "")
-
-
-func is_same(other: BugState) -> bool:
-	return clock == other.clock and points == other.points and fouls == other.fouls and timeouts == other.timeouts and period == other.period \
-		and ball == other.ball and shot_clock == other.shot_clock and finished == other.finished
 
 
 ## Minutes and seconds, or tenths in the last minute when the time isn't whole.

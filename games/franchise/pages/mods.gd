@@ -107,6 +107,7 @@ static func _tools(on: Canvas, place: Rect2, edition: String, pack: Callable) ->
 
 static func _again(on: Canvas, edition: String, pack: String) -> void:
 	BseMods.forget_pictures()
+	Networks.forget()
 	var wrong := BseMods.picture_problems(pack, Mods.teams(Mods.read(edition, pack)["data"]).map(func(team: Array) -> String: return team[0]), "logo", edition)
 	on.app.again()
 	on.app.say("The logos are up to date." if wrong.is_empty() else wrong[0])

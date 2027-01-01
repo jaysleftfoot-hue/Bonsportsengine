@@ -120,6 +120,7 @@ static func home(on: Canvas) -> void:
 	# This page has no buttons above it, so it starts higher.
 	on.position.y = 0.0
 	var game := world.next_game(club)
+	var shown := Networks.plan(world, game)
 	var bats := club.lineup().map(func(one: Array) -> Man: return one[0])
 	bats.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 	var star: Man = bats[0]
@@ -165,6 +166,7 @@ static func home(on: Canvas) -> void:
 		look.glass(to, Rect2(393, 412, 346, 30), look.RED, look.RED_DARK, 0.01)
 		look.say(to, Rect2(404, 412, 326, 30), "Next game", look.head, 20, Color.WHITE)
 		look.say(to, Rect2(404, 412, 326, 30), world.date_text(game["day"]), look.label, 18, look.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		FranchiseBug.sign_on(to, world.sport, shown["network"], Vector2(566, 427), 24)
 		Emblem.draw(to, foe, Rect2(402, 445, 32, 32))
 		look.say(to, Rect2(442, 443, 290, 36), "%s %s%s" % ["vs" if game["home"] == club else "at", "#%d " % foe.rank if foe.rank else "", foe.full()], look.head, 21, look.ink))
 	# The big menu.

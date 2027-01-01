@@ -7,7 +7,7 @@ var _fixture: Fixture
 var _title: Label
 var _top: HBoxContainer
 var _bug_place: Control
-var _bug: Scorebug
+var _bug: BseScorebug
 var _tables: Array[StatTable] = []
 var _heads: Array[Label] = []
 var _plays: StatTable

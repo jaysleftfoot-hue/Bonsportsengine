@@ -128,6 +128,7 @@ static func home(on: Canvas) -> void:
 	var app := on.app
 	var game := world.next_game(club)
 	var foe: Club = game["away"] if game["home"] == club else game["home"]
+	var shown := Networks.plan(world, game)
 	on.paint(func(to: Canvas) -> void:
 		look.fade(to, Rect2(64, 14, 1152, 34), Color("2f3134"), Color("111213"))
 		to.draw_rect(Rect2(64, 14, 1152, 1), Color(1, 1, 1, 0.25))
@@ -144,6 +145,7 @@ static func home(on: Canvas) -> void:
 		Emblem.draw(to, foe, Rect2(84, 76, 92, 92))
 		look.say(to, Rect2(188, 84, 230, 26), world.date_text(game["day"]), look.strong, 17, Color.WHITE)
 		look.say(to, Rect2(188, 108, 230, 24), foe.record(), look.head, 19, Color.WHITE)
+		FranchiseBug.sign_on(to, world.sport, shown["network"], Vector2(130, 189), 26)
 		look.say(to, Rect2(188, 131, 260, 22), "You %d   Them %d" % [club.overall, foe.overall], look.strong, 15, look.YELLOW))
 	var left := 0
 	if world.trail:

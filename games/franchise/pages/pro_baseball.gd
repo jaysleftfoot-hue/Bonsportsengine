@@ -210,6 +210,7 @@ static func home(on: Canvas) -> void:
 	if world.phase != "season" or game.is_empty() or world.drafting:
 		Office.summer(on)
 		return
+	var shown := Networks.plan(world, game)
 	# The star, standing in front of everything.
 	var bats := club.lineup().map(func(one: Array) -> Man: return one[0])
 	bats.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
@@ -230,6 +231,7 @@ static func home(on: Canvas) -> void:
 			look.say(to, Rect2(x, room.position.y + 143, 212, 22), one.record(), look.head, 21, Steel.YELLOW, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, Rect2(x, room.position.y + 168, 212, 22), "%s  %s  %s" % [arm.short(), arm.stats["W-L"], Shared.show(arm, "ERA")], look.label, 18, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
 		Steel.chrome(to, Rect2(room.position.x, room.position.y + 34, room.size.x, 44), "AT", look.get("title"), 32, HORIZONTAL_ALIGNMENT_CENTER, Steel.GOLD)
+		FranchiseBug.sign_on(to, world.sport, shown["network"], Vector2(room.get_center().x, room.position.y + 98), 30)
 		# Standings and what the team is good at.
 		var up := look.panel(to, Rect2(536, 78, 302, 246), "%s %s" % [world.groups[club.group], club.division])
 		var rows := world.table(club.group, club.division).slice(0, 5)

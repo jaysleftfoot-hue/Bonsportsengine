@@ -53,6 +53,15 @@ func full() -> String:
 	return "%s %s" % [city, name]
 
 
+## For the TV graphics, which every sport shares.
+func full_name() -> String:
+	return full()
+
+
+func record_text() -> String:
+	return record()
+
+
 func record() -> String:
 	return "%d-%d" % [won, lost]
 

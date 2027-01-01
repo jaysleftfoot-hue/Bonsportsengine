@@ -83,6 +83,7 @@ static func home(on: Canvas) -> void:
 		Office.summer(on)
 		return
 	var hero := club.best()
+	var shown := Networks.plan(world, game)
 	# The star of the team, in front of its letters.
 	on.paint(func(to: Canvas) -> void:
 		look.say(to, Rect2(396, 80, 480, 330), club.id, look.head_tilted, 264, Color(look.mark, 0.20), HORIZONTAL_ALIGNMENT_CENTER))
@@ -100,7 +101,8 @@ static func home(on: Canvas) -> void:
 			Emblem.draw(to, one, Rect2(x + 22, room.position.y - 2, 106, 106))
 			look.say(to, Rect2(x - 6, room.position.y + 104, 162, 26), one.name.to_upper(), look.head_tilted, 19, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, Rect2(x - 6, room.position.y + 128, 162, 22), "%s   %d OVR" % [one.record(), one.overall], look.label, 15, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
-		look.say(to, Rect2(room.position.x, room.position.y + 30, room.size.x, 44), "AT", look.head_tilted, 28, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+		look.say(to, Rect2(room.position.x, room.position.y + 30, room.size.x, 44), "AT", look.head_tilted, 28, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
+		FranchiseBug.sign_on(to, world.sport, shown["network"], Vector2(room.get_center().x, room.position.y + 84), 26))
 	Press.make(on, Rect2(36, 268, 236, 52), Season.button(world), app.play, "main")
 	Press.make(on, Rect2(280, 268, 112, 52), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
 	# What wants an answer.

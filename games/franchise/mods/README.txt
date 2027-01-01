@@ -40,6 +40,17 @@ farms.json (pro baseball)
   Renames the minor leagues and the farm teams. The teams of a club stand in the order Triple-A, Double-A, High-A, Single-A.
   All names are in the game's own data/farm_baseball.json.
 
+networks.json, or "networks" in league.json
+  The TV networks. { "prime_time_per_week": 4, "networks": [ { "id": "abc", "name": "ABC Sports", "short": "ABC",
+  "slogan": "Always on.", "role": "regional", "design": "pill",
+  "colors": { "main": "#16191d", "dark": "#16191d", "accent": "#ffd21f", "ink": "#ffffff" } } ] }
+  role is regional, prime_time or playoffs. Roles you leave out keep the game's networks.
+  design is the score graphic: wedge, pill, tiles, ribbon, stack, ring, bsn_slate, bsn_rail, bsn_crest or bsn_crown.
+  A playoff network can have a list of them, from the first round to the final, and names for the playoffs ("event")
+  and the last round ("final"). A regional network can list whose games it shows, with "teams" (their ids) or in
+  college "conferences" (their names). A picture graphics/networks/abc.png is its logo.
+  A file for several games has one block for each, as in league.json.
+
 Logos
   "Team logos" makes a folder for every team. Put a logo.png (or .webp or .jpg) in it.
 

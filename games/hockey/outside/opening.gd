@@ -28,7 +28,7 @@ var _exterior: Exterior
 var _camera: Camera3D
 var _cover: ColorRect
 var _caption: Control
-var _third: LowerThird
+var _third: BseLowerThird
 var _loading: Label
 var _time := 0.0
 var _frames := 0
