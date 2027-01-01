@@ -12,7 +12,8 @@ func learn() -> void:
 	var fast := rating("Speed", clampf(152.0 - pounds() * 0.29, 40.0, 90.0))
 	var quick := rating("Acceleration", rating("First step", rating("Footwork", fast)))
 	top = 6.0 + fast * 0.0475
-	tau = 0.95 - quick * 0.0060
+	# From real splits: 10 yards in 1.55 s and 40 in 4.5 take 0.72 s here, a slow lineman's 1.85 and 5.3 about 0.95.
+	tau = 1.20 - quick * 0.0055
 	cuts = 4.4 + quick * 0.02
 	push = 5.0 + rating("Strength", clampf(pounds() * 0.25, 45.0, 85.0)) * 0.045
 	base = 0.17 + 0.0010 * rating("Footwork", rating("Break tackle", rating("Strength", 65.0)))
@@ -23,6 +24,10 @@ func learn() -> void:
 func make_pose(step: float) -> void:
 	hand_down = pose in ["three", "four"]
 	super(step)
+
+
+func arm_swings(i: int) -> bool:
+	return pose == "run" or pose == "carry" and i == 0
 
 
 func foot_set(i: int) -> Vector3:
