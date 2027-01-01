@@ -82,6 +82,13 @@ func set_up(kind: BseBugSport, shown: Dictionary, home: Object, away: Object) ->
 	plan = shown
 	network = shown["network"]
 	teams = [home, away]
+	if sport.stat_name == "":
+		_close_up()
+
+
+## The sport has no second number beside the points: the design moves together where it would be.
+func _close_up() -> void:
+	pass
 
 
 func _ready() -> void:

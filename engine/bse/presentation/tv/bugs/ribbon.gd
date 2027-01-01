@@ -3,12 +3,17 @@ extends BseScorebug
 ## is none. Dull grey with a shimmer, like a pigeon's neck.
 
 const HIGH := 36.0
-const TEAM := 206.0
+
+var _team := 206.0
 
 
 func _init() -> void:
 	box = Vector2(1152, HIGH)
 	place = Place.TOP
+
+
+func _close_up() -> void:
+	_team = 164.0
 
 
 func origin() -> Vector2:
@@ -18,15 +23,15 @@ func origin() -> Vector2:
 
 func _paint() -> void:
 	shadow(Rect2(Vector2.ZERO, box), 0.0, 0.3)
-	alert_tab(1, rect_points(Rect2(126, HIGH - 1, TEAM, 21)), "bold", 14)
-	alert_tab(0, rect_points(Rect2(126 + TEAM + 3, HIGH - 1, TEAM, 21)), "bold", 14)
-	alert_tab(2, rect_points(Rect2(126 + TEAM * 2 + 3, HIGH - 1, 146, 21)), "bold", 14)
+	alert_tab(1, rect_points(Rect2(126, HIGH - 1, _team, 21)), "bold", 14)
+	alert_tab(0, rect_points(Rect2(126 + _team + 3, HIGH - 1, _team, 21)), "bold", 14)
+	alert_tab(2, rect_points(Rect2(126 + _team * 2 + 3, HIGH - 1, 146, 21)), "bold", 14)
 	plate(rect_points(Rect2(Vector2.ZERO, box)), main, dark)
 	_shimmer(Rect2(0, HIGH - 2.5, box.x, 2.5))
 	mark(Rect2(18, 5, 92, 25))
 	_paint_team(1, 126)
-	_paint_team(0, 126 + TEAM + 3)
-	var x := 126 + TEAM * 2 + 3
+	_paint_team(0, 126 + _team + 3)
+	var x := 126 + _team * 2 + 3
 	plate(rect_points(Rect2(x, 0, 146, HIGH - 2.5)), Color("f4f6f8"), Color("d3d9e0"))
 	if state.period == "":
 		label(Rect2(x + 6, 0, 134, HIGH - 2), state.clock, "bold", 22, dark)
@@ -46,14 +51,14 @@ func _paint_panel() -> void:
 
 
 func _paint_panel_here() -> void:
-	var area := Rect2(126 + TEAM * 2 + 3 + 146, 0, sport.panel.x + 24.0, HIGH - 2.5)
+	var area := Rect2(126 + _team * 2 + 3 + 146, 0, sport.panel.x + 24.0, HIGH - 2.5)
 	plate(rect_points(area), dark.lightened(0.16), dark)
 	sport.paint_panel(self, Rect2(area.position + Vector2(12, (area.size.y - sport.panel.y) / 2.0), sport.panel), dark, Color.WHITE, accent)
 
 
 ## What is left of the ribbon, right of the clock.
 func _rest() -> Rect2:
-	var x := 126 + TEAM * 2 + 3 + 146 + 18 + (sport.panel.x + 24.0 if sport.has_panel(state) else 0.0)
+	var x := 126 + _team * 2 + 3 + 146 + 18 + (sport.panel.x + 24.0 if sport.has_panel(state) else 0.0)
 	return Rect2(x, 0, box.x - x - 18, HIGH - 2)
 
 
@@ -70,20 +75,21 @@ func _shimmer(area: Rect2) -> void:
 
 func _paint_team(side: int, x: float) -> void:
 	var look := looks[side]
-	var area := Rect2(x, 0, TEAM, HIGH - 2.5)
+	var area := Rect2(x, 0, _team, HIGH - 2.5)
 	plate(rect_points(area), look["fill"], look["deep"])
 	draw_rect(Rect2(x, 0, 3, area.size.y), look["trim"])
 	crest(side, Rect2(x + 14, 1.5, 46, area.size.y - 3))
 	if is_goal(side):
 		flood(rect_points(area.grow_individual(0, 0, -44, 0)), 20.0)
-		label(Rect2(x + 6, 0, TEAM - 56, area.size.y), big_word("ribbon"), "wide", 21, Color(look["ink"], goal_words()))
+		label(Rect2(x + 6, 0, _team - 56, area.size.y), big_word("ribbon"), "wide", 21, Color(look["ink"], goal_words()))
 	else:
 		team_label(side, Rect2(x + 68, 0, 48, area.size.y), "narrow", 25, look["ink"])
-		label(Rect2(x + 117, 2, 44, 13), sport.stat_name, "narrow", 15, look["ink"])
-		label(Rect2(x + 117, 15, 44, 17), str(state.stat[side]), "tall", 20, look["ink"])
+		if sport.stat_name != "":
+			label(Rect2(x + 117, 2, 44, 13), sport.stat_name, "narrow", 15, look["ink"])
+			label(Rect2(x + 117, 15, 44, 17), str(state.stat[side]), "tall", 20, look["ink"])
 	timeouts(side, Rect2(x + 68, 30, 46, 2.0), Color(look["ink"], 0.0 if is_goal(side) else 1.0))
-	plate(rect_points(Rect2(x + TEAM - 44, 0, 44, area.size.y)), dark.lightened(0.12), dark)
-	score(side, Rect2(x + TEAM - 44, 0, 44, area.size.y), "bold", 27, Color.WHITE)
+	plate(rect_points(Rect2(x + _team - 44, 0, 44, area.size.y)), dark.lightened(0.12), dark)
+	score(side, Rect2(x + _team - 44, 0, 44, area.size.y), "bold", 27, Color.WHITE)
 
 
 func _paint_news(text: String, shown: float) -> void:

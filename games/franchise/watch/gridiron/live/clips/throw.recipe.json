@@ -1,0 +1,4 @@
+{"name": "throw", "credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+ "from": -0.7, "to": 0.8,
+ "from_recordings": [{"file": "mocap_pitch/124_01", "zero": 445, "turn": -18}, {"file": "mocap_more/79_91", "zero": 248}],
+ "second": {"trunk": 0.35, "legs": 0.2, "right_arm": 0.5, "left_arm": 0.3}}

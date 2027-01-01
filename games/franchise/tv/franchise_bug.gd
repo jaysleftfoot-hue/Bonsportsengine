@@ -85,7 +85,7 @@ static func sign_on(to: CanvasItem, sport: String, network: Dictionary, middle: 
 ## The seed in the playoffs, else the place in the top 25.
 func rank(bug: BseScorebug, side: int) -> String:
 	var club: Club = bug.teams[side]
-	var number := int((bug.plan["seeds"] as Dictionary).get(club, 0)) if bug.plan.has("seeds") else club.rank
+	var number := int((bug.plan["seeds"] as Dictionary).get(club, 0)) if bug.plan.has("seeds") else (club.rank if bug.plan.get("ranked", true) else 0)
 	return str(number) if number > 0 else ""
 
 

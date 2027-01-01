@@ -1,24 +1,19 @@
 class_name FootballBug
 extends FranchiseBug
-## Football: yards next to the points, timeouts, a line below whoever has the ball, and a panel with down and distance, where
+## Football: the points alone, timeouts, a line below whoever has the ball, and a panel with down and distance, where
 ## the ball is and the play clock. In BseBugState.extra: down, to_go (0 is goal to go), spot (such as "BOS 35"), play_clock.
 
 const DOWNS: Array[String] = ["", "1ST", "2ND", "3RD", "4TH"]
 
 
 func _init() -> void:
-	stat_name = "YARDS"
-	stat_tile = "YDS %d"
-	stat_long = "TOTAL YARDS"
+	stat_name = ""
 	word = "TOUCHDOWN"
 	most_timeouts = 3
 	panel = Vector2(256, 28)
 
 
 func read_box(state: BseBugState, game: Dictionary) -> void:
-	var total: Array = game["box"]["total"]
-	for side in 2:
-		state.stat[side] = int(total[1 - side]["pass"]) + int(total[1 - side]["run"])
 	if game["box"]["extra"]:
 		state.period = "OT"
 
