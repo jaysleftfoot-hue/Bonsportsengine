@@ -1,6 +1,6 @@
 extends SceneTree
 ## Films a run, a short, a medium and a long pass and a sack out of one football game: run with --write-movie --fixed-fps 30.
-## game= luck= most=seconds [college=1] [view=0]. Every play prints the frames it was on, its kind, and how it ended. Each kind is shown until it is there
+## game= luck= most=seconds [college=1] [view=0] [only=sack]. Every play prints the frames it was on, its kind, and how it ended. Each kind is shown until it is there
 ## as it should be: a run of 4 to 25 yards, caught passes of the three depths, a sack.
 
 const KINDS: Array[String] = ["run", "short", "medium", "long", "sack"]
@@ -8,7 +8,7 @@ var _had := {}
 
 
 func _initialize() -> void:
-	var o := {"game": "3", "luck": "1", "most": "240", "college": "0", "view": "0"}
+	var o := {"game": "3", "luck": "1", "most": "240", "college": "0", "view": "0", "only": ""}
 	for word in OS.get_cmdline_user_args():
 		o[word.get_slice("=", 0)] = word.get_slice("=", 1)
 	root.msaa_3d = Viewport.MSAA_4X
@@ -21,7 +21,9 @@ func _initialize() -> void:
 	while watch.director == null:
 		await process_frame
 	watch.director.luck.seed = int(o["luck"])
-	watch.director.wanted = func(its: Dictionary, odds: Dictionary) -> bool: return not _had.has(_kind(its, odds)) and _kind(its, odds) != ""
+	watch.director.wanted = func(its: Dictionary, odds: Dictionary) -> bool:
+		var kind := _kind(its, odds)
+		return kind == o["only"] if o["only"] != "" else not _had.has(kind) and kind != ""
 	while not watch.ready_to_show:
 		await process_frame
 	print("field: ", GridPlay.field_of(watch.game["home"]))
