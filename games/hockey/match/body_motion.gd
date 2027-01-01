@@ -42,6 +42,15 @@ const PULLS_IN := 0.07
 const SITS_IN := 0.035
 ## The furthest his shoulders turn for it, in radians.
 const SHOULDER_IN := 0.7
+## A skater's crouch: how much lower his hips are and how much further back, and how much wider each skate stands, in metres, and how far his
+## chest goes down over his knees, in radians. His eyes stay up.
+const CROUCH_LOW := 0.065
+const CROUCH_BACK := 0.05
+const CROUCH_WIDE := 0.085
+const CROUCH_FOLD := 0.14
+## The furthest a skate ends up from under the middle of his hips by it, in metres, and how quickly he gets into it, in shares a second.
+const WIDEST := 0.42
+const CROUCHES := 4.0
 
 ## What the skates do to him, in m/s², in the world: (x, z).
 var accel := Vector2.ZERO
@@ -57,6 +66,11 @@ var press := Vector2.ZERO
 var carriage := Vector2.ZERO
 ## How much higher his hips are than the animation has them, in metres. Never so high that a skate would leave the ice for it.
 var rises := 0.0
+## How far he is in a skater's crouch, on top of what the animation has: deeper in his knees, his hips back, his chest over them and his
+## skates well apart. 1 is all of it.
+var crouch := 0.0
+## How far apart his skates go for it, as a share.
+var wide := 0.0
 ## How he sets himself for somebody who is about to run into him, or he into them: which way they are, in the world (x, z), and how set he
 ## is, up to 1. The shoulder nearer to them goes in.
 var meets := Vector2.ZERO
@@ -75,6 +89,8 @@ var _sway_speed := Vector2.ZERO
 ## How he carries himself now, on its way to `carriage`.
 var _carries := Vector2.ZERO
 var _rise := 0.0
+var _crouch := 0.0
+var _wide := 0.0
 ## How far his shoulders are turned for it, to the left above 0, how far they should be, and which shoulder leads: 1 his left one.
 var _turned_in := 0.0
 var _turns_in := 0.0
@@ -107,6 +123,8 @@ func still() -> void:
 	_sway_speed = Vector2.ZERO
 	_carries = Vector2.ZERO
 	_rise = 0.0
+	_crouch = 0.0
+	_wide = 0.0
 	_turned_in = 0.0
 	_turns_in = 0.0
 	_leads = 0
@@ -142,12 +160,14 @@ func advance(time: float, share: float, is_seen: bool) -> void:
 		left -= part
 	_carries = Vector2(move_toward(_carries.x, carriage.x * share, SETTLES.x * time), move_toward(_carries.y, carriage.y, SETTLES.y * time))
 	_rise = lerpf(_rise, rises * share_up(), 1.0 - exp(-COMES_UP * time))
+	_crouch = lerpf(_crouch, crouch * share_up(), 1.0 - exp(-CROUCHES * time))
+	_wide = lerpf(_wide, wide * share_up(), 1.0 - exp(-CROUCHES * 1.5 * time))
 	_braced = lerpf(_braced, braces * share_up(), 1.0 - exp(-(SETS.x if braces > _braced else SETS.y) * time))
 	if braces < 0.05:
 		_leads = 0
 		_turns_in = 0.0
 	_turned_in = lerpf(_turned_in, _turns_in * share_up(), 1.0 - exp(-(SETS.x if braces > 0.0 else SETS.y) * time))
-	active = is_seen and (_braced > 0.01 or absf(_turned_in) > STILL_HIPS or _rise > 0.001 or _carries.length_squared() > STILL or _lean.length_squared() > STILL or _sway.length_squared() > STILL or absf(hips) > STILL_HIPS)
+	active = is_seen and (_crouch > 0.01 or _braced > 0.01 or absf(_turned_in) > STILL_HIPS or _rise > 0.001 or _carries.length_squared() > STILL or _lean.length_squared() > STILL or _sway.length_squared() > STILL or absf(hips) > STILL_HIPS)
 
 
 ## Falling, nobody straightens his legs.
@@ -184,26 +204,44 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var blade := _footing.blade_height(skeleton.get_bone_global_pose(_stick))
 	var tilt := _tilt(to_local, _lean)
 	var up := _room_up(skeleton) if _rise > 0.001 else 0.0
-	if _lean.length_squared() > STILL or _carries.x > 0.001 or up > 0.001 or _braced > 0.01:
+	if _lean.length_squared() > STILL or _carries.x > 0.001 or up > 0.001 or _braced > 0.01 or _crouch > 0.01:
 		var pivot := (feet[0].origin + feet[1].origin) / 2.0
 		pivot.y = 0.0
 		var pelvis := skeleton.get_bone_global_pose(_pelvis)
-		skeleton.set_bone_global_pose(_pelvis, Transform3D(tilt * pelvis.basis, pivot + tilt * (pelvis.origin - pivot) + Vector3.UP * (up - _carries.x - SITS_IN * _braced)))
+		skeleton.set_bone_global_pose(_pelvis, Transform3D(tilt * pelvis.basis, pivot + tilt * (pelvis.origin - pivot) + Vector3.UP * (up - _carries.x - SITS_IN * _braced - CROUCH_LOW * _crouch) - _ahead(skeleton) * CROUCH_BACK * _crouch))
+		var aside := _ahead(skeleton).cross(Vector3.UP)
 		for i in 2:
 			# The skates tip over onto their edges with him, where they stood.
 			var foot := skeleton.get_bone_global_pose(_footing.legs[i][2])
-			BseLimb.move_end(skeleton, _footing.legs[i], Transform3D(tilt * feet[i].basis, foot.origin), feet[i].origin - foot.origin)
-	if _sway.length_squared() > STILL or _carries.y > 0.002:
+			BseLimb.move_end(skeleton, _footing.legs[i], Transform3D(tilt * feet[i].basis, foot.origin), feet[i].origin - foot.origin + _stands_wide(feet[i].origin, pivot, aside))
+	if _sway.length_squared() > STILL or _carries.y > 0.002 or _crouch > 0.01:
 		# Straightening up is leaning back a little from where he faces.
 		var back := skeleton.global_basis.z
-		var bend := _tilt(to_local, _sway * 0.5 + Vector2(back.x, back.z).normalized() * _carries.y * 0.5)
+		var bend := _tilt(to_local, _sway * 0.5 + Vector2(back.x, back.z).normalized() * (_carries.y + CROUCH_FOLD * _crouch) * 0.5)
+		var eyes := skeleton.get_bone_global_pose(_head).basis
 		for bone: int in [_spine, _chest]:
 			var pose := skeleton.get_bone_global_pose(bone)
 			pose.basis = bend * pose.basis
 			skeleton.set_bone_global_pose(bone, pose)
+		if _crouch > 0.01:
+			skeleton.set_bone_global_pose(_head, Transform3D(skeleton.get_bone_global_pose(_head).basis.slerp(eyes, _crouch), skeleton.get_bone_global_pose(_head).origin))
 	if _braced > 0.01 or absf(_turned_in) > STILL_HIPS:
 		_set_himself(skeleton)
 	_footing.lay_stick(skeleton, blade)
+
+
+## Which way his hips face, over the ice.
+func _ahead(skeleton: Skeleton3D) -> Vector3:
+	var turned := skeleton.get_bone_global_pose(_pelvis).basis.orthonormalized() * skeleton.get_bone_global_rest(_pelvis).basis.orthonormalized().inverse()
+	return (turned * Vector3.BACK * Vector3(1, 0, 1)).normalized()
+
+
+## How far out a skate goes to stand wide. One that is out in a push already stays where it is, and one that crosses over isn't moved.
+func _stands_wide(foot: Vector3, middle: Vector3, aside: Vector3) -> Vector3:
+	if _wide <= 0.01:
+		return Vector3.ZERO
+	var out := (foot - middle).dot(aside)
+	return aside * signf(out) * minf(CROUCH_WIDE * _wide * smoothstep(0.03, 0.12, absf(out)), maxf(WIDEST - absf(out), 0.0))
 
 
 ## The near shoulder goes in first, his head stays on the man, and his fists come in to his chest with the stick.

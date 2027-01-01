@@ -848,6 +848,7 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 	_balance.hips = lerpf(_balance.hips, _hips_for(skater, speed), 1.0 - exp(-12.0 * time))
 	_balance.carriage = _carriage.now(_easy, _stride_left / (STRIDE_TIME * _carriage.lasts), clampf(speed - 0.8, 0.0, 1.0)) if skater.down <= 0.0 else Vector2.ZERO
 	_balance.rises = _rises_for(skater)
+	_crouch_down(skater, sim)
 	_balance.press = Vector2.ZERO
 	if sim.phase == MatchDirector.Phase.PLAY and not _is_goalie:
 		for other in sim.skaters:
@@ -905,7 +906,7 @@ func _set_for_contact(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 
 ## How much higher than in the clips his hips are, in metres: while he glides or just stands there, and while he pushes. The clips sit as
 ## deep as a man does at full stretch, and nobody holds that for a whole shift. In a turn, a stop, a shot and a battle he does sit down.
-const RISES := Vector2(0.120, 0.075)
+const RISES := Vector2(0.040, 0.025)
 
 func _rises_for(skater: MatchDirector.Skater) -> float:
 	if _is_goalie or skater.down > 0.0 or _mood != "":
@@ -913,6 +914,26 @@ func _rises_for(skater: MatchDirector.Skater) -> float:
 	var sits := maxf(maxf(absf(_motion.x) * 0.6, _stop * 0.8), 0.7 if _shot_left > 0.0 else 0.0)
 	sits = maxf(sits, _balance.braces)
 	return lerpf(RISES.x, RISES.y, _push) * (1.0 - sits) * (1.0 - smoothstep(0.0, 1.0, _easy))
+
+
+## Whether he gets down in a skater's crouch. Officials don't: they skate upright.
+var gets_low := true
+## How far down everybody is at least and at most, by habit, and what is left of it out of the play, from this far off the puck, in metres.
+const CROUCHED := Vector2(0.75, 1.1)
+const AT_EASE := 0.55
+const OUT_OF_IT := Vector2(12.0, 22.0)
+
+## In play he sits in his skates: low, his hips back and his feet well apart, most of all backwards and near the puck.
+func _crouch_down(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
+	var low := 0.0
+	if gets_low and not _is_goalie and skater.down <= 0.0 and sim.phase == MatchDirector.Phase.PLAY and _mood in ["", "battle"]:
+		low = lerpf(CROUCHED.x, CROUCHED.y, float(posmod(hash(_player.id), 100)) * 0.01)
+		low *= lerpf(1.0, AT_EASE, smoothstep(OUT_OF_IT.x, OUT_OF_IT.y, skater.pos.distance_to(sim.puck)))
+		if _runs_back:
+			low = maxf(low, 1.0)
+	_balance.crouch = low
+	# A push goes out to the side by itself, and through a crossover his feet go where they have to.
+	_balance.wide = minf(low, 1.0) * (1.0 - 0.6 * _push) * (1.0 - 0.8 * absf(_motion.x)) * (1.0 - _stop)
 
 
 ## Whether his skates run backwards just now, and how far past straight across he goes before they change over, in radians.
@@ -1020,7 +1041,7 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 		rest = 0.3
 	_push = move_toward(_push, 1.0 if speed > 1.0 and gaining > -1.5 and (in_step or gaining > 1.2 or speed > 7.4) else rest, time * 2.5)
 	var lined_up := stopped and skater.mood == ""
-	var eased := Broadcast._ease(_easy, _easy_speed, 0.0 if lined_up or (works and not stopped) else (0.35 if speed > 7.0 else 1.0), EASES_IN if stopped or not works else WORKS_IN, time)
+	var eased := Broadcast._ease(_easy, _easy_speed, 0.0 if gets_low and (lined_up or not stopped) else (0.35 if speed > 7.0 else 1.0), EASES_IN if stopped or not works else WORKS_IN, time)
 	_easy = eased[0]
 	_easy_speed = eased[1]
 	_tree.set("parameters/easy/blend_amount", smoothstep(0.0, 1.0, _easy))
@@ -1067,7 +1088,7 @@ const STICK_UP := 7.0
 const STICK_DOWN := 5.5
 ## How long he takes to bring it up or down, and how much of the time he has it up when he could, from 0 to 1.
 const RAISING := 0.35
-const RAISED := 0.62
+const RAISED := 0.0
 ## How near a carrier is when a defender backing up puts both hands on his stick again, and how far off he starts, in metres.
 const GAP := Vector2(2.6, 13.0)
 ## How far apart his hands are for a wrist shot and for a slap shot, in metres, and how long they stay there.
@@ -2065,6 +2086,9 @@ class Footing extends SkeletonModifier3D:
 	const LETS_GO := 0.05
 	## He takes hold again once it is this much nearer than that.
 	const TAKES_HOLD := 0.0
+	## When the game has him play it with one hand, the other one only comes off where the stick is nearly out of its reach, by this much in
+	## metres. Closer in he has time and room for both.
+	const HOLDS_ANYWAY := 0.05
 	## An arm this uncomfortable, for this long, lets go too, and stays off for a moment.
 	const SORE := 60.0
 	const SORE_FOR := 0.1
@@ -3159,9 +3183,9 @@ class Footing extends SkeletonModifier3D:
 			var through := minf(_reach_through(shoulder, stick.origin + shaft * apart.x, most), _reach_through(shoulder, stick.origin + shaft * apart.y, most)) > (SHOT_THROUGH if shoots else (THROUGH * 0.4 if _lets_go else THROUGH))
 			_off_since = _off_since + _time if _lets_go else 0.0
 			_crosses = through or _reaches_through
-			_lets_go = not is_down and (frees or one_hand or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and not shoots and _off_since < OFF_AT_LEAST))
+			_lets_go = not is_down and (frees or one_hand and short > -HOLDS_ANYWAY or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and not shoots and _off_since < OFF_AT_LEAST))
 			# His chest comes round to bring that shoulder nearer before he lets go of anything.
-			_turned_to = clampf(_turned_to + (0.0 if frees or one_hand else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
+			_turned_to = clampf(_turned_to + (0.0 if frees else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
 		else:
 			_turned_to = move_toward(_turned_to, 0.0, _time)
 		return stick

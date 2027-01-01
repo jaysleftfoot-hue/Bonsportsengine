@@ -115,6 +115,7 @@ func _build_animation(model: Node3D) -> void:
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	_footing = Unarmed.new(_skeleton, false)
 	_balance = BodyMotion.new(_skeleton, _footing)
+	gets_low = false
 	_reach = Reach.new(_skeleton, _footing)
 	_skeleton.add_child(_balance)
 	_skeleton.add_child(_footing)
@@ -166,7 +167,20 @@ func _is_battling(_skater: MatchDirector.Skater, _sim: MatchDirector, _speed: fl
 	return false
 
 
+## How fast he goes, in metres a second, when he needs his arms to skate, and when he has his hands on his hips again.
+const ARMS_FROM := 5.4
+const RESTS_FROM := 4.2
+var _at_ease := true
+
+
+## With nothing to signal he skates along upright with his hands on his hips, as officials do, unless he has to hurry. Now and then, and each at
+## his own time, he lets them hang.
 func _show_mood(mood: String, time: float) -> void:
+	if mood == "":
+		var speed := _last_vel.length()
+		_at_ease = speed < (ARMS_FROM if _at_ease else RESTS_FROM)
+		if _at_ease and _habit(7.0, 5) < 0.72:
+			mood = "hips"
 	if mood != _mood:
 		_mood_share = move_toward(_mood_share, 0.0, time * 5.0)
 		if _mood_share == 0.0:
