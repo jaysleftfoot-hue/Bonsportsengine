@@ -21,36 +21,60 @@ var _one := 0
 var _two := 0
 var _mix := 0.0
 
+## How high the hips are on average, in lengths of the leg.
+var _middles := PackedFloat32Array()
+## For each gait and moment what hands and feet do, where the recording knows it: fingers and palm of the left and the right hand, told by the
+## arm (x towards his middle round the hinge of the elbow, y along the forearm), then how far left toes hang from a right angle with the
+## shin and how far they bend against the foot, and the same on the right.
+var _hands: Array[PackedVector3Array] = []
+var _feet: Array[PackedFloat32Array] = []
+## True for steps the other way round: a recording to the left then serves for the right.
+var mirror := false
+
 static var _read := {}
 
 
 ## Every body needs one of its own, because bodies are worked out on several threads at once. The recordings themselves are shared.
-static func from_file(path: String) -> BseGait:
-	if not _read.has(path):
+## `way` is for a file with several ways to go: ahead, back or side.
+static func from_file(path: String, way := "") -> BseGait:
+	var name := path + way
+	if not _read.has(name):
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		var made := BseGait.new()
-		for gait: Dictionary in data["gaits"]:
+		for gait: Dictionary in (data["gaits"] if way == "" else data["ways"][way]):
 			var limbs := PackedVector3Array()
 			var highs := PackedFloat32Array()
+			var hands := PackedVector3Array()
+			var feet := PackedFloat32Array()
 			var middle := 0.0
 			for f: Array in gait["frames"]:
 				for i in 8:
 					limbs.append(Vector3(f[3][i * 3], f[3][i * 3 + 1], f[3][i * 3 + 2]).normalized())
 				highs.append(f[4])
 				middle += f[4] / SAMPLES
+				if f.size() > 5:
+					for i in 4:
+						hands.append(Vector3(f[5][i * 3], f[5][i * 3 + 1], f[5][i * 3 + 2]).normalized())
+					feet.append_array(PackedFloat32Array(f[6]))
 			for k in highs.size():
 				highs[k] -= middle
 			made._speeds.append(gait["speed"])
 			made._stands.append(gait["stand"])
 			made._limbs.append(limbs)
 			made._bobs.append(highs)
-		_read[path] = made
-	var all: BseGait = _read[path]
+			made._middles.append(middle)
+			made._hands.append(hands)
+			made._feet.append(feet)
+		_read[name] = made
+	var all: BseGait = _read[name]
 	var own := BseGait.new()
 	own._speeds = all._speeds
 	own._stands = all._stands
 	own._limbs = all._limbs
 	own._bobs = all._bobs
+	own._middles = all._middles
+	own._hands = all._hands
+	own._feet = all._feet
 	return own
 
 
@@ -71,8 +95,33 @@ func _limb_of(gait: int, k: float, which: int) -> Vector3:
 
 ## 0 thigh, 1 shin, 2 upper arm, 3 forearm; `side` is 0 for left.
 func limb(phase: float, which: int, side: int) -> Vector3:
+	if mirror:
+		phase += 0.5
+		side = 1 - side
 	var k := fposmod(phase, 1.0) * SAMPLES
-	return _limb_of(_one, k, which * 2 + side).lerp(_limb_of(_two, k, which * 2 + side), _mix).normalized()
+	var is_at := _limb_of(_one, k, which * 2 + side).lerp(_limb_of(_two, k, which * 2 + side), _mix).normalized()
+	return Vector3(-is_at.x, is_at.y, is_at.z) if mirror else is_at
+
+
+## Which way the fingers (0) or the palm (1) go, told by the arm.
+func hand(phase: float, which: int, side: int) -> Vector3:
+	if mirror:
+		phase += 0.5
+		side = 1 - side
+	var a := int(fposmod(phase, 1.0) * SAMPLES) % SAMPLES
+	return _hands[_one][a * 4 + side * 2 + which].lerp(_hands[_two][a * 4 + side * 2 + which], _mix).normalized()
+
+
+## How far the toes hang (0) and bend (1), in radians.
+func foot(phase: float, which: int, side: int) -> float:
+	if mirror:
+		phase += 0.5
+		side = 1 - side
+	var k := fposmod(phase, 1.0) * SAMPLES
+	var a := (int(k) % SAMPLES) * 4 + side * 2 + which
+	var b := ((int(k) + 1) % SAMPLES) * 4 + side * 2 + which
+	var s := k - floorf(k)
+	return lerpf(lerpf(_feet[_one][a], _feet[_one][b], s), lerpf(_feet[_two][a], _feet[_two][b], s), _mix)
 
 
 func stand() -> float:
@@ -83,6 +132,11 @@ func stand() -> float:
 func swing(share: float, side: int, thigh_part: float) -> Vector3:
 	var at := lerpf(stand(), 1.0, share) + 0.5 * side
 	return limb(at, 0, side) * thigh_part + limb(at, 1, side) * (1.0 - thigh_part)
+
+
+## How high the recorded hips are above the ankle of a standing foot, in lengths of the leg.
+func high(phase: float) -> float:
+	return lerpf(_middles[_one], _middles[_two], _mix) + bob(phase)
 
 
 func bob(phase: float) -> float:

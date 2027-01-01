@@ -1,0 +1,2 @@
+{"credit": "The 100STYLE Dataset by Ian Mason, CC BY 4.0, https://www.ianxmason.com/100style/",
+ "gaits": [{"way": "ahead", "name": "run", "files": ["Neutral_FR"]}, {"way": "ahead", "name": "rush", "files": ["Rushed_FR"]}, {"way": "back", "name": "low", "files": ["Crouched_BR"]}, {"way": "side", "name": "low", "files": ["Crouched_SR"]}]}

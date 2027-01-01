@@ -38,6 +38,26 @@ const SKIN := 0.018
 ## Where fingers point when a palm has a way to go.
 var tips: Array[Vector3] = [Vector3.UP, Vector3.UP]
 
+## How far the toes of each foot hang in the air, in radians from how he stands, or INF for loosely.
+var hangs: Array[float] = [INF, INF]
+## How a hand hangs by itself, told by its arm: x towards his middle round the hinge of the elbow, y along the forearm. Runners, men who
+## back up and men who shuffle all do it alike (the average of 100STYLE, see clips/ways.recipe.json): the palm looks at the body.
+const HANGS_PALM := Vector3(-0.90, 0.20, 0.38)
+const HANGS_TIPS := Vector3(0.14, 0.97, -0.20)
+## What a wrist can do from there, in radians: bend forwards and back, bend to the side, and how far the forearm rolls.
+const WRIST_BENDS := 1.15
+const WRIST_ASIDE := 0.45
+const ROLLS := 1.40
+## How fast a hand gets where it should, as a share a second and at most in radians a second: one that hangs, and one that holds something.
+const HAND_FOLLOWS: Array[float] = [14.0, 34.0]
+const HAND_FASTEST: Array[float] = [11.0, 24.0]
+## How fast an elbow goes round the line from the shoulder to the hand, in radians a second.
+const ELBOW_FASTEST := 12.0
+## Left and right: how far the wrist is bent and the forearm rolled now, how much the palm lies on something, and where the elbow points.
+var _wrist: Array[Vector3] = [Vector3.INF, Vector3.INF]
+var _lies: Array[float] = [0.0, 0.0]
+var _pole: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+
 var _bone := {}
 var _off := {}
 var _before := {}
@@ -146,7 +166,7 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 	var at_chest := root + pelvis * (_off["spine"] as Vector3) + spine * (_off["chest"] as Vector3)
 	_head(p, trunk, breast, limp, delta)
 	for i in 2:
-		_arm(i, p, at_chest, breast, small)
+		_arm(i, p, at_chest, breast, small, delta)
 		_leg(i, p, root, pelvis, small, limp)
 		if holds[i].is_valid():
 			_wraps(i)
@@ -182,7 +202,7 @@ func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta
 	_turn("head", bent * trunk * Basis(Vector3.UP, _look.x) * Basis(Vector3.RIGHT, _look.y), neck)
 
 
-func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small: float) -> void:
+func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small: float, delta: float) -> void:
 	var s := SIDES[i]
 	var was: Array = _was["upper_arm" + s]
 	var elbow := p[5 + i] * small
@@ -210,12 +230,27 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 			fingers = plain.slerp(wants, clampf(1.15 / maxf(bend, 0.01), 0.0, 1.0)).normalized() if plain.angle_to(wants) < 3.0 else plain
 			on = spots[i] * small - fingers * TOUCHES - over * SKIN
 		lies = 1.0 - smoothstep(0.20, 0.34, wrist.distance_to(on))
+		_lies[i] = move_toward(_lies[i], lies, 9.0 * delta) if delta > 0.0 else lies
+		lies = _lies[i]
 		wrist = wrist.lerp(on, lies)
+	else:
+		_lies[i] = 0.0
 	var gap := wrist - at
 	var far := clampf(gap.length(), 0.05, (was[2] + was[3]) * 0.999)
 	var line := gap.normalized()
 	var out := (elbow - at).slide(line)
-	out = out.normalized() if out.length_squared() > 0.0004 else (-breast.z).slide(line).normalized()
+	# A nearly straight arm doesn't tell which way its elbow points: then it stays where it was.
+	var sure := smoothstep(0.02, 0.07, out.length())
+	var pole := breast * _pole[i] if _pole[i] != Vector3.ZERO else -breast.z
+	pole = pole.slide(line).normalized()
+	out = pole.slerp(out.normalized(), sure * (1.0 - exp(-30.0 * delta)) if _pole[i] != Vector3.ZERO and delta > 0.0 else sure) if out.length_squared() > 0.000001 and pole.dot(out.normalized()) > -0.995 else pole if sure < 0.5 else out
+	out = out.slide(line).normalized()
+	if _pole[i] != Vector3.ZERO and delta > 0.0:
+		var swung := pole.angle_to(out)
+		var most := ELBOW_FASTEST * delta
+		if swung > most and swung < 3.1:
+			out = pole.slerp(out, most / swung).slide(line).normalized()
+	_pole[i] = breast.transposed() * out
 	var joint := BseLimb.joint(at, line, far, was[2], was[3], out)
 	var hinge := out.cross(line).normalized()
 	var upper: Basis = BseLimb.frame((joint - at).normalized(), hinge) * was[0]
@@ -224,28 +259,54 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 	_turn("clavicle" + s, collar, breast)
 	_turn("upper_arm" + s, upper, collar)
 	_turn("forearm" + s, fore, upper)
-	var held := fore
+	# How the hand hangs on this arm by itself. Everything it does is a turn from there.
+	var inwards := hinge * -way
+	var third := inwards.cross(along) * way
+	var loose := (inwards * HANGS_PALM.x + along * HANGS_PALM.y + third * HANGS_PALM.z)
+	var points := (inwards * HANGS_TIPS.x + along * HANGS_TIPS.y + third * HANGS_TIPS.z).normalized()
+	loose = loose.slide(points).normalized()
+	var rest := Basis(points.cross(loose), points, loose)
+	var aim := rest
 	if palms[i] != Vector3.ZERO:
-		# A wrist bends about 70 degrees and rolls about 85 either way.
 		var ahead := tips[i].normalized()
-		var off := along.angle_to(ahead)
-		if off > 1.15:
-			ahead = along.slerp(ahead, 1.15 / off).normalized() if off < 3.1 else along
 		var palm := palms[i].slide(ahead)
 		if palm.length_squared() > 0.01:
 			palm = palm.normalized()
-			held = Basis(ahead.cross(palm), ahead, palm) * _palm[i]
+			aim = Basis(ahead.cross(palm), ahead, palm)
 	if lies > 0.0:
-		held = Basis(held.get_rotation_quaternion().slerp((Basis(fingers.cross(over), fingers, over) * _palm[i]).get_rotation_quaternion(), lies))
+		aim = Basis(aim.get_rotation_quaternion().slerp(Basis(fingers.cross(over), fingers, over).get_rotation_quaternion(), lies))
+	var now := _turned(rest, aim, _wrist[i].y if _wrist[i].is_finite() else 0.0)
+	if _wrist[i].is_finite() and delta > 0.0:
+		# A hand has weight: it takes a moment to get somewhere.
+		var gap_now := now - _wrist[i]
+		var busy := float(holds[i].is_valid())
+		var quick := lerpf(HAND_FOLLOWS[0], HAND_FOLLOWS[1], busy)
+		now = _wrist[i] + (gap_now * (1.0 - exp(-quick * delta))).limit_length(lerpf(HAND_FASTEST[0], HAND_FASTEST[1], busy) * delta)
+	_wrist[i] = now
+	var bends := Vector3(now.x, 0, now.z)
+	var rolled := rest * Basis(Vector3.UP, now.y)
+	var held := (rolled * Basis(bends.normalized(), bends.length()) if bends.length_squared() > 0.000001 else rolled) * _palm[i]
 	# The roll of the hand is spread along the forearm.
 	var rolls := (fore.transposed() * held).get_rotation_quaternion()
 	var axis: Vector3 = was[5]
 	var roll := 2.0 * atan2(Vector3(rolls.x, rolls.y, rolls.z).dot(axis), rolls.w)
-	roll = clampf(wrapf(roll, -PI, PI), -1.5, 1.5)
+	roll = wrapf(roll, -PI, PI)
 	var twist := fore * Basis(axis, roll * 0.6)
 	_turn("twist" + s, twist, fore)
 	_turn("hand" + s, held, twist)
 	_held[i] = held
+
+
+## How a wrist gets from `rest` to `aim`, as far as it goes: bent forwards or back (x), rolled with the forearm (y), bent aside (z). Columns
+## are across the palm, along the fingers, and out of the palm. `before` is how far it is rolled now: it never goes the long way round.
+static func _turned(rest: Basis, aim: Basis, before: float) -> Vector3:
+	var all := rest.transposed() * aim
+	var bends := Quaternion(Vector3.UP, all.y.normalized()) if all.y.y > -0.999 else Quaternion(Vector3.RIGHT, PI)
+	var rolls := Basis(bends).transposed() * all
+	var roll := clampf(before + wrapf(atan2(rolls.z.x, rolls.z.z) - before, -PI, PI), -ROLLS, ROLLS)
+	# Told by the rolled hand.
+	var own := Basis(Vector3.UP, -roll) * (bends.get_axis() * bends.get_angle() if bends.get_angle() > 0.0001 else Vector3.ZERO)
+	return Vector3(clampf(own.x, -WRIST_BENDS, WRIST_BENDS), roll, clampf(own.z, -WRIST_ASIDE, WRIST_ASIDE))
 
 
 func _leg(i: int, p: PackedVector3Array, root: Vector3, pelvis: Basis, small: float, limp: bool) -> void:
@@ -282,20 +343,22 @@ func _leg(i: int, p: PackedVector3Array, root: Vector3, pelvis: Basis, small: fl
 	_turn("thigh" + s, upper, pelvis)
 	_turn("shin" + s, lower, upper)
 	# In the air the toes hang a little; on the ground the sole lies flat.
-	var hangs := lower * Basis(Vector3.RIGHT, 0.42)
-	var foot := hangs
+	var loose := lower * Basis(Vector3.RIGHT, hangs[i] if hangs[i] < 9.0 else 0.42)
+	var foot := loose
 	if not limp and air < 1.0:
 		var heads := hinge.cross(Vector3.UP)
 		if heads.length_squared() > 0.05:
 			heads = heads.normalized()
 			var flat := Basis(Vector3.UP.cross(heads), Vector3.UP, heads) * Basis(Vector3.RIGHT, tilt)
-			foot = flat.slerp(hangs.orthonormalized(), smoothstep(0.0, 1.0, air))
+			foot = flat.slerp(loose.orthonormalized(), smoothstep(0.0, 1.0, air))
 	# Nothing of it goes into the ground.
 	var deep := end.y + (foot * toe).y - 0.030
 	if deep < 0.0:
 		var x := foot.x
 		foot = Basis(x, -clampf(asin(clampf(-deep / maxf(toe.length(), 0.05), 0.0, 1.0)), 0.0, 1.2)) * foot
 	_turn("foot" + s, foot, lower)
+	# The toes stay flat on the ground while the heel comes up.
+	_turn("toe" + s, foot * Basis(Vector3.RIGHT, -clampf(tilt, 0.0, 0.85) * (1.0 - air)), foot)
 
 
 ## The fingers go round what the hand holds: joint after joint bends just until the next one touches.

@@ -146,12 +146,16 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 		# Side on to the field, but he looks downfield to his man.
 		wearer.eyes = snap.target.x[2] if snap.target else p[2] + Vector3(15.0, -1.0, 0)
 	for i in 2:
+		wearer.hangs[i] = body.hangs[i]
 		wearer.palms[i] = Vector3.ZERO
 		wearer.spots[i] = Vector3.INF
 		wearer.holds[i] = Callable()
 		# Hands hang half open, each man's a little differently, and only close on something.
 		var own := body.id * 0.618 - floorf(body.id * 0.618)
-		wearer.shut[i] = {"ready": 0.14, "wait": 0.22, "loose": 0.28, "hips": 0.25, "set": 0.25}.get(body.pose, 0.30) + own * 0.08
+		wearer.shut[i] = {"ready": 0.14, "wait": 0.22, "loose": 0.28, "hips": 0.25, "set": 0.25}.get(body.pose, 0.42) + own * 0.08
+		if body.pose == "ready":
+			# Who has to run closes his hands loosely.
+			wearer.shut[i] = lerpf(wearer.shut[i], 0.42, smoothstep(2.5, 4.5, body.speed.length()))
 		if body.limp:
 			wearer.shut[i] = 0.3
 			continue
@@ -176,7 +180,8 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			wearer.shut[i] = 0.2
 		elif body.pose == "block":
 			wearer.palms[i] = front
-			wearer.tips[i] = Vector3.UP + front * 0.4
+			# Thumbs up, so the fingers go up and out: that is how a wrist can push.
+			wearer.tips[i] = Vector3.UP * 0.6 + body.facing.x * (0.55 if i == 0 else -0.55) + (p[7 + i] - p[5 + i]).normalized() * 0.55
 			wearer.shut[i] = 0.25
 		elif has and wearer.spots[i].is_finite():
 			wearer.palms[i] = ball_at - p[7 + i]

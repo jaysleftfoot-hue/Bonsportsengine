@@ -1492,13 +1492,16 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		var along := clampf(has.speed.z * 0.45 + off * 2.0, -2.4, 2.4)
 		var square := (1.0 - smoothstep(1.2, 3.0, absf(off))) * (1.0 - smoothstep(9.0, 12.0, far))
 		# Across to where he runs, and there slow enough sideways that one cut doesn't beat him.
-		var over := clampf(aside * 1.5 + has.speed.z * 0.4, -5.0, 5.0)
+		var wide := aside * 1.5 + has.speed.z * 0.4
+		# Is that further than short steps get him in time, he turns his hips and runs there, and squares up again when he is in front.
+		var runs := smoothstep(4.0, 6.5, absf(wide)) * smoothstep(5.0, 8.0, far)
+		var over := clampf(wide, -lerpf(5.0, man.top, runs), lerpf(5.0, man.top, runs))
 		var stays := Vector3(ahead * gives, 0, lerpf(over, along, square))
 		man.want = man.want.lerp(stays.limit_length(man.top), smoothstep(0.35, 0.80, knows))
 		# Coming at a sprint he slows down over some steps.
 		var goes := _flat(man.speed)
 		man.want = goes + (man.want - goes).limit_length(6.0)
-		man.face = atan2(gap.x, gap.z)
+		man.face = lerp_angle(atan2(gap.x, gap.z), atan2(man.want.x, man.want.z), runs * 0.9) if man.want.length() > 1.0 else atan2(gap.x, gap.z)
 	if far < 4.5 and _flat(man.speed - has.speed).dot(gap) > 0.0:
 		# Close to him he turns to where the runner will be, not to where he is.
 		var soon := gap + _flat(has.speed - man.speed) * minf(0.30, far / 14.0)

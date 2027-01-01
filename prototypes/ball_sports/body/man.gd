@@ -33,7 +33,7 @@ func make_pose(step: float) -> void:
 
 
 func arm_swings(i: int) -> bool:
-	return pose == "run" or pose == "carry" and i == 0
+	return pose == "run" or pose == "ready" or pose == "carry" and i == 0
 
 
 func foot_set(i: int) -> Vector3:

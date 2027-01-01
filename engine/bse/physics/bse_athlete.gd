@@ -449,7 +449,7 @@ func make_pose(step: float) -> void:
 		var ups := (turn.inverse() * Basis(Vector3.UP, clip_way) * clip.up(clip_at + CLIP_AHEAD)).normalized()
 		tips = Basis(tips.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, ups), clip_share))
 	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
-	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.30 + stops * 0.12, 0.17 + stops * 0.12))
+	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.26 + stops * 0.04, 0.15 + stops * 0.04))
 	# A long step takes him down: his hips are never higher than both legs reach the ground.
 	var most_high := high
 	for i in 2:
@@ -487,7 +487,8 @@ func make_pose(step: float) -> void:
 	if pace > 1.0 and not drives:
 		var against := -(_into.x * way.x + _into.y * way.z) / pace
 		var across := absf(_into.x * way.z - _into.y * way.x) / pace
-		chops = smoothstep(0.10, 0.40, maxf(against, across * 1.5))
+		# A bend or a little less speed is still running: people do that in full stride.
+		chops = smoothstep(CHOPS[0], CHOPS[1], maxf(against, across))
 		_chops = chops
 		rate = lerpf(rate, 2.9, chops)
 		stands = lerpf(stands, clampf(1.10 * size * rate / maxf(pace, 0.1), 0.56, 0.66), chops)
@@ -500,13 +501,24 @@ func make_pose(step: float) -> void:
 		moves = 0.0
 	phase = fposmod(phase + rate * step, 1.0)
 	var like_real := 0.0
+	var heads := way.z / pace if pace > 0.1 else 1.0
+	var goes := strides if heads > 0.62 else back_strides if heads < -0.62 else side_strides
+	var fits := smoothstep(0.62, 0.85, absf(heads)) if goes != side_strides else smoothstep(0.38, 0.62, sqrt(maxf(1.0 - heads * heads, 0.0))) * smoothstep(0.62, 0.45, absf(heads))
 	if not (clip or drives or stands_still) and pace > 1.0:
-		like_real = smoothstep(1.5, 3.0, pace) * smoothstep(0.55, 0.85, way.z / pace) * (1.0 - chops)
+		like_real = (smoothstep(1.5, 3.0, pace) if goes == strides else smoothstep(1.0, 2.0, pace)) * fits * (1.0 - chops)
+	if goes != _gait:
+		# From one way of going to another the recorded part first goes away, so that no leg jumps.
+		like_real = 0.0
+		if _strides < 0.05:
+			_gait = goes
+	_gait.mirror = _gait == side_strides and way.x < 0.0
 	_strides = move_toward(_strides, like_real, 5.0 * step)
+	# Arms swing on when the steps get short.
+	_swings = move_toward(_swings, smoothstep(1.5, 3.0, pace) * float(not (clip or drives or stands_still)), 4.0 * step)
 	var further := 1.0
 	if _strides > 0.0:
 		var legs := long[19] + long[21]
-		strides.pick(pace / legs)
+		_gait.pick(pace / legs)
 		further = clampf(pace / 5.0, 1.0, SWINGS_MORE)
 	for i in 2:
 		var at := fposmod(phase + i * 0.5, 1.0)
@@ -523,23 +535,29 @@ func make_pose(step: float) -> void:
 			# Before it lands a foot is pulled back already, so that it meets the ground about as fast as the ground goes by under him.
 			along += PULLS_BACK * 2.0 * half * (1.0 - stands) / stands * k * k * (1.0 - k) * clampf(pace / 3.0, 0.0, 1.0)
 			# He picks it up at once and sets it down from above: a foot that goes forwards low scrapes over the ground.
-			lift = pow(sin(k * PI), PICKS_UP) * maxf((0.05 + 0.030 * pace) * (0.5 if drives else 1.0 - 0.6 * chops), CLEARS)
+			lift = pow(sin(k * PI), PICKS_UP) * maxf((0.05 + 0.030 * pace) * (0.5 if drives else 1.0 - 0.35 * chops), CLEARS)
 			if _strides > 0.0:
 				# The way a real foot goes: the heel up behind him first, then under him, then out with the shin. From where this one
 				# left the ground to where it is going to land.
 				var thigh_part := long[19 + i] / (long[19 + i] + long[21 + i])
 				var legs := long[19 + i] + long[21 + i]
-				var off := strides.swing(0.0, i, thigh_part)
-				var on := strides.swing(1.0, i, thigh_part)
+				var off := _gait.swing(0.0, i, thigh_part)
+				var on := _gait.swing(1.0, i, thigh_part)
+				var high_at := _gait.swing(k, i, thigh_part).y - lerpf(off.y, on.y, k)
 				k = minf(k + COMES_EARLY * rate / (1.0 - stands) * _strides, 1.0)
-				var now := strides.swing(k, i, thigh_part)
-				ahead = DRIVES_AHEAD * sin(k * PI) * _strides
-				var real := -half + (now.z - off.z) / maxf(on.z - off.z, 0.2) * 2.0 * half
-				var up := maxf((now.y - lerpf(off.y, on.y, k)) * legs * further, pow(sin(k * PI), PICKS_UP) * CLEARS)
+				var now := _gait.swing(k, i, thigh_part)
+				ahead = DRIVES_AHEAD * sin(k * PI) * _strides * float(_gait == strides)
+				# Along the way he goes: the recorded ones went straight ahead, straight back or straight to the side.
+				var line := Vector3(0, 0, 1) if _gait == strides else Vector3(0, 0, -1) if _gait == back_strides else Vector3(signf(way.x), 0, 0)
+				var real := -half + (now - off).dot(line) / maxf((on - off).dot(line), 0.2) * 2.0 * half
+				var up := maxf(high_at * legs * further, pow(sin(k * PI), PICKS_UP) * CLEARS)
 				along = lerpf(along, real, _strides)
 				lift = lerpf(lift, up, _strides)
 		var dir := way / pace if pace > 0.2 else Vector3(0, 0, 1)
 		var apart := (0.10 if pace > 4.0 else 0.17) + (0.05 if low < 0.85 else 0.0)
+		if _gait == side_strides:
+			# Sideways the feet stay apart: the one that follows comes up to the other and never crosses it.
+			apart = lerpf(apart, SHUFFLES, _strides)
 		var foot := Vector3((1.0 - 2.0 * i) * apart * size, 0.09, 0) + (dir * along + Vector3(0, lift, 0)) * moves
 		foot += foot_set(i)
 		foot += Vector3(_feet.x, 0, _feet.y * (1.0 - ahead if _feet.y < 0.0 else 1.0))
@@ -552,6 +570,7 @@ func make_pose(step: float) -> void:
 		_leg(i, _stood(i, foot, turn, step, stands_still, at < stands, clampf((at - stands) / (1.0 - stands), 0.0, 1.0)))
 		if _strides > 0.0 and at >= stands and _shift[i] < 0.0:
 			_folds(i, clampf((at - stands + COMES_EARLY * rate) / (1.0 - stands), 0.0, 1.0), dir)
+		_ankle(i, clampf((at - stands) / (1.0 - stands), 0.0, 1.0))
 	_arms(turn, pace, tips)
 	_hips_then = hips()
 	_goal_high = 0.0
@@ -573,7 +592,33 @@ func make_pose(step: float) -> void:
 ## How real runners move their legs and arms, and how much of that there is in what he does now: nothing when he stands, backs up, goes
 ## sideways, chops his steps or plays a clip.
 var strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/run.json")
+var back_strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "back")
+var side_strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "side")
+## The recordings that know what hands and feet do in a run.
+var run_ends := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "ahead")
+var _gait := strides
 var _strides := 0.0
+var _swings := 0.0
+## How far to the side each foot is from his middle when he shuffles, in metres for a man of 1.93 m: from the recording.
+const SHUFFLES := 0.30
+## For the picture: how far the toes of each foot hang against the shin while it is in the air, in radians from how he stands, or INF.
+var hangs: Array[float] = [INF, INF]
+## How he stands: the line from the ankle to the ball of the foot goes down by so much. And how hard he pushes off over his toes: from film
+## of sprinters, whose foot is stretched by 25 to 30 degrees when it leaves the ground; the recorded joggers do less.
+const STANDS_AT := 0.47
+const STRETCHES := 0.38
+
+
+## A foot is stretched when it leaves the ground, then the toes come up so that it clears the ground.
+func _ankle(i: int, share: float) -> void:
+	if _strides <= 0.0 or share <= 0.0:
+		hangs[i] = INF
+		return
+	var from := run_ends if _gait == strides else _gait
+	if _gait == strides:
+		from.pick(speed.length() / (long[19] + long[21]))
+	var real := from.foot(lerpf(from.stand(), 1.0, share) + 0.5 * i, 0, i) - STANDS_AT
+	hangs[i] = lerpf(0.30, real + STRETCHES * (1.0 - smoothstep(0.0, 0.45, share)), _strides)
 ## Recorded runners did 5 m/s. Somebody faster swings further, up to this many times as far.
 const SWINGS_MORE := 1.35
 ## The share of his lean he gives up towards top speed, how long before its time a leg starts to come through (muscles need that long to
@@ -589,11 +634,20 @@ const DRIVES_AHEAD := 0.7
 const ARMS_MIDDLE := -0.40
 const ARMS_MORE := 1.35
 const ARMS_LEAN := 0.35
+## From how hard a stop or a cut on, in g, he chops his steps, and from where on fully.
+const CHOPS: Array[float] = [0.20, 0.50]
+## How much of the arms of somebody in a rush a man has who runs hard.
+const RUSHES := 0.65
 
 
 ## Whether an arm swings as it likes now: a sport says no for one that carries something.
 func arm_swings(_i: int) -> bool:
-	return pose == "run"
+	return pose == "run" or pose == "ready"
+
+
+## How much he swings them at this speed: somebody who waits for what comes has his hands ready, and uses them to run when he has to run.
+func swings_by(pace: float) -> float:
+	return smoothstep(2.5, 4.5, pace) if pose == "ready" else 1.0
 
 
 ## How much of the ground's speed a foot has when it lands, from 0 to 1.
@@ -665,13 +719,20 @@ func _folds(i: int, share: float, dir: Vector3) -> void:
 	var much := _strides * smoothstep(-0.02, 0.07, share) * (1.0 - smoothstep(0.72, 0.95, share))
 	if much <= 0.0:
 		return
-	var at := lerpf(strides.stand(), 1.0, share) + 0.5 * i
-	var out := Basis(Vector3.UP, atan2(dir.x, dir.z))
-	var thigh := out * strides.limb(at, 0, i)
-	var shin := out * strides.limb(at, 1, i)
+	var at := lerpf(_gait.stand(), 1.0, share) + 0.5 * i
+	# Who runs ahead turns his hips where he goes, the others look ahead and go elsewhere.
+	var out := Basis(Vector3.UP, atan2(dir.x, dir.z)) if _gait == strides else Basis.IDENTITY
+	var thigh := out * _gait.limb(at, 0, i)
+	var shin := out * _gait.limb(at, 1, i)
 	var knee := _goal[9 + i] + _goal[9 + i].direction_to(_goal[11 + i]).slerp(thigh, much) * long[19 + i]
 	var foot := knee + _goal[11 + i].direction_to(_goal[13 + i]).slerp(shin, much) * long[21 + i]
 	foot.y = maxf(foot.y, minf(_goal[13 + i].y, 0.09 + CLEARS))
+	# Whoever runs lower than the recorded ones bends his knee more, so that his foot still goes by the other leg as high as theirs.
+	var legs := long[19 + i] + long[21 + i]
+	var higher := (_gait.high(at) * legs + _gait.limb(at, 0, i).y * long[19 + i] + _gait.limb(at, 1, i).y * long[21 + i] + 0.09 - foot.y) * much
+	if higher > 0.01:
+		foot.y += minf(higher, 0.20)
+		knee = _bend(_goal[9 + i], foot, long[19 + i], long[21 + i], knee - _goal[9 + i])[0]
 	_goal[11 + i] = knee
 	_goal[13 + i] = foot
 
@@ -691,7 +752,7 @@ const SHIFT := 0.24
 const CATCH_UP := 0.15
 const FAR_OFF := 0.40
 ## How far he bows forward while he stops, in radians for each g.
-const BOWS := 0.35
+const BOWS := 0.70
 ## How much of a planted foot's own way his leg takes out in one short step.
 const STOPS := 0.7
 ## How high the lowest step is, and how soon a foot is up there: under 1 is sooner.
@@ -725,16 +786,27 @@ func _arms(turn: Basis, pace: float, tips: Basis) -> void:
 			to = turn.inverse() * (hand_to[i] - Vector3(hips().x, 0, hips().z))
 		else:
 			to = hand_rests(i, side, from, tips, pace)
-			if _strides > 0.0 and arm_swings(i):
+			if _swings > 0.0 and arm_swings(i):
+				strides.pick(pace / (long[19] + long[21]))
 				var upper := strides.limb(phase, 2, i)
+				var fore := strides.limb(phase, 3, i)
+				# Joggers keep their elbows bent. Whoever runs hard throws his hand back past his hip, his elbow opens, and shuts as the hand
+				# comes up to his chest: that is in the recording of somebody in a rush.
+				var hard := RUSHES * smoothstep(3.5, 6.5, pace)
+				if hard > 0.0:
+					run_ends.pick(pace / (long[19] + long[21]))
+					upper = upper.slerp(run_ends.limb(phase, 2, i), hard).normalized()
+					fore = fore.slerp(run_ends.limb(phase, 3, i), hard).normalized()
 				# The recorded runners are upright. Whoever leans still swings his elbows from behind him to beside him, so the arms lean
 				# with him only in part, and the swing grows round its own middle.
 				upper.z = ARMS_MIDDLE + (upper.z - ARMS_MIDDLE) * ARMS_MORE * clampf(pace / 5.0, 1.0, SWINGS_MORE)
 				var part := Basis(Quaternion.IDENTITY.slerp(tips.get_rotation_quaternion(), ARMS_LEAN))
 				upper = part * upper.normalized()
-				var real := upper * long[15 + i] + part * strides.limb(phase, 3, i) * long[17 + i]
-				to = to.lerp(from + real, _strides)
-				out = out.lerp(upper, _strides)
+				var real := upper * long[15 + i] + part * fore * long[17 + i]
+				# Backwards and sideways he swings less, his hands stay ready in front.
+				var much := _swings * (1.0 if _gait == strides else 0.45) * swings_by(pace)
+				to = to.lerp(from + real, much)
+				out = out.lerp(upper, much)
 		# No hand goes behind his own back.
 		var reach := to - from
 		reach.z = maxf(reach.z, -0.30)

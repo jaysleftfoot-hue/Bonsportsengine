@@ -18,8 +18,9 @@ export function read(file) {
   const count = +w[i + 2]; const dt = +w[i + 5]; i += 6
   const by = Object.fromEntries(joints.map((j, k) => [j.name, k]))
   const frames = []
-  // The recordings are in units of 1/0.45 inches.
-  const U = 0.0254 / 0.45
+  // The recordings of Carnegie Mellon are in units of 1/0.45 inches, those of 100STYLE in centimetres.
+  const style = 'RightCollar' in by && 'Chest4' in by
+  const U = style ? 0.01 : 0.0254 / 0.45
   for (let f = 0; f < count; f++) {
     const at = [], turn = []
     for (let j = 0; j < joints.length; j++) {
@@ -29,6 +30,15 @@ export function read(file) {
       else { const q = app(turn[J.up], p); at[j] = at[J.up].map((a, k) => a + q[k]); turn[j] = mul(turn[J.up], m) }
     }
     const g = n => at[by[n]].map(v => v * U)
+    if (style) {
+      const mid = (a, b, s) => a.map((v, k) => v + (b[k] - v) * s)
+      const both = n => [g('Left' + n), g('Right' + n)], [sl, sr] = both('Shoulder'), [hl, hr] = both('Hip')
+      const q = [mid(mid(hl, hr, .5), mid(sl, sr, .5), .35), g('Neck'), g('Head_end'), sl, sr, ...both('Elbow'), ...both('Wrist'), hl, hr, ...both('Knee'), ...both('Ankle'), ...both('Toe')]
+      // Beyond the 17 points: the ends of fingers and toes, and which way each palm goes (arms out in the rest pose, palms down).
+      q.more = { tips: both('Wrist_end'), toes: both('Toe_end'), palms: ['Left', 'Right'].map(s => app(turn[by[s + 'Wrist']], [0, -1, 0])) }
+      frames.push(q)
+      continue
+    }
     const mid = (a, b, s) => a.map((v, k) => v + (b[k] - v) * s)
     const sl = g('LeftArm'), sr = g('RightArm'), hl = g('LeftUpLeg'), hr = g('RightUpLeg')
     frames.push([mid(mid(hl, hr, .5), mid(sl, sr, .5), .35), g('Neck'), g('Head_end'), sl, sr, g('LeftForeArm'), g('RightForeArm'), g('LeftHand'), g('RightHand'), hl, hr, g('LeftLeg'), g('RightLeg'), g('LeftFoot'), g('RightFoot'), g('LeftToeBase'), g('RightToeBase')])
