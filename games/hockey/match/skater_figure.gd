@@ -25,7 +25,7 @@ const MADE_OF := {
 }
 
 const LOOPS: Array[String] = [
-	"ready", "sit", "stand", "skate", "sprint", "glide", "lean_left", "lean_right", "cross_left", "cross_right", "backward", "stop", "shuffle_left", "shuffle_right", "cheer", "fist_pump",
+	"ready", "sit", "stand", "skate", "sprint", "glide", "lean_left", "lean_right", "cross_left", "cross_right", "backward", "stop", "stop_left", "shuffle_left", "shuffle_right", "cheer", "fist_pump",
 	"cruise", "cruise_left", "cruise_right", "stroll", "thighs", "trail", "tap", "tap_right", "pat", "hug", "slump", "shake", "shove", "tired", "lined_up", "draw", "hurt", "bench_tap",
 	"relax", "cover", "raise", "battle",
 ]
@@ -735,7 +735,8 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 		_faceoff.active = _faceoff.active and _is_in_picture()
 	_keep_balance(skater, sim, speed, time)
 	# Real skaters push about twice a second when they cruise and three to four times flat out.
-	_tree.set("parameters/pace/scale", remap(speed, 0.0, 3.0, 0.65, 1.0) if speed < 3.0 else minf(remap(speed, 3.0, 8.0, 1.0, 1.8), 1.9))
+	var pace := remap(speed, 0.0, 3.0, 0.65, 1.0) if speed < 3.0 else minf(remap(speed, 3.0, 8.0, 1.0, 1.8), 1.9)
+	_tree.set("parameters/pace/scale", pace if _is_goalie else _keeps_step(pace, time))
 	if skater.move_count != _moves_seen:
 		_moves_seen = skater.move_count
 		_start_move(skater, sim)
@@ -904,6 +905,38 @@ func _set_for_contact(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 	_balance.braces = most
 
 
+## How quickly a push gets going and dies away, in shares a second.
+const PUSHES := Vector2(6.5, 3.5)
+## How long a stride is for the worst and the best skater, as a share of a full one, and what tired legs take off it. From so long into a
+## shift on they are tired, and after the second they are as tired as they get, in seconds.
+const REACHES := Vector2(0.80, 1.0)
+const TIRED := 0.16
+const TIRES := Vector2(25.0, 70.0)
+
+## How far he pushes off: a good skater gets his leg all the way out, and a tired one leaves it at half.
+func _strength(skater: MatchDirector.Skater) -> float:
+	if _player == null:
+		return 1.0
+	var shift: Variant = skater.get("shift")
+	return lerpf(REACHES.x, REACHES.y, clampf((_player.rating("skating") - 45.0) / 45.0, 0.0, 1.0)) - TIRED * smoothstep(TIRES.x, TIRES.y, float(shift) if shift != null else 0.0)
+
+
+## Where in a stride his weight is on one skate and the other leg is about to push, from 0 to 1. The same half a stride later.
+const LOADED := 0.27
+
+## Strides go on for as long as he pushes. Gliding, he comes to rest over one skate, and the next push starts from there and not
+## somewhere in the middle of one.
+func _keeps_step(pace: float, time: float) -> float:
+	if _push > 0.05 or absf(_motion.x) > 0.25 or _motion.y < 0.3 or time <= 0.0:
+		return pace
+	var at: Variant = _tree.get("parameters/motion/skate/current_position")
+	var lasts: Variant = _tree.get("parameters/motion/skate/current_length")
+	if at == null or float(lasts) <= 0.0:
+		return pace
+	var left := fposmod(LOADED - float(at) / float(lasts), 0.5)
+	return minf(pace, left * float(lasts) / time) if left < 0.49 else 0.0
+
+
 ## How much higher than in the clips his hips are, in metres: while he glides or just stands there, and while he pushes. The clips sit as
 ## deep as a man does at full stretch, and nobody holds that for a whole shift. In a turn, a stop, a shot and a battle he does sit down.
 const RISES := Vector2(0.040, 0.025)
@@ -921,6 +954,7 @@ var gets_low := true
 ## How far down everybody is at least and at most, by habit, and what is left of it out of the play, from this far off the puck, in metres.
 const CROUCHED := Vector2(0.75, 1.1)
 const AT_EASE := 0.55
+const CLIPS_SIT := 0.35
 const OUT_OF_IT := Vector2(12.0, 22.0)
 
 ## In play he sits in his skates: low, his hips back and his feet well apart, most of all backwards and near the puck.
@@ -931,6 +965,8 @@ func _crouch_down(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 		low *= lerpf(1.0, AT_EASE, smoothstep(OUT_OF_IT.x, OUT_OF_IT.y, skater.pos.distance_to(sim.puck)))
 		if _runs_back:
 			low = maxf(low, 1.0)
+	# The skating clips sit low by themselves. Only standing still takes all of it.
+	low *= lerpf(1.0, CLIPS_SIT, clampf(absf(_motion.y), 0.0, 1.0))
 	_balance.crouch = low
 	# A push goes out to the side by itself, and through a crossover his feet go where they have to.
 	_balance.wide = minf(low, 1.0) * (1.0 - 0.6 * _push) * (1.0 - 0.8 * absf(_motion.x)) * (1.0 - _stop)
@@ -1041,7 +1077,8 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 	if skater == sim.carrier:
 		# With the puck he keeps his feet under him: never quite still in a glide.
 		rest = 0.3
-	_push = move_toward(_push, 1.0 if speed > 1.0 and gaining > -1.5 and (in_step or gaining > 1.2 or speed > 7.4) else rest, time * 2.5)
+	var pushing := speed > 1.0 and gaining > -1.5 and (in_step or gaining > 1.2 or speed > 7.4)
+	_push = move_toward(_push, _strength(skater) if pushing else rest, time * (PUSHES.x if pushing else PUSHES.y))
 	var lined_up := stopped and skater.mood == ""
 	var eased := Broadcast._ease(_easy, _easy_speed, 0.0 if gets_low and (lined_up or not stopped) else (0.35 if speed > 7.0 else 1.0), EASES_IN if stopped or not works else WORKS_IN, time)
 	_easy = eased[0]
@@ -1064,13 +1101,16 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 	if way.dot(skater.facing) < -0.4:
 		target.y = -target.y
 	else:
-		target.y += _push * clampf((speed - 1.0) / 1.5, 0.0, 1.0) + (1.0 if races and _push == 1.0 else 0.0)
+		target.y += _push * clampf((speed - 1.0) / 1.5, 0.0, 1.0) + (1.0 if races and pushing else 0.0)
 		target.x = clampf(way.cross(_accel) / FULL_LEAN, -1.0, 1.0) * clampf(speed - 1.5, 0.0, 1.0)
 	var moved := Broadcast._ease(_motion, _motion_speed, target, LEANS_IN, time)
 	_motion = moved[0]
 	_motion_speed = moved[1]
 	_tree.set("parameters/motion/blend_position", _motion)
 	var stopping := clampf((-gaining - STOP_FROM) / (STOP_FULL - STOP_FROM), 0.0, 1.0) if speed > 1.2 and target.y > 0.0 else 0.0
+	if _stop < 0.02 and stopping > 0.0:
+		# He comes round the way he was turning already, or the way he likes.
+		_tree.set("parameters/stop_side/blend_amount", 1.0 if (_motion.x > 0.0 if absf(_motion.x) > 0.12 else _habit(1.1, 5) < 0.5) else 0.0)
 	var stopped_by := Broadcast._ease(_stop, _stop_speed, stopping, STOPS_IN, time)
 	_stop = stopped_by[0]
 	_stop_speed = stopped_by[1]
@@ -1552,6 +1592,8 @@ func _build_animation(model: Node3D) -> void:
 	for loop in LOOPS:
 		if animations.has_animation(loop):
 			animations.get_animation(loop).loop_mode = Animation.LOOP_LINEAR
+	if not _is_goalie and not OS.has_environment("OLD_CLIPS"):
+		SkateClips.lay_into(animations, model.find_children("*", "Skeleton3D", true, false)[0])
 	if animations.has_animation("draw"):
 		FaceoffMotion.mend(animations.get_animation("draw"))
 	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -1593,6 +1635,13 @@ func _build_animation(model: Node3D) -> void:
 		last = _slide.add_to(graph, animations, _skeleton, last)
 	else:
 		last = _add_blend(graph, animations, "stop", _clip("stop"), last, false)
+		# Either side of him can come round first.
+		graph.add_node("stop_left", _clip("stop_left"))
+		graph.add_node("stop_side", AnimationNodeBlend2.new())
+		graph.disconnect_node("stop", 1)
+		graph.connect_node("stop_side", 0, "stop_clip")
+		graph.connect_node("stop_side", 1, "stop_left")
+		graph.connect_node("stop", 1, "stop_side")
 		graph.add_node("cruise", _cruising())
 		graph.add_node("easy_pace", AnimationNodeTimeScale.new())
 		graph.connect_node("easy_pace", 0, "cruise")
