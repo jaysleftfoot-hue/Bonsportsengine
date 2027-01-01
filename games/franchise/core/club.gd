@@ -164,7 +164,7 @@ func _free(place: String, used: Array) -> Man:
 	for man in men:
 		if man in used or man.place in ["SP", "RP"] or man.listed > 0:
 			continue
-		var worth := float(man.overall) - (0.0 if man.place == place or place == "DH" else (6.0 if _near(man.place, place) else 14.0)) - (60.0 if man.weeks_out > 0 else 0.0)
+		var worth := Ballplayer.overall_at(man, place) - (60.0 if man.weeks_out > 0 else 0.0)
 		if worth > top:
 			top = worth
 			best = man
@@ -176,6 +176,14 @@ static func _near(one: String, two: String) -> bool:
 		if one in group and two in group:
 			return true
 	return false
+
+
+## Everybody who can take over a spot in the batting order, the best first: men who know it and aren't in the order already.
+func for_spot(place: String, now: Man) -> Array:
+	var busy := lineup().map(func(row: Array) -> Man: return row[0])
+	var found := men.filter(func(man: Man) -> bool: return man == now or not man in busy and man.listed == 0 and not Ballplayer.pitches(man.place) and (place == "DH" or man.plays(place)))
+	found.sort_custom(func(a: Man, b: Man) -> bool: return Ballplayer.overall_at(a, place) > Ballplayer.overall_at(b, place))
+	return found
 
 
 ## Today's nine: the coach's order, with somebody else for a man who is hurt.

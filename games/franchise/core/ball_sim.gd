@@ -8,7 +8,7 @@ extends RefCounted
 const STRIKEOUT := 0.222
 const WALK := 0.071
 const HOMER := 0.0272
-const ON_GRASS := 0.280
+const ON_GRASS := 0.286
 ## What playing a position for one game is worth, in thousandths of a run: a shortstop is harder to find than a first baseman.
 const POSITION := {"C": 77, "SS": 46, "2B": 15, "3B": 15, "CF": 15, "LF": -46, "RF": -46, "1B": -77, "DH": -108}
 ## How far ratings move the rates. Lower means closer races.
@@ -142,9 +142,10 @@ func _init(world: World, new_game: Dictionary, new_close := false) -> void:
 				gloves[who] += (0.9 * w.z(man, "Fielding") + 1.2 * w.z(man, "Reaction") + 0.35 * w.z(man, "Arm strength") + 0.45 * w.z(man, "Arm accuracy")) * 0.125 * (0.4 + 0.6 * float(Ballplayer.GLOVE[row[1]]))
 			if row[1] == "C":
 				behind[who] = [w.z(man, "Blocking"), 0.7 * w.z(man, "Pop time") + 0.35 * w.z(man, "Arm accuracy")]
-			# A man out of his own position costs outs.
-			if row[1] != "DH" and row[1] != man.place:
-				gloves[who] -= 0.25
+			# A man out of his own position costs outs, hardly any where he has played before.
+			var step := Ballplayer.away(man, row[1])
+			if step >= 0:
+				gloves[who] -= Ballplayer.LOST[step]
 			man.add("g", 1)
 		gloves[who] += 0.38 * Coaches.gives(clubs[who], "glove")
 		bats.append(mine)
@@ -158,7 +159,7 @@ func _init(world: World, new_game: Dictionary, new_close := false) -> void:
 	# College games have more walks and more balls that find grass.
 	free = WALK * (1.22 if w.college else 1.0)
 	deep = HOMER * (1.12 if w.college else 1.0)
-	grass = ON_GRASS + (0.038 if w.college else 0.0)
+	grass = ON_GRASS + (0.032 if w.college else 0.0)
 	odds = BallOdds.of(w.college)
 	for who in 2:
 		var man: Man = arms[who][0]
@@ -315,8 +316,9 @@ func _close_books() -> void:
 			if row[1] == "DH":
 				continue
 			var good := (0.9 * w.z(man, "Fielding") + 1.2 * w.z(man, "Reaction") + 0.35 * w.z(man, "Arm strength") + 0.45 * w.z(man, "Arm accuracy")) * 0.125 * (0.4 + 0.6 * float(Ballplayer.GLOVE[row[1]]))
-			if row[1] != man.place:
-				good -= 0.25
+			var step := Ballplayer.away(man, row[1])
+			if step >= 0:
+				good -= Ballplayer.LOST[step]
 			# A hit taken away is worth about three quarters of a run.
 			man.add("glove", roundi(1000.0 * 0.034 * good * grass * 0.75 * _faced[who]))
 

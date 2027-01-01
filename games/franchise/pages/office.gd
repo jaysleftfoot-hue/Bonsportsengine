@@ -6,7 +6,7 @@ const STAGES := {"playoffs": "Playoffs", "awards": "Awards", "arbitration": "Arb
 
 
 static func stages(w: World) -> Array:
-	return ["playoffs", "awards", "signing", "portal", "camp"] if w.college else (["playoffs", "awards", "arbitration", "contracts", "market", "draft", "rule5", "camp"] if Farm.on(w) else ["playoffs", "awards", "contracts", "market", "draft", "camp"])
+	return ["playoffs", "awards", "signing", "portal", "camp"] if w.college else (["playoffs", "awards", "arbitration", "contracts", "market", "rule5", "camp"] if Farm.on(w) and w.phase != "draft" else ["playoffs", "awards", "contracts", "market", "draft", "camp"])
 
 
 static func _title_font(on: Canvas) -> Font:
@@ -38,8 +38,7 @@ static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters
 	var look := on.look
 	var data: Dictionary = Mods.read(edition, pack)["data"]
 	on.paint(func(to: Canvas) -> void:
-		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.78))
-		look.say(to, Rect2(170, 18, 900, 48), "Choose your %s" % ("school" if college else "team"), look.head, 34, Color.WHITE)
+		look.top(to, "Choose your %s" % ("school" if college else "team"))
 		if college:
 			look.say(to, Rect2(700, 18, 540, 48), "Stars show how famous the program is", look.label, 16, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_RIGHT))
 	Press.make(on, Rect2(40, 24, 110, 38), "Back", on.app.back)
@@ -89,19 +88,14 @@ static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters
 		club.home = edition
 		var place := Rect2(Vector2(40, 82) + Vector2(i % across, i / across) * cell, cell - Vector2(6, 6))
 		on.paint(func(to: Canvas) -> void:
-			to.draw_rect(place, Color("12151b"))
-			var side := minf(place.size.y - 46, 80)
-			Emblem.draw(to, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 5), Vector2(side, side)))
-			look.say(to, Rect2(place.position + Vector2(4, place.size.y - 44), Vector2(place.size.x - 8, 20)), club.city, look.strong, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			look.say(to, Rect2(place.position + Vector2(4, place.size.y - 25), Vector2(place.size.x - 8, 20)), club.name, look.label, 14, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_CENTER))
+			look.team_tile(to, place, club, true))
 		Press.make(on, place, club.full(), func() -> void: on.app.begin(sport, college, club.id, pack, rosters), "bare")
 
 
 static func files(on: Canvas) -> void:
 	var look := on.look
 	on.paint(func(to: Canvas) -> void:
-		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.78))
-		look.say(to, Rect2(170, 18, 900, 48), "Saved franchises", look.head, 34, Color.WHITE)
+		look.top(to, "Saved franchises")
 		look.box_strip(to, Rect2(40, 82, 1200, 560)))
 	Press.make(on, Rect2(40, 24, 110, 38), "Back", on.app.back)
 	var saves := _saves(on)
@@ -135,15 +129,17 @@ static func ahead(on: Canvas) -> void:
 			choices.append(["month", "Sim one month", "Four weeks. Check for injuries after."])
 		else:
 			choices.append(["month", "Sim four weeks", "Your game plan and depth chart stay as they are."])
-		choices.append(["end", "Sim to the playoffs", "The rest of the season. You can stop it at any time."])
+		if Farm.on(w) and w.drafted != w.year:
+			choices.append(["draft", "Sim to the draft", "It is on %s." % w.date_text(w.draft_day)])
+		choices.append(["end", "Sim to the playoffs", "Stops for the draft in July." if Farm.on(w) and w.drafted != w.year else "The rest of the season. You can stop it at any time."])
 	else:
 		choices.append(["end", "Sim to the champion", "All of the playoffs. You can stop it at any time."])
 	on.paint(func(to: Canvas) -> void: look.say(to, Rect2(300, 116, 680, 46), "How far?", look.head, 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
 	var coming := w.club_games(w.user).filter(func(game: Dictionary) -> bool: return not game["played"])
 	for i in choices.size():
-		var y := 176 + i * 100
+		var y := 176 + i * (100 if choices.size() < 5 else 86)
 		# Who is on the way.
-		var until: int = {"week": w.today + 7, "month": w.today + 28}.get(choices[i][0], 100000)
+		var until: int = {"week": w.today + 7, "month": w.today + 28, "draft": w.draft_day}.get(choices[i][0], 100000)
 		var foes := coming.filter(func(game: Dictionary) -> bool: return int(game["day"]) < until).slice(0, 1 if choices[i][0] == "game" else 10)
 		Press.make(on, Rect2(300, y, 300, 78), choices[i][1], func() -> void: on.app.play(choices[i][0]), "main")
 		on.paint(func(to: Canvas) -> void:
@@ -325,6 +321,13 @@ static func _strip(on: Canvas) -> void:
 
 static func summer(on: Canvas) -> void:
 	var w := on.world
+	if w.drafting:
+		on.paint(func(to: Canvas) -> void:
+			to.draw_rect(Rect2(24, 72, 1232, 32), on.look.deep)
+			on.look.say(to, Rect2(40, 72, 600, 32), "Draft day", on.look.head, 24, Color.WHITE)
+			on.look.say(to, Rect2(640, 72, 600, 32), "%s  ·  %d rounds" % [w.date_text(w.today, true), Season.DRAFT_ROUNDS[w.sport]], on.look.label, 19, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT))
+		_draft_room(on)
+		return
 	if w.phase == "season":
 		on.paint(func(to: Canvas) -> void: on.look.say(to, Shared._space(on), "Your games are done. Play on to finish everybody else's.", on.look.strong, 20, on.look.ink, HORIZONTAL_ALIGNMENT_CENTER))
 		return
@@ -570,9 +573,9 @@ static func _draft_room(on: Canvas) -> void:
 		else:
 			to.draw_rect(top, look.deep)
 			look.say(to, top, "The draft is over", look.head, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-		look.panel(to, Rect2(0, 138, 420, side.size.y - 138 - (100 if clock else 0)), "Latest picks"))
+		look.panel(to, Rect2(0, 138, 420, side.size.y - 138 - (148 if clock else 0)), "Latest picks"))
 	var recent := w.picked.slice(0, 60)
-	var picks := DataTable.make(side, Rect2(6, 176, 408, side.size.y - 184 - (100 if clock else 0)), [["Pick", 0.8, "num", func(one: Array) -> int: return one[0]], ["Team", 1.35, "club", func(one: Array) -> Club: return w.by_id(one[1])], ["Player", 3.0, "strong", func(one: Array) -> String: return one[3]], ["Plays", 0.9, "num", func(one: Array) -> String: return one[4]]], recent, 30)
+	var picks := DataTable.make(side, Rect2(6, 176, 408, side.size.y - 184 - (148 if clock else 0)), [["Pick", 0.8, "num", func(one: Array) -> int: return one[0]], ["Team", 1.35, "club", func(one: Array) -> Club: return w.by_id(one[1])], ["Player", 3.0, "strong", func(one: Array) -> String: return one[3]], ["Plays", 0.9, "num", func(one: Array) -> String: return one[4]]], recent, 30)
 	picks.at = -1
 	picks.lit = func(one: Array) -> bool: return one[1] == w.user.id
 	if w.prospects.is_empty() or clock == null:
@@ -583,15 +586,30 @@ static func _draft_room(on: Canvas) -> void:
 	if first:
 		Press.make(on, Rect2(left.position + Vector2(8, left.size.y - 50), Vector2(300, 42)), "Import draft class", func() -> void: on.app.dive(ClassPages.bring, "Import draft class"), "plain")
 	table.opened.connect(on.app.card)
-	var y := side.size.y - 94.0
+	var y := side.size.y - 142.0
+	var stage := DraftStage.is_on()
+	# The 3D draft is a choice: with it off, nothing opens the stage.
+	Press.make(side, Rect2(213 if stage and not mine else 0, y + 100, 207 if stage and not mine else 420, 42), "3D draft: " + ("On" if stage else "Off"), func() -> void:
+		DraftStage.set_on(not stage)
+		on.app.again(), "plain")
 	if mine:
 		Press.make(side, Rect2(0, y, 420, 46), "Draft him", func() -> void:
 			var man: Man = table.things[table.at]
 			Season.take(w, man)
+			if stage:
+				_on_stage(on, [[w.pick, w.user, man]])
+				return
 			on.app.again()
 			on.app.say("Welcome, %s!" % man.full()), "main")
-	else:
-		Press.make(side, Rect2(0, y, 420, 46), "Sim to my pick", func() -> void: on.app.play(), "main")
+	elif stage:
+		Press.make(side, Rect2(0, y + 100, 207, 42), "Watch in 3D", func() -> void: _on_stage(on, []), "plain")
+	if not mine:
+		Press.make(side, Rect2(0, y, 207, 46), "Next pick", func() -> void:
+			Season.pick_on(w, 1)
+			on.app.again()
+			if not w.picked.is_empty():
+				on.app.say("%s take %s." % [w.by_id(w.picked[0][1]).name, w.picked[0][3]]), "main")
+		Press.make(side, Rect2(213, y, 207, 46), "My next pick" if Season.has_pick_left(w) else "Sim the rest", func() -> void: on.app.play(), "main")
 	Press.make(side, Rect2(0, y + 52, 207, 42), "My scouts pick", func() -> void:
 		while not Season.draft_over(w) and Season.on_clock(w) != w.user:
 			Season.take(w, Season._choice(w, Season.on_clock(w)))
@@ -607,6 +625,26 @@ static func _draft_room(on: Canvas) -> void:
 			Season.take(w, Season.advice(w) if Season.on_clock(w) == w.user else Season._choice(w, Season.on_clock(w)))
 		on.app.again(), "plain")
 	table.pick(0)
+
+
+## Shows these picks on the stage, or without any the next ones until it's the user's turn.
+static func _on_stage(on: Canvas, picks: Array) -> void:
+	var w := on.world
+	var waits := picks.duplicate()
+	on.app.show_stage(func() -> Array:
+		if not waits.is_empty():
+			return waits.pop_front()
+		if Season.draft_over(w) or Season.on_clock(w) == w.user:
+			return []
+		var club := Season.on_clock(w)
+		var man := Season._choice(w, club)
+		Season.take(w, man)
+		return [w.pick, club, man], true, func() -> Array:
+		if Season.draft_over(w):
+			return ["Continue", ""]
+		if Season.on_clock(w) == w.user:
+			return ["Make your pick", ""]
+		return ["Next pick", "My next pick" if Season.has_pick_left(w) else "Sim the rest"], func() -> void: Season.pick_on(w))
 
 
 ## Signing day: who comes to you, and whose class is best.

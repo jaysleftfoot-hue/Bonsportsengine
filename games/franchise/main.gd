@@ -27,6 +27,8 @@ var _worn := ""
 var _playing := {}
 ## The game on screen, if one is being watched.
 var _watch: BallWatch
+## The draft on its stage or the depth chart on its field, over the pages.
+var _stage: Node3D
 var _sharp := []
 ## How far time may move in one picture, in thousandths of a second.
 const BUDGET := 14
@@ -136,7 +138,7 @@ func _notification(what: int) -> void:
 func play(how := "game") -> void:
 	if not _playing.is_empty():
 		return
-	if world.phase in ["season", "playoffs"]:
+	if world.phase in ["season", "playoffs"] and not world.drafting:
 		var wrong := Season.trouble(world, world.user)
 		if wrong != "":
 			visit("Roster")
@@ -155,7 +157,7 @@ func play(how := "game") -> void:
 
 ## Watches the club's next game. Days without one pass first.
 func watch() -> void:
-	if world.sport == Sport.BASEBALL and world.phase in ["season", "playoffs"]:
+	if world.sport == Sport.BASEBALL and world.phase in ["season", "playoffs"] and not world.drafting:
 		play("eve")
 
 
@@ -186,6 +188,47 @@ func _watched(shows: bool) -> void:
 		go(0)
 		var game := world.last_game
 		dive(func(on: Canvas) -> void: Office.box(on, game), "Box score")
+
+
+## The draft on its stage. gives tells who comes next, more whether others can follow. names and skips: see DraftStage.
+func show_stage(gives: Callable, more: bool, names := Callable(), skips := Callable()) -> DraftStage:
+	if _stage:
+		return _stage
+	var made := DraftStage.make(self, gives, more)
+	made.names = names
+	made.skips = skips
+	_set_up(made)
+	return made
+
+
+## The depth chart on a field.
+func show_chart() -> FieldChart:
+	if _stage or DisplayServer.get_name() == "headless":
+		return _stage as FieldChart
+	_set_up(FieldChart.make(self))
+	return _stage
+
+
+func _set_up(made: Node3D) -> void:
+	_stage = made
+	_sharp = [get_viewport().msaa_3d, get_viewport().mesh_lod_threshold]
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().mesh_lod_threshold = 2.0
+	visible = false
+	_stage.over.connect(_off_stage)
+	add_child(_stage)
+
+
+func _off_stage() -> void:
+	if _stage == null:
+		return
+	_stage.queue_free()
+	_stage = null
+	visible = true
+	get_viewport().msaa_3d = _sharp[0]
+	get_viewport().mesh_lod_threshold = _sharp[1]
+	keep()
+	again()
 
 
 func _wait() -> void:
@@ -229,6 +272,8 @@ func _stop() -> void:
 		dive(func(on: Canvas) -> void: Office.box(on, game), "Box score")
 	elif was["phase"] == "season" and world.phase == "playoffs":
 		say("The season is over. The playoffs start now.")
+	elif world.drafting:
+		say("It's draft day. Pick your players, then the season goes on.")
 
 
 func dress() -> void:
@@ -272,6 +317,7 @@ func _sections() -> Array:
 		league = [["Standings", Shared.standings], ["Playoff picture", Shared.road], ["Leaders", Shared.leaders]]
 	if Farm.on(world):
 		moves.insert(2, ["Contracts", PayPages.page])
+		moves.insert(4, ["The draft", DraftPages.year])
 	if world.sport == Sport.BASKETBALL:
 		league.insert(1, ["Bon Cup", Basketball.cup])
 	if ball:
@@ -422,7 +468,7 @@ func choose_team() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _watch:
+	if _watch or _stage:
 		pass
 	elif event.is_action_pressed("ui_cancel"):
 		back()

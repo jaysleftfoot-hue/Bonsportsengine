@@ -1,7 +1,7 @@
 class_name Season
 extends RefCounted
 ## The calendar: game days, the playoffs, and everything between two seasons.
-## Pro summers go awards, contracts, market, draft, camp. College ones go awards, signing, camp.
+## Pro summers go awards, contracts, market, draft, camp. Pro baseball has arbitration too, and drafts in July. College ones go awards, signing, camp.
 
 ## Weeks in which players can change schools, after signing day.
 const PORTAL_WEEKS := 4
@@ -57,6 +57,11 @@ static func start(w: World) -> void:
 	w.rank_clubs()
 	if not w.college:
 		Coaches._goals(w)
+	if Farm.on(w):
+		w.drafting = false
+		w.draft_day = july(w)
+		if w.slots.is_empty():
+			_set_order(w, true)
 	for words: String in w.later:
 		w.tell(words)
 	w.later.clear()
@@ -66,6 +71,8 @@ static func start(w: World) -> void:
 ## One step forward: a day in baseball and basketball, a week in football.
 static func step(w: World) -> void:
 	w.changed()
+	if w.drafting:
+		finish_draft(w)
 	if w.phase == "season":
 		var span := 1 if w.sport != Sport.FOOTBALL else 7
 		while w.cursor < w.games.size() and w.games[w.cursor]["day"] < w.today + span:
@@ -100,11 +107,16 @@ static func _pass(w: World, days: int) -> void:
 		w.week = w.today / 7 + 1
 		_weekly(w)
 	Farm.day(w)
+	if Farm.on(w) and w.phase == "season" and w.drafted != w.year:
+		if w.draft_day == 0:
+			w.draft_day = july(w)
+		if w.today >= w.draft_day:
+			_open_draft(w)
 
 
 ## True when what the user asked for has been played. how: game, week, month, end.
 static func done(w: World, how: String, since: int, played: int, phase: String) -> bool:
-	if w.phase != phase:
+	if w.phase != phase or w.drafting:
 		return true
 	match how:
 		"game": return w.sport == Sport.FOOTBALL and w.today > since or w.user_played() > played or w.today - since >= 14 or w.phase == "playoffs" and not w.alive(w.user) and w.today > since
@@ -209,6 +221,8 @@ static func tie_game(w: World, tie: Dictionary) -> Dictionary:
 
 ## The game the user's club plays on this very day, or nothing.
 static func todays_game(w: World) -> Dictionary:
+	if w.drafting:
+		return {}
 	if w.phase == "season":
 		var game := w.next_game(w.user)
 		return game if not game.is_empty() and int(game["day"]) <= w.today else {}
@@ -567,6 +581,8 @@ static func _finals_award(w: World, champion: Club) -> void:
 
 ## The words on the button that moves time on.
 static func button(w: World) -> String:
+	if w.drafting:
+		return "Back to the season" if draft_over(w) else ("Your pick" if on_clock(w) == w.user else "My next pick")
 	match w.phase:
 		"season":
 			if w.sport != Sport.FOOTBALL:
@@ -577,8 +593,8 @@ static func button(w: World) -> String:
 		"awards": return "To signing day" if w.college else ("To arbitration" if Farm.on(w) else "To contracts")
 		"arbitration": return "To contracts"
 		"contracts": return "To the market"
-		"market": return "Next market day" if w.market_day < MARKET_DAYS else "To the draft"
-		"draft": return ("To camp" if not Farm.on(w) else "To the Rule 5 draft") if draft_over(w) else ("Your pick" if on_clock(w) == w.user else "Sim to my pick")
+		"market": return "Next market day" if w.market_day < MARKET_DAYS else ("To the Rule 5 draft" if Farm.on(w) else "To the draft")
+		"draft": return ("To camp" if not Farm.on(w) else "To the Rule 5 draft") if draft_over(w) else ("Your pick" if on_clock(w) == w.user else "My next pick")
 		"rule5": return "Hold the Rule 5 draft" if not w.five.get("on", false) else "Pass"
 		"signing": return "Open the portal"
 		"portal": return "Next week" if w.market_day < PORTAL_WEEKS else "Close the portal"
@@ -588,6 +604,8 @@ static func button(w: World) -> String:
 ## Moves the summer one stage on. Returns words when something has to be done first.
 static func next(w: World) -> String:
 	w.changed()
+	if w.drafting:
+		return _draft_on(w)
 	match w.phase:
 		"awards":
 			for club in w.clubs:
@@ -622,15 +640,14 @@ static func next(w: World) -> String:
 				w.market_day += 1
 			else:
 				_market_day(w)
-				_open_draft(w)
+				if Farm.on(w):
+					# The order is settled now, the draft itself is in July.
+					_set_order(w)
+					FarmRules.open_five(w)
+				else:
+					_open_draft(w)
 		"draft":
-			if draft_over(w):
-				_close_draft(w)
-			elif on_clock(w) == w.user:
-				return "It's your pick. Choose a player, or let your scouts pick."
-			else:
-				while not draft_over(w) and on_clock(w) != w.user:
-					take(w, _choice(w, on_clock(w)))
+			return _draft_on(w)
 		"rule5":
 			if not FarmRules.go_five(w):
 				w.phase = "camp"
@@ -647,6 +664,8 @@ static func next(w: World) -> String:
 
 
 static func _grow_everybody(w: World) -> void:
+	if w.sport == Sport.BASEBALL:
+		Ballplayer.used_to(w)
 	for club in w.clubs:
 		for men: Array[Man] in [club.men, club.pool]:
 			for man: Man in men.duplicate():
@@ -807,14 +826,77 @@ static func _market_day(w: World) -> void:
 # The draft
 
 static func _open_draft(w: World) -> void:
-	w.phase = "draft"
 	w.pick = 0
-	w.order = w.clubs.duplicate()
-	w.order.sort_custom(func(a: Club, b: Club) -> bool: return a.share() < b.share() if a.won != b.won else a.scored - a.allowed < b.scored - b.allowed)
-	if Farm.on(w):
-		FarmRules.draft_order(w)
-		PayRules.slots(w)
 	w.picked.clear()
+	if Farm.on(w):
+		if w.slots.is_empty():
+			_set_order(w, true)
+		w.drafting = true
+		w.drafted = w.year
+		w.tell("Draft day! %d rounds, and you pick %s." % [DRAFT_ROUNDS[w.sport], World.ordinal(w.slots.find(w.user) + 1)])
+		return
+	w.phase = "draft"
+	_set_order(w)
+
+
+## The worst go first. A new league has no last season, so there the weakest team does.
+static func _set_order(w: World, new := false) -> void:
+	w.order = by_power(w) if new else w.clubs.duplicate()
+	if new:
+		w.order.reverse()
+	else:
+		w.order.sort_custom(func(a: Club, b: Club) -> bool: return a.share() < b.share() if a.won != b.won else a.scored - a.allowed < b.scored - b.allowed)
+	if Farm.on(w):
+		FarmRules.draft_order(w, w.order.slice(-12) if new else w.seeding)
+		PayRules.slots(w)
+
+
+## The day of baseball's draft: the first one of the long break in July.
+static func july(w: World) -> int:
+	var best := 0
+	var wide := 1
+	var before := -1
+	for game in w.games:
+		var day: int = game["day"]
+		if before >= 0 and day - before > wide and w.date_of(before + 1)["month"] == 7:
+			best = before + 1
+			wide = day - before
+		before = day
+	return best if best > 0 else before * 55 / 100
+
+
+## The next thing in the draft. Returns words when the user has to pick.
+static func _draft_on(w: World) -> String:
+	if draft_over(w):
+		_close_draft(w)
+	elif on_clock(w) == w.user:
+		return "It's your pick. Choose a player, or let your scouts pick."
+	else:
+		pick_on(w)
+	return ""
+
+
+## The other clubs pick, at most this many of them, until it's the user's turn. Returns how many did.
+static func pick_on(w: World, many := 100_000) -> int:
+	var done := 0
+	while done < many and not draft_over(w) and on_clock(w) != w.user:
+		take(w, _choice(w, on_clock(w)))
+		done += 1
+	return done
+
+
+## Whether the user has another turn in this draft.
+static func has_pick_left(w: World) -> bool:
+	if draft_over(w):
+		return false
+	return w.slots.slice(w.pick).has(w.user) if not w.slots.is_empty() else w.order.has(w.user) and w.pick < w.order.size() * (int(DRAFT_ROUNDS[w.sport]) - 1) + w.order.rfind(w.user) + 1
+
+
+## The scouts do all of the rest.
+static func finish_draft(w: World) -> void:
+	while not draft_over(w):
+		take(w, advice(w) if on_clock(w) == w.user else _choice(w, on_clock(w)))
+	_close_draft(w)
 
 
 static func draft_over(w: World) -> bool:
@@ -871,7 +953,8 @@ static func take(w: World, man: Man) -> void:
 	man.raw = {}
 	if w.sport == Sport.BASEBALL:
 		Farm._sign(w, man, 5 if man.age <= 19 else 4)
-		man.seasons = 1
+		# In July his first season still lies ahead of him.
+		man.seasons = 0 if w.drafting else 1
 		club.pool.append(man)
 	else:
 		club.men.append(man)
@@ -893,9 +976,27 @@ static func _close_draft(w: World) -> void:
 		w.free_agents.append(man)
 	w.prospects.clear()
 	w.sort_market()
+	if w.drafting:
+		_to_work(w)
+		return
 	w.phase = "camp"
 	if Farm.on(w):
 		FarmRules.open_five(w)
+
+
+## After the draft in July: the new men report to the farm clubs, and the scouts start on next year's class.
+static func _to_work(w: World) -> void:
+	w.drafting = false
+	for club in w.clubs:
+		var before := club.pool.size()
+		Farm.stock(w, club)
+		if club != w.user or w.helper[0]:
+			Farm.settle(w, club)
+		if club == w.user:
+			var new := w.picked.filter(func(row: Array) -> bool: return row[1] == club.id).size()
+			w.tell("Your %d draft picks can play from today on.%s" % [new, " %d others were let go to make room." % (before - club.pool.size()) if before > club.pool.size() else ""])
+	w.new_class()
+	w.tell("The class of %d is on your draft board." % (w.year + 1))
 
 
 # Signing day in college
@@ -1002,6 +1103,13 @@ static func _portal_week(w: World) -> void:
 ## A free agent signs with the user.
 static func sign_him(w: World, man: Man) -> String:
 	var club := w.user
+	if Farm.beginner(w, man):
+		w.free_agents.erase(man)
+		man.club = club
+		Farm._sign(w, man, 5 if man.age <= 19 else 4)
+		club.pool.append(man)
+		w.sort_market()
+		return "%s signs and goes to %s." % [man.full(), Farm.team(w, club, man.farm).full()]
 	var left := club.budget - club.payroll()
 	if man.pay > left:
 		return "He costs $%.1f M and you have $%.1f M left." % [man.pay, left]
@@ -1250,6 +1358,9 @@ static func _new_year(w: World) -> void:
 	w.year += 1
 	w.free_agents = w.free_agents.slice(0, 80)
 	w.market_day = 1
-	w.new_class()
+	if not Farm.on(w) or w.prospects.is_empty():
+		w.new_class()
+	elif w.prospects.size() < 400:
+		w.more_prospects(w.prospects.size())
 	Coaches.summer(w)
 	start(w)

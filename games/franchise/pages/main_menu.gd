@@ -96,42 +96,11 @@ static func _record(saves: Array) -> String:
 	return "%s, %d, %s" % [saves[0]["team"], saves[0]["year"], saves[0]["record"]]
 
 
-# Pro baseball: plaster and brush strokes, a big star, tiles along the bottom
+# Pro baseball has its own in ProBaseball
 
 static func _baseball(on: Canvas) -> void:
-	var look := on.look
 	var saves := Office._saves(on)
-	var club := _team(on, saves)
-	var rows := _rows(on, saves)
-	var gold := Look.light_enough(look.second, 4.0)
-	on.paint(func(to: Canvas) -> void:
-		to.draw_colored_polygon(PackedVector2Array([Vector2(0, 96), Vector2(760, 96), Vector2(590, 560), Vector2(0, 560)]), Color(0.045, 0.052, 0.065, 0.95))
-		to.draw_colored_polygon(PackedVector2Array([Vector2(772, 96), Vector2(792, 96), Vector2(622, 560), Vector2(602, 560)]), gold)
-		look.say(to, Rect2(56, 128, 600, 44), "BON SPORTS", look.head_tilted, 38, gold)
-		look.say(to, Rect2(52, 160, 640, 112), "PRO BASEBALL", look.head_tilted, 108, Color.WHITE)
-		look.say(to, Rect2(56, 274, 560, 32), "FRANCHISE", look.head, 30, look.quiet)
-		to.draw_rect(Rect2(56, 322, 520, 2), Color(1, 1, 1, 0.16))
-		Emblem.draw(to, club, Rect2(56, 344, 120, 120))
-		look.say(to, Rect2(196, 348, 400, 24), "YOUR LAST FRANCHISE" if not saves.is_empty() else "IN THE SPOTLIGHT", look.label, 19, gold)
-		look.say(to, Rect2(196, 374, 400, 46), club.full().to_upper(), look.head, 38, Color.WHITE)
-		look.say(to, Rect2(196, 422, 400, 30), "Season %d, %s" % [saves[0]["year"], saves[0]["record"]] if not saves.is_empty() else "Lead them to a title", look.strong, 17, look.quiet)
-		look.say(to, Rect2(56, 496, 520, 28), "Every game of your team can be watched in 3D.", look.body, 17, look.quiet)
-		to.draw_rect(Rect2(0, 692, 1280, 28), Color(0.03, 0.035, 0.042, 0.94))
-		look.say(to, Rect2(24, 692, 700, 28), "Arrows  Move     Enter  Open     Esc  Back", look.label, 16, look.quiet))
-	var photo := on.sheet(Rect2(650, 0, 630, 560))
-	photo.clip_contents = true
-	Motion.breathe(Person.make(photo, "star_0", club, Rect2(10, 8, 590, 805)), 1.03)
-	var wide := 1232.0 / rows.size()
-	for i in rows.size():
-		var row: Array = rows[i]
-		var press := _own(on, Rect2(24 + i * wide, 574, wide - 8, 106), row[0], row[3], func(to: Canvas, size: Vector2, hot: bool) -> void:
-			to.draw_rect(Rect2(Vector2.ZERO, size), look.deep if hot else Color("101216"))
-			to.draw_rect(Rect2(0, 0, size.x, 4), gold if hot else Color("3a4048"))
-			Look.icon(to, row[2], Rect2(size.x / 2 - 15, 14, 30, 30), gold if hot else Color.WHITE)
-			look.say(to, Rect2(6, 46, size.x - 12, 30), (row[0] as String).to_upper(), look.head, 23, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-			look.say(to, Rect2(6, 74, size.x - 12, 22), row[1], look.label, 16, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_CENTER), i)
-		if i == 0:
-			_first(press)
+	ProBaseball.title(on, _team(on, saves), saves, _rows(on, saves))
 
 
 # Pro football: the studio, a stadium window with a shield, silver bars

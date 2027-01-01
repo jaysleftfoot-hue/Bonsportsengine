@@ -187,11 +187,16 @@ static func open(w: World) -> void:
 				for man: Man in best.slice(0, 11):
 					man.forty = true
 					man.options = clampi(man.seasons - 3, 0, 2)
-	if w.prospects.size() < 400 and w.phase in ["season", "playoffs"] and w.today > 0:
+	if w.prospects.size() < 400 and w.phase in ["season", "playoffs"] and w.today > 0 and not w.drafting:
 		# An older save has a class for five rounds only.
 		w.more_prospects(w.prospects.size())
 	if w.abroad_year != w.year:
 		FarmRules.new_abroad(w)
+
+
+## Somebody without a club who has never been near the big leagues. He signs for the farm clubs.
+static func beginner(w: World, man: Man) -> bool:
+	return on(w) and man.club == null and man.age <= 23 and man.service == 0 and man.overall < 68
 
 
 static func _sign(w: World, man: Man, level: int) -> void:
@@ -229,7 +234,9 @@ static func stock(w: World, club: Club, first := false) -> void:
 			_gone(club, man)
 	for place: String in NEED:
 		var own := club.pool.filter(func(man: Man) -> bool: return man.place == place)
-		own.sort_custom(func(a: Man, b: Man) -> bool: return (60 if a.forty else 0) + value(a) > (60 if b.forty else 0) + value(b))
+		# Nobody signs this year's draft picks to let them go at once.
+		var safe := func(man: Man) -> bool: return man.forty or _fresh(man)
+		own.sort_custom(func(a: Man, b: Man) -> bool: return (60 if safe.call(a) or a.kept else 0) + value(a) > (60 if safe.call(b) or b.kept else 0) + value(b))
 		var many: int = NEED[place] * 6
 		# Only the youngest from abroad may play in the Dominican league, so the others have five teams.
 		var home := 0
@@ -239,7 +246,7 @@ static func stock(w: World, club: Club, first := false) -> void:
 				away += 1
 			elif not _young(man) and home < many - NEED[place] + int(NEED[place] > 2) and home + away < many + 1:
 				home += 1
-			elif not man.forty:
+			elif not safe.call(man):
 				_gone(club, man)
 		while away < NEED[place]:
 			away += 1
@@ -263,6 +270,11 @@ static func _hire(w: World, club: Club, place: String, level: int, first: bool) 
 		# A new league has real prospects down there too.
 		man.ceiling = clampf(w.rng.randfn(75, 7), man.overall + 4, 96)
 	club.pool.append(man)
+
+
+## Came this very year, in the draft or after it.
+static func _fresh(man: Man) -> bool:
+	return man.seasons == 0 and man.signed_at == man.age and man.age >= 18
 
 
 ## Whether he may still play in the Dominican league.

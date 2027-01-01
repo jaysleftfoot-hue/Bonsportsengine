@@ -628,9 +628,9 @@ static func close_year(w: World) -> void:
 
 
 ## The order of the draft: a lottery for the first six among those who missed the playoffs, then the worst record first.
-static func draft_order(w: World) -> void:
-	var out := w.order.filter(func(club: Club) -> bool: return not club in w.seeding)
-	var rest := w.order.filter(func(club: Club) -> bool: return club in w.seeding)
+static func draft_order(w: World, good: Array) -> void:
+	var out := w.order.filter(func(club: Club) -> bool: return not club in good)
+	var rest := w.order.filter(func(club: Club) -> bool: return club in good)
 	var chances := {}
 	for i in out.size():
 		chances[out[i]] = LOTTERY[mini(i, LOTTERY.size() - 1)]

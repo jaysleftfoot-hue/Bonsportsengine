@@ -11,7 +11,7 @@ const LONG_CLASSES: Array[String] = ["Freshman", "Sophomore", "Junior", "Senior"
 var first := ""
 var last := ""
 var place := ""
-## Where else he can play.
+## Where else he can play. In baseball that can be more than one: "2B, 3B".
 var also := ""
 var number := 0
 var age := 25
@@ -149,6 +149,21 @@ func full() -> String:
 
 func short() -> String:
 	return "%s. %s" % [first.left(1), last]
+
+
+## Whether he knows a position, his own or another.
+func plays(where: String) -> bool:
+	return place == where or also != "" and where in also.split(", ")
+
+
+## "Shortstop, also 2B and 3B".
+func job_text(sport: String) -> String:
+	return Sport.long_name(sport, place) + (", also " + also.replace(", ", " and ") if also != "" else "")
+
+
+## "SS, 2B, 3B".
+func places_text() -> String:
+	return place + (", " + also if also != "" else "")
 
 
 func tall() -> String:

@@ -66,7 +66,7 @@ static func bring(on: Canvas) -> void:
 	Press.make(on, Rect2(right.position.x + 12, right.end.y - 60, 346, 48), "Import this class", func() -> void:
 		var answer := DraftClass.bring(w, table.things[table.at])
 		on.app.keep()
-		if w.phase == "draft":
+		if w.phase == "draft" or w.drafting:
 			on.app.visit("Home")
 		else:
 			on.app.visit("Draft board" if w.sport == Sport.BASEBALL else "Scouting")

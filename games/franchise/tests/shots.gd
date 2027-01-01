@@ -96,6 +96,22 @@ func _initialize() -> void:
 	while w.cursor < w.games.size() * 0.62:
 		var day := w.today
 		Season.step(w)
+		if w.drafting:
+			app.show_world(w)
+			for name: String in ["day", "pick", "over"]:
+				if name == "pick":
+					app.visit("The draft")
+					await snap(edition + "_draft_order")
+					Season.next(w)
+				elif name == "over":
+					while not Season.draft_over(w):
+						Season.take(w, Season.advice(w) if Season.on_clock(w) == w.user else Season._choice(w, Season.on_clock(w)))
+				app.visit("Home")
+				await snap("%s_draft_%s" % [edition, name])
+			Season.next(w)
+			for page: String in ["Home", "The draft", "Draft board"]:
+				app.visit(page)
+				await snap("%s_draft_then_%s" % [edition, page.to_lower().replace(" ", "_")])
 		if w.college and w.today / 7 != day / 7:
 			w.trail.fill_board()
 	var pages: Array = []

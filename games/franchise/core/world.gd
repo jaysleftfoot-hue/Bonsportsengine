@@ -68,6 +68,10 @@ var next_id := 1
 var pick := 0
 var order: Array[Club] = []
 var picked: Array = []
+## Pro baseball drafts in July, in the middle of the season: whether it is on, its day, and the last year that had one.
+var drafting := false
+var draft_day := 0
+var drafted := 0
 ## The first game not played yet.
 var cursor := 0
 var market_day := 1
@@ -148,6 +152,8 @@ static func make(new_sport: String, is_college: bool, club_id := "", luck := 9, 
 	Season.start(world)
 	if Farm.on(world):
 		PayRules.first(world, paid)
+	if new_sport == Sport.BASEBALL and squads.is_empty():
+		Ballplayer.used_to(world)
 	return world
 
 
@@ -215,6 +221,12 @@ func mend() -> void:
 		if not old.is_empty():
 			norms.clear()
 			measure()
+		# And one from before anybody could play a second position.
+		var all := everybody()
+		if not all.is_empty() and not all.any(func(man: Man) -> bool: return man.also != ""):
+			for man in all:
+				Ballplayer.learn_places(rng, man)
+			Ballplayer.used_to(self)
 	elif sport == Sport.FOOTBALL:
 		# And one from before the ratings of Madden.
 		var old := everybody().filter(func(man: Man) -> bool: return Gridder.is_old(man.ratings))
@@ -827,7 +839,10 @@ func word_on(man: Man) -> void:
 	if sport == Sport.BASKETBALL:
 		man.note = _pick(["The ball goes in when he shoots it", "Sees the pass before it's there", "Guards three positions and enjoys it", "Lives above the rim", "Knows every coverage by name", "Long arms, quick feet", "Raw, but the tools are real"])
 		return
-	man.note = _pick(["Bat speed jumps off the tape", "Loud contact to every field", "Late life on everything he throws", "Never takes a bad route", "Raw, but the tools are real"]) if sport == Sport.BASEBALL else _pick(["Plays faster than his forty time", "First one in the film room", "Bends the edge like it's drawn for him", "Hands you can trust on third down", "Raw, but the tools are real"])
+	if sport == Sport.BASEBALL:
+		man.note = _pick(["Late life on everything he throws", "Throws strikes when he's behind", "The fastball gets there in a hurry", "Hitters guess, and guess wrong", "Raw, but the tools are real"] if Ballplayer.pitches(man.place) else ["Bat speed jumps off the tape", "Loud contact to every field", "Makes pitchers work for every out", "Never takes a bad route", "Raw, but the tools are real"])
+		return
+	man.note = _pick(["Plays faster than his forty time", "First one in the film room", "Bends the edge like it's drawn for him", "Hands you can trust on third down", "Raw, but the tools are real"])
 
 
 ## A college for somebody the pros look at. Famous schools have more of them.

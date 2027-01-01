@@ -22,7 +22,7 @@ league.json
 
 Players
   A club can have "players": a list of players with first_name, last_name, position and whatever else you know:
-  number, age, height (such as 6'4), weight, overall, potential, salary, contract_years, hometown, state and "ratings".
+  also_plays (baseball, such as 2B/3B), number, age, height (such as 6'4), weight, overall, potential, salary, contract_years, hometown, state and "ratings".
   What you leave out is made up, and empty places on the roster are filled. "Save a template" shows every column.
   It is easier with a spreadsheet: use "Import a roster".
 

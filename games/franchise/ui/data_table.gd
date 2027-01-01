@@ -185,7 +185,7 @@ func _cell(look: Look, column: Array, place: Rect2, thing: Variant, color: Color
 	match column[2] as String:
 		"overall":
 			if int(value) > 0:
-				look.overall(self, Rect2(place.get_center() - Vector2(18, 12), Vector2(36, 24)), int(value), 19 if baseball else 15)
+				look.overall(self, Rect2(place.get_center() - Vector2(minf(look.overall_wide, place.size.x) / 2.0, 12), Vector2(minf(look.overall_wide, place.size.x), 24)), int(value), 19 if baseball else 15)
 		"grade":
 			var good := str(value).left(1)
 			look.say(self, place, str(value), look.head if baseball else look.strong, 20 if baseball else 16, color if is_at else {"A": Look.GOOD, "D": Look.WARN, "F": Look.BAD}.get(good, color), HORIZONTAL_ALIGNMENT_CENTER)

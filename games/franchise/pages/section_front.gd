@@ -162,6 +162,10 @@ static func fact(w: World, name: String) -> Dictionary:
 			if w.prospects.is_empty():
 				return {"words": "The next class comes soon", "icon": "eye"}
 			return {"words": "%s is the big name" % w.prospects[0].full(), "man": w.prospects[0]}
+		"The draft":
+			if w.drafted == w.year and not w.picked.is_empty():
+				return {"words": "%s went first" % w.picked[-1][3], "icon": "star"}
+			return {"words": "%s. You pick %s" % [w.date_text(w.draft_day), World.ordinal(w.slots.find(club) + 1)] if w.phase == "season" else "In July", "icon": "star"}
 		"Contracts":
 			var due := club.men.filter(func(man: Man) -> bool: return PayRules.standing(w, man) == "Arbitration next").size()
 			return {"words": "%d in arbitration %s" % [due, "this fall" if PayRules.playing(w) else "now"] if due else "Who stays, and for how long", "icon": "money"}

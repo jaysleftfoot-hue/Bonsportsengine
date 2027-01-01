@@ -137,12 +137,76 @@ func _season(w: World) -> void:
 		var day := Time.get_ticks_msec()
 		Season.step(w)
 		longest = maxi(longest, Time.get_ticks_msec() - day)
+		if w.drafting:
+			_draft(w)
 		if w.today == 100:
 			_whole(w, "In July")
 			_same(w)
 	print("        the season took %d ms, the longest day %d ms %d" % [Time.get_ticks_msec() - t, longest, farm_time])
 	_whole(w, "After the season")
 	_numbers(w)
+
+
+## Draft day: in July, in the middle of the season, and everybody can play afterwards.
+func _draft(w: World) -> void:
+	var date := w.date_of(w.today)
+	check(date["month"] == 7 and date["day"] >= 8 and date["day"] <= 22 and w.phase == "season", "The draft is on %s" % w.date_text(w.today, true))
+	check(not w.games.any(func(game: Dictionary) -> bool: return game["day"] == w.today), "Nobody plays that day")
+	check(w.slots.size() == 600 and Season.todays_game(w).is_empty() and Season.done(w, "end", 0, 0, "season"), "Time stops for it")
+	var class_size := w.prospects.size()
+	if Season.on_clock(w) != w.user:
+		Season.next(w)
+	check(Season.on_clock(w) == w.user and "your pick" in Season.next(w), "It waits for me at pick %d" % (w.pick + 1))
+	var star: Man = w.prospects[0]
+	Season.take(w, star)
+	# Saved and opened again in the middle of it.
+	var path := "user://draft_test.bon"
+	Keeper.save(w, path)
+	var again := Keeper.load(path)
+	check(again.drafting and again.pick == w.pick and again.prospects.size() == w.prospects.size() and Season.on_clock(again).id == Season.on_clock(w).id, "A save in the middle of the draft: %d prospects left of %d" % [again.prospects.size(), class_size])
+	Season.step(again)
+	check(not again.drafting and again.picked.size() == 600 and again.today == w.today + 1, "Simmed on, the scouts pick the rest")
+	DirAccess.remove_absolute(path)
+	while not Season.draft_over(w):
+		if Season.on_clock(w) == w.user:
+			Season.take(w, Season.advice(w))
+		else:
+			Season.next(w)
+	var old := {}
+	for man in w.prospects:
+		old[man] = true
+	var t := Time.get_ticks_msec()
+	Season.next(w)
+	print("        reporting took %d ms" % (Time.get_ticks_msec() - t))
+	check(w.picked.size() == 600 and not w.drafting and w.phase == "season", "%d players drafted in 20 rounds, and the season goes on" % w.picked.size())
+	check(w.prospects.size() == 660 and not w.prospects.any(func(man: Man) -> bool: return old.has(man)), "Next year's class of %d is there" % w.prospects.size())
+	var by := {}
+	for club in w.clubs:
+		for man in club.pool:
+			by[man.id] = man
+	var there := 0
+	var mine := 0
+	var high := 0
+	for row: Array in w.picked:
+		if by.has(row[2]):
+			there += 1
+			mine += int(row[1] == w.user.id)
+			high += int((by[row[2]] as Man).school.ends_with(" High"))
+	check(there == 600 and mine == w.slots.count(w.user) and high > 120, "%d of them are with a farm club, %d of mine, %d from high schools" % [there, mine, high])
+	check(star in w.user.pool and star.farm > 0 and star.seasons == 0, "%s is in %s" % [star.full(), Farm.LEVELS[star.farm]])
+	_whole(w, "After the draft")
+	# Straight to the big club, and back.
+	if FarmRules.forty(w.user) >= 40:
+		w.user.pool.filter(func(man: Man) -> bool: return man.forty)[0].forty = false
+	if FarmRules.active(w.user) >= Season.limit(w):
+		Season.send_down(w, w.user.men.filter(func(man: Man) -> bool: return man.listed == 0 and FarmRules.stuck(man) == "" and w.user.at(man.place).size() > Season.fewest(w).get(man.place, 1))[0])
+	var said := Season.call_up(w, star)
+	check(star in w.user.men, "The same day: " + said)
+	said = Season.send_down(w, star)
+	check(star in w.user.pool, said)
+	var kid: Man = w.free_agents.filter(func(man: Man) -> bool: return Farm.beginner(w, man))[0]
+	said = Season.sign_him(w, kid)
+	check(kid in w.user.pool and not kid.forty, "Nobody picked him: " + said)
 
 
 ## A saved franchise keeps all of it.
@@ -229,12 +293,7 @@ func _summer(w: World) -> void:
 
 
 func _five(w: World) -> void:
-	check(w.picked.size() == 600, "%d players drafted in 20 rounds" % w.picked.size())
-	var high := 0
-	for club in w.clubs:
-		for man in club.pool:
-			high += int(man.school.ends_with(" High") and man.seasons == 1)
-	check(high > 120, "%d of them from high schools" % high)
+	check(w.picked.size() == 600 and not w.drafting, "No draft in the summer, %d picks from July" % w.picked.size())
 	var mine := w.user.pool.filter(func(man: Man) -> bool: return FarmRules.exposed(man))
 	print("        open to others: %d of mine, %d in all" % [mine.size(), FarmRules.open_men(w).size()])
 	FarmRules.trim(w, w.user)

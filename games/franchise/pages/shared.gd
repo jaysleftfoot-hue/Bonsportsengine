@@ -66,6 +66,13 @@ static func desk(world: World, club: Club) -> Array:
 		notes.append(["%d contract%s this year" % [ending.size(), " ends" if ending.size() == 1 else "s end"], "%s is the biggest name." % (ending[0] as Man).full() if not ending.is_empty() else "Nobody has to be signed again.", "money", func(app: Control) -> void: app.visit("Contracts" if Farm.on(world) else "Budget" if world.sport == Sport.BASEBALL else "Salary cap")])
 		if not world.free_agents.is_empty():
 			notes.append(["Best man without a team", "%s, %s, %d overall." % [world.free_agents[0].full(), Sport.long_name(world.sport, world.free_agents[0].place).to_lower(), world.free_agents[0].overall], "recruit", func(app: Control) -> void: app.visit("Free agents")])
+		if Farm.on(world):
+			var days := world.draft_day - world.today
+			var mine := world.picked.filter(func(row: Array) -> bool: return row[1] == club.id).size()
+			if world.phase == "season" and world.drafted != world.year and days >= 0 and days <= 28:
+				notes.push_front(["The draft is %s" % ("today" if days == 0 else "tomorrow" if days == 1 else "in %d days" % days), "You pick %s. Put your favorites on your board." % World.ordinal(world.slots.find(club) + 1), "star", func(app: Control) -> void: app.visit("Draft board")])
+			elif world.phase == "season" and world.drafted == world.year and days >= -14 and mine > 0:
+				notes.push_front(["Your %d draft picks are at work" % mine, "See where they play.", "farm", func(app: Control) -> void: app.visit("The draft")])
 		notes.append(["Your scouts filed new reports", "%d players are fully scouted for the draft." % world.prospects.filter(func(man: Man) -> bool: return man.scouted >= 80).size(), "check", func(app: Control) -> void: app.visit("Draft board" if world.sport == Sport.BASEBALL else "Scouting")])
 	var sad := club.men.duplicate()
 	sad.sort_custom(func(a: Man, b: Man) -> bool: return a.mood < b.mood)
@@ -140,8 +147,8 @@ static func side_card(on: Canvas, man: Man) -> void:
 			Emblem.draw(to, Farm.team(world, man.club, man.farm) if man.farm > 0 else man.club, Rect2(wide - 66, 12, 52, 52))
 		look.say(to, Rect2(140, 14 - look.lift, wide - 212, 22), man.first, look.label, 20 if ball else 16, Color(1, 1, 1, 0.85))
 		look.say(to, Rect2(140, 34, wide - 212, 36), man.last.to_upper() if ball else man.last, look.head, 32 if ball else 24, Color.WHITE)
-		var sort := Sport.long_name(world.sport, man.place)
-		look.say(to, Rect2(140, 72, wide - 150, 22), ("#%d  " % man.number if man.club and man.number > 0 else "") + (sort if man.farm == 0 or man.club == null else "%s, %s" % [man.place, Farm.team(world, man.club, man.farm).full()]), look.label, 18 if ball else 14, Color.WHITE)
+		var sort := man.job_text(world.sport) if ball else Sport.long_name(world.sport, man.place)
+		look.say(to, Rect2(140, 72, wide - 150, 22), ("#%d  " % man.number if man.club and man.number > 0 else "") + (sort if man.farm == 0 or man.club == null else "%s, %s" % [man.places_text(), Farm.team(world, man.club, man.farm).full()]), look.label, 18 if ball else 14, Color.WHITE)
 		look.say(to, Rect2(140, 94, wide - 150, 22), "%s   %d lb   %s" % [man.tall(), man.weight, Man.LONG_CLASSES[man.year] if world.college and man.club else "Age %d" % man.age], look.label, 18 if ball else 14, Color(1, 1, 1, 0.85))
 		if world.college and secret:
 			look.star_row(to, Vector2(16, 166), man.stars if man.stars else 3, 20)
@@ -204,6 +211,8 @@ static func roster(on: Canvas) -> void:
 		return found
 	var columns := func(part: Array) -> Array:
 		var made: Array = [["Player", 3.5, "man", func(man: Man) -> Man: return man, func(man: Man) -> String: return man.last], ["Plays", 0.9, "num", func(man: Man) -> String: return man.place], ["Overall", 1.1, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall]]
+		if ball and part[0] == "Hitters":
+			made.insert(2, ["Also", 1.1, "num", func(man: Man) -> String: return man.also if man.also != "" else "-", func(man: Man) -> String: return man.also])
 		if world.college:
 			made.append(["Class", 1.2, "num", func(man: Man) -> String: return man.class_text(), func(man: Man) -> int: return man.year])
 		else:
@@ -250,10 +259,7 @@ static func player(on: Canvas, man: Man) -> void:
 	if ball:
 		# The Show's card: him on the left, the wheel in the middle, the numbers on the right.
 		on.paint(func(to: Canvas) -> void:
-			to.draw_rect(Rect2(24, 112, 330, 492), look.deep)
-			to.draw_rect(Rect2(24, 112, 330, 492), Color(0, 0, 0, 0.25))
-			if club:
-				Emblem.draw(to, club, Rect2(52, 170, 274, 274)))
+			look.portrait(to, Rect2(24, 112, 330, 492), club))
 		Person.face(on, man, Rect2(24, 168, 330, 363), club)
 		on.paint(func(to: Canvas) -> void:
 			look.panel(to, Rect2(366, 112, 462, 492), "Scouting report" if world.college and secret else "Ratings", "Development: %s" % (man.tier_hint() if secret else man.tier_text()) if world.college else "Potential %s" % man.potential)
@@ -280,10 +286,10 @@ static func player(on: Canvas, man: Man) -> void:
 				on.queue_redraw()))
 		var plate := on.sheet(Rect2(24, 498, 330, 106))
 		plate.paint(func(to: Canvas) -> void:
-			to.draw_rect(Rect2(0, 0, 330, 106), look.box_top)
+			look.name_plate(to, Rect2(0, 0, 330, 106))
 			look.say(to, Rect2(16, 8 - look.lift, 300, 22), man.first, look.label, 21, look.quiet)
 			look.say(to, Rect2(16, 28, 300, 42), man.last.to_upper(), look.head, 40, look.ink)
-			look.say(to, Rect2(16, 74, 300, 22), ("#%d  " % man.number if club and man.number > 0 else "") + Sport.long_name(world.sport, man.place), look.label, 19, look.ink))
+			look.say(to, Rect2(16, 74, 300, 22), ("#%d  " % man.number if club and man.number > 0 else "") + man.job_text(world.sport), look.label, 19, look.ink))
 	else:
 		on.paint(func(to: Canvas) -> void:
 			to.draw_rect(Rect2(24, all.position.y, 1232, 196), look.box)
@@ -663,7 +669,7 @@ static func trades(on: Canvas) -> void:
 			var club: Club = on.club if i == 0 else others[with[0]]
 			var x := all.position.x + i * (all.size.x - wide)
 			look.box_strip(to, Rect2(x, all.position.y, wide, all.size.y))
-			to.draw_rect(Rect2(x, all.position.y, wide, 54), Look.dark_enough(club.primary, 5.0))
+			look.plate(to, Rect2(x, all.position.y, wide, 54), Look.dark_enough(club.primary, 5.0))
 			Emblem.draw(to, club, Rect2(x + 8, all.position.y + 4, 46, 46))
 			look.say(to, Rect2(x + 64, all.position.y, wide - (150 if i else 80), 54), club.name.to_upper(), look.head, 26 if world.sport == Sport.BASEBALL else 20, Color.WHITE)
 		var middle := Rect2(all.position.x + wide + 12, all.position.y, all.size.x - wide * 2 - 24, all.size.y)
@@ -680,11 +686,8 @@ static func trades(on: Canvas) -> void:
 		var one := Season.value(give)
 		var two := Season.value(get)
 		var y := room.position.y + 312
-		look.say(to, Rect2(room.position.x, y, room.size.x, 22), "Fair for them?", look.label, 17 if world.sport == Sport.BASEBALL else 14, look.quiet)
 		var share := 0.5 if one + two == 0 else one / (one + two)
-		Look.bar(to, Rect2(room.position.x, y + 28, room.size.x, 14), share, Look.GOOD if share >= 0.51 else (Look.WARN if share > 0.42 else Look.BAD))
-		to.draw_rect(Rect2(room.get_center().x - 1, y + 23, 3, 24), look.ink)
-		look.say(to, Rect2(room.position.x, y + 48, room.size.x, 24), "Nothing offered yet" if one + two == 0 else ("They would take this" if share >= 0.51 else ("Close, add a little" if share > 0.42 else "Not nearly enough")), look.strong, 16, look.ink, HORIZONTAL_ALIGNMENT_CENTER))
+		look.interest(to, Rect2(room.position.x, y, room.size.x, 84), share, "Nothing offered yet" if one + two == 0 else ("They would take this" if share >= 0.51 else ("Close, add a little" if share > 0.42 else "Not nearly enough"))))
 	for i in 2:
 		var x := all.position.x + i * (all.size.x - wide)
 		var table := DataTable.make(on, Rect2(x + 6, all.position.y + (94 if farms else 58), wide - 12, all.size.y - (100 if farms else 64)), columns, men.call(on.club if i == 0 else others[0]), 42)
@@ -966,10 +969,7 @@ static func teams(on: Canvas) -> void:
 		var place := Rect2(all.position + Vector2(i % across, i / across) * cell, cell - Vector2(6, 6))
 		var one := Press.make(on, place, club.full(), func() -> void: on.app.dive(func(next: Canvas) -> void: Office.club_page(next, club), club.city), "bare")
 		on.paint(func(to: Canvas) -> void:
-			to.draw_rect(place, on.look.box if club != on.club else on.look.mine)
-			var side := minf(place.size.y - 34, 84)
-			Emblem.draw(to, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 5), Vector2(side, side)))
-			on.look.say(to, Rect2(place.position + Vector2(4, place.size.y - 27), Vector2(place.size.x - 8, 22)), club.city if world.college else club.name, on.look.strong, 14, on.look.ink, HORIZONTAL_ALIGNMENT_CENTER))
+			on.look.team_tile(to, place, club, false, club == on.club))
 		one.tooltip_text = club.full()
 
 

@@ -24,6 +24,14 @@ the top right) goes back to the first screen. Space plays the next game, Esc sto
 - **Contracts** in pro baseball (Moves > Contracts) go by time in the big leagues: the lowest pay for three years, arbitration up
   to six, then free agency. You meet halfway, go to a hearing, sign somebody for longer or let him go. A qualifying offer
   brings an extra draft pick when he leaves, and costs his new club one.
+- **The draft** of pro baseball is in July, during the break (Moves > The draft). The season stops for it, your picks can play
+  the same day, and next year's class is on the draft board right after. The order comes from last season, with a lottery.
+- **The draft show** (pro games): Commissioner Bon reads every pick you want to see on a 3D stage. In baseball the player walks
+  out in his new jersey; in football and basketball he is shown on the big screen. "3D stage" in the draft room turns it off.
+- **Second positions** in baseball: some players can also play elsewhere, shortstops and center fielders most often. They lose
+  little there. The lineup page also has a 3D depth chart.
+- **The look of pro baseball** is that of a console game of around 2010: `looks/baseball_pro.gd`, `pages/pro_baseball.gd`, and
+  the shapes in `ui/steel.gd`, which the draft show uses as well.
 - **Draft classes**: export one in a college game (League > Draft class, or signing day), import it in the pro game (Scouting).
   They are plain text files in the folder the button opens, so you can write your own.
 

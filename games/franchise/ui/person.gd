@@ -52,6 +52,19 @@ static func coach(parent: Node, one: Dictionary, club: Club, place: Rect2) -> Pe
 	return make(parent, "../coaches/coach_%02d" % number, club, place)
 
 
+## The skin tones, from 1 to 10, that go with the baseball portraits. Light ones aren't listed.
+const TONES := {0: [8, 10], 1: [8, 10], 3: [7, 9], 4: [8, 10], 5: [8, 10], 6: [8, 10], 7: [8, 10], 8: [4, 6], 9: [8, 10], 11: [3, 6], 13: [7, 9], 14: [8, 10], 16: [8, 10], 18: [4, 6], 21: [4, 7], 22: [8, 10], 23: [7, 9]}
+
+
+static func tones(man: Man) -> Array:
+	return TONES.get(CLEAN.get(man.face, man.face) if man.age < 20 else man.face, [1, 3])
+
+
+## The big picture of a batter that looks most like him.
+static func batter(man: Man) -> String:
+	return "star_0" if tones(man)[0] >= 7 else "star_3"
+
+
 static func face(parent: Node, man: Man, place: Rect2, club: Club = null) -> Person:
 	# Teenagers have no beard.
 	var number: int = CLEAN.get(man.face, man.face) if man.age < 20 and Look.worn().sport == Sport.BASEBALL else man.face

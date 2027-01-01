@@ -105,6 +105,17 @@ func _initialize() -> void:
 	check(w.user.record() == record and names == again, "Continue brings back the same record and players")
 	app.play("end")
 	await rest()
+	if Farm.on(w):
+		check(w.drafting and w.phase == "season", "Sim to the playoffs stops on draft day")
+		await _press_all("draft day")
+		while w.drafting:
+			if Season.on_clock(w) == w.user:
+				Season.take(w, Season.advice(w))
+			app.play()
+			await rest()
+		await _press_all("after the draft")
+		app.play("end")
+		await rest()
 	check(w.phase == "playoffs", "Sim to the playoffs")
 	app.play("end")
 	await rest()

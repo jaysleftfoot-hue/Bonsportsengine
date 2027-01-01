@@ -18,6 +18,8 @@ var narrow := false
 var lift := 0.0
 ## The letters on the emblems, if they aren't the big letters of the menus.
 var crest: Font
+## How much room the overall takes in a list.
+var overall_wide := 36.0
 ## Where the line with the stages of the summer is.
 var steps_at := 60.0
 ## Whether a section opens with a menu of its pages (menu()) and not with its first page.
@@ -161,6 +163,45 @@ func tile(_press: Press, _on: Control, _hot: bool) -> void:
 ## The plate behind a name.
 func plate(on: CanvasItem, place: Rect2, color := deep) -> void:
 	on.draw_rect(place, color)
+
+
+## A team among all teams. city: with its city over its name.
+func team_tile(on: CanvasItem, place: Rect2, club: Club, city: bool, lit := false) -> void:
+	on.draw_rect(place, mine if lit else (Color("12151b") if city else box))
+	var side := minf(place.size.y - (46 if city else 34), 80 if city else 84)
+	Emblem.draw(on, club, Rect2(place.position + Vector2((place.size.x - side) / 2, 5), Vector2(side, side)))
+	if city:
+		say(on, Rect2(place.position + Vector2(4, place.size.y - 44), Vector2(place.size.x - 8, 20)), club.city, strong, 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		say(on, Rect2(place.position + Vector2(4, place.size.y - 25), Vector2(place.size.x - 8, 20)), club.name, label, 14, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		say(on, Rect2(place.position + Vector2(4, place.size.y - 27), Vector2(place.size.x - 8, 22)), club.name, strong, 14, ink, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## The top of a page that comes before a franchise is open.
+func top(on: CanvasItem, words: String) -> void:
+	on.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.78))
+	say(on, Rect2(170, 18, 900, 48), words, head, 34, Color.WHITE)
+
+
+## What is behind a player on his card.
+func portrait(on: CanvasItem, place: Rect2, club: Club) -> void:
+	on.draw_rect(place, deep)
+	on.draw_rect(place, Color(0, 0, 0, 0.25))
+	if club:
+		Emblem.draw(on, club, Rect2(place.position + Vector2(28, 58), Vector2(274, 274)))
+
+
+## What is behind his name there.
+func name_plate(on: CanvasItem, place: Rect2) -> void:
+	on.draw_rect(place, box_top)
+
+
+## How much another club likes an offer: 0 to 1, a half is fair.
+func interest(on: CanvasItem, place: Rect2, share: float, words: String) -> void:
+	say(on, Rect2(place.position, Vector2(place.size.x, 22)), "Fair for them?", label, 17 if narrow else 14, quiet)
+	bar(on, Rect2(place.position + Vector2(0, 28), Vector2(place.size.x, 14)), share, GOOD if share >= 0.51 else (WARN if share > 0.42 else BAD))
+	on.draw_rect(Rect2(place.get_center().x - 1, place.position.y + 23, 3, 24), ink)
+	say(on, Rect2(place.position + Vector2(0, 48), Vector2(place.size.x, 24)), words, strong, 16, ink, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A school in a grid of schools. False means that the page draws it.
