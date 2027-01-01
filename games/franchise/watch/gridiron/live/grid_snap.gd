@@ -1106,12 +1106,16 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 	var pressed := 99.0
 	# How long until somebody is on him, from what he sees and feels.
 	var soon := 99.0
+	var feels := false
 	for man in crowd.men:
 		if man.team == 1 and not man.limp:
 			var off := man.middle.distance_to(qb.middle)
 			pressed = minf(pressed, off)
-			soon = minf(soon, maxf(off - 0.7, 0.0) / maxf((man.speed - qb.speed).dot((qb.middle - man.middle) / maxf(off, 0.1)), 0.8))
-	var feels := soon < 0.28 + qb.rating("Offensive IQ") * 0.0042
+			var his := maxf(off - 0.7, 0.0) / maxf((man.speed - qb.speed).dot((qb.middle - man.middle) / maxf(off, 0.1)), 0.8)
+			soon = minf(soon, his)
+			# He looks downfield: who comes from ahead he sees early, who comes round behind him he only feels when he is there.
+			var seen := smoothstep(-0.35, 0.45, _flat(man.middle - qb.middle).normalized().dot((qb.facing.z + Vector3.RIGHT).normalized()))
+			feels = feels or his < lerpf(0.10, 0.28, seen) + qb.rating("Offensive IQ") * lerpf(0.0018, 0.0042, seen)
 	if feels and _wind > time + 0.06 and target:
 		_wind = time + 0.06
 	if _wind < 0.0 or time < _wind:
@@ -1154,7 +1158,7 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 					if worth > best:
 						best = worth
 						pick = man
-			if pick and (best > 4.4 - (clock - 1.5) * 0.8 or pressed < 1.7 or feels or clock > 3.6):
+			if pick and (best > 4.95 - (clock - 1.5) * lerpf(0.25, 0.60, qb.rating("Reading defenses") * 0.01) or feels or clock > 4.2):
 				target = pick
 				# At the latest then; a rushed one throws with whatever his feet do.
 				_wind = time + (0.45 if pressed > 1.5 and not feels else 0.10)
@@ -1647,13 +1651,14 @@ func _from_below(man: GridBody, spot: Vector3, hand: int) -> Vector3:
 
 
 ## How far two hands bring a caught ball down in one step, in metres.
-const BRINGS := 0.014
+const BRINGS := 0.008
 ## How fast both hands bring it in, in m/s, and where it should be before his chest by now.
 const BRINGS_BY := 2.2
 var _way_in := Vector3.ZERO
 var _brings := -1
 var _brings_in := 0.0
 var _brought := -9.0
+var _takes_over := -9.0
 
 
 func _run_with(man: GridBody) -> void:
@@ -1690,13 +1695,22 @@ func _run_with(man: GridBody) -> void:
 		var nest := man.facing.transposed() * (GridBall.tucked(man, man.tucks)[0] - man.chest())
 		if _brings_in == 0.0:
 			_way_in = man.facing.transposed() * (ball.at - man.chest())
-		_way_in = _way_in.move_toward(nest, BRINGS_BY * STEP)
+		_way_in = _way_in.move_toward(nest, BRINGS_BY * smoothstep(-0.08, 0.16, _brings_in) * STEP)
 		var to := man.chest() + man.facing * _way_in + man.speed * STEP
 		for i in 2:
 			man.hand_to[i] = to + ball.place_of(i) - ball.at
-		if ball.pulled_in(0.6 * maxf(_brings_in - 0.30, 0.0), BRINGS):
+		if ball.pulled_in(0.6 * maxf(_brings_in - 0.42, 0.0) - 0.05, BRINGS):
 			ball.regrip(0)
 			man.in_both = false
+			_takes_over = time
+	elif ball.how == 0 and time < _takes_over + 0.35 and not man.limp:
+		# The other hand stays on it until the arm is round it.
+		if ball.outside(man.x[7 + man.tucks]) > 0.045:
+			_takes_over = maxf(_takes_over, time - 0.20)
+		var stays := 1 - man.tucks
+		if time < _takes_over + 0.12 or ball.outside(man.x[7 + man.tucks]) > 0.045:
+			var skin := (man.x[7 + stays] - ball.at).normalized()
+			man.hand_to[stays] = ball.at + man.speed * STEP + skin * (ball.at.distance_to(man.x[7 + stays]) - ball.outside(man.x[7 + stays]) + 0.03)
 	elif ball.how == 2:
 		ball.arm = man.tucks
 		ball.regrip(0)
@@ -1834,7 +1848,7 @@ func _defense(man: GridBody, qb: GridBody, hb: GridBody) -> void:
 		var back := maxf(13.0, deepest.middle.x + 5.0 + maxf(deepest.speed.x, 0.0) * 0.6)
 		# Until he has seen that it is a pass he keeps his own half: the other safety has the other one.
 		# Who runs past everybody at full speed is his: he gets over to him the earlier, the better he reads the game.
-		var threat := smoothstep(5.0, 12.0, deepest.middle.x + deepest.speed.x * man.rating("Defensive IQ", 60.0) * 0.006) * smoothstep(5.0, 8.0, deepest.speed.x)
+		var threat := smoothstep(5.0, 12.0, deepest.middle.x + deepest.speed.x * man.rating("Defensive IQ", 60.0) * 0.006) * smoothstep(5.0, 8.0, deepest.speed.x) * float(time > 1.25 + read * 0.3)
 		var across := clampf(deepest.middle.z * lerpf(0.35, 0.65, threat), -12.0, 12.0) if time > 1.25 + read * 0.3 else _stood[man.id].z * 0.9
 		var there := Vector3(back, 0, across)
 		# Backwards nobody keeps up with a sprinter: then he turns his hips and runs, and looks over his shoulder.
@@ -2164,6 +2178,15 @@ func _in_my_way(man: GridBody, by: GridBody, gap: Vector3, line: bool) -> bool:
 
 
 func _chase(man: GridBody, has: GridBody, line: bool) -> void:
+	_runs_down(man, has, line)
+	# Whoever keeps his chest to the runner has to be able to go the other way with the next step, so sideways and backwards he goes no
+	# faster than that allows, however fast his feet could.
+	var goes := man.want.normalized()
+	if goes != Vector3.ZERO:
+		man.want *= lerpf(0.55, 1.0, goes.dot(Vector3(sin(man.face), 0, cos(man.face))) * 0.5 + 0.5)
+
+
+func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 	var gap := _flat(has.middle - man.middle)
 	var far := gap.length()
 	if man.flies >= 0.0 or _dives(man, has, gap):

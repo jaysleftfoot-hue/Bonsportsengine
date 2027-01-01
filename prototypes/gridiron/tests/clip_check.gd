@@ -485,15 +485,12 @@ func _puffed(file: String, mat: ShaderMaterial, arrays: Array, i: int) -> float:
 	var uv2: Vector2 = arrays[Mesh.ARRAY_TEX_UV2][i]
 	uv2.y = 1.0 - uv2.y
 	if uv.x < 0.0: return 0.0
-	var tint: float = arrays[Mesh.ARRAY_COLOR][i].b if arrays[Mesh.ARRAY_COLOR] != null else 0.0
 	var out := 0.0
 	var m := _muscle(uv.x, uv2)
 	var strong: float = _or(mat.get_shader_parameter("strong"), 0.0)
 	var under: float = _or(mat.get_shader_parameter("under_sleeve"), 0.0)
-	out += strong * (0.55 * m + _forearm(uv.x, uv2))
+	out += strong * (0.30 * m + 0.35 * _forearm(uv.x, uv2))
 	if under > 0.0: out -= 0.0095 * smoothstep(under + 0.030, under - 0.005, uv.x)
-	var tip := (uv.x - 0.5) / 0.05
-	out += m + 0.0040 * exp(-pow((uv.x - 0.60) / 0.060, 2)) - 0.0022 * exp(-pow((uv.x - 0.90) / 0.080, 2)) + 0.0045 * tint * exp(-tip * tip)
 	if float(_or(mat.get_shader_parameter("gloved"), 0.0)) > 0.5 and uv.x > 0.931:
 		out += 0.0012 + 0.0022 * smoothstep(0.935, 0.941, uv.x) * smoothstep(1.045, 1.035, uv.x)
 	return out

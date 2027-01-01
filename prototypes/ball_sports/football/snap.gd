@@ -1629,13 +1629,14 @@ func _from_below(man: Man, spot: Vector3, hand: int) -> Vector3:
 
 
 ## How far two hands bring a caught ball down in one step, in metres.
-const BRINGS := 0.014
+const BRINGS := 0.008
 ## How fast both hands bring it in, in m/s, and where it should be before his chest by now.
 const BRINGS_BY := 2.2
 var _way_in := Vector3.ZERO
 var _brings := -1
 var _brings_in := 0.0
 var _brought := -9.0
+var _takes_over := -9.0
 
 
 func _run_with(man: Man) -> void:
@@ -1672,13 +1673,22 @@ func _run_with(man: Man) -> void:
 		var nest := man.facing.transposed() * (OvalBall.tucked(man, man.tucks)[0] - man.chest())
 		if _brings_in == 0.0:
 			_way_in = man.facing.transposed() * (ball.at - man.chest())
-		_way_in = _way_in.move_toward(nest, BRINGS_BY * STEP)
+		_way_in = _way_in.move_toward(nest, BRINGS_BY * smoothstep(-0.08, 0.16, _brings_in) * STEP)
 		var to := man.chest() + man.facing * _way_in + man.speed * STEP
 		for i in 2:
 			man.hand_to[i] = to + ball.place_of(i) - ball.at
-		if ball.pulled_in(0.6 * maxf(_brings_in - 0.30, 0.0), BRINGS):
+		if ball.pulled_in(0.6 * maxf(_brings_in - 0.42, 0.0) - 0.05, BRINGS):
 			ball.regrip(0)
 			man.in_both = false
+			_takes_over = time
+	elif ball.how == 0 and time < _takes_over + 0.35 and not man.limp:
+		# The other hand stays on it until the arm is round it.
+		if ball.outside(man.x[7 + man.tucks]) > 0.045:
+			_takes_over = maxf(_takes_over, time - 0.20)
+		var stays := 1 - man.tucks
+		if time < _takes_over + 0.12 or ball.outside(man.x[7 + man.tucks]) > 0.045:
+			var skin := (man.x[7 + stays] - ball.at).normalized()
+			man.hand_to[stays] = ball.at + man.speed * STEP + skin * (ball.at.distance_to(man.x[7 + stays]) - ball.outside(man.x[7 + stays]) + 0.03)
 	elif ball.how == 2:
 		ball.arm = man.tucks
 		ball.regrip(0)
