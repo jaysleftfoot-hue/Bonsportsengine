@@ -54,10 +54,12 @@ static func plan(now: Dictionary, game: GridGame, wants: Man, dice: RandomNumber
 		men.append(_some(ours, [place, "C", "RG", "LG", "RT", "LT"], 1, men)[0])
 	men.append_array([tight, _some(ours, ["QB"], 1)[0], runner])
 	men.append_array(wide)
-	for place: String in ["LE", "DT", "DT", "RE", "MLB", "LOLB", "ROLB", "CB", "SS", "CB", "FS"]:
+	var formation := _formation(str(card.get("formation", "")))
+	var guard := defends(now, formation)
+	for place: String in GridCalls.people(guard):
 		men.append(_some(theirs, [place] + {"LE": ["RE", "DT"], "RE": ["LE", "DT"], "DT": ["LE", "RE"], "MLB": ["LOLB", "ROLB"], "LOLB": ["ROLB", "MLB"], "ROLB": ["LOLB", "MLB"], "CB": ["FS", "SS"], "SS": ["FS", "CB"], "FS": ["SS", "CB"]}[place], 1, men)[0])
 	var kind: String = card["kind"]
-	var call := {"people": men, "kind": "run" if now["run"] else ("fake" if kind == "action" else "pass"), "formation": _formation(str(card.get("formation", "")))}
+	var call := {"people": men, "kind": "run" if now["run"] else ("fake" if kind == "action" else "pass"), "formation": formation, "defense": guard, "down": now["down"], "need": now["need"], "to_go": float(100 - int(now["spot"]))}
 	if now["run"]:
 		call["gap"] = {"inside": 0.9, "outside": 7.0}.get(kind, 3.6) * (1.0 if dice.randf() < 0.5 else -1.0)
 	else:
@@ -66,6 +68,15 @@ static func plan(now: Dictionary, game: GridGame, wants: Man, dice: RandomNumber
 		call["depth"] = DEPTHS[kind]
 	call["surface"] = ground(game.clubs[1], int(now["spot"]))
 	return call
+
+
+## What the defense calls: one of its 161, as the plan against this club wants it and the down asks for. The same play always gets the
+## same call, and the odds know nothing of it, so that a game comes out alike watched or not.
+static func defends(now: Dictionary, formation: String) -> String:
+	var roll := absi(hash([now["clock"], now["spot"], now["down"], now["need"], now["side"], now["score"]])) % 10007 / 10007.0
+	var left := fposmod(float(now["clock"]), 1800.0)
+	var late: bool = left < 60.0 and int(now["behind"]) >= 0 and int(now["spot"]) < 65
+	return GridCalls.pick(roll, GridCalls.situation(now["down"], now["need"], 100 - int(now["spot"])), int(now["alone"]), int(now["comes"]), late, formation in ["spread", "doubles", "trips"])
 
 
 ## What the home club plays on. About half of the real ones have grass; a club never changes it.

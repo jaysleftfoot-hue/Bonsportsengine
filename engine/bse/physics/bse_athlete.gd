@@ -153,6 +153,10 @@ var _leans_to := Vector3(0, 0, 1)
 ## How much of the leaning and sinking into a start or a stop he leaves out, from 0 to 1: somebody who has to look and throw keeps his
 ## chest and his eyes level and brakes with his feet alone.
 var stands_tall := 0.0
+## How far ahead of his weight he sets his feet at most, in metres: who backs off at his ease keeps them under him.
+var feet_ahead := 9.0
+## For how many seconds nobody has touched him.
+var left_alone := 9.0
 var _yaw := 0.0
 var _into := Vector2.ZERO
 ## Lean and height as they are now: nobody changes his stance in no time.
@@ -1363,8 +1367,29 @@ func act(h: float, grip: float) -> void:
 		_straighten_in_air(h)
 	var rest := ground_turn * h if on_feet else Vector3.ZERO if strides_on else -twist
 	var whirl := _eased * rest
+	whirl += _keeps_balance(h)
 	for i in POINTS:
 		v[i] += moved[i] - sum + bodily + whirl.cross(x[i] - middle) + pull
+
+
+## From how far off his balance on, in radians, he catches himself, at how much he does all he can, and how much that is, in radians per
+## second each second.
+const FEELS_TIP := Vector2(0.25, 0.60)
+const CATCHES_BY := 60.0
+
+
+## Ankles, toes and arms keep a healthy man up in a hundred ways this body doesn't have. So whoever nobody touches turns himself upright
+## again when he tips, no harder than legs can. It never helps against a hit, a hold or a shove, nor in a dive: those bring him down.
+func _keeps_balance(h: float) -> Vector3:
+	if dazed > 0.0 or flies >= 0.0 or hand_down or tied[0] or tied[1]:
+		return Vector3.ZERO
+	var over := facing.y.cross(_trunk_goal.y)
+	var off := facing.y.angle_to(_trunk_goal.y)
+	var much := smoothstep(FEELS_TIP.x, FEELS_TIP.y, off) * smoothstep(0.1, 0.35, left_alone)
+	if much <= 0.0 or over.length_squared() < 0.000001:
+		return Vector3.ZERO
+	var way := over.normalized()
+	return way * clampf(off * 90.0 - trunk_spin.dot(way) * 14.0, 0.0, CATCHES_BY) * much * h
 
 
 ## Hips and back turn the trunk to where he wants it, as hard as muscles can. His legs take up the other end of that.
@@ -1535,6 +1560,7 @@ func _stops_over(spot: Vector2, tall: float) -> Vector2:
 func _step_to(spot: Vector2, h: float) -> void:
 	var own := Vector3(spot.x, 0, spot.y).rotated(Vector3.UP, -_yaw)
 	var to := Vector2(own.x, own.z).limit_length(0.62 * size)
+	to.y = minf(to.y, feet_ahead)
 	# Back under himself he gets his feet sooner than out to where a push needs them.
 	var soon := 12.0 if _runs() and to.length() < _feet.length() and to.dot(_feet) >= 0.0 else 6.0
 	# Quick feet are what a sharp turn back is made of.

@@ -9,6 +9,8 @@ var name := ""
 var rate := 60.0
 ## The moment of the first frame, in seconds. 0 is what the clip is about, such as when a ball leaves the hand.
 var starts := 0.0
+## No further than this does the trunk lean, in radians, whatever the recorded man did. It comes near it softly.
+var leans_most := 9.0
 var _up := PackedVector3Array()
 var _turns := PackedVector2Array()
 ## Eight for each frame: thighs, shins, upper arms and forearms, left and right.
@@ -49,7 +51,13 @@ func _spot(t: float) -> Vector2:
 ## Which way the trunk goes up from the hips.
 func up(t: float) -> Vector3:
 	var s := _spot(t)
-	return _up[int(s.x)].lerp(_up[int(s.x) + 1], s.y).normalized()
+	var way := _up[int(s.x)].lerp(_up[int(s.x) + 1], s.y).normalized()
+	var off := acos(clampf(way.y, -1.0, 1.0))
+	var free := leans_most * 0.7
+	if off <= free:
+		return way
+	var least := free + (leans_most - free) * (1.0 - exp((free - off) / (leans_most - free)))
+	return Vector3.UP.slerp(way, least / off)
 
 
 ## How far hips (x) and shoulders (y) are turned to his right, in radians.

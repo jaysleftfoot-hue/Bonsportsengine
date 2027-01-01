@@ -108,7 +108,7 @@ const SNAP_FROM := Vector3(-0.38, 0.42, 0)
 var _in_snap := false
 ## The throw: the front foot steps, then the hips turn, then the arm comes.
 const STEPS_IN := 0.22
-static var THROW := BseClip.from_file((Snap as Script).resource_path.get_base_dir() + "/clips/throw.json")
+static var THROW := _throw_clip()
 const LETS_GO := 0.48
 ## Held before this moment of the throw, he can't throw any more.
 const ARM_GOES := 0.20
@@ -1324,8 +1324,10 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		# He pedals back square to the line, one foot after the other, and turns his left shoulder downfield with the last step.
 		qb.face = PI / 2 - 0.85 * smoothstep(TURNS_SIDE.x, TURNS_SIDE.y, clock)
 		# The last steps get shorter, and then both feet are down wide under him.
-		qb.want = Vector3(-DROPS * (1.0 - smoothstep(0.90, 1.60, clock)), 0, 0)
+		qb.want = Vector3(-minf(maxf(clock - DROPS_FROM, 0.0) * GETS_GOING, DROPS) * (1.0 - smoothstep(1.20, 1.55, clock)), 0, 0)
 		qb.stands_tall = 0.65
+		qb.feet_ahead = FEET_UNDER
+		qb.low = lerpf(PEDALS_HIGH, 0.91, smoothstep(1.2, 1.6, clock))
 		if _wind > 0.0:
 			# He sets his feet before he throws, and turns his side to his man.
 			var to := _flat(_lead(qb, target)["to"] - qb.middle)
@@ -1369,6 +1371,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		return
 	qb.foot_to = [Vector3.INF, Vector3.INF]
 	qb.stands_tall = 0.0
+	qb.feet_ahead = 9.0
 	# The arm: back past the ear, then ahead. The ball leaves the hand in front of the shoulder.
 	var how := _lead(qb, target)
 	var to_him := _flat(how["to"] - qb.middle).normalized()
@@ -1419,7 +1422,14 @@ const BASE := 0.26
 ## From this speed on, in m/s, he can put both feet down where he is going to stand.
 const SETTLES := 1.7
 ## How fast he drops back, in m/s: three to five quick steps and not a run.
-const DROPS := 3.4
+const DROPS := 1.9
+## How far ahead of his weight his feet land at most while he pedals, in metres.
+const FEET_UNDER := 0.02
+## How tall he stays while he pedals.
+const PEDALS_HIGH := 0.97
+## From when, in seconds, and how hard he gets going, in m/s each second. Any harder, and he hangs behind his own feet to push himself off.
+const DROPS_FROM := 0.25
+const GETS_GOING := 2.4
 ## When he turns from his backpedal into his throwing stance, in seconds after he has the ball.
 const TURNS_SIDE := Vector2(1.15, 1.50)
 
@@ -1428,7 +1438,7 @@ const TURNS_SIDE := Vector2(1.15, 1.50)
 ## that place he sets them anew, one after the other.
 func _sets_feet(qb: Man) -> void:
 	var goes := _flat(qb.speed)
-	if goes.length() > SETTLES or qb.want.length() > SETTLES:
+	if goes.length() > SETTLES or qb.want.length() > SETTLES * 0.4:
 		qb.foot_to = [Vector3.INF, Vector3.INF]
 		return
 	var turn := Basis(Vector3.UP, qb._yaw)
@@ -1556,6 +1566,13 @@ func _throwing_arm(qb: Man, yaw: float, t: float, into: float, parted: bool) -> 
 	qb.clip_arm(1, into, 0.04)
 	if parted:
 		qb.clip_arm(0, into)
+
+
+## The man who was recorded tips far over to the side after his throw. A passer stays on his feet and sees where the ball goes.
+static func _throw_clip() -> BseClip:
+	var made := BseClip.from_file((Snap as Script).resource_path.get_base_dir() + "/clips/throw.json")
+	made.leans_most = deg_to_rad(25.0)
+	return made
 
 
 ## How hard a receiver comes out of his turn, in m/s2, as the quarterback knows him.

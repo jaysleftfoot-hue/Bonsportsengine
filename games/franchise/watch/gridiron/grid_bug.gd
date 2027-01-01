@@ -252,7 +252,7 @@ func _tell(told: Dictionary) -> void:
 	var tag := "TOUCHDOWN" if told["points"] >= 6 or told.has("six") else "SAFETY" if told["safety"] else "INTERCEPTION" if end["how"] == "stolen" else "FUMBLE" if end["lost"] else "SACK" if end["how"] == "sack" else "FIRST DOWN" if told["first"] else ""
 	if man:
 		var sums: Dictionary = told["sums"]
-		_third.put({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": tag if tag != "" else "%s & %d" % [DOWNS[clampi(_its["down"], 1, 4)].to_upper(), _its["need"]], "note": "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": what, "facts": sums.get(man, [[man.tall(), "HT"], [str(man.weight), "WT"], [str(man.age), "YRS"]])})
+		_third.put({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": tag if tag != "" else "%s & %d" % [DOWNS[clampi(_its["down"], 1, 4)].to_upper(), _its["need"]], "note": (told["play"] as GridPlay).coverage.name if told["play"] else "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": what, "facts": sums.get(man, [[man.tall(), "HT"], [str(man.weight), "WT"], [str(man.age), "YRS"]])})
 	if tag in ["SAFETY", "FUMBLE", "INTERCEPTION"]:
 		_tv.tell(tag)
 

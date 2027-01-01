@@ -133,6 +133,15 @@ func tick(step: float, extra := Callable()) -> void:
 	props.clear()
 	now += step
 	for man in men:
+		man.left_alone += step
+	for hold in holds:
+		hold.man.left_alone = 0.0
+		hold.on.left_alone = 0.0
+	for two: int in pushes:
+		for id: int in [two / 100, two % 100]:
+			if id < men.size():
+				men[id].left_alone = 0.0
+	for man in men:
 		man.check_fall(now, step)
 		man.breathe(step)
 	for i in range(holds.size() - 1, -1, -1):

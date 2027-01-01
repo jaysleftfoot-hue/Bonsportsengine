@@ -109,7 +109,7 @@ const SNAP_FROM := Vector3(-0.38, 0.42, 0)
 var _in_snap := false
 ## The throw: the front foot steps, then the hips turn, then the arm comes.
 const STEPS_IN := 0.22
-static var THROW := BseClip.from_file((GridSnap as Script).resource_path.get_base_dir() + "/clips/throw.json")
+static var THROW := _throw_clip()
 const LETS_GO := 0.48
 ## Held before this moment of the throw, he can't throw any more.
 const ARM_GOES := 0.20
@@ -732,11 +732,12 @@ func _falls_on_it(man: GridBody) -> bool:
 	if time < _loose_since + 0.45 - man.rating("Offensive IQ" if man.team == 0 else "Defensive IQ") * 0.003:
 		return false
 	man.pose = "run"
-	_go(man, ball.at + ball.speed * 0.2, 99.0, ball.at)
-	# Down to the ball while he still comes, both hands to it.
+	# He slows down on the last steps: nobody bends down to the ground at a run.
 	var far := way.length()
-	man.low = lerpf(0.52, 0.92, smoothstep(0.6, 2.2, far))
-	man.lean = lerpf(1.25, 0.30, smoothstep(0.5, 2.0, far))
+	_go(man, ball.at + ball.speed * 0.2, 0.6 + far * 1.2, ball.at)
+	# Down to the ball while he still comes, both hands to it.
+	man.low = lerpf(0.55, 0.92, smoothstep(0.5, 1.6, far))
+	man.lean = lerpf(1.0, 0.30, smoothstep(0.4, 1.5, far))
 	if far < 1.3:
 		var side := man.facing.x * 0.09
 		man.hand_to[0] = ball.at + side
@@ -988,6 +989,9 @@ func _protects(man: GridBody, mine: GridBody) -> GridBody:
 
 
 var _helps := {}
+## How long he has waited to get his feet under him before the throw, and how long he can.
+var _sets_late := 0.0
+const SETS_FOR := 0.6
 
 
 ## The back looks for a blitz before he goes out. Who knows the game sees him early; who doesn't runs past him.
@@ -1189,7 +1193,7 @@ static var STARTS := 0.07
 static var GIVES_AHEAD := 0.05
 ## How fast he steps to him, in m/s, and how he gets down to him: his lean and how high he stays.
 static var STEPS_IN_BY := 2.4
-static var BENDS := Vector2(0.20, 0.90)
+static var BENDS := Vector2(0.20, 0.93)
 ## How far beside the quarterback the runner comes by, in metres from middle to middle: shoulder to shoulder, near enough to put it in his arms.
 static var BESIDE := 0.60
 ## So long the runner keeps the other hand on a ball he has just been given, in seconds.
@@ -1312,10 +1316,20 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 	feels = _felt > lerpf(0.42, 0.14, qb.rating("Offensive IQ") * 0.01)
 	if feels and _wind > time + 0.06 and target:
 		_wind = time + 0.06
+	if _wind > 0.0 and time >= _wind and target and not feels and _sets_late < SETS_FOR:
+		# Still drifting back he has nothing to step into: first he stops, then he throws.
+		var at_him := _flat(target.middle - qb.middle).normalized()
+		if _flat(qb.speed).dot(at_him) < -0.35:
+			_wind = time + STEP
+			_sets_late += STEP
 	if _wind < 0.0 or time < _wind:
-		# He drops back half sideways, his left shoulder downfield.
-		qb.face = PI / 2 - 0.85
-		qb.want = Vector3(-3.2, 0, 0) if clock < 1.25 else Vector3(0.0, 0, 0)
+		# He pedals back square to the line, one foot after the other, and turns his left shoulder downfield with the last step.
+		qb.face = PI / 2 - 0.85 * smoothstep(TURNS_SIDE.x, TURNS_SIDE.y, clock)
+		# The last steps get shorter, and then both feet are down wide under him.
+		qb.want = Vector3(-minf(maxf(clock - DROPS_FROM, 0.0) * GETS_GOING, DROPS) * (1.0 - smoothstep(1.20, 1.55, clock)), 0, 0)
+		qb.stands_tall = 0.65
+		qb.feet_ahead = FEET_UNDER
+		qb.low = lerpf(PEDALS_HIGH, 0.91, smoothstep(1.2, 1.6, clock))
 		if _wind > 0.0:
 			# He sets his feet before he throws, and turns his side to his man.
 			var to := _flat(_lead(qb, target)["to"] - qb.middle)
@@ -1323,7 +1337,9 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 			qb.want = Vector3.ZERO
 			if qb.speed.length() < 0.45 and qb.plant[0].is_finite() and qb.plant[1].is_finite():
 				_wind = time
-		elif clock > float(_call.get("waits", 1.15)):
+		if clock > 1.10:
+			_sets_feet(qb)
+		if _wind < 0.0 and clock > float(_call.get("waits", 1.15)):
 			var best := -99.0
 			var pick: GridBody
 			for man in crowd.men:
@@ -1357,6 +1373,9 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 				# At the latest then; a rushed one throws with whatever his feet do.
 				_wind = time + (0.45 if pressed > 1.5 and not feels else 0.10)
 		return
+	qb.foot_to = [Vector3.INF, Vector3.INF]
+	qb.stands_tall = 0.0
+	qb.feet_ahead = 9.0
 	# The arm: back past the ear, then ahead. The ball leaves the hand in front of the shoulder.
 	var how := _lead(qb, target)
 	var to_him := _flat(how["to"] - qb.middle).normalized()
@@ -1403,6 +1422,41 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 			aims = Vector3(seen.at.x, 1.25, seen.at.z)
 			arrives = time + flew
 		_note("throws to %s at %.0f mph, %.0f yards in the air" % [target.place, with.length() * 2.237, _flat(aims - leaves).length() / 0.9144])
+
+
+## How far each foot of a passer is from his middle while he looks for his man, in metres for a man of 1.93 m: a little wider than his
+## shoulders.
+const BASE := 0.26
+## From this speed on, in m/s, he can put both feet down where he is going to stand.
+const SETTLES := 1.7
+## How fast he drops back, in m/s: three to five quick steps and not a run.
+const DROPS := 1.9
+## How far ahead of his weight his feet land at most while he pedals, in metres.
+const FEET_UNDER := 0.02
+## How tall he stays while he pedals.
+const PEDALS_HIGH := 0.97
+## From when, in seconds, and how hard he gets going, in m/s each second. Any harder, and he hangs behind his own feet to push himself off.
+const DROPS_FROM := 0.25
+const GETS_GOING := 2.4
+## When he turns from his backpedal into his throwing stance, in seconds after he has the ball.
+const TURNS_SIDE := Vector2(1.15, 1.50)
+
+
+## Both feet down where his weight comes to rest, wide and under him, the front one towards the line. When he has turned or was moved off
+## that place he sets them anew, one after the other.
+func _sets_feet(qb: GridBody) -> void:
+	var goes := _flat(qb.speed)
+	if goes.length() > SETTLES or qb.want.length() > SETTLES * 0.4:
+		qb.foot_to = [Vector3.INF, Vector3.INF]
+		return
+	var turn := Basis(Vector3.UP, qb._yaw)
+	var rests := _flat(qb.middle) + goes * 0.30 - turn.z * BseAthlete.OVER_FEET * qb.size
+	if qb.foot_to[0].is_finite():
+		var mid := (qb.foot_to[0] + qb.foot_to[1]) * 0.5
+		var line := (qb.foot_to[0] - qb.foot_to[1]).normalized()
+		if _flat(mid - rests).length() < 0.14 and line.dot(turn.x) > 0.90 or qb._shift[0] >= 0.0 or qb._shift[1] >= 0.0:
+			return
+	qb.foot_to = [rests + turn.x * BASE * qb.size + Vector3(0, 0.09, 0), rests - turn.x * BASE * qb.size + Vector3(0, 0.09, 0)]
 
 
 ## From where he should throw it to where the nearest defender will be, whom he takes for no danger.
@@ -1531,6 +1585,13 @@ func _throwing_arm(qb: GridBody, yaw: float, t: float, into: float, parted: bool
 	qb.clip_arm(1, into, 0.04)
 	if parted:
 		qb.clip_arm(0, into)
+
+
+## The man who was recorded tips far over to the side after his throw. A passer stays on his feet and sees where the ball goes.
+static func _throw_clip() -> BseClip:
+	var made := BseClip.from_file((GridSnap as Script).resource_path.get_base_dir() + "/clips/throw.json")
+	made.leans_most = deg_to_rad(25.0)
+	return made
 
 
 ## How hard a receiver comes out of his turn, in m/s2, as the quarterback knows him.

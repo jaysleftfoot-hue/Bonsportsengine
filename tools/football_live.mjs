@@ -20,7 +20,7 @@ const hooks = {
 		// What was called: how deep, and who is looked at first, by his number.
 		["\tif _first < 0:\n", "\tif _first < 0 and _call.has(\"first\"):\n\t\t_first = _call[\"first\"]\n\t\t_depth = _call[\"depth\"]\n\tif _first < 0:\n"],
 		// A passer who can't make up his mind, and one who doesn't see the man who covers.
-		["\t\telif clock > 1.15:\n", "\t\telif clock > float(_call.get(\"waits\", 1.15)):\n"],
+		["\t\tif _wind < 0.0 and clock > 1.15:\n", "\t\tif _wind < 0.0 and clock > float(_call.get(\"waits\", 1.15)):\n"],
 		["\t\tvar with: Vector3 = how[\"with\"]\n", "\t\tvar with: Vector3 = how[\"with\"]\n\t\tif _call.has(\"blind\"):\n\t\t\tvar theirs := _reads_wrong(how)\n\t\t\twith += theirs / float(how[\"time\"])\n\t\t\thow[\"to\"] += theirs\n"],
 		["\t\tchance *= 0.62\n", "\t\tchance *= 0.62 if not _call.has(\"blind\") else 1.0\n"],
 		["\t\t\t\t\tif worth > best:\n", "\t\t\t\t\tif _call.has(\"blind\"):\n\t\t\t\t\t\tworth -= minf(open, 4.0) * 1.8\n\t\t\t\t\tif worth > best:\n"],
