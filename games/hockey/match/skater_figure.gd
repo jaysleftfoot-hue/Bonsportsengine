@@ -1703,6 +1703,9 @@ func _rest_ready(skeleton: Skeleton3D, animations: AnimationPlayer, model: Strin
 ## A few joints still turn nearly halfway round from the ready stance in some animation, such as an arm at a faceoff.
 ## Those rest in between instead, as close to all of them as they can.
 static func _middle_turns(animations: AnimationPlayer, stance: Animation) -> Dictionary:
+	# A hair's breadth in one clip can put the middle somewhere else altogether, so keyed clips that come later don't move it.
+	if stance.has_meta("middle_turns"):
+		return stance.get_meta("middle_turns")
 	var turns := {}
 	for track in stance.get_track_count():
 		if stance.track_get_type(track) != Animation.TYPE_ROTATION_3D:

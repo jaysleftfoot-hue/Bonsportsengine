@@ -28,6 +28,9 @@ static func lay_into(animations: AnimationPlayer, skeleton: Skeleton3D) -> void:
 		return
 	if _read.is_empty():
 		_read = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	# What the joints rest at goes by the clips the model came with.
+	var stance := animations.get_animation("ready")
+	stance.set_meta("middle_turns", SkaterFigure._middle_turns(animations, stance))
 	if not animations.has_animation("stop_left"):
 		# The model only stops to one side.
 		animations.get_animation_library("").add_animation("stop_left", animations.get_animation("stop").duplicate())
