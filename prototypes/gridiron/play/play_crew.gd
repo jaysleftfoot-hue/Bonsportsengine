@@ -148,13 +148,17 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 	for i in 2:
 		wearer.palms[i] = Vector3.ZERO
 		wearer.spots[i] = Vector3.INF
-		wearer.shut[i] = 0.45
+		wearer.holds[i] = Callable()
+		# Hands hang half open, each man's a little differently, and only close on something.
+		var own := body.id * 0.618 - floorf(body.id * 0.618)
+		wearer.shut[i] = {"ready": 0.14, "wait": 0.22, "loose": 0.28, "hips": 0.25, "set": 0.25}.get(body.pose, 0.30) + own * 0.08
 		if body.limp:
 			wearer.shut[i] = 0.3
 			continue
 		if has and (i == 1 or p[7].distance_to(ball_at) < 0.42):
 			# The palm lies on the skin of the ball, on the side where his hand is.
 			wearer.spots[i] = ball_at + snap.ball.edge((p[7 + i] - ball_at).normalized())
+			wearer.holds[i] = _outside.bind(ball_at)
 		if passes and wearer.spots[i].is_finite():
 			# Palms on the ball, fingers up and round its front.
 			var nose := snap.ball.points.normalized()
@@ -162,7 +166,7 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			wearer.tips[i] = (nose * 0.75 + front * 0.75) if i == 0 else (nose * 0.45 + snap.ball.laces * 0.9)
 			wearer.shut[i] = 0.16 if i == 0 else 0.20
 			continue
-		if body.pose == "three" and i == 1:
+		if body.pose == "four" or body.pose == "three" and i == (body as Man).hand:
 			wearer.palms[i] = -front
 			wearer.tips[i] = Vector3.DOWN + front * 0.3
 			wearer.shut[i] = 0.2
@@ -178,6 +182,11 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			wearer.palms[i] = ball_at - p[7 + i]
 			wearer.tips[i] = Vector3.UP + (p[7 + i] - p[5 + i]).normalized() * 0.7
 			wearer.shut[i] = 0.25
+
+
+## How far a point is outside the ball as it is drawn now.
+func _outside(spot: Vector3, ball_at: Vector3) -> float:
+	return snap.ball.outside(spot - ball_at + snap.ball.at)
 
 
 ## What he does, for his gear.

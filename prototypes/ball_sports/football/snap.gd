@@ -8,6 +8,18 @@ const FIELD := 24.38
 ## Position, how many yards back (minus) or ahead, and to the side.
 const OFFENSE: Array = [["LT", -0.9, -3.3], ["LG", -0.7, -1.65], ["C", -0.55, 0.0], ["RG", -0.7, 1.65], ["RT", -0.9, 3.3], ["TE", -0.9, 5.0], ["QB", -5.0, 0.0], ["HB", -5.6, -1.9], ["WR", -0.8, -19.0], ["WR", -1.3, -10.5], ["WR", -0.8, 17.5]]
 const DEFENSE: Array = [["LE", 0.95, 4.4], ["DT", 0.85, 0.9], ["DT", 0.85, -1.2], ["RE", 0.95, -4.4], ["MLB", 4.9, 0.4], ["LOLB", 4.6, 4.0], ["ROLB", 4.6, -4.4], ["CB", 6.5, -19.0], ["SS", 10.0, -8.5], ["CB", 6.5, 17.5], ["FS", 12.0, 5.0]]
+## The ways the offense lines up: where the tight end, the back and the three receivers stand, as above, with the tight end on the right.
+## Seven men are on the line, and a receiver outside the tight end stands off it, or the tight end couldn't go out for a pass.
+const FORMATIONS := {
+	"doubles": [["TE", -0.9, 5.0], ["HB", -5.6, -1.9], ["WR", -0.8, -19.0], ["WR", -1.8, -10.5], ["WR", -1.8, 17.5]],
+	"trips": [["TE", -0.9, 5.0], ["HB", -5.6, -1.9], ["WR", -0.8, -17.5], ["WR", -1.8, 11.0], ["WR", -1.8, 18.5]],
+	"twins": [["TE", -0.9, 5.0], ["HB", -7.2, 0.0], ["WR", -0.8, -18.0], ["WR", -1.8, -13.0], ["WR", -1.9, 9.5]],
+	"tight": [["TE", -0.9, 5.0], ["HB", -5.6, 1.9], ["WR", -0.8, -10.5], ["WR", -1.9, -7.6], ["WR", -1.9, 9.0]],
+	"spread": [["TE", -0.9, 9.0], ["HB", -5.6, 1.9], ["WR", -0.8, -20.0], ["WR", -1.8, -9.0], ["WR", -1.8, 20.0]],
+	"back behind": [["TE", -0.9, 5.0], ["HB", -7.2, 0.0], ["WR", -0.8, -16.0], ["WR", -1.9, -8.5], ["WR", -1.8, 16.0]],
+}
+## Where the four linemen of the defense stand, with the tight end on the left end's side.
+const FRONTS := {"even": [4.4, 0.9, -1.2, -4.4], "over": [5.9, 2.3, -0.5, -4.2], "under": [4.3, 0.5, -2.4, -5.0], "wide": [6.1, 1.5, -1.5, -5.2]}
 const BUILD := {"QB": [75, 220], "HB": [70, 212], "WR": [73, 200], "TE": [77, 250], "LT": [78, 316], "LG": [76, 314], "C": [75, 306], "RG": [76, 316], "RT": [77, 318],
 	"LE": [77, 272], "DT": [75, 312], "RE": [77, 268], "LOLB": [75, 246], "MLB": [73, 238], "ROLB": [75, 246], "CB": [71, 194], "FS": [72, 202], "SS": [73, 210]}
 const KNOWS := {
@@ -31,6 +43,14 @@ var result := ""
 var carrier: Man
 ## The referee: a body like the others. He watches from behind the offense and stays out of the way.
 var official: Man
+## All the officials, the referee first: with him the umpire behind the offense, one on each sideline at the ball, and one deep.
+var officials: Array[Man] = []
+## How both teams line up in this play, and on which side the tight end is: 1 right, -1 left.
+var formation := ""
+var front := ""
+var strong := 1.0
+## Where everybody stood at the snap, by his number.
+var _stood := PackedVector3Array()
 var target: Man
 var aims := Vector3.ZERO
 var arrives := 0.0
@@ -68,7 +88,9 @@ const SNAP_FROM := Vector3(-0.38, 0.42, 0)
 var _in_snap := false
 ## The throw: the front foot steps, then the hips turn, then the arm comes.
 const STEPS_IN := 0.22
-const LETS_GO := 0.44
+const LETS_GO := 0.48
+## After the ball has left: when his arm has come through and he stands balanced again.
+const RECOVERS := 0.42
 var _tried := {}
 ## Since when a tackler has hold of the runner, by his id.
 var _has_since := {}
@@ -98,8 +120,9 @@ func _verdict(man: Man, yards: float) -> String:
 func _init(seed_used := 1, play := "run") -> void:
 	dice = BseStreams.new(seed_used)
 	kind = play
+	var lines := _line_up()
 	for team in 2:
-		for row: Array in [OFFENSE, DEFENSE][team]:
+		for row: Array in lines[team]:
 			var place: String = row[0]
 			var group := place
 			if place in ["LT", "LG", "C", "RG", "RT", "TE"]: group = "OL"
@@ -115,10 +138,7 @@ func _init(seed_used := 1, play := "run") -> void:
 			man.team = team
 			match group:
 				"OL", "DL":
-					man.pose = "three" if place != "C" else "ready"
-					# Back level and the weight over the hand, like a lineman waits for the snap.
-					man.lean = 1.60
-					man.low = 0.69
+					_lineman(man)
 				"QB":
 					man.pose = "ready"
 					man.lean = 0.35
@@ -132,20 +152,86 @@ func _init(seed_used := 1, play := "run") -> void:
 					man.lean = 0.35
 					man.low = 0.90
 			man.stand_at(Vector3(row[1] * 0.9144, 0, row[2] * 0.9144), PI / 2 if team == 0 else -PI / 2)
-	official = crowd.add(Man.new("R", 73, 205, {"Speed": 55.0}))
-	official.team = 2
-	official.pose = "ready"
-	official.lean = 0.12
-	official.low = 0.96
-	official.stand_at(Vector3(-12.5, 0, 4.6), PI / 2)
+	for row: Array in [["R", 73, 205, Vector3(-12.5, 0, 4.6)], ["U", 72, 214, Vector3(-12.0, 0, -5.4)], ["DJ", 71, 190, Vector3(0.0, 0, -FIELD - 0.7)], ["LJ", 74, 198, Vector3(0.0, 0, FIELD + 0.7)], ["BJ", 70, 184, Vector3(21.0, 0, 1.5 * strong)]]:
+		var man := crowd.add(Man.new(row[0], row[1], row[2], {"Speed": 55.0}))
+		man.team = 2
+		man.pose = "ready"
+		man.lean = 0.12
+		man.low = 0.96
+		var at: Vector3 = row[3]
+		man.stand_at(at, -PI / 2 if at.x > 10.0 else PI / 2 if at.x < -5.0 else (0.0 if at.z < 0.0 else PI))
+		officials.append(man)
+	official = officials[0]
+	for man in crowd.men:
+		_stood.append(man.middle)
 	carrier = null
 	ball.holder = null
 	ball.at = Vector3(0, OvalBall.WIDE, 0)
 	ball.turn = Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
+	# The center has a hand on it before he snaps it.
+	man_at("C").hand_to[1] = ball.at + Vector3(0, 0.07, 0)
 	_assign()
 	# Inside, off tackle or outside, to either side.
 	var hole := dice.of("call").randf()
 	_gap = (0.9 if hole < 0.40 else 3.6 if hole < 0.76 else 7.0) * (1.0 if dice.of("call").randf() < 0.5 else -1.0)
+
+
+## Both teams' places for this play. The offense picks its formation and its strong side, and the defense stands over it: each corner
+## across from his receiver, a safety over the third one, the other safety on the side that is left.
+func _line_up() -> Array:
+	var luck := dice.of("formation")
+	formation = FORMATIONS.keys()[luck.randi_range(0, FORMATIONS.size() - 1)]
+	front = FRONTS.keys()[luck.randi_range(0, FRONTS.size() - 1)]
+	strong = 1.0 if luck.randf() < 0.5 else -1.0
+	var ours: Array = OFFENSE.duplicate(true)
+	for k in 5:
+		var row: Array = FORMATIONS[formation][k]
+		ours[[5, 7, 8, 9, 10][k]] = [row[0], row[1], row[2] * strong]
+	var theirs: Array = DEFENSE.duplicate(true)
+	for k in 4:
+		theirs[k][2] = FRONTS[front][k] * strong
+	# The one in the middle of the linebackers stands over the gap the tackles leave.
+	theirs[4][1] = luck.randf_range(4.3, 5.2)
+	theirs[4][2] = {"even": 0.4, "over": 0.9, "under": -0.7, "wide": 0.0}[front] * strong
+	# On the tight end, but never far from the line.
+	theirs[5][1] = luck.randf_range(4.0, 4.9)
+	theirs[5][2] = minf(absf(ours[5][2]) - 0.8, 6.4) * strong
+	theirs[6][1] = luck.randf_range(4.0, 4.9)
+	theirs[6][2] = luck.randf_range(-5.2, -3.8) * strong
+	theirs[7] = ["CB", luck.randf_range(5.6, 7.4), ours[8][2] * 0.98]
+	theirs[9] = ["CB", luck.randf_range(5.6, 7.4), ours[10][2] * 0.98]
+	theirs[8] = ["SS", luck.randf_range(8.0, 11.0), ours[9][2] * 0.85]
+	# One safety in the middle, or both of them deep with half the field each.
+	theirs[10] = ["FS", luck.randf_range(12.0, 14.5), -signf(ours[9][2]) * (5.5 if luck.randf() < 0.6 else 1.0)]
+	return [ours, theirs]
+
+
+## How a lineman waits for the snap. Back level and the weight over the hand; the left side puts the left hand down and the right side the
+## right one. Tackles and ends often stand up with their hands on their thighs, and the inner two of the defense now and then put both down.
+func _lineman(man: Man) -> void:
+	var luck := dice.of("stances")
+	var own := luck.randf()
+	var deep := luck.randf_range(-1.0, 1.0)
+	man.hand = 1
+	man.lean = 1.58 + deep * 0.05
+	man.low = 0.69 + deep * 0.02
+	match man.place:
+		"C":
+			man.pose = "ready"
+			man.lean = 1.60
+			man.low = 0.69
+			return
+		"LT", "LG": man.hand = 0
+		"RE": man.hand = 0 if strong > 0.0 else 1
+		"LE": man.hand = 1 if strong > 0.0 else 0
+		"DT": man.hand = int(own * 7.0) % 2
+	man.pose = "three"
+	if man.place == "DT" and own < 0.28:
+		man.pose = "four"
+	elif man.place in ["LT", "RT", "TE"] and own < 0.50 or man.place in ["LE", "RE"] and own < 0.30:
+		man.pose = "wait"
+		man.lean = 0.78 + deep * 0.06
+		man.low = 0.83 + deep * 0.02
 
 
 func man_at(place: String, which := 0) -> Man:
@@ -341,13 +427,14 @@ func _think() -> void:
 		man.elbows = Vector3.INF
 		man.elbow_ways = [Vector3.INF, Vector3.INF]
 		man.coils = 0.0
+		man.tilts = Vector3.ZERO
 		man.hand_to[0] = Vector3.INF
 		man.hand_to[1] = Vector3.INF
 		if over >= 0.0:
 			_after_whistle(man)
 			continue
-		if man == official:
-			_officiate()
+		if man.team == 2:
+			_officiate(man)
 		elif _is_loose() and _falls_on_it(man):
 			continue
 		elif ball.holder and ball.holder.team == 1:
@@ -448,8 +535,8 @@ func _after_whistle(man: Man) -> void:
 		if man.pose == "wait":
 			man.lean = 0.55
 			man.low = 0.90
-	if man == official:
-		_go(man, Vector3(spot * 0.9144 - 3.0, 0, clampf(ball.at.z, -12.0, 12.0) + 3.5), 4.5)
+	if man.team == 2:
+		_after_play(man, own)
 		return
 	# Nobody turns round the moment the whistle goes, and not all at once.
 	if since < 1.1 + own or crowd.held(man) > 0:
@@ -475,20 +562,50 @@ func _after_whistle(man: Man) -> void:
 	_go(man, place, 2.3 + (man.id % 5) * 0.25)
 
 
-## Behind the offense on the quarterback's throwing side, then after the play, never closer than a few strides.
-func _officiate() -> void:
-	official.pose = "run"
-	official.lean = 0.12
-	official.low = 0.96
+## The referee stays behind the offense on the quarterback's throwing side and the umpire on the other, then both come after the play, never
+## closer than a few strides. Those on the sidelines go along with the ball, and the deep one keeps everybody in front of him.
+func _officiate(man: Man) -> void:
+	man.pose = "run"
+	man.lean = 0.12
+	man.low = 0.96
 	var watched := ball.holder.middle if ball.holder else ball.at
-	var to := Vector3(maxf(watched.x - 7.5, -12.5), 0, clampf(watched.z + 4.6, -20.0, 20.0))
-	if _flat(to - official.middle).length() > 0.8:
+	var to := Vector3.ZERO
+	match man.place:
+		"R": to = Vector3(maxf(watched.x - 7.5, -12.5), 0, clampf(watched.z + 4.6, -20.0, 20.0))
+		"U": to = Vector3(maxf(watched.x - 9.5, -12.0), 0, clampf(watched.z - 5.4, -20.0, 20.0))
+		"DJ", "LJ":
+			var side := -1.0 if man.place == "DJ" else 1.0
+			# He gives way to who comes at him, and is a step behind the ball.
+			to = Vector3(maxf(watched.x - 1.5, 0.0), 0, side * (FIELD + 0.7 + 2.2 * smoothstep(6.0, 2.0, FIELD - watched.z * side)))
+		_: to = Vector3(maxf(maxf(watched.x + 11.0, _deepest_man().middle.x + 7.0), 21.0), 0, clampf(watched.z * 0.4, -9.0, 9.0))
+	if _flat(to - man.middle).length() > 0.8:
 		# Sideways he only goes in short steps; to run he turns the way he goes.
-		var way := _flat(to - official.middle)
-		var aside := way.normalized().dot(_flat(watched - official.middle).normalized()) < 0.6
-		_go(official, to, 3.2 if aside and way.length() < 3.0 else 5.5, watched if not aside or way.length() < 3.0 else null)
+		var way := _flat(to - man.middle)
+		var aside := way.normalized().dot(_flat(watched - man.middle).normalized()) < 0.6
+		_go(man, to, 3.2 if aside and way.length() < 3.0 else 5.5 if man.place in ["R", "U"] else 7.0, watched if not aside or way.length() < 3.0 else null)
 	else:
-		official.want = Vector3.ZERO
+		man.want = Vector3.ZERO
+		man.face = atan2(watched.x - man.middle.x, watched.z - man.middle.z)
+
+
+## Whistle: the nearer one from the sidelines runs in and marks the spot, the referee and the umpire come up, the others stay where they see.
+func _after_play(man: Man, own: float) -> void:
+	man.pose = "run" if man.speed.length() > 1.0 else "loose"
+	var x := spot * 0.9144
+	var to := Vector3(x - 3.0, 0, clampf(ball.at.z, -12.0, 12.0) + 3.5)
+	match man.place:
+		"U": to = Vector3(x - 4.2, 0, clampf(ball.at.z, -12.0, 12.0) - 3.2)
+		"DJ", "LJ":
+			var side := -1.0 if man.place == "DJ" else 1.0
+			to = Vector3(x, 0, side * FIELD)
+			if ball.at.z * side > 0.0 or ball.at.z == 0.0 and side > 0.0:
+				to.z = side * minf(absf(ball.at.z) + 3.5, FIELD)
+		"BJ": to = Vector3(x + 9.0, 0, clampf(ball.at.z * 0.5, -8.0, 8.0))
+	if time < over + own * 0.4 or _flat(to - man.middle).length() < 0.5:
+		man.want = Vector3.ZERO
+		man.face = atan2(ball.at.x - man.middle.x, ball.at.z - man.middle.z)
+		return
+	_go(man, to, 4.5)
 
 
 func _flat(way: Vector3) -> Vector3:
@@ -522,16 +639,17 @@ func _offense(man: Man, qb: Man, hb: Man) -> void:
 	if man == qb:
 		_quarterback(qb, hb)
 	elif man == hb and kind == "run":
-		# Past the quarterback on his right, then the hole.
+		# Past the quarterback on the side he stands on, then the hole. From behind him on the side away from it, so that he takes it on his way.
+		var by := signf(_stood[hb.id].z) if absf(_stood[hb.id].z) > 0.5 else -signf(_gap)
 		man.pose = "run"
 		man.lean = 0.25
 		man.low = 0.92
 		if _hand_off < 0.0:
 			if time > 0.28:
 				# He comes to the quarterback's side early and takes the ball already running downfield, not across.
-				var aside := qb.middle.z - 0.72 - man.middle.z
+				var aside := qb.middle.z + 0.72 * by - man.middle.z
 				man.want = Vector3(lerpf(4.6, 1.2, clampf(absf(aside) - 0.15, 0.0, 1.0)), 0, clampf(aside * 5.0, -3.0, 3.0))
-				man.face = atan2(4.0, 0.8)
+				man.face = atan2(4.0, -0.8 * by)
 				if man.middle.distance_to(qb.middle) < 1.4:
 					man.hand_to[0] = man.chest() + man.facing.z * 0.28 + Vector3(0, -0.12, 0) + man.facing.x * 0.10
 					man.hand_to[1] = man.chest() + man.facing.z * 0.28 + Vector3(0, -0.34, 0) - man.facing.x * 0.10
@@ -703,19 +821,25 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	var yaw := atan2(to_him.x, to_him.z)
 	qb.pose = "set"
 	qb.low = 0.88
-	qb.want = to_him * (0.4 if since < STEPS_IN else 0.9)
+	# He pushes off the back foot and drives his weight on to the front one.
+	qb.want = to_him * (0.1 if since < STEPS_IN else 1.3)
+	qb.lean = 0.06
 	qb.foot_to[1] = _feet_then[1]
 	qb.foot_to[0] = _steps_to
 	var up := Vector3.UP
 	var right := to_him.cross(up)
 	# The other hand stays on the ball until the arm goes back, then reaches to his man and comes in to the chest.
 	_throwing_arm(qb, yaw, since - LETS_GO, smoothstep(0.02, 0.18, since), since > 0.10)
-	# Nose up beside his ear, then over and ahead with the arm. The hand is behind it and to the outside.
-	var goes := smoothstep(LETS_GO - 0.10, LETS_GO + 0.01, since)
+	# Back with the nose away from his man, level on the hand, then over the top with the arm until the nose is ahead. The hand has the
+	# rear half of it, under it at first and behind it and to the outside when it leaves.
+	var goes := smoothstep(LETS_GO - 0.15, LETS_GO + 0.01, since)
+	var over_it := deg_to_rad(lerpf(158.0, 9.0, goes))
 	var loads := smoothstep(0.0, 0.16, since)
-	ball.points = ball.points.lerp((up * 0.9 - to_him * 0.30).lerp(to_him + up * 0.15, goes), loads)
-	ball.grips = ball.grips.lerp((to_him * 0.55 - right * 0.8).lerp(-right * 0.75 - up * 0.35 + to_him * 0.2, goes), loads)
+	ball.points = ball.points.lerp(to_him * cos(over_it) + up * sin(over_it), loads)
+	ball.tailwards = 0.035 * loads
+	ball.grips = ball.grips.lerp((up * 0.75 - right * 0.45).lerp(-right * 0.75 - up * 0.35 + to_him * 0.2, goes), loads)
 	ball.laces = ball.laces.lerp((up * 0.2 + to_him * 0.5 + right * 0.5).lerp(up * 0.8 + right * 0.4, goes), loads)
+	_laces_under()
 	if since >= LETS_GO:
 		var leaves := ball.at
 		how = _lead(qb, target, leaves)
@@ -745,9 +869,21 @@ func _holds_high(qb: Man) -> void:
 	ball.points = (up * 0.93 + left * 0.22 + ahead * 0.22).normalized()
 	ball.grips = (left * 0.97 + ahead * 0.22).slide(ball.points).normalized()
 	ball.laces = (ahead * 0.80 - left * 0.60).normalized()
+	_laces_under()
 	var spot := qb.chest() + ahead * 0.29 - left * 0.14 - up * 0.04
 	qb.hand_to[1] = spot - ball.grips * OvalBall.PALM
 	qb.hand_to[0] = ball.at + (left * 0.98 + ahead * 0.02).slide(ball.points).normalized() * OvalBall.PALM
+
+
+## The laces lie under the fingertips of the throwing hand, and not further round the ball than fingers reach.
+const FINGERS_REACH := deg_to_rad(66.0)
+
+
+func _laces_under() -> void:
+	var nose := ball.points.normalized()
+	var palm := (-ball.grips).slide(nose).normalized()
+	var goes := palm.signed_angle_to(ball.laces.slide(nose).normalized(), nose)
+	ball.laces = palm.rotated(nose, signf(goes) * FINGERS_REACH)
 
 
 ## Where he stands when he starts to throw, and where his front foot goes: as far as a stride, and so that his weight comes between both feet.
@@ -757,22 +893,30 @@ func _set_feet(qb: Man) -> void:
 	var to_him := _flat(_lead(qb, target)["to"] - qb.middle).normalized()
 	var right := to_him.cross(Vector3.UP)
 	var under := qb.hips() + _flat(qb.speed) * 0.2 - _feet_then[1]
-	_steps_to = _feet_then[1] + to_him * 0.72 * qb.size + right * clampf(under.dot(right) * 2.0, -0.35, 0.10)
+	# A real stride ahead of where his weight is, also when the back foot is already far behind it.
+	var stride := clampf(under.dot(to_him) + 0.46 * qb.size, 0.78 * qb.size, 1.05 * qb.size)
+	_steps_to = _feet_then[1] + to_him * stride + right * clampf(under.dot(right) * 2.0, -0.35, 0.10)
 
 
 ## The arm goes on across his body to the other hip, and the back foot comes after it.
 func _follows_through(qb: Man) -> void:
 	var since := time - _threw
-	if since > 0.75:
+	if since > RECOVERS:
 		qb.coils = 0.0
+		qb.tilts = Vector3.ZERO
 		qb.whips = 0.0
 		qb.elbow_ways = [Vector3.INF, Vector3.INF]
 		qb.foot_to = [Vector3.INF, Vector3.INF]
-		qb.pose = "loose"
+		# He stands up again and looks after the ball: the low stance is for those who wait for somebody.
+		qb.pose = "run" if qb.speed.length() > 1.0 else "loose"
+		# What is left of his way ahead he walks off over a step or two.
+		qb.want = _flat(qb.speed).move_toward(Vector3.ZERO, 0.30) if qb.speed.length() > 0.5 else Vector3.ZERO
+		qb.lean = 0.05
+		qb.low = 1.0
 		return
 	var right := _to_him.cross(Vector3.UP)
 	qb.pose = "set"
-	qb.lean = 0.22
+	qb.lean = 0.06
 	qb.low = 0.88
 	qb.want = _to_him * (0.7 if since < 0.3 else 0.0)
 	qb.foot_to[0] = _steps_to
@@ -791,16 +935,19 @@ func _throwing_arm(qb: Man, yaw: float, t: float, into: float, parted: bool) -> 
 	var shoulders_on: float = soon["shoulders"]
 	qb.face = yaw - (hips_on + shoulders_on) * 0.5
 	qb.coils = (hips_on - shoulders_on) * into
-	qb.whips = 10.0
+	qb.whips = 12.0
+	var over: Vector2 = soon["trunk"]
+	qb.tilts = (to_him * over.x - right * over.y) * into
 	var space := Basis(to_him, Vector3.UP, right)
-	var elbow: Vector3 = space * (now["elbow"] as Vector3)
-	var hand: Vector3 = qb.x[4] + elbow * qb.long[16] + space * (now["forearm"] as Vector3) * qb.long[18]
+	var arm := ThrowMotion.at(t + 0.04 * smoothstep(-0.25, -0.08, t))
+	var elbow: Vector3 = space * (arm["elbow"] as Vector3)
+	var hand: Vector3 = qb.x[4] + elbow * qb.long[16] + space * (arm["forearm"] as Vector3) * qb.long[18]
 	qb.hand_to[1] = qb.hand_to[1].lerp(hand, into)
 	qb.elbow_ways[1] = (qb.facing * Vector3(-0.30, -1.0, -0.10)).normalized().slerp(elbow, into)
 	if parted:
 		var other: Vector3 = now["other"]
 		other.z = -other.z
-		qb.elbow_ways[0] = qb.facing * Vector3(0.6, -0.8, -0.3)
+		qb.elbow_ways[0] = qb.facing * Vector3(0.6, -0.75, 0.15)
 		qb.hand_to[0] = qb.x[3] + space * other * (qb.long[15] + qb.long[17])
 
 
@@ -835,6 +982,10 @@ func _route(man: Man) -> void:
 		return
 	if not _routes.has(man.id):
 		_routes[man.id] = _pick_route(man)
+	if man.place == "HB" and man.middle.x < -2.0 and absf(man.middle.z) < 1.7:
+		# Out from behind the quarterback first, who is about to drop back.
+		_go(man, man.middle + Vector3(1.2, 0, 4.0 * (signf(_stood[man.id].z) if absf(_stood[man.id].z) > 0.5 else strong)))
+		return
 	var out := signf(man.middle.z)
 	var turns: float = _routes[man.id][1]
 	if _routes[man.id][0] != "":
@@ -855,7 +1006,7 @@ func _route(man: Man) -> void:
 		return
 	# A post after 12 yards, a crossing route, ten yards and out, and a tight end across the middle: where each one turns, how fast he
 	# is there, and where to.
-	var plan: Array = {8: [11.0, 6.2, Vector3(4, 0, -out * 2.4)], 9: [5.0, 4.8, Vector3(1.0, 0, 5)], 10: [9.5, 4.4, Vector3(0.3, 0, out * 5)]}.get(man.id, [4.0, 4.8, Vector3(1.5, 0, -out * 4)])
+	var plan: Array = {8: [11.0, 6.2, Vector3(4, 0, -out * 2.4)], 9: [5.0, 4.8, Vector3(1.0, 0, -out * 5)], 10: [9.5, 4.4, Vector3(0.3, 0, out * 5)]}.get(man.id, [4.0, 4.8, Vector3(1.5, 0, -out * 4)])
 	if _stem(man, plan[0], plan[1]):
 		return
 	var goes: Vector3 = plan[2]
@@ -1081,19 +1232,19 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 	if man.place == "ROLB":
 		# His own zone: he holds his ground until he has seen that it is a pass, then drops into the short middle on his side.
 		var pass_seen := time > 1.25 + read * 0.3
-		var side := -4.0 if not pass_seen else -6.0
+		var side := signf(_stood[man.id].z) * (4.0 if not pass_seen else 6.0)
 		_go(man, Vector3(8.0 if pass_seen else clampf(man.middle.x, 3.3, 4.2), 0, lerpf(side, hb.middle.z, 0.0 if pass_seen else 0.35)), 5.5 if pass_seen else 2.8, qb.middle)
 		return
 	if man.place == "LOLB" and mine.middle.x < 1.5:
 		# The tight end stays in to block: he keeps the outside, so that nothing gets round him.
-		_go(man, Vector3(clampf(man.middle.x, 3.0, 4.2), 0, mine.middle.z + 0.4), 3.2, qb.middle)
+		_go(man, Vector3(clampf(man.middle.x, 3.0, 4.2), 0, mine.middle.z + 0.4 * strong), 3.2, qb.middle)
 		return
 	if mine == null:
 		# The last man: nobody gets behind him. He drops back as fast as the deepest receiver comes and watches the quarterback.
 		var deepest := _deepest_man()
 		var back := maxf(13.0, deepest.middle.x + 5.0 + maxf(deepest.speed.x, 0.0) * 0.6)
 		# Until he has seen that it is a pass he keeps his own half: the other safety has the other one.
-		var across := clampf(deepest.middle.z * 0.35, -7.0, 7.0) if time > 1.25 + read * 0.3 else 4.5
+		var across := clampf(deepest.middle.z * 0.35, -7.0, 7.0) if time > 1.25 + read * 0.3 else _stood[man.id].z * 0.9
 		_go(man, Vector3(back, 0, across), clampf(deepest.speed.x + 0.5, 1.2, 9.0), qb.middle)
 		return
 	if mine == hb and hb.middle.x < 1.0:

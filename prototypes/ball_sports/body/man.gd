@@ -3,6 +3,10 @@ extends BseAthlete
 ## An athlete of the shared engine (BseAthlete) with the stances of this prototype and what its ratings mean for a body.
 
 
+## Which hand he puts on the ground in a three-point stance: 0 the left, 1 the right. The foot on that side is the one further back.
+var hand := 1
+
+
 ## What his ratings mean for his body. Top speed and time to reach it come from 40-yard times: see tests/check_facts.gd.
 func learn() -> void:
 	var fast := rating("Speed", clampf(152.0 - pounds() * 0.29, 40.0, 90.0))
@@ -17,18 +21,20 @@ func learn() -> void:
 
 
 func make_pose(step: float) -> void:
-	hand_down = pose == "three"
+	hand_down = pose in ["three", "four"]
 	super(step)
 
 
 func foot_set(i: int) -> Vector3:
-	return Vector3(0, 0, -0.24) if pose == "three" and i == 1 else Vector3.ZERO
+	return Vector3(0, 0, -0.24) if pose == "three" and i == hand else Vector3.ZERO
 
 
 func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) -> Vector3:
 	match pose:
 		"three":
-			return Vector3(side * 0.10, 0.10, 0.54) if i == 1 else Vector3(0.24, 0.40, 0.50)
+			return Vector3(side * 0.10, 0.10, 0.54) if i == hand else Vector3(side * 0.24, 0.40, 0.50)
+		"four":
+			return Vector3(side * 0.17, 0.10, 0.55)
 		"wait":
 			# Hands on the thighs above the knees, like a defender waits for the snap.
 			var thigh := _goal[11 + i] - _goal[9 + i]

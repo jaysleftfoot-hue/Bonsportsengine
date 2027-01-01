@@ -32,6 +32,8 @@ var how := 0
 var grips := Vector3.INF
 var points := Vector3.INF
 var laces := Vector3.INF
+## How far his palm is from the middle of it towards the tail, in metres.
+var tailwards := 0.0
 ## From the middle of a palm to the middle of the ball.
 const PALM := 0.100
 var last_touch: BseAthlete
@@ -67,6 +69,15 @@ func edge(way: Vector3) -> Vector3:
 	var own := way * turn
 	var big := Vector3(own.x * WIDE * WIDE, own.y * LONG * LONG, own.z * WIDE * WIDE)
 	return turn * (big / sqrt(maxf(own.dot(big), 0.0000001)))
+
+
+## About how far a point of the world is outside its skin, in metres; less than 0 inside.
+func outside(spot: Vector3) -> float:
+	var own := (spot - at) * turn
+	var on := Vector3(own.x / WIDE, own.y / LONG, own.z / WIDE)
+	var far := on.length()
+	# Along the way out of it, not along the line from its middle.
+	return far * (far - 1.0) / maxf(Vector3(on.x / WIDE, on.y / LONG, on.z / WIDE).length(), 0.001)
 
 
 func fly(h: float) -> void:
@@ -180,6 +191,7 @@ func taken_by(man: BseAthlete, way: int) -> void:
 	grips = Vector3.INF
 	points = Vector3.INF
 	laces = Vector3.INF
+	tailwards = 0.0
 	regrip(way)
 
 
@@ -209,7 +221,7 @@ func carried(h := 1.0 / 240) -> void:
 		2:
 			if grips.is_finite():
 				# On the palm, with room between hand and ball, not in the middle of his fist.
-				at = right + grips.slide(points.normalized()).normalized() * PALM
+				at = right + grips.slide(points.normalized()).normalized() * PALM + points.normalized() * tailwards
 				_point(points)
 			else:
 				at = right + (right - man.x[6]).normalized() * 0.075

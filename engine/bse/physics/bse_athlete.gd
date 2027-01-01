@@ -294,10 +294,20 @@ func goes_down(now: float) -> void:
 	coils = 0.0
 	elbows = Vector3.INF
 	elbow_ways = [Vector3.INF, Vector3.INF]
+	tilts = Vector3.ZERO
+	_tilted = Vector3.ZERO
 	grips = false
 
 
 # --- Poses: from the middle of the hips on the ground, turned with where he looks ---
+
+## Where his trunk leans besides his usual lean: a level direction in the world, as long as the angle in radians. A throw goes back with it
+## and then over the front leg. ZERO for most of them.
+var tilts := Vector3.ZERO
+var _tilted := Vector3.ZERO
+## How fast a trunk tips over like that, in radians a second; an estimate.
+const TILTS_BY := 4.5
+
 
 func make_pose(step: float) -> void:
 	if limp:
@@ -339,6 +349,10 @@ func make_pose(step: float) -> void:
 	# Whoever stops keeps his chest over his knees and sits down into it: only his feet go ahead of him.
 	var stops := maxf(-_into.y, 0.0)
 	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55 if _into.y > 0.0 else stops * BOWS) * Basis(Vector3.UP.cross(toward).normalized(), leans)
+	if tilts != Vector3.ZERO or _tilted != Vector3.ZERO:
+		_tilted = _tilted.move_toward(tilts, TILTS_BY * step)
+		if _tilted.length() > 0.001:
+			tips = Basis(Vector3.UP.cross(turn.inverse() * _tilted).normalized(), _tilted.length()) * tips
 	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
 	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.30 + stops * 0.12, 0.17 + stops * 0.12))
 	# A long step takes him down: his hips are never higher than both legs reach the ground.
@@ -363,10 +377,12 @@ func make_pose(step: float) -> void:
 	var moves := smoothstep(0.25, 1.0, pace)
 	# Whoever stops or cuts hard chops his steps: low, quick, and a foot on the ground nearly all the time.
 	var chops := 0.0
+	_chops = 0.0
 	if pace > 1.0 and not drives:
 		var against := -(_into.x * way.x + _into.y * way.z) / pace
 		var across := absf(_into.x * way.z - _into.y * way.x) / pace
 		chops = smoothstep(0.10, 0.40, maxf(against, across * 1.5))
+		_chops = chops
 		rate = lerpf(rate, 2.9, chops)
 		stands = lerpf(stands, clampf(1.10 * size * rate / maxf(pace, 0.1), 0.56, 0.66), chops)
 	if drives:
@@ -441,7 +457,10 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 			plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
 		var stays := turn.inverse() * (plant[i] - under)
 		stays.y = foot.y
-		if stays.distance_to(foot) > 0.12 * size and _shift[1 - i] < 0.0:
+		# Somebody who has just stopped with his weight beside his feet steps under it; whoever stands well leaves them where they are.
+		var beside := Vector2(middle.x - (x[13].x + x[14].x) * 0.5, middle.z - (x[13].z + x[14].z) * 0.5).length()
+		var near_enough := 0.12 if foot_to[i].is_finite() or beside < 0.10 * size else 0.05
+		if stays.distance_to(foot) > near_enough * size and _shift[1 - i] < 0.0:
 			_shift[i] = 0.0
 			_shift_from[i] = plant[i]
 			plant[i] = Vector3.INF
@@ -455,7 +474,7 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 		plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
 	var off := turn.inverse() * (plant[i] - under) - foot
 	off.y = 0.0
-	if off.length() > FAR_OFF * size or x[9 + i].distance_to(plant[i]) > (long[19 + i] + long[21 + i]) * 1.02:
+	if off.length() > FAR_OFF * size * (1.0 - 0.4 * _chops) or x[9 + i].distance_to(plant[i]) > (long[19 + i] + long[21 + i]) * 1.02:
 		# Too far for his leg: he takes a quick step, or slips when the other foot isn't down either.
 		# Never with the other one in the air: nothing would carry him.
 		if plant[1 - i].is_finite() or _shift[1 - i] < 0.0 and x[14 - i].y < OTHER_LOW:
@@ -480,6 +499,8 @@ func _leg(side: int, foot: Vector3) -> void:
 
 
 var _sinks := 0.0
+## How much he chops his steps now, from 0 to 1: a foot that stays behind comes along sooner then.
+var _chops := 0.0
 ## How fast he goes down into a long step, in m/s; an estimate, well under what a fall gives.
 const SINKS_BY := 0.7
 ## How fast a lean changes its direction, as a share a second; an estimate.

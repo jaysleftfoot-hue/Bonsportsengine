@@ -26,6 +26,12 @@ var shut: Array[float] = [0.35, 0.35]
 var palms: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## A spot in the world that a palm lies on, or INF. With `palms` and `tips`: the arm then goes where the skin of the hand touches it.
 var spots: Array[Vector3] = [Vector3.INF, Vector3.INF]
+## For a hand that holds something round: tells how far a point of the world is outside of it, in metres. Every finger then bends until it
+## lies on it. An empty Callable for a hand that is just `shut`.
+var holds: Array[Callable] = [Callable(), Callable()]
+## From the middle of a finger to the skin under it.
+const FINGER := 0.010
+var _held: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
 ## From the wrist to where a hand touches what it holds, and from the bone to the skin there.
 const TOUCHES := 0.080
 const SKIN := 0.018
@@ -122,7 +128,9 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 	for i in 2:
 		_arm(i, p, at_chest, breast, small)
 		_leg(i, p, root, pelvis, small, limp)
-		if absf(shut[i] - _shut_now[i]) > 0.02:
+		if holds[i].is_valid():
+			_wraps(i)
+		elif absf(shut[i] - _shut_now[i]) > 0.02:
 			_fingers(i, delta)
 
 
@@ -210,6 +218,7 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 	var twist := fore * Basis(axis, roll * 0.6)
 	_turn("twist" + s, twist, fore)
 	_turn("hand" + s, held, twist)
+	_held[i] = held
 
 
 func _leg(i: int, p: PackedVector3Array, root: Vector3, pelvis: Basis, small: float, limp: bool) -> void:
@@ -260,6 +269,35 @@ func _leg(i: int, p: PackedVector3Array, root: Vector3, pelvis: Basis, small: fl
 		var x := foot.x
 		foot = Basis(x, -clampf(asin(clampf(-deep / maxf(toe.length(), 0.05), 0.0, 1.0)), 0.0, 1.2)) * foot
 	_turn("foot" + s, foot, lower)
+
+
+## The fingers go round what the hand holds: joint after joint bends just until the next one touches.
+func _wraps(i: int) -> void:
+	var s := SIDES[i]
+	var world := skeleton.global_transform
+	var hand := skeleton.get_bone_global_pose(_bone["hand" + s]).origin
+	for finger in FINGERS:
+		var above := Basis.IDENTITY
+		var at := hand + _held[i] * (_off[finger + "_1" + s] as Vector3)
+		for part in 3:
+			var name := "%s_%d%s" % [finger, part + 1, s]
+			# The last joint has none after it: its tip is a little nearer.
+			var on: Vector3 = _off["%s_%d%s" % [finger, mini(part + 2, 3), s]] * (1.0 if part < 2 else 0.85)
+			var least := -0.25 if part == 0 else 0.0
+			var most: float = [1.35, 1.55, 0.95][part]
+			for round in 6:
+				var half := (least + most) * 0.5
+				var end: Vector3 = world * (at + _held[i] * (above * Basis(_curl[name], half) * on))
+				if holds[i].call(end) > FINGER:
+					least = half
+				else:
+					most = half
+			var own := above * Basis(_curl[name], least)
+			_turn(name, own, above)
+			at += _held[i] * (own * on)
+			above = own
+	# Let go, they open from about here.
+	_shut_now[i] = 0.45
 
 
 func _fingers(i: int, delta: float) -> void:
