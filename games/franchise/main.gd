@@ -148,6 +148,13 @@ func play(how := "game") -> void:
 		if how != "game":
 			_wait()
 		return
+	# Nobody should lose a player because he didn't see the page.
+	var waiting := world.unhappy().filter(func(man: Man) -> bool: return not man.id in world.said_no) if world.phase == "signing" else []
+	if not waiting.is_empty() and world.talks_left > 0 and int(get_meta("asked", 0)) != world.year:
+		set_meta("asked", world.year)
+		visit("Home")
+		say("%s to leave. Talk to them first, or press again to open the portal." % ("A player wants" if waiting.size() == 1 else "%d players want" % waiting.size()))
+		return
 	var answer := Season.next(world)
 	keep()
 	visit("Roster" if "assistant" in answer else "Home")
@@ -310,7 +317,7 @@ func _sections() -> Array:
 	var moves: Array = []
 	var league: Array = []
 	if world.college:
-		moves = [["My board", RecruitPages.board], ["Find recruits", RecruitPages.find], ["Battles", RecruitPages.battles], ["Pipelines", RecruitPages.states], ["Classes", RecruitPages.classes], ["Sponsor money", Shared.money]]
+		moves = [["My board", RecruitPages.board], ["Find recruits", RecruitPages.find], ["Battles", RecruitPages.battles], ["Pipelines", RecruitPages.states], ["Classes", RecruitPages.classes], ["Transfers", RecruitPages.transfers], ["Sponsor money", Shared.money]]
 		league = [["Conferences", Shared.standings], ["Top 25", Shared.rankings], ["Postseason" if ball else "Playoff", Shared.road], ["Leaders", Shared.leaders], ["Draft class", ClassPages.leaving]]
 	else:
 		moves = [["Trades", Shared.trades], ["Free agents", Shared.free_agents], ["Draft board" if ball else "Scouting", Shared.draft], ["Budget" if ball else "Salary cap", Shared.money]]
@@ -326,7 +333,7 @@ func _sections() -> Array:
 				league.insert(i + 1, ["Advanced stats", Numbers.page])
 				break
 	league.append(["Awards", AwardPages.awards])
-	league.append_array([["News", PaperPages.open], ["History", Office.history], ["Rosters and mods", ModPages.running]])
+	league.append_array([["Newspaper", PaperPages.open], ["History", Office.history], ["Rosters and mods", ModPages.running]])
 	var made: Array = [["Home", "home", [["Home", look.home]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
 		if world.last_game.is_empty():
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))

@@ -686,6 +686,10 @@ static func _class(on: Canvas) -> void:
 	var mine := w.signed.filter(func(row: Array) -> bool: return row[1] == w.user.id)
 	mine.sort_custom(func(a: Array, b: Array) -> bool: return a[0].overall > b[0].overall)
 	var left := Rect2(all.position, Vector2(all.size.x - 432, all.size.y))
+	if w.phase == "signing" and w.leavers_year == w.year:
+		var low := 272.0
+		_keep(on, Rect2(left.position.x, left.end.y - low, left.size.x, low))
+		left.size.y -= low + 8
 	Press.make(on, Rect2(all.end.x - 420, all.end.y - 44, 420, 44), "Export draft class", func() -> void: on.app.dive(ClassPages.leaving, "Draft class"), "main")
 	on.paint(func(to: Canvas) -> void:
 		look.panel(to, left, "Your new players", "%d player%s, the number %d class in the country" % [mine.size(), "" if mine.size() == 1 else "s", spot])
@@ -699,6 +703,39 @@ static func _class(on: Canvas) -> void:
 		return
 	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 42), left.size - Vector2(16, 50)), [["Player", 3, "man", func(row: Array) -> Man: return row[0]], ["Plays", 0.9, "num", func(row: Array) -> String: return row[0].place], ["Stars", 1.4, "stars", func(row: Array) -> int: return row[2]], ["Overall", 1, "overall", func(row: Array) -> int: return row[0].overall], ["Development", 1.3, "text", func(row: Array) -> String: return row[0].tier_text()], ["From", 2.2, "text", func(row: Array) -> String: return row[3]]], mine, Shared._row(on))
 	table.opened.connect(func(row: Array) -> void: on.app.card(row[0]))
+
+
+## Your players who want to leave, and the button to talk to one of them before the portal opens.
+static func _keep(on: Canvas, place: Rect2) -> void:
+	var look := on.look
+	var w := on.world
+	var men := w.unhappy()
+	var open := men.filter(func(man: Man) -> bool: return not man.id in w.said_no)
+	on.paint(func(to: Canvas) -> void:
+		look.panel(to, place, "Keep your players", "Nobody wants to leave" if men.is_empty() else "%d want%s to leave. You have %s left" % [men.size(), "s" if men.size() == 1 else "", "no talks" if w.talks_left == 0 else BsePress.count(w.talks_left, "talk")])
+		if men.is_empty():
+			look.say(to, place.grow_individual(0, -36, 0, 0), "Everybody is happy here. Open the portal when you are ready.", look.strong, 17, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+	if men.is_empty():
+		return
+	var table := DataTable.make(on, Rect2(place.position + Vector2(8, 42), place.size - Vector2(16, 100)), [["Player", 2.6, "man", func(man: Man) -> Man: return man], ["Plays", 0.8, "num", func(man: Man) -> String: return man.place], ["Overall", 0.9, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall], ["Why", 2.0, "text", func(man: Man) -> String: return man.note], ["Would he listen", 1.6, "text", func(man: Man) -> String: return _listens(w, man)]], men, 34)
+	table.opened.connect(func(man: Man) -> void: on.app.card(man))
+	if open.is_empty() or w.talks_left <= 0:
+		on.paint(func(to: Canvas) -> void: look.say(to, Rect2(place.position.x + 16, place.end.y - 52, place.size.x - 32, 44), "You have done what you could. The others enter the portal.", look.strong, 17, look.quiet))
+		return
+	Press.make(on, Rect2(place.position.x + 8, place.end.y - 52, 300, 44), "Talk to him", func() -> void:
+		var man: Man = table.things[clampi(table.at, 0, table.things.size() - 1)]
+		var words := w.talk(man)
+		on.app.keep()
+		on.app.again()
+		on.app.say(words), "main")
+	on.paint(func(to: Canvas) -> void: look.say(to, Rect2(place.position.x + 324, place.end.y - 52, place.size.x - 340, 44), "Pick a player, then talk. Happy players and new starters listen best.", look.body, 15, look.quiet))
+
+
+static func _listens(w: World, man: Man) -> String:
+	if man.id in w.said_no:
+		return "He said no"
+	var chance := w.would_stay(man)
+	return "He listens" if chance >= 0.55 else ("Could go either way" if chance >= 0.35 else "Nearly gone")
 
 
 static func history(on: Canvas) -> void:

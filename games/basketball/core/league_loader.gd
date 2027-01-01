@@ -5,7 +5,7 @@ extends RefCounted
 
 const DEFAULT_PACK := "res://leagues/default"
 ## The rules a league can set, with the lowest and highest number that works. Only true or false for the last ones.
-const RULES := {"games_out_of_conference": [0, 14], "scholarships": [10, 15], "recruiting_points": [100, 2000], "visits": [0, 20], "recruits_per_team": [2, 8], "portal_weeks": [1, 8], "difficulty": [0, 5], "personalities": [0, 3], "injuries": [0, 3], "home_edge": [0, 3], "director_can_fire": []}
+const RULES := {"games_out_of_conference": [0, 14], "scholarships": [10, 15], "recruiting_points": [100, 2000], "visits": [0, 20], "recruits_per_team": [2, 8], "portal_weeks": [1, 8], "difficulty": [0, 5], "personalities": [0, 3], "injuries": [0, 3], "home_edge": [0, 3], "transfers": [0, 3], "transfer_most": [0, 13], "director_can_fire": []}
 ## A team with fewer players from a file gets made-up ones beside them.
 const FEWEST := 11
 

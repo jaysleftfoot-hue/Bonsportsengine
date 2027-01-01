@@ -7,6 +7,9 @@ signal closed
 signal look_changed
 signal mods_pressed
 
+const EASE: Array = [0.0, 0.5, 1.0, 1.6, 2.5]
+const MOST: Array = [0, 1, 2, 3, 4, 6]
+
 ## The league being played, or null on the start screen.
 var league: League
 
@@ -37,6 +40,8 @@ func _ready() -> void:
 		OptionRow.toggle(job, "You can be fired", bool(league.rules.get("director_can_fire", true)), func(on: bool) -> void: league.rules["director_can_fire"] = on, "The athletic director lets you go when you keep missing the goals.")
 		OptionRow.toggle(job, "Staff does the recruiting", league.staff_recruits, func(on: bool) -> void: league.staff_recruits = on, "Your coaches pick the targets and spend the points every week. You can still look, and take over again at any time.")
 		OptionRow.choice(job, "Injuries", ["Off", "Fewer", "Normal", "More"], [0.0, 0.5, 1.0, 1.6].find(float(league.rules.get("injuries", 1.0))), func(index: int) -> void: league.rules["injuries"] = [0.0, 0.5, 1.0, 1.6][index], "How often players of all teams get hurt.")
+		OptionRow.choice(job, "Transfers", ["Nobody", "Few", "Normal", "Many", "Wild"], EASE.find(float(league.rules.get("transfers", 1.0))), func(index: int) -> void: league.rules["transfers"] = EASE[index], "How easily players of all schools leave for another one. The list is made when the season ends.")
+		OptionRow.choice(job, "Most transfers a school", ["No limit", "1", "2", "3", "4", "6"], MOST.find(int(league.rules.get("transfer_most", 0))), func(index: int) -> void: league.rules["transfer_most"] = MOST[index], "The most players who can leave one school for another in a summer.")
 	OptionRow.action(OptionRow.list(right, "Mods"), "Mods and rosters", func() -> void: mods_pressed.emit(), "Leagues, players and logos of your own.")
 	OptionRow.explainer(body)
 

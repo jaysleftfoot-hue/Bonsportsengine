@@ -52,7 +52,8 @@ static func _from_row(row: Dictionary, schools: Dictionary) -> Man:
 		man.set(name, row[name])
 	man.place = row["position"]
 	man.also = row.get("also", "")
-	man.stance = row.get("stance", "")
+	# Only leagues with batting stances have this.
+	man.set("stance", row.get("stance", ""))
 	man.hand = row["throws"]
 	man.bats = row["bats"]
 	man.ratings = (row["ratings"] as Dictionary).duplicate()
