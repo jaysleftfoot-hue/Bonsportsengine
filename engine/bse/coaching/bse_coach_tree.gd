@@ -121,9 +121,12 @@ func skill(id: String) -> Dictionary:
 ## All the experience it takes to get to a level.
 static func xp_for(level: int) -> int:
 	if _needs.is_empty():
-		_needs.resize(TOP + 1)
+		# Worked out on the side and put there whole: several leagues may ask at the same moment.
+		var needs := PackedInt32Array()
+		needs.resize(TOP + 1)
 		for i in range(2, TOP + 1):
-			_needs[i] = _needs[i - 1] + (roundi(30 + 8.5 * (i - 1)) if i <= USUAL else roundi(250.0 * pow(1.12, i - USUAL)))
+			needs[i] = needs[i - 1] + (roundi(30 + 8.5 * (i - 1)) if i <= USUAL else roundi(250.0 * pow(1.12, i - USUAL)))
+		_needs = needs
 	return _needs[clampi(level, 0, TOP)]
 
 
