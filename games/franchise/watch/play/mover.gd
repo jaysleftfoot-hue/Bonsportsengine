@@ -1080,6 +1080,12 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 		turns = wrapf(turns, -PI, PI)
 	_rolls[i] = turns
 	var roll := Quaternion(axis, clampf(turns, -WRIST_TURN, WRIST_TURN))
+	# To the side it goes less far than to and fro.
+	var sides: Vector3 = roll * _hand_frame[i].z
+	var most_side := lerpf(WRIST_SIDE, 0.80, holds)
+	var lean := 2.0 * atan2(Vector3(bent.x, bent.y, bent.z).dot(sides), bent.w)
+	if absf(lean) > most_side:
+		bent = bent * Quaternion(sides, clampf(lean, -most_side, most_side) - lean)
 	# The bone in the forearm takes most of the roll, so that the skin doesn't wring.
 	var world_roll := Quaternion(resting * Basis(roll) * resting.inverse())
 	var half := Quaternion.IDENTITY.slerp(world_roll, 0.65)
