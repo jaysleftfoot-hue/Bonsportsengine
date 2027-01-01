@@ -1191,7 +1191,7 @@ static var STARTS := 0.07
 static var GIVES_AHEAD := 0.05
 ## How fast he steps to him, in m/s, and how he gets down to him: his lean and how high he stays.
 static var STEPS_IN_BY := 2.4
-static var BENDS := Vector2(0.20, 0.90)
+static var BENDS := Vector2(0.20, 0.93)
 ## How far beside the quarterback the runner comes by, in metres from middle to middle: shoulder to shoulder, near enough to put it in his arms.
 static var BESIDE := 0.60
 ## So long the runner keeps the other hand on a ball he has just been given, in seconds.
@@ -1321,10 +1321,11 @@ func _quarterback(qb: Man, hb: Man) -> void:
 			_wind = time + STEP
 			_sets_late += STEP
 	if _wind < 0.0 or time < _wind:
-		# He drops back half sideways, his left shoulder downfield.
-		qb.face = PI / 2 - 0.85
+		# He pedals back square to the line, one foot after the other, and turns his left shoulder downfield with the last step.
+		qb.face = PI / 2 - 0.85 * smoothstep(TURNS_SIDE.x, TURNS_SIDE.y, clock)
 		# The last steps get shorter, and then both feet are down wide under him.
-		qb.want = Vector3(-3.2 * (1.0 - smoothstep(0.95, 1.50, clock)), 0, 0)
+		qb.want = Vector3(-DROPS * (1.0 - smoothstep(0.90, 1.60, clock)), 0, 0)
+		qb.stands_tall = 0.65
 		if _wind > 0.0:
 			# He sets his feet before he throws, and turns his side to his man.
 			var to := _flat(_lead(qb, target)["to"] - qb.middle)
@@ -1367,6 +1368,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 				_wind = time + (0.45 if pressed > 1.5 and not feels else 0.10)
 		return
 	qb.foot_to = [Vector3.INF, Vector3.INF]
+	qb.stands_tall = 0.0
 	# The arm: back past the ear, then ahead. The ball leaves the hand in front of the shoulder.
 	var how := _lead(qb, target)
 	var to_him := _flat(how["to"] - qb.middle).normalized()
@@ -1416,6 +1418,10 @@ func _quarterback(qb: Man, hb: Man) -> void:
 const BASE := 0.26
 ## From this speed on, in m/s, he can put both feet down where he is going to stand.
 const SETTLES := 1.7
+## How fast he drops back, in m/s: three to five quick steps and not a run.
+const DROPS := 3.4
+## When he turns from his backpedal into his throwing stance, in seconds after he has the ball.
+const TURNS_SIDE := Vector2(1.15, 1.50)
 
 
 ## Both feet down where his weight comes to rest, wide and under him, the front one towards the line. When he has turned or was moved off

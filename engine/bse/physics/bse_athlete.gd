@@ -150,6 +150,9 @@ var _trunk_goal := Basis.IDENTITY
 ## Which way he leans, in his own space.
 var _leant := Vector3.ZERO
 var _leans_to := Vector3(0, 0, 1)
+## How much of the leaning and sinking into a start or a stop he leaves out, from 0 to 1: somebody who has to look and throw keeps his
+## chest and his eyes level and brakes with his feet alone.
+var stands_tall := 0.0
 var _yaw := 0.0
 var _into := Vector2.ZERO
 ## Lean and height as they are now: nobody changes his stance in no time.
@@ -497,6 +500,7 @@ func make_pose(step: float) -> void:
 	var own_wish := turn.inverse() * wishes
 	if drives:
 		own_wish *= 0.25
+	own_wish *= 1.0 - stands_tall
 	_into = _into.lerp(Vector2(own_wish.x, own_wish.z) / G, 1.0 - exp(-4.0 * step))
 	# Whoever looks aside while he runs still leans into where he runs, not into where he looks.
 	var toward := Vector3(0, 0, 1)
@@ -547,6 +551,10 @@ func make_pose(step: float) -> void:
 	# Not at once: whoever only pulls up his legs is in the air.
 	_sinks = move_toward(_sinks, high - most_high, SINKS_BY * step)
 	high -= _sinks
+	# Out of a low run he comes up over several steps. Any faster is a hop, and the next foot wouldn't reach the ground.
+	if pace > 2.0 and not drives and flies < 0.0 and _high_was > 0.0:
+		high = minf(high, _high_was + COMES_UP_BY * step)
+	_high_was = high
 	if clip_legs:
 		high = lerpf(high, _clip_high(turn), clip_share)
 	var hip := Vector3(0, high, 0)
@@ -563,6 +571,10 @@ func make_pose(step: float) -> void:
 	var walks := smoothstep(2.6, 1.9, pace) * smoothstep(0.62, 0.85, way.z / maxf(pace, 0.1)) * float(not drives)
 	rate = lerpf(rate, _by_pace(pace, WALK_RATES), walks)
 	stands = lerpf(stands, _by_pace(pace, WALK_STANDS), walks)
+	# Backwards a leg doesn't reach far: short steps, and many of them.
+	var pedals := smoothstep(-0.55, -0.85, way.z / maxf(pace, 0.1)) * smoothstep(0.3, 1.0, pace) * float(not drives)
+	rate = lerpf(rate, maxf(rate, PEDALS), pedals)
+	stands = lerpf(stands, minf(stands, PEDAL_STANDS), pedals)
 	var moves := smoothstep(0.25, 0.7, pace)
 	# Out of a start the steps are quick and short: his feet are behind him to push, and one that stayed down as long as usual would end
 	# up a whole leg behind.
@@ -928,10 +940,12 @@ func _goes_round(i: int, turn: Basis, dir: Vector3) -> void:
 	var root := Vector3(hips().x, 0, hips().z)
 	var mine := turn.inverse() * (x[13 + i] - root)
 	var other := turn.inverse() * (x[14 - i] - root)
-	var to_pass := smoothstep(0.22, 0.05, (mine - other).dot(dir))
+	# Straight to the side there is no outside to go round.
+	var to_pass := smoothstep(0.22, 0.05, (mine - other).dot(dir)) * smoothstep(0.15, 0.45, absf(dir.z))
 	if to_pass <= 0.0:
 		return
-	var aside := Vector3.UP.cross(dir) * (1.0 - 2.0 * i)
+	# Round its own side, whether he goes ahead or backwards.
+	var aside := Vector3.UP.cross(dir) * (1.0 - 2.0 * i) * (1.0 if dir.z > 0.0 else -1.0)
 	var foot := _goal[13 + i]
 	var short := PASSES_BY * size - (foot - other).dot(aside)
 	if short <= 0.0:
@@ -1236,6 +1250,9 @@ func act(h: float, grip: float) -> void:
 		# How hard the ground carries him, never pulling and never more than three times his weight.
 		# In a long step it is his hips that have to be at the right height, or a raised arm would lift his feet off the ground.
 		var too_low := hip_goal.y - root.y if foot_to[0].is_finite() or clip_legs else _goal_high - middle.y
+		if _runs():
+			# When his chest dips, his hips may not rise for it: his feet would come off the ground, and nothing would hold him up.
+			too_low = minf(too_low, hip_goal.y - root.y + PUSHED_OVER)
 		var rise := clampf(G + 130.0 * too_low - 20.0 * speed.y, 0.0, 3.0 * G)
 		# Whoever stops to go the other way sits down into it and keeps his feet pressed on the ground. He doesn't bob off it.
 		var back_again := _runs() and want.length() > 1.0 and want.dot(speed) < 0.0 and not drives
@@ -1483,6 +1500,14 @@ func _legs_can(root: Vector3, hip_goal: Vector3) -> PackedVector3Array:
 const COMES_TO_REST := 1.1
 ## How far he steps after his own weight when he tips, in metres for each radian and a man of 1.93 m.
 const STUMBLES := 0.25
+## How quick the steps of somebody who goes backwards are, in strides a second, and how much of each a foot is down.
+const PEDALS := 2.1
+const PEDAL_STANDS := 0.54
+## How fast a runner's hips come up out of a low stride, in m/s, and how far legs may push them over where he wants them, in metres. Any
+## more, and his feet leave the ground while he tips.
+const COMES_UP_BY := 0.12
+const PUSHED_OVER := 0.03
+var _high_was := 0.0
 ## How much of his quickest turn is left between two steps, with no foot down.
 const TURNS_IN_AIR := 0.3
 ## How much less he leans to his side than ahead.
