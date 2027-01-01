@@ -998,8 +998,8 @@ func _no_faster(i: int, arm: Array[Vector3], wrist: Vector3, start: Vector3, che
 	# A hand that has the ball gets to it. Its wrist took its time already, so only the elbow may come late, and what a joint
 	# keeps from it comes and goes without a jolt too.
 	# The hand of a passer goes on to where it pointed after the ball, whatever his elbow does meanwhile.
-	_leads[i] = maxf(figure.hand_ball[i], move_toward(_leads[i], 1.0 if _threw() else 0.0, _time * 6.0))
-	var on := _leads[i] * smoothstep(0.0, 1.0, figure.hand_share[i])
+	_leads[i] = move_toward(_leads[i], 1.0 if _threw() else 0.0, _time * (60.0 if _threw() else 6.0))
+	var on := maxf(figure.hand_ball[i], _leads[i]) * smoothstep(0.0, 1.0, figure.hand_share[i])
 	var gives := _gives[i].step(back * (arm[1] - wrist), _time, GIVES_HARD)
 	var sides := _poles[i].step((back * (arm[0] - start)).slide((back * (wrist - start)).normalized()).normalized(), _time, POLES_HARD)
 	if on <= 0.0:
@@ -1080,7 +1080,7 @@ func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	var had: Array[Vector3] = was["arm"]
 	var at := held.inverse() * (had[1] - middle)
 	_lasts[i].ends = held.inverse() * ((was["ends"] as Vector3) - middle)
-	var goes := _lasts[i].step(at, _time, HARDEST * _harder * (THROWN if _threw() else lerpf(1.0, HURRIES, _late[i])), held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
+	var goes := _lasts[i].step(at, _time, HARDEST * _harder * lerpf(1.0, HURRIES, 0.0 if _threw() else _late[i]), held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
 	var start: Vector3 = was["start"]
 	var wrist := middle + held * goes
 	var hand := skeleton.get_bone_global_pose(_arm[i]["end"]).basis.orthonormalized()

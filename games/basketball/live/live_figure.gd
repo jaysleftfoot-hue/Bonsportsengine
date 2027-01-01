@@ -618,6 +618,9 @@ func _shoot(now: LiveFrame.Pose, time: float) -> void:
 		to = LiveDunk.body(LiveMotion.jump(now.leap_kind, now.leap_take, -now.leaves / GATHERS), now.off_foot, now.main_hand, now.square, 0.0)
 	elif finishes and dunk >= 0.0:
 		to = LiveDunk.body(leaps, _leap_off, now.main_hand, now.square, dunk)
+		if _leap_kind == 1:
+			# Nor does he lean back.
+			to[1] += 0.14
 	elif lands:
 		to = LiveDunk.body(LiveMotion.jump(_leap_kind, _leap_take, 2.0 + _since_down / 0.4), _leap_off, now.main_hand, now.square, 2.0)
 	elif finishes:
@@ -651,6 +654,10 @@ func _leap_leg(i: int, now: LiveFrame.Pose, lands_soon: bool, time: float) -> vo
 	var falls := 1.0 - clampf(high * 3.4, 0.0, 1.0) if lands_soon else 0.0
 	var ahead := lerpf(goal[0], 0.05, falls)
 	var up := lerpf(maxf(goal[1], 0.0), 0.02, falls)
+	if _leap_kind == 1:
+		# The recorded men jumped over something and tucked their legs. Under a basket they hang long.
+		up *= 0.35
+		ahead *= 0.7
 	var out := Vector3(sin(dangles.x), 0, sin(dangles.y))
 	var quick := 1.0 - exp(-time * 30.0)
 	# He lands on both feet, wide.
