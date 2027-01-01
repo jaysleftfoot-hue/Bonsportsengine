@@ -63,7 +63,9 @@ var _shut := [-1.0, -1.0]
 var _hidden := [false, false]
 var _hand_frame: Array[Basis] = []
 var _curls: Array = [[], []]
-var _fingers: BseFingers
+var _fingers: BallFingers
+var has_ball := false ## His bare hand has the ball.
+var _pinch := 0.0 ## How far his fingers are round it.
 ## How far each hand is held away from his own body.
 var _pushes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How thick his middle and his thighs are next to those of a man of 200 pounds.
@@ -136,7 +138,7 @@ func measure() -> void:
 	_legs = (_sizes["thigh_L"] + _sizes["shin_L"]) / 0.979
 	_arms = (_sizes["upper_arm_L"] + _sizes["forearm_L"]) / 0.592
 	_chest_up = _on.get_bone_global_rest(_bone["chest"]).origin - _on.get_bone_global_rest(_bone["pelvis"]).origin
-	_fingers = BseFingers.new(_on)
+	_fingers = BallFingers.new(_on)
 	_hand_frame.clear()
 	_curls = [[], []]
 	_shut = [-1.0, -1.0]
@@ -785,7 +787,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			else:
 				# His other fist goes on the handle right above the first one, wherever that puts the wrist.
 				var free := target
-				for go in 3:
+				for go in 6:
 					var fist := low + bat * v[BodyPose.CHOKE]
 					target = free.lerp(fist - _grip_off, both)
 					_arm(i, high, target, hint, palm, fingers, bat, both)
@@ -835,13 +837,19 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 		if turn == 0:
 			low = _fist(i) if batting else _at[hand]
 		if not batting:
+			if not catches and _pinch > 0.0:
+				_shut[i] = -1.0
 			_close(i, shut, catches)
+			if not catches:
+				_pinch = move_toward(_pinch, 1.0 if has_ball else 0.0, _time * (18.0 if has_ball else 9.0) if _time > 0.0 else 1.0)
+				if _pinch > 0.0:
+					_fingers.hold(_on, i, _pinch)
 		if catches:
 			# Where the glove is, and the ball in its pocket.
 			glove_piece.transform = Transform3D(Basis(f.x * x, f.y, f.z) if glove_side == "L" else Basis(f.x, f.y, f.z), _at[hand] + f.y * 0.004 + f.z * 0.004)
 			in_glove = _at[hand] + f.y * 0.140 + f.z * 0.050 - f.x * x * 0.028
 		elif not batting:
-			in_hand = _at[hand] + f.y * 0.105 + f.z * 0.048
+			in_hand = _at[hand] + f.y * BallFingers.ALONG + f.z * BallFingers.OUT - f.x * x * BallFingers.ASIDE
 	_batted = batting
 	if batting:
 		for i in 2:
@@ -876,7 +884,7 @@ func _clear(target: Vector3, fingers: Vector3, gloved: bool) -> Vector3:
 	var pelvis: int = _bone["pelvis"]
 	for go in 4:
 		var first := target
-		for part: Array in [[0.0, 0.034], [0.10, 0.052 if not gloved else 0.070]]:
+		for part: Array in [[0.0, 0.034], [0.10, 0.052 if not gloved else 0.070], [BallFingers.ALONG, 0.052]] if _pinch > 0.5 and not gloved else [[0.0, 0.034], [0.10, 0.052 if not gloved else 0.070]]:
 			var spot := target + fingers * float(part[0])
 			var size: float = part[1]
 			var was := spot
@@ -966,6 +974,7 @@ func _fist(i: int) -> Vector3:
 var _grip_off := Vector3.ZERO
 var _palms: Array[Vector3] = [Vector3.INF, Vector3.INF] ## Where his hands were, when they are free.
 var quick := 0.0 ## 1 in a throw: his hands go as fast as the throw needs.
+const WRIST_SIDE := 0.60 ## How far a wrist goes to the side, with a bat in it.
 const HAND_FAST := 5.6
 var _ground := 0.0 ## How high the ground is under him.
 
@@ -1044,7 +1053,10 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	if holds > 0.0:
 		# The handle lies across the fingers, thumbs towards the barrel, and the wrist stays as straight as it can.
 		var straight := y - bat * y.dot(bat)
-		var fy := (straight.normalized() + bat * 0.30).normalized() if straight.length() > 0.05 else palm
+		# A wrist hardly goes to the side: past that the handle runs slantwise through the hand.
+		var leans := atan2(y.dot(bat), straight.length())
+		var slant := clampf(clampf(0.29, leans - WRIST_SIDE, leans + WRIST_SIDE), -0.45, 0.85)
+		var fy := (straight.normalized() * cos(slant) + bat * sin(slant)).normalized() if straight.length() > 0.05 else palm
 		var thumb := -x * (bat - fy * bat.dot(fy)).normalized()
 		fingers = fingers.normalized().lerp(fy, holds)
 		palm = palm.lerp(thumb.cross(fy), holds)

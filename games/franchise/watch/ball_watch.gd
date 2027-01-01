@@ -595,6 +595,7 @@ func _show(dt: float, snap := false) -> void:
 		return
 	var plan: PlayPlan = _now["plan"]
 	var ball := _place_ball(plan, dt)
+	var has := plan.ball_at(_clock)
 	for key: String in plan.men:
 		var actor: BallActor = _umpires[int(key[1])] if key.begins_with("U") else _actors[plan.who[key]]
 		if key == "B":
@@ -605,6 +606,7 @@ func _show(dt: float, snap := false) -> void:
 		for act in (plan.men[key] as ManTrack).acts:
 			if act.has("tags") and absf(_clock - float(act["at"]) - 0.4) < 0.6:
 				act["touch"] = (_actors[plan.who[act["tags"]]] as BallActor).touched(actor)
+		actor.mover.has_ball = has.get("by", "") == key and has["how"] == "hand"
 		actor.show_at(plan.men[key], _clock, dt, ball, snap)
 		if key.begins_with("U"):
 			# He would stand in the picture from center field.
