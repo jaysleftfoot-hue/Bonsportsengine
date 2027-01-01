@@ -84,6 +84,8 @@ var _brakes := {}
 var _gap := 0.0
 ## Who tore himself loose from whom, blocker first, and when.
 var _shed := {}
+## How the rushers try to beat their blockers.
+var rush := PassRush.new()
 var _loose_since := -1.0
 ## The team that fell on a loose ball, or -1.
 var recovered := -1
@@ -147,6 +149,7 @@ func _init(seed_used := 1, play := "run", call := {}) -> void:
 	dice = BseStreams.new(seed_used)
 	kind = play
 	_call = call
+	rush.remembers(call.get("moves_seen", {}))
 	var people := BseStreams.new(call.get("teams", seed_used))
 	var lines := _line_up()
 	for team in 2:
@@ -162,6 +165,12 @@ func _init(seed_used := 1, play := "run", call := {}) -> void:
 				its[key] = clampf(people.of("ratings").randfn(FAST.get(place, 79.0) if key in ["Speed", "Acceleration"] else 79.0, 5 if key in ["Speed", "Acceleration"] else 7), 50, 99)
 			if place == "TE":
 				its["Catching"] = 74.0
+			if group == "DL":
+				# One wins with strength, the next with quick hands.
+				var hands := people.of("rush").randfn(0, 9)
+				its["Shed blocks"] = its["Power moves"]
+				its["Finesse moves"] = clampf(its["Power moves"] + hands, 40, 99)
+				its["Power moves"] = clampf(its["Power moves"] - hands, 40, 99)
 			# No two men of a place are built alike.
 			var taller := clampi(roundi(people.of("bodies").randfn(0, 1.2)), -3, 3)
 			var heavier := clampf(1.0 + taller * 0.018 + people.of("bodies").randfn(0, 0.035), 0.88, 1.13)
@@ -939,8 +948,15 @@ func _block(man: Man, other: Man) -> void:
 		man.lean = SITS.x
 		man.low = SITS.y
 		_go(man, to, 3.4, other.middle)
+		if rush.gone_by(man, other, time):
+			# His hands grab at nothing and his weight is on the wrong foot: he has to catch himself before he can go after him.
+			man.want = _flat(man.speed).limit_length(0.8)
+			man.lean = 0.45
+			return
 		if far < 1.25:
-			man.work(other, -_flat(guards - other.middle), 1.6)
+			# Beaten by strength he is walked back.
+			var goes := rush.left_of(man, time).y
+			man.work(other, -_flat(guards - other.middle) if goes == 0.0 else _flat(guards - other.middle), 1.6 if goes == 0.0 else goes)
 	else:
 		var ahead_of := other.middle + other.speed * clampf(far * 0.12, 0.0, 0.5)
 		if far > 1.4:
@@ -974,7 +990,7 @@ func _block(man: Man, other: Man) -> void:
 			crowd.take_hold(man, k, other, (260.0 + 3.2 * man.rating("Hand use", 50.0)) * (0.6 if man.place == "WR" else 1.0), [0, 1], 0.07)
 		if crowd.hands_on(man, other) == 2 and man.hand_to[0].is_finite():
 			# Elbows in and the arms half out: whoever is strong keeps him at that length, and a stronger one bends them.
-			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, 500.0 + 6.5 * (man.rating("Strength", 60.0) + skill))
+			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, (500.0 + 6.5 * (man.rating("Strength", 60.0) + skill)) * rush.left_of(man, time).x)
 			_finishes(man, other, skill)
 
 
@@ -2286,12 +2302,15 @@ func _runs_down(man: Man, has: Man, line: bool) -> void:
 	var breaks := not line and has.middle.x * _way() > 1.5
 	# Shedding: strong hands tear his grip off.
 	var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
+	var rusher := has.place == "QB" and has.team == 0 and man.team == 1 and not _sells_run()
 	for hold in crowd.holds:
-		if hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0018 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
+		if not rusher and hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0018 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
 			hold.most = 0.0
 			_shed[Vector2i(hold.man.id, man.id)] = time
 	# Whoever is in the way is hit with the hands first.
 	var by := _nearest(man, has.team)
+	if rusher and by and by != has and far > 1.3 and rush.rushes(self, man, by, has.middle):
+		return
 	if by and by != has and by.middle.distance_to(man.middle) < 1.2 and far > 1.3 and _in_my_way(man, by, gap, line):
 		var side := 1.0 if gap.cross(_flat(by.middle - man.middle)).y < 0.0 else -1.0
 		var past := gap.normalized().rotated(Vector3.UP, side * -0.75)

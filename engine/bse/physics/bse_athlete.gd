@@ -752,7 +752,12 @@ func arm_swings(_i: int) -> bool:
 
 ## He is on his own way, with nobody to hold up. Who braces himself against another man needs his weight into him instead.
 func _runs() -> bool:
-	return not drives and (arm_swings(0) or arm_swings(1))
+	return not drives and not braces()
+
+
+## He holds somebody up just now, or is about to.
+func braces() -> bool:
+	return false
 
 
 ## How much he swings them at this speed: somebody who waits for what comes has his hands ready, and uses them to run when he has to run.

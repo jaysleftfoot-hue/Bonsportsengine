@@ -57,6 +57,10 @@ func arm_swings(i: int) -> bool:
 	return pose == "run" or pose == "ready" or pose == "carry" and i != tucks
 
 
+func braces() -> bool:
+	return pose == "block"
+
+
 func foot_set(i: int) -> Vector3:
 	if pose in ["split", "gun", "wait"]:
 		return Vector3((1.0 - 2.0 * i) * wider, 0, splits.x if i == front else -splits.y) * size
