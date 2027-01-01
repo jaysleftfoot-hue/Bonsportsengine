@@ -257,6 +257,9 @@ func _leans(delta: float) -> void:
 	var push := (world - _last_going) / delta
 	_last_going = world
 	push = frame.inverse() * push.limit_length(9.0) / 9.81
+	# A man pushes hardest out of the start; near his top speed there is little left to lean on.
+	if push.z > 0.0:
+		push.z *= lerpf(1.0, 0.18, smoothstep(2.5, 7.8, going.length()))
 	_lean = _lean.lerp(push * runs, 1.0 - exp(-7.0 * delta))
 	var z := clampf(_lean.z, -0.55, 0.62)
 	var x := clampf(_lean.x, -0.5, 0.5)
@@ -434,6 +437,8 @@ func _stride(delta: float) -> void:
 	var way := going / fast if fast > 0.05 else Vector3.BACK
 	# Slowly he takes short steps instead of slow ones.
 	var cycle := maxf(minf(0.95 + 0.38 * fast, fast / 0.80), 0.12) * lerpf(0.62, 1.0, absf(way.z))
+	# Out of a start come short quick steps.
+	cycle = lerpf(cycle, minf(cycle, maxf(fast / 2.3, 0.5)), clampf(_lean.z / 0.35, 0.0, 1.0))
 	if runs < 0.04:
 		# He starts with the foot that is behind.
 		phase = 0.62 if pose[BodyPose.FOOT_L + 2] * way.z < pose[BodyPose.FOOT_R + 2] * way.z else 0.12
