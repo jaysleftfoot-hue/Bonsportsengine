@@ -140,7 +140,10 @@ func _init(seed_used := 1, play := "run") -> void:
 				its[key] = clampf(dice.of("ratings").randfn(FAST.get(place, 79.0) if key in ["Speed", "Acceleration"] else 79.0, 5 if key in ["Speed", "Acceleration"] else 7), 50, 99)
 			if place == "TE":
 				its["Catching"] = 74.0
-			var man := crowd.add(Man.new(place, BUILD[place][0], BUILD[place][1], its))
+			# No two men of a place are built alike.
+			var taller := clampi(roundi(dice.of("bodies").randfn(0, 1.2)), -3, 3)
+			var heavier := clampf(1.0 + taller * 0.018 + dice.of("bodies").randfn(0, 0.035), 0.88, 1.13)
+			var man := crowd.add(Man.new(place, BUILD[place][0] + taller, roundf(BUILD[place][1] * heavier), its))
 			man.team = team
 			match group:
 				"OL", "DL":
@@ -215,6 +218,11 @@ func _line_up() -> Array:
 	theirs[8] = ["SS", luck.randf_range(8.0, 11.0), ours[9][2] * 0.85]
 	# One safety in the middle, or both of them deep with half the field each.
 	theirs[10] = ["FS", luck.randf_range(12.0, 14.5), -signf(ours[9][2]) * (5.5 if luck.randf() < 0.6 else 1.0)]
+	# Helmets stay out of the length of the ball between the lines, and not only hips; only the center's may be over it.
+	for k in 6:
+		ours[k][1] -= 0.10 if ours[k][0] == "C" else 0.26
+	for k in 4:
+		theirs[k][1] += 0.26
 	return [ours, theirs]
 
 
@@ -595,6 +603,30 @@ func _after_whistle(man: Man) -> void:
 		man.face = atan2(middle.x - man.middle.x, middle.z - man.middle.z)
 		return
 	_go(man, place, 2.3 + (man.id % 5) * 0.25)
+	_gives_way(man)
+
+
+## After the whistle nobody pushes anybody: he goes round men who stand or lie in his way, and waits when there is no way round.
+func _gives_way(man: Man) -> void:
+	var goes := man.want.normalized()
+	var off := Vector3.ZERO
+	for other in crowd.men:
+		if other == man:
+			continue
+		var from := _flat(man.middle - other.middle)
+		if other.limp:
+			for i: int in [1, 9, 11, 13, 14]:
+				var gap := _flat(man.middle - other.x[i])
+				if gap.length() < from.length():
+					from = gap
+		var far := from.length()
+		if far > 1.3 or far < 0.01 or from.dot(goes) > 0.3:
+			continue
+		# Past him on the side he is already on, and away from him when he is close.
+		var side := goes.cross(Vector3.UP) * (1.0 if from.dot(goes.cross(Vector3.UP)) >= 0.0 else -1.0)
+		off += (side * 1.2 + from / far * 1.4) * smoothstep(1.3, 0.6, far)
+	if off != Vector3.ZERO:
+		man.want = (man.want + off * 1.6).limit_length(1.9)
 
 
 ## The referee stays behind the offense on the quarterback's throwing side and the umpire on the other, then both come after the play, never
@@ -750,13 +782,20 @@ func _block(man: Man, other: Man) -> void:
 		# Fists inside his frame, which is allowed.
 		for k in 2:
 			crowd.take_hold(man, k, other, (260.0 + 3.2 * man.rating("Hand use", 50.0)) * (0.6 if man.place == "WR" else 1.0), [0, 1], 0.07)
+		if crowd.hands_on(man, other) == 2 and man.hand_to[0].is_finite():
+			# Elbows in and the arms half out: whoever is strong keeps him at that length, and a stronger one bends them.
+			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, 500.0 + 13.0 * man.rating("Strength", 60.0))
+
+
+## How far a blocker keeps the other one's chest from his, in metres for a man of 1.85 m; an estimate from pictures.
+const ARMS_OUT := 0.60
 
 
 func _hands_on(man: Man, other: Man) -> void:
 	if man.team == 0 and _lets_go(man, other):
 		return
 	var side := man.facing.x
-	var from := other.chest() * 0.65 + other.hips() * 0.35 - (other.chest() - man.chest()).normalized() * 0.16
+	var from := other.chest() * 0.80 + other.hips() * 0.20 - (other.chest() - man.chest()).normalized() * 0.17
 	man.hand_to[0] = from + side * 0.13
 	man.hand_to[1] = from - side * 0.13
 
@@ -774,8 +813,8 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		if not thrown and _hand_off < 0.0:
 			# Hands to where the snap comes.
 			var to := _snap_goal if ball.at.x > qb.middle.x + 1.2 else ball.at + ball.speed * 0.03
-			qb.hand_to[0] = to + Vector3(0, 0, -0.09)
-			qb.hand_to[1] = to + Vector3(0, 0, 0.09)
+			qb.hand_to[0] = to + Vector3(0, 0, -0.108)
+			qb.hand_to[1] = to + Vector3(0, 0, 0.108)
 		return
 	if _hand_off >= 0.0:
 		qb.want = Vector3(-1.5, 0, 1.0)
@@ -786,8 +825,10 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		qb.want = Vector3.ZERO
 		if far < 1.3:
 			qb.face = atan2(to.x - qb.middle.x, to.z - qb.middle.z)
-			qb.hand_to[0] = to + Vector3(0, 0.06, 0)
-			qb.hand_to[1] = to - Vector3(0, 0.06, 0)
+			# A hand on either side of it, until it lies in the other one's arms.
+			var aside := Vector3.UP.cross(_flat(to - qb.chest()).normalized()) * 0.108
+			qb.hand_to[0] = to + aside
+			qb.hand_to[1] = to - aside
 		if ball.at.distance_to(hb.chest()) < 0.48 or far < 0.75:
 			ball.taken_by(hb, 0)
 			carrier = hb
@@ -963,6 +1004,10 @@ func _laces_under() -> void:
 ## The arm goes on across his body to the other hip, and the back foot comes after it.
 func _follows_through(qb: Man) -> void:
 	var since := time - _threw
+	if since < RECOVERS and _shoved(qb) > 0.9:
+		# Hit in the middle of it he lets the throw go and looks after his feet.
+		_threw = time - RECOVERS
+		since = RECOVERS + STEP
 	if since > RECOVERS:
 		qb.clip_ends()
 		qb.elbow_ways = [Vector3.INF, Vector3.INF]
@@ -979,6 +1024,15 @@ func _follows_through(qb: Man) -> void:
 	qb.lean = 0.06
 	qb.low = 0.88
 	_throwing_arm(qb, atan2(_to_him.x, _to_him.z), since, 1.0, true)
+
+
+## How much of somebody else's push he took in the last tick, in metres a second.
+func _shoved(man: Man) -> float:
+	var sum := 0.0
+	for key: int in crowd.pushes:
+		if key / 100 == man.id or key % 100 == man.id:
+			sum += crowd.pushes[key]
+	return sum / man.weight
 
 
 ## All of him at that moment of the throw: 0 is when the ball leaves. `into` is how far he has gone from his hold into it.
@@ -1190,11 +1244,29 @@ func _turnover(man: Man) -> void:
 		_hands_on(man, other)
 
 
+## How near somebody is when he has the ball in both arms, and when he starts to, in metres.
+const COVERS := Vector2(1.1, 2.6)
+var _tight := 0.0
+
+
 func _run_with(man: Man) -> void:
 	var goal := 0.0 if man.team == 0 else PI
 	man.pose = "carry"
-	man.lean = 0.32
-	man.low = 0.90
+	# In the open he comes up and runs. With somebody in front of him he gets his pads down and puts the other hand over the ball.
+	var tight := 0.0
+	for other in crowd.men:
+		if other.team == 1 - man.team and not other.limp:
+			var to := _flat(other.middle - man.middle)
+			if to.dot(man.ahead()) > -0.3:
+				tight = maxf(tight, 1.0 - smoothstep(COVERS.x, COVERS.y, to.length()))
+	_tight = move_toward(_tight, tight, 4.0 * STEP)
+	man.lean = lerpf(0.50, 0.70, _tight)
+	man.low = lerpf(0.90, 0.85, _tight)
+	if _tight > 0.35:
+		# On the skin of it, from above and from his other side.
+		var side := (man.facing.z * 0.55 + Vector3.UP * 0.55 + man.facing.x * 0.65).normalized()
+		var over := ball.at + ball.edge(side) + side * 0.022
+		man.hand_to[0] = man.x[7].lerp(over, smoothstep(0.35, 0.75, _tight))
 	ball.how = 0
 	var to_hole := kind == "run" and man.team == 0 and man.middle.x < -0.6
 	var fast := man.top if man.middle.x > 0.0 or man.team == 1 else 6.2 + absf(_gap) * 0.12
@@ -1244,8 +1316,12 @@ func _run_with(man: Man) -> void:
 	man.want = _run_to
 	man.face = atan2(man.want.x, man.want.z)
 	if crowd.held(man) > 0:
+		# Whoever hangs on him shortens his steps and bends him down.
+		var hang := minf(crowd.held(man), 4) * (1.15 - man.rating("Break tackle", 60.0) * 0.006)
 		man.drives = true
-		man.lean = 0.45
+		man.lean = 0.42 + 0.06 * hang
+		man.low = 0.90 - 0.035 * hang
+		man.want *= 1.0 - 0.13 * hang
 
 
 func _defense(man: Man, qb: Man, hb: Man) -> void:

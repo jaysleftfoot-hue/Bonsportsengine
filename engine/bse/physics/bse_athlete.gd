@@ -413,6 +413,7 @@ func make_pose(step: float) -> void:
 	if limp:
 		_leant = facing.y
 		clip_ends()
+		_twist = Vector4.ZERO
 		_coil(step)
 		return
 	# He turns round first, as fast as feet can.
@@ -445,6 +446,10 @@ func make_pose(step: float) -> void:
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
 	var pace := way.length()
+	# Hips and shoulders turn against each other with every stride, and the chest sways over the foot that carries him.
+	_twist = Vector4.ZERO
+	if _strides > 0.0:
+		_twist = _gait.trunk(phase + TWISTS_EARLY) * Vector4(SWAYS, SWAYS, 1, 1) * _strides * lerpf(TWISTS.x, TWISTS.y, smoothstep(3.0, 8.0, pace))
 	_coil(step)
 	# Whoever turns round comes up first and goes down again on the other side.
 	var comes_up := 1.0 - COMES_UP * smoothstep(0.7, 1.8, absf(angle_difference(_yaw, turns_to))) * float(flies < 0.0 and not drives)
@@ -468,6 +473,7 @@ func make_pose(step: float) -> void:
 	# Whoever stops keeps his chest over his knees and sits down into it: only his feet go ahead of him.
 	var stops := maxf(-_into.y, 0.0)
 	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55 if _into.y > 0.0 else stops * BOWS) * Basis(Vector3.UP.cross(toward).normalized(), leans)
+	tips = tips * Basis(Vector3.BACK, -_twist.x) * Basis(Vector3.RIGHT, _twist.y)
 	if tilts != Vector3.ZERO or _tilted != Vector3.ZERO:
 		_tilted = _tilted.move_toward(tilts, TILTS_BY * step)
 		if _tilted.length() > 0.001:
@@ -500,7 +506,7 @@ func make_pose(step: float) -> void:
 		high = lerpf(high, _clip_high(turn), clip_share)
 	var hip := Vector3(0, high, 0)
 	for i: int in [0, 1, 2, 3, 4, 9, 10]:
-		var half := 0.0 if i == 2 else _coiled * (0.5 if i in [1, 3, 4] else -0.5)
+		var half := 0.0 if i == 2 else _coiled * (0.5 if i in [1, 3, 4] else -0.5) - (_twist.z + _twist.w) * 0.5 * WHOLE
 		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)).rotated(Vector3.UP, half) * size)
 	# He keeps his eyes ahead as far as a neck goes back.
 	_goal[2] = _goal[1] + Basis(Vector3.RIGHT, maxf(leans * 0.45, leans - 0.70)) * ((STAND[2] - STAND[1]) * size)
@@ -1095,8 +1101,18 @@ func move(h: float) -> void:
 
 
 ## His back twists: the trunk keeps being one solid piece, but of another shape.
+## What the stride does with his trunk now, as in BseGait._trunks. It is a little ahead of the legs, because a trunk is slow to follow, and
+## more than in the recording, at a jog (x) and in a sprint (y): those runners only went as fast as 5 m/s.
+var _twist := Vector4.ZERO
+const TWISTS_EARLY := 0.06
+const TWISTS := Vector2(2.0, 3.0)
+const SWAYS := 0.6
+## How much of it turns the whole trunk one way. The rest is shoulders against hips, which needs nothing from his feet.
+const WHOLE := 0.2
+
+
 func _coil(step: float) -> void:
-	var to := clampf(coils, -COILS_MOST, COILS_MOST)
+	var to := clampf(coils + _twist.z - _twist.w, -COILS_MOST, COILS_MOST)
 	if to == _coiled:
 		return
 	_coiled = move_toward(_coiled, to, COILS_BY * step)

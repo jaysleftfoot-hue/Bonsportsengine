@@ -234,11 +234,68 @@ func carried(h := 1.0 / 240) -> void:
 				_point((man.ahead() + Vector3(0, 0.35, 0)).normalized())
 		_:
 			var arm := (right - man.x[6]).normalized()
-			at = man.x[6].lerp(right, 0.72) + Vector3(0, 0.12, 0).slide(arm)
+			# In the crook of the arm: on the inside of the forearm and a little above it, against his ribs, the nose in his hand.
+			var inside := (man.facing * CROOK).slide(arm).normalized()
+			at = man.x[6].lerp(right, 0.70) + inside * (WIDE + man.thick[7])
 			_point(arm)
 	_settles = maxf(_settles - h * 6.0, 0.0)
 	at += _off * _settles
+	if how == 0:
+		_seat(man)
+	if how != 1:
+		_wards_off(man)
 	speed = man.v[8]
+
+
+## From his forearm to it, in his own space, and how much further out his pads and his shirt are than his body.
+static var CROOK := Vector3(0.6, 0.6, 0.6)
+static var PADS := 0.035
+static var gap := Vector3.ZERO
+## The parts of who carries it that it lies against: trunk, shoulders, hips, both upper arms and his right forearm.
+const AGAINST: Array[int] = [0, 1, 2, 4, 5, 7]
+
+
+## The other arm swings past it and not through it.
+func _wards_off(man: BseAthlete) -> void:
+	for q in 5:
+		var share := 0.35 + q * 0.1625
+		var spot := man.x[5].lerp(man.x[7], share)
+		var deep := man.thick[6] - outside(spot)
+		if deep > 0.0:
+			var own := (spot - at) * turn
+			var way := (turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))).normalized()
+			var all := share * share + (1.0 - share) * (1.0 - share)
+			man.x[7] += way * (deep * share / all)
+			man.x[5] += way * (deep * (1.0 - share) / all)
+
+
+## It lies on him and not in him: whatever part it would be in pushes it out.
+func _seat(man: BseAthlete) -> void:
+	var was := at
+	for round in 5:
+		var clear := true
+		for part in AGAINST:
+			var a := man.x[BseAthlete.PARTS[part * 2]]
+			# The hand itself is round the ball.
+			var b := a.lerp(man.x[BseAthlete.PARTS[part * 2 + 1]], 0.75 if part == 7 else 1.0)
+			var deep := 0.0
+			var way := Vector3.ZERO
+			for q in 6:
+				var spot := a.lerp(b, q / 5.0)
+				var into := man.thick[part] + (PADS if part < 3 else 0.0) - outside(spot)
+				if into > deep:
+					var own := (at - spot) * turn
+					var out := turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))
+					if out.length_squared() > 0.0001:
+						deep = into
+						way = out.normalized()
+			if deep > 0.0005:
+				at += way * deep
+				clear = false
+		if clear:
+			break
+	var moved := (at - was).length()
+	gap = Vector3(gap.x + moved, maxf(gap.y, moved), gap.z + 1.0)
 
 
 ## From the throwing hand to the middle of the ball.

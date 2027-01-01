@@ -171,6 +171,7 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 		if holds[i].is_valid():
 			_wraps(i)
 			_thumb_wraps(i, delta)
+			_keeps_out(i)
 		elif _thumb[i] != [0.0, 0.0, 0.0, 0.0]:
 			for k in 4:
 				_thumb[i][k] = move_toward(_thumb[i][k], 0.0, 6.0 * delta)
@@ -228,13 +229,14 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 			plain = plain.normalized() if plain.length() > 0.05 else wants
 			var bend := from.angle_to(wants)
 			fingers = plain.slerp(wants, clampf(1.15 / maxf(bend, 0.01), 0.0, 1.0)).normalized() if plain.angle_to(wants) < 3.0 else plain
-			on = spots[i] * small - fingers * TOUCHES - over * SKIN
+			on = spots[i] * small - fingers * TOUCHES - over * (SKIN + _back[i])
 		lies = 1.0 - smoothstep(0.20, 0.34, wrist.distance_to(on))
 		_lies[i] = move_toward(_lies[i], lies, 9.0 * delta) if delta > 0.0 else lies
 		lies = _lies[i]
 		wrist = wrist.lerp(on, lies)
 	else:
 		_lies[i] = 0.0
+		_back[i] = 0.0
 	var gap := wrist - at
 	var far := clampf(gap.length(), 0.05, (was[2] + was[3]) * 0.999)
 	var line := gap.normalized()
@@ -374,12 +376,14 @@ func _wraps(i: int) -> void:
 			var name := "%s_%d%s" % [finger, part + 1, s]
 			# The last joint has none after it: its tip is a little nearer.
 			var on: Vector3 = _off["%s_%d%s" % [finger, mini(part + 2, 3), s]] * (1.0 if part < 2 else 0.85)
-			var least := -0.25 if part == 0 else 0.0
+			# Nor may the next part, straight on, go into it: a finger bends only one way.
+			var next: Vector3 = on + (_off["%s_3%s" % [finger, s]] as Vector3) * (1.0 if part == 0 else 0.85)
+			var least := -0.30 if part == 0 else 0.0
 			var most: float = [1.35, 1.55, 0.95][part]
 			for round in 6:
 				var half := (least + most) * 0.5
-				var end: Vector3 = world * (at + _held[i] * (above * Basis(_curl[name], half) * on))
-				if holds[i].call(end) > FINGER:
+				var turned := _held[i] * (above * Basis(_curl[name], half))
+				if holds[i].call(world * (at + turned * on)) > FINGER and (part == 2 or holds[i].call(world * (at + turned * next)) > FINGER):
 					least = half
 				else:
 					most = half
@@ -389,6 +393,20 @@ func _wraps(i: int) -> void:
 			above = own
 	# Let go, they open from about here.
 	_shut_now[i] = 0.45
+
+
+## How far a hand keeps back from where its palm would lie, because a knuckle or the thumb would be in what it holds, in metres.
+var _back: Array[float] = [0.0, 0.0]
+const BACK_MOST := 0.06
+
+
+## Hands are solid: fingers open as far as they go, and if that is not enough the whole hand gives way.
+func _keeps_out(i: int) -> void:
+	var world := skeleton.global_transform
+	var deep := -0.02
+	for name: String in ["index_1", "middle_1", "pinky_1", "index_2", "middle_2", "ring_2", "pinky_2", "index_3", "pinky_3", "thumb_1", "thumb_2", "thumb_3"]:
+		deep = maxf(deep, FINGER - holds[i].call(world * skeleton.get_bone_global_pose(_bone[name + SIDES[i]]).origin))
+	_back[i] = clampf(_back[i] + deep * 0.6, 0.0, BACK_MOST)
 
 
 func _lay_thumb(i: int) -> void:
@@ -450,6 +468,10 @@ func _thumb_wraps(i: int, delta: float) -> void:
 	for k in 4:
 		_thumb[i][k] = lerpf(_thumb[i][k], best[k], quick)
 	_lay_thumb(i)
+	# On its way there it may not go through it either.
+	if holds[i].call(world * skeleton.get_bone_global_pose(_bone["thumb_3" + s]).origin) < FINGER * 0.5:
+		_thumb[i] = best.duplicate()
+		_lay_thumb(i)
 
 
 func _fingers(i: int, delta: float) -> void:

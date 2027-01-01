@@ -28,6 +28,9 @@ var _middles := PackedFloat32Array()
 ## shin and how far they bend against the foot, and the same on the right.
 var _hands: Array[PackedVector3Array] = []
 var _feet: Array[PackedFloat32Array] = []
+## For each gait and moment what the trunk does over its middle: how far it goes to the left (x) and ahead (y), and how far hips (z) and
+## shoulders (w) are turned to his right, in radians.
+var _trunks: Array[PackedVector4Array] = []
 ## True for steps the other way round: a recording to the left then serves for the right.
 var mirror := false
 
@@ -47,10 +50,14 @@ static func from_file(path: String, way := "") -> BseGait:
 			var hands := PackedVector3Array()
 			var feet := PackedFloat32Array()
 			var middle := 0.0
+			var trunk := PackedVector4Array()
+			var usual := Vector4.ZERO
 			for f: Array in gait["frames"]:
 				for i in 8:
 					limbs.append(Vector3(f[3][i * 3], f[3][i * 3 + 1], f[3][i * 3 + 2]).normalized())
 				highs.append(f[4])
+				trunk.append(Vector4(f[0][0], f[0][2], deg_to_rad(f[1]), deg_to_rad(f[2])))
+				usual += trunk[-1] / SAMPLES
 				middle += f[4] / SAMPLES
 				if f.size() > 5:
 					for i in 4:
@@ -58,12 +65,14 @@ static func from_file(path: String, way := "") -> BseGait:
 					feet.append_array(PackedFloat32Array(f[6]))
 			for k in highs.size():
 				highs[k] -= middle
+				trunk[k] -= usual
 			made._speeds.append(gait["speed"])
 			made._stands.append(gait["stand"])
 			made._limbs.append(limbs)
 			made._bobs.append(highs)
 			made._middles.append(middle)
 			made._hands.append(hands)
+			made._trunks.append(trunk)
 			made._feet.append(feet)
 		_read[name] = made
 	var all: BseGait = _read[name]
@@ -74,6 +83,7 @@ static func from_file(path: String, way := "") -> BseGait:
 	own._bobs = all._bobs
 	own._middles = all._middles
 	own._hands = all._hands
+	own._trunks = all._trunks
 	own._feet = all._feet
 	return own
 
@@ -122,6 +132,16 @@ func foot(phase: float, which: int, side: int) -> float:
 	var b := ((int(k) + 1) % SAMPLES) * 4 + side * 2 + which
 	var s := k - floorf(k)
 	return lerpf(lerpf(_feet[_one][a], _feet[_one][b], s), lerpf(_feet[_two][a], _feet[_two][b], s), _mix)
+
+
+## What the trunk does over the stride, as in _trunks.
+func trunk(phase: float) -> Vector4:
+	var k := fposmod(phase + (0.5 if mirror else 0.0), 1.0) * SAMPLES
+	var a := int(k) % SAMPLES
+	var b := (a + 1) % SAMPLES
+	var s := k - floorf(k)
+	var is_at := _trunks[_one][a].lerp(_trunks[_one][b], s).lerp(_trunks[_two][a].lerp(_trunks[_two][b], s), _mix)
+	return Vector4(-is_at.x, is_at.y, -is_at.z, -is_at.w) if mirror else is_at
 
 
 func stand() -> float:

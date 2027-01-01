@@ -17,13 +17,25 @@ class Hold:
 	## The pull over the last twentieth of a second: fingers slip open, they don't snap at a single jolt.
 	var steady := 0.0
 
+## Arms that keep somebody off: { man, on, least, most }. As long as they are strong enough, the two chests stay that far apart.
+class Prop:
+	var man: BseAthlete
+	var on: BseAthlete
+	var least := 0.6
+	## The hardest push they stand, in newtons.
+	var most := 1500.0
+
 const STEPS := 4
 const ROUNDS := 2
 ## How hard bodies in cloth rub on each other, and how long feet and bodies hold on turf.
 const RUB := 0.45
+## How much thicker a shin is down at the shoe, in metres.
+const SHOE := 0.055
 
 var men: Array[BseAthlete] = []
 var holds: Array[Hold] = []
+## Set anew every tick by whoever props somebody off.
+var props: Array[Prop] = []
 ## Things in hands that weigh something, such as a bat: act(h), hold(h) and settle(h).
 var things: Array = []
 ## Cleats on turf hold more than their load; an estimate. Shoes that turn are not modelled.
@@ -94,6 +106,8 @@ func tick(step: float, extra := Callable()) -> void:
 			t = Time.get_ticks_usec()
 			for hold in holds:
 				_keep(hold, h)
+			for prop in props:
+				_props(prop, h)
 			_each(_meets, _groups.size())
 			_each(_lands)
 			cost[3] += Time.get_ticks_usec() - t
@@ -114,6 +128,7 @@ func tick(step: float, extra := Callable()) -> void:
 	for g in _groups.size():
 		pushes.merge(_pushed[g], true)
 		hardest = maxf(hardest, _most[g])
+	props.clear()
 	now += step
 	for man in men:
 		man.check_fall(now, step)
@@ -234,7 +249,7 @@ func _find_for(i: int) -> void:
 		var near := one.middle.distance_to(two.middle)
 		if near > 2.6 * (one.size + two.size) * 0.5 + (one.speed - two.speed).length() * _step:
 			continue
-		var margin := 0.05 + (one.speed - two.speed).length() * _step
+		var margin := (0.05 if not one.limp and not two.limp else 0.05 + SHOE) + (one.speed - two.speed).length() * _step
 		var reach: float = _reach[k]
 		if near > _reach[i] + reach + margin + 0.2:
 			continue
@@ -279,6 +294,9 @@ func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float, group := 
 	var way := r.lerp(s, w) - p.lerp(q, u)
 	var far := way.length()
 	var deep := one.thick[a] + two.thick[b] - far
+	if one != two and (one.limp or two.limp):
+		# A shin ends in a shoe: nobody stands with his foot in somebody who lies there.
+		deep += (SHOE * u if a >= 10 else 0.0) + (SHOE * w if b >= 10 else 0.0)
 	if deep <= 0.0 or far < 0.00001:
 		return
 	var n := way / far
@@ -375,6 +393,33 @@ func _keep(hold: Hold, h: float) -> void:
 	man.x[i] += push * man.light[i]
 	on.x[k] -= push * ((1.0 - u) * on.light[k])
 	on.x[l] -= push * (u * on.light[l])
+
+
+## Both hands on somebody's chest and the arms at work: the two come no closer than `least`. Nobody's arms jump to that length, they
+## push him there, and whoever comes harder than they can stand bends them.
+func prop_off(man: BseAthlete, on: BseAthlete, least: float, most: float) -> void:
+	var prop := Prop.new()
+	prop.man = man
+	prop.on = on
+	prop.least = minf(least, _between(man, on).length() + 0.02)
+	prop.most = most
+	props.append(prop)
+
+
+func _between(man: BseAthlete, on: BseAthlete) -> Vector3:
+	var way := on.x[1] - man.x[1]
+	way.y = 0.0
+	return way
+
+
+func _props(prop: Prop, h: float) -> void:
+	var way := _between(prop.man, prop.on)
+	var far := way.length()
+	if far >= prop.least or far < 0.01 or prop.man.limp or prop.on.limp:
+		return
+	var by := minf((prop.least - far) / (prop.man.light[1] + prop.on.light[1]), prop.most * 1.5 * h * h)
+	prop.man.x[1] -= way / far * (by * prop.man.light[1])
+	prop.on.x[1] += way / far * (by * prop.on.light[1])
 
 
 # --- Checks ---
