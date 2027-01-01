@@ -179,7 +179,7 @@ func _show_mood(mood: String, time: float) -> void:
 	if mood == "":
 		var speed := _last_vel.length()
 		_at_ease = speed < (ARMS_FROM if _at_ease else RESTS_FROM)
-		if _at_ease and _habit(7.0, 5) < 0.72:
+		if _at_ease and _habit(7.0, 5) < 0.85:
 			mood = "hips"
 	if mood != _mood:
 		_mood_share = move_toward(_mood_share, 0.0, time * 5.0)

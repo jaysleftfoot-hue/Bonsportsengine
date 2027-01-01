@@ -10,14 +10,14 @@ const END_HEIGHT := 7.0
 ## The main camera never aims closer to the end boards than this.
 const LIMIT := Vector2(22.5, 4.0)
 const ICE_FOV := 42.0
-## Where that one is: how high, how far behind what it looks at, how far behind the end boards at most, how far ahead of the puck it aims,
+## Where that one is: how high (below every scoreboard, as it passes under them), how far behind what it looks at, how far behind the end boards at most, how far ahead of the puck it aims,
 ## all in metres, how much it goes along across the ice, and how much it sees.
-const BEHIND_HIGH := 13.0
-const BEHIND_BACK := 19.5
+const BEHIND_HIGH := 11.2
+const BEHIND_BACK := 15.0
 const BEHIND_LAST := 5.5
 const BEHIND_AIM := 1.5
 const BEHIND_ASIDE := 0.55
-const BEHIND_FOV := 32.0
+const BEHIND_FOV := 40.0
 ## Cuts are skipped at faster speeds, where they would only flash by.
 const MAX_SPEED := 2
 ## Shortest time to stay with a close-up, in seconds of real time, and the time to be back in the wide view before a faceoff.

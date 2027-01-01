@@ -1,9 +1,9 @@
 shader_type spatial;
 // Draws the ice and its markings. Distances below are in feet, measured from centre ice.
 
-uniform vec3 ice_color : source_color = vec3(0.77, 0.805, 0.83);
-uniform vec3 red : source_color = vec3(0.72, 0.05, 0.13);
-uniform vec3 blue : source_color = vec3(0.07, 0.20, 0.50);
+uniform vec3 ice_color : source_color = vec3(0.735, 0.745, 0.74);
+uniform vec3 red : source_color = vec3(0.56, 0.035, 0.085);
+uniform vec3 blue : source_color = vec3(0.03, 0.14, 0.38);
 uniform vec3 crease_color : source_color = vec3(0.42, 0.70, 0.88);
 // The home team's badge at centre ice: white on a clear background.
 uniform sampler2D badge : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
@@ -67,7 +67,7 @@ float mirrored(vec2 at, vec3 back, float rough) {
 	float seen = 0.0;
 	for (int i = -2; i <= 2; i++) {
 		float up = max(back.y * (1.0 + float(i) * 0.11 * rough), 0.10);
-		seen += lamps(at + back.xz * (HIGH / up), vec2(1.1, 1.1) * rough) * (1.0 - 0.28 * abs(float(i)));
+		seen += lamps(at + back.xz * (HIGH / up), vec2(1.9, 1.7) * rough) * (1.0 - 0.28 * abs(float(i)));
 	}
 	return seen / 3.32;
 }
@@ -132,12 +132,12 @@ void fragment() {
 
 	// Brighter under every lamp than between them.
 	vec2 at = feet * 0.3048;
-	float pool = lamps(at, vec2(4.2, 3.6));
+	float pool = lamps(at, vec2(3.6, 3.0));
 	ALBEDO = color * mix(0.95, 1.0, cloudy) * mix(0.90, 1.06, pool);
 	float rough = mix(0.04, 0.14, cloudy) + marks * 0.25;
 	ROUGHNESS = rough;
 	vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
 	float flatly = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-	EMISSION = vec3(1.0, 0.985, 0.95) * mirrored(at, back, 1.0 + rough * 6.0) * (0.20 + 0.75 * flatly * flatly * flatly) * (1.0 - marks * 0.5);
+	EMISSION = vec3(1.0, 0.985, 0.95) * mirrored(at, back, 1.0 + rough * 6.0) * (0.34 + 0.75 * flatly * flatly * flatly) * (1.0 - marks * 0.5);
 	SPECULAR = 0.9;
 }
