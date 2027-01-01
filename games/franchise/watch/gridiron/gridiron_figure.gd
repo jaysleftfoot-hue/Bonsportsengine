@@ -172,7 +172,8 @@ func _extras(club: Team, sleeved: int) -> void:
 			_show("wristband_long_" + side, i == 0 and bare[i])
 		else:
 			_show("wristband_short_" + side, bare[i] and _pick("wrist", 5) in [i, 2] and _role in ["back", "wide", "cover", "backer"])
-	if _pick("towel", 5) < {"passer": 4, "wide": 3, "cover": 3, "back": 3, "line": 1}.get(_role, 1):
+	# An official has none.
+	if not self is GridironOfficial and _pick("towel", 5) < {"passer": 4, "wide": 3, "cover": 3, "back": 3, "line": 1}.get(_role, 1):
 		var woven := ShaderMaterial.new()
 		woven.shader = TOWEL_SHADER
 		_towel = GridironTowel.new(skeleton, _tucked(-1.0 if _pick("towel side", 2) else 1.0), woven)
@@ -204,6 +205,7 @@ func hang(delta: float, speed: Vector3) -> void:
 
 ## Hair and a modelled beard can't be seen inside a helmet, and cost more than all the rest of him. The painted beard stays.
 func _under_helmet() -> void:
+	looks._skin.set_shader_parameter("collared", 1.0)
 	for hidden: MeshInstance3D in [looks._hair_mesh, looks._beard_mesh]:
 		if hidden:
 			hidden.visible = false
