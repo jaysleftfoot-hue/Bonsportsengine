@@ -64,6 +64,7 @@ func _ready() -> void:
 	for row: Array in [["leave", "Leave", 84], ["finish", "Finish game", 116], ["half", "Skip half inning", 142], ["pace", "At-bats", 116], ["speed", "Speed 1x", 92], ["pause", "Pause", 80]]:
 		x -= row[2]
 		_presses[row[0]] = Press.make(_buttons, Rect2(x, 20, row[2] - 6, 34), row[1], _press.bind(row[0]))
+	Volume.make(_buttons, Rect2(1106, 60, 150, 34))
 
 
 func _press(what: String) -> void:

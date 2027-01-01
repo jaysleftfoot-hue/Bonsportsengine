@@ -1,0 +1,59 @@
+SOUND CREDITS
+
+Recordings from freesound.org, used in the watched baseball games of Bon Sports. All were changed: cut, mixed, and made louder, softer, higher or lower.
+The people who made them have nothing to do with this game and do not endorse it.
+
+Must be credited: CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+"Hitting baseball w. wooden bat.wav" by CGEffex
+    https://freesound.org/s/93136/  (wood_barrel, wood_weak, wood_tip)
+
+Must be credited: CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+"Sliding to Base.wav" by SocializedArtist45
+    https://freesound.org/s/266596/  (slide)
+
+No credit needed, with thanks: CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+"Bat_hit2" by hashtagsmcgee (an aluminum bat)
+    https://freesound.org/s/851452/  (metal_barrel, metal_tip)
+"Sound of Hitting Bat" by kittenunicorn
+    https://freesound.org/s/731821/  (metal_barrel, metal_weak, metal_tip)
+"Hitting a Finnish baseball" by Urkki69
+    https://freesound.org/s/628352/  (wood_weak)
+"baseball-bat 2 edit" by Luisa_Sanchez
+    https://freesound.org/s/816772/  (wood_tip)
+"Baseball Into Glove.aif" by keus92
+    https://freesound.org/s/432502/  (mitt)
+"mitt.wav" by 180007
+    https://freesound.org/s/445527/  (catch)
+"Hitting a padded wall Single Shot" by velcronator
+    https://freesound.org/s/733141/  (wall)
+"running on dirt 2 edit" by Luisa_Sanchez
+    https://freesound.org/s/816792/  (step)
+"Dirt Sliding.wav" by Laughingfish78
+    https://freesound.org/s/537275/  (slide)
+"S15-02 Big League baseball game walla; 4 takes.wav" by craigsmith
+    https://freesound.org/s/675325/  (crowd)
+"S30-19 Unhappy baseball crowd.wav" by craigsmith
+    https://freesound.org/s/675066/  (unhappy)
+"RoaringCrowd.wav" by benfree
+    https://freesound.org/s/130568/  (roar)
+"Crowd reaction at ice hockey match" by icmusic
+    https://freesound.org/s/268932/  (ooh)
+"Crowd Ooohs and Ahhhs in Excitement" by noah0189
+    https://freesound.org/s/264499/  (ooh)
+"Crowd Cheering" by SoundBiterSFX
+    https://freesound.org/s/730908/  (cheer)
+"CRWDReac_Crowd Sigh In Disappointment_ShaneVincent_GSC24_XY-AKG214-96k.wav" by ShangusBurger
+    https://freesound.org/s/763880/  (groan)
+"AF Crowd Boo Hiss Nat end .wav" by mglennsound
+    https://freesound.org/s/678539/  (boo)
+"~100 People Crowd Applause" by SykerOfficial
+    https://freesound.org/s/707871/  (applause)
+
+Made for this game, not recorded: a ball on the ground (ground), a bat that hits nothing (swing), and the organ with its
+three tunes (organ), which are our own.
