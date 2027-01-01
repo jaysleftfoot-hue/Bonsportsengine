@@ -91,6 +91,8 @@ func _test_plays() -> void:
 		var goals: Array[int] = [0, 0]
 		var shots: Array[int] = [0, 0]
 		var on_ice: Array = [[], []]
+		# Who played for the home team: also those called up for the night, who are not on its roster.
+		var dressed := {}
 		var clock := 0.0
 		var period := 0
 		for play in result.plays:
@@ -104,6 +106,9 @@ func _test_plays() -> void:
 			match play["play"]:
 				"change":
 					on_ice[side] = play["players"]
+					if side == 0:
+						for id: int in play["players"]:
+							dressed[id] = true
 					if (play["players"] as Array).size() < 3 or (play["players"] as Array).size() > 6:
 						problems["%d skaters" % (play["players"] as Array).size()] = true
 				"goal":
@@ -127,7 +132,9 @@ func _test_plays() -> void:
 			if player.is_goalie():
 				saves += line.get("sv", 0.0)
 			else:
-				time += line.get("toi", 0.0)
+				dressed[player.id] = true
+		for id: int in dressed:
+			time += result.box.get(id, {}).get("toi", 0.0)
 		for player in home.roster + away.roster:
 			plus += result.box.get(player.id, {}).get("pm", 0.0)
 		if time < 3600.0 * 4.6 or time > 3900.0 * 5.3:
