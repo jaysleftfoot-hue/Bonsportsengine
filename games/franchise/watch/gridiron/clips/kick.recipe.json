@@ -1,0 +1,3 @@
+{"name": "kick", "credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+ "from": -1.3, "to": 0.85,
+ "from_recordings": [{"file": "11_01", "zero": 406, "ahead": "hips", "turn": 16}]}

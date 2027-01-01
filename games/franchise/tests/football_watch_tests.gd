@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var on := GridGame.new(w, game, true)
 	var director := GridDirector.new(on)
 	director.begins = w.live["before"]
-	director.wanted = func(_its: Dictionary, odds: Dictionary) -> bool: return said["pace"] == "0" or odds["lost"] or odds["gain"] >= 30
+	director.wanted = func(_its: Dictionary, odds: Dictionary) -> bool: return said["pace"] == "0" or odds.get("lost", false) or odds.get("gain", 0) >= 30
 	var seen := 0
 	var last: Array = [0, 0]
 	var spot_before: Array = []

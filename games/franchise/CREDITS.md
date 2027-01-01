@@ -7,5 +7,6 @@ Fonts, SIL Open Font License 1.1 (licence texts next to them in `fonts/`):
 Covers of the seven games (`art/covers/`): supplied by the maker of the game.
 Recorded motion, the pitch and the throw in `watch/play/clips/pitch.json` (recording 124_01 of the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, turned into directions of limbs and played on our own bodies):
 - "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+Recorded motion, the kick, the punt and the kneeling holder in `watch/gridiron/clips/` (recordings 11_01, 74_04 and 23_03 of the same CMU database, turned into directions of limbs and played on our own bodies; same credit as above).
 
 Everything else, teams, badges, icons, portraits and backdrops, was made for this game. No real leagues, clubs, schools' marks or players.

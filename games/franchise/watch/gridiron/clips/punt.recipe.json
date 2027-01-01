@@ -1,0 +1,6 @@
+{"name": "punt", "credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+ "from": -0.8, "to": 0.9,
+ "from_recordings": [{"file": "74_04", "zero": 165, "ahead": "hips", "turn": 23.5}],
+ "steers": {
+  "right_thigh": [[-0.02,0,-0.5,0.85,0],[0.05,0,-0.25,0.97,0.5],[0.12,-0.05,0.18,0.98,0.95],[0.2,-0.05,0.25,0.97,1],[0.3,0,-0.2,0.97,0.9],[0.5,0,-0.9,0.4,0]],
+  "right_shin": [[-0.02,0,-0.5,0.85,0],[0.05,0,0.05,1,0.6],[0.12,0.05,0.5,0.86,0.95],[0.2,0.05,0.45,0.88,1],[0.3,0,-0.5,0.85,0.9],[0.5,0,-1,0,0]]}}

@@ -91,6 +91,10 @@ func kicker(who: int) -> Man:
 	return men[who]["K"][0] if not men[who]["K"].is_empty() else men[who]["P"][0]
 
 
+## How often the kick after a touchdown is good. On a field that is really played on, end["after"] says whether it was.
+const EXTRA := 0.945
+
+
 ## What comes next. "what" is "play", "goal" for a field goal or "punt". With a play: "card" from the playbook and how the defense stands,
 ## "alone" man against man and "comes" with a blitz.
 func call_it() -> Dictionary:
@@ -130,9 +134,7 @@ func call_it() -> Dictionary:
 ## How it ends by the odds. Nothing is written down yet. "how" is run, sack, caught, missed or stolen, and good or wide for a kick.
 func roll(now: Dictionary) -> Dictionary:
 	if now["what"] == "goal":
-		var far: int = now["far"]
-		var foot: Man = now["foot"]
-		var good := clampf(0.99 - pow(maxf(far - 20, 0) / 38.0, 1.7) * 0.36 + (float(foot.ratings.get("Kick accuracy", 70)) - Gridder.shape(foot.place, "Kick accuracy") - 73) * 0.0042 + (float(foot.ratings.get("Kick power", 70)) - 80) * 0.004 * clampf((far - 32) / 20.0, 0.0, 1.0), 0.05, 0.99)
+		var good := chance(now)
 		if rng.randf() < good:
 			return {"how": "good", "to": _fresh()}
 		return {"how": "wide", "to": clampi(100 - spot + 7, 20, 99)}
@@ -142,6 +144,13 @@ func roll(now: Dictionary) -> Dictionary:
 			to = clampi(to, 8, 20)
 		return {"how": "punt", "to": to}
 	return _roll_run(now) if now["run"] else _roll_pass(now)
+
+
+## How often a field goal goes in from there with this man.
+static func chance(now: Dictionary) -> float:
+	var far: int = now["far"]
+	var foot: Man = now["foot"]
+	return clampf(0.99 - pow(maxf(far - 20, 0) / 38.0, 1.7) * 0.36 + (float(foot.ratings.get("Kick accuracy", 70)) - Gridder.shape(foot.place, "Kick accuracy") - 73) * 0.0042 + (float(foot.ratings.get("Kick power", 70)) - 80) * 0.004 * clampf((far - 32) / 20.0, 0.0, 1.0), 0.05, 0.99)
 
 
 func _fresh() -> int:
@@ -280,7 +289,7 @@ func settle(now: Dictionary, end: Dictionary) -> Dictionary:
 			change = clampi(100 - spot, 1, 97)
 			if end.get("six"):
 				# Only on a field that is really played on: the odds know no such thing.
-				var theirs := 7 if rng.randf() < 0.945 else 6
+				var theirs := 7 if (end["after"] == 1 if end.has("after") else rng.randf() < EXTRA) else 6
 				score[foe] += theirs
 				quarters[foe][quarter_then] += theirs
 				told["six"] = theirs
@@ -296,7 +305,7 @@ func settle(now: Dictionary, end: Dictionary) -> Dictionary:
 			if behind - 6 == 2 and clock < 700:
 				told["two"] = true
 				told["after"] = 2 if rng.randf() < 0.47 else 0
-			elif its_kicker != null and rng.randf() < 0.945:
+			elif its_kicker != null and (end["after"] == 1 if end.has("after") else rng.randf() < EXTRA):
 				told["after"] = 1
 				its_kicker.add("xpm", 1)
 			points += told["after"]

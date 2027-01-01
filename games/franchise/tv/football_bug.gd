@@ -23,7 +23,7 @@ func paint_panel(bug: BseScorebug, area: Rect2, behind: Color, ink: Color, accen
 	if now.is_empty():
 		return
 	var down := int(now["down"])
-	var words := "KICKOFF" if down == 0 else "%s & %s" % [DOWNS[down], "GOAL" if int(now["to_go"]) <= 0 else str(now["to_go"])]
+	var words := "KICKOFF" if down == 0 else "EXTRA POINT" if down < 0 else "%s & %s" % [DOWNS[down], "GOAL" if int(now["to_go"]) <= 0 else str(now["to_go"])]
 	bug.label(Rect2(area.position.x + 6, area.position.y, 98, area.size.y), words, "bold", 19, ink)
 	bug.draw_rect(Rect2(area.position.x + 109, area.position.y + 5, 1, area.size.y - 10), Color(ink, 0.3))
 	bug.label(Rect2(area.position.x + 115, area.position.y, 86, area.size.y), str(now["spot"]), "narrow", 18, ink)

@@ -32,6 +32,8 @@ var _threads: Array[Thread] = []
 var _tries: Array[GridPlay] = []
 var _now := {}
 var _odds := {}
+## A touchdown that waits for its extra point: how it ended, its play, and what there is to say about the kick.
+var _held := {}
 var _found := false
 var _stop := false
 var _lock := Mutex.new()
@@ -60,7 +62,7 @@ func go_on() -> void:
 		_odds = game.roll(_now)
 		if skips >= 0 and skips != int(_now["side"]):
 			skips = -1
-		if _now["what"] == "play" and skips < 0 and (not wanted.is_valid() or wanted.call(_now, _odds)):
+		if skips < 0 and (not wanted.is_valid() or wanted.call(_now, _odds)):
 			_start()
 		else:
 			_settle(_odds, null)
@@ -70,6 +72,9 @@ func _start() -> void:
 	_found = false
 	_stop = false
 	_tries.clear()
+	if _now["what"] != "play":
+		_boot(_now, GridGame.chance(_now) if _now["what"] == "goal" else 1.0)
+		return
 	var call := GridPlay.plan(_now, game, _odds.get("target"), luck)
 	var forms := lean(_now, _odds)
 	for k in TRIES:
@@ -77,6 +82,47 @@ func _start() -> void:
 		var one := Thread.new()
 		one.start(_work.bind(k, luck.randi(), call, int(_now["spot"]), forms, _odds, k))
 		_threads.append(one)
+
+
+## A kick is played once, and what comes of it counts: how straight he kicks already has the odds in it.
+func _boot(its: Dictionary, chance: float) -> void:
+	_tries.assign([null])
+	var one := Thread.new()
+	one.start(_kicks.bind([luck.randi(), luck.randi(), luck.randi()], GridKick.order(its, game, chance), int(its["spot"])))
+	_threads.append(one)
+
+
+func _kicks(seeds: Array, call: Dictionary, spot: int) -> void:
+	# Again only when it became something the game doesn't know.
+	for seed_used: int in seeds:
+		var play := GridKick.new(seed_used, call, spot)
+		play.crowd.spreads = false
+		if play.play_out(func() -> bool: return _stop):
+			_lock.lock()
+			_tries[0] = play
+			_lock.unlock()
+			return
+		if _stop:
+			return
+
+
+## The kick after a touchdown, or nothing when there is none to show.
+func _extra_point(end: Dictionary) -> Dictionary:
+	var who: int = _now["side"]
+	if end.get("six", false):
+		who = 1 - who
+	elif end["lost"] or end["gain"] < 100 - int(_now["spot"]) or int(_now["behind"]) - 6 == 2 and float(_now["clock"]) < 700:
+		return {}
+	if game.men[who]["K"].is_empty():
+		return {}
+	var its := _now.duplicate()
+	its.erase("card")
+	its["score"] = (_now["score"] as Array).duplicate()
+	its["score"][who] += 6
+	# From the fifteen in the professional league and from the three in college.
+	var at := 97 if game.w.college else 85
+	its.merge({"what": "extra", "side": who, "spot": at, "down": -1, "need": 100 - at, "far": 100 - at + 17, "foot": game.men[who]["K"][0], "behind": its["score"][1 - who] - its["score"][who]}, true)
+	return its if not wanted.is_valid() or wanted.call(its, {}) else {}
 
 
 func _work(k: int, seed_used: int, call: Dictionary, spot: int, forms: Vector2, odds: Dictionary, which: int) -> void:
@@ -116,6 +162,21 @@ func _collect() -> void:
 	_threads.clear()
 	if _stop:
 		return
+	if not _held.is_empty():
+		var was := _held
+		_held = {}
+		var kick := _tries[0] as GridKick
+		_tries.clear()
+		if kick:
+			was["end"]["after"] = int(kick.good)
+			was["end"]["post"] = kick.hit_post
+		_settle(was["end"], was["play"], kick, was["its"])
+		return
+	if _now["what"] != "play":
+		var kick := _tries[0]
+		_tries.clear()
+		_settle(kick.ending() if kick else _odds, kick)
+		return
 	var best: GridPlay
 	var least := INF
 	for play in _tries:
@@ -130,6 +191,11 @@ func _collect() -> void:
 		var mine: Array = owed[_now["side"]]
 		mine[0 if _now["run"] else 1] += _odds["gain"] - end["gain"]
 		mine[2] += float(_odds["how"] == "caught") - float(end["how"] == "caught")
+		var its := _extra_point(end)
+		if not its.is_empty():
+			_held = {"end": end, "play": best, "its": its}
+			_boot(its, GridGame.EXTRA)
+			return
 	_settle(best.ending() if best else _odds, best)
 
 
@@ -141,23 +207,36 @@ func _leaves(end: Dictionary) -> float:
 	return minf(absf(yards) * 0.3, 9.0) + (minf(absf(catches) * 3.0, 9.0) if not _now["run"] else 0.0)
 
 
-func _settle(end: Dictionary, play: GridPlay) -> void:
+func _settle(end: Dictionary, play: GridPlay, kick: GridKick = null, its := {}) -> void:
 	var told := game.settle(_now, end)
 	told["play"] = play
 	if play:
 		# How they come down from it is worked out while the next one is already on its way.
 		var on := Thread.new()
-		on.start(play.go_on.bind(AFTER))
+		on.start(_come_down.bind(play, kick))
 		told["thread"] = on
-	told["sums"] = _sums(end)
+	if kick:
+		its["clock"] = told["clock"]
+		told["kick"] = kick
+		told["its"] = its
+	told["sums"] = _sums(end, its.get("foot", _now.get("foot")))
 	told["yards"] = [int(game.total[0]["pass"]) + int(game.total[0]["run"]), int(game.total[1]["pass"]) + int(game.total[1]["run"])]
 	told["next"] = [game.side, game.spot, game.down, game.need]
 	ready.append(told)
 
 
+func _come_down(play: GridPlay, kick: GridKick) -> void:
+	play.go_on(AFTER)
+	if kick:
+		kick.go_on(AFTER)
+
+
 ## What the men of this play have done so far, for the lower third: man -> [[value, word]...].
-func _sums(end: Dictionary) -> Dictionary:
+func _sums(end: Dictionary, foot: Man = null) -> Dictionary:
 	var made := {}
+	if foot:
+		var was: Dictionary = begins.get(foot, {})
+		made[foot] = [["%d/%d" % [int(foot.raw.get("fgm", 0)) - int(was.get("fgm", 0)), int(foot.raw.get("fga", 0)) - int(was.get("fga", 0))], "FG"], [str(int(foot.raw.get("xpm", 0)) - int(was.get("xpm", 0))), "XP"], [str(int(foot.raw.get("long", 0))), "LONG"]]
 	for who: String in ["thrower", "carrier", "target", "tackler", "thief"]:
 		var man: Man = end.get(who)
 		if man == null:
@@ -224,7 +303,9 @@ func finish() -> void:
 	if busy():
 		_threads.clear()
 		_tries.clear()
-		_settle(_odds, null)
+		# A touchdown that waited for its kick stays one.
+		_settle(_held.get("end", _odds), null)
+		_held = {}
 	while not game.over:
 		game.step()
 	for told in ready:

@@ -89,6 +89,15 @@ func _load() -> void:
 		for row: Array in [["LT", 1], ["LG", 1], ["C", 1], ["RG", 1], ["RT", 1], ["TE", 1], ["QB", 1], ["HB", 2], ["WR", 3], ["LE", 1], ["DT", 2], ["RE", 1], ["MLB", 1], ["LOLB", 1], ["ROLB", 1], ["CB", 2], ["SS", 1], ["FS", 1]]:
 			for man: Man in (play.men[side][row[0]] as Array).slice(0, row[1]):
 				all.append([man, side, row[0]])
+	# Who only comes on for kicks.
+	for side in 2:
+		for what: String in ["goal", "punt"]:
+			var ours: Dictionary = play.men[side]
+			var foot: Man = play.kicker(side) if what == "goal" or ours["P"].is_empty() else ours["P"][0]
+			var on := GridKick.units(ours, play.men[1 - side], what, foot)
+			for i in on.size():
+				if not all.any(func(row: Array) -> bool: return row[0] == on[i]):
+					all.append([on[i], side if i < 11 else 1 - side, GridKick.PLACES[what][i]])
 	for k in all.size():
 		crew.prepare(all[k][0], all[k][1], all[k][2])
 		loading = 0.25 + 0.6 * k / all.size()
@@ -110,6 +119,9 @@ func _load() -> void:
 
 ## Which plays get a picture at this pace.
 func _wanted(its: Dictionary, odds: Dictionary) -> bool:
+	match its["what"]:
+		"goal": return true
+		"punt", "extra": return pace == 0
 	var big: bool = odds["lost"] or odds["gain"] >= 100 - int(its["spot"]) or odds["gain"] >= (30 if its["run"] else 35)
 	var late: bool = its["quarter"] >= 3 and absi(its["behind"]) <= 8 and float(its["clock"]) < 240.0
 	match pace:
@@ -160,26 +172,38 @@ func _bridge() -> void:
 func _plan(told: Dictionary) -> void:
 	bug.passes(told)
 	var its: Dictionary = told["now"]
-	if told["play"]:
+	if told["play"] is GridKick:
+		_plan_kick(told, told["play"], its)
+	elif told["play"]:
 		var shown: GridPlay = told["play"]
 		var whistle := shown.over + 1.0
 		_next.append({"told": told, "kind": "play", "at": 0.0, "pre": BEFORE, "ends": whistle + SEES_OUT, "whistle": whistle})
 		var end: Dictionary = told["end"]
 		if told["points"] >= 6 or end["lost"] or end["gain"] >= 20 or end["how"] == "sack" and its["down"] >= 3:
 			_next.append({"told": told, "kind": "replay", "at": maxf(whistle - 3.6, 1.0), "ends": whistle + 0.7, "whistle": whistle, "slow": 0.5, "side": 1.0 if shown.ball.at.z < 0.0 else -1.0})
-	if its["what"] != "play" or told["points"] >= 6 or told["safety"]:
+	if told.has("kick"):
+		_plan_kick(told, told["kick"], told["its"])
+	elif its["what"] != "play" and told["play"] == null or told["points"] >= 6 or told["safety"]:
 		_next.append({"told": told, "kind": "card", "at": 0.0, "ends": 3.0})
+
+
+## A kick, and once more from behind the posts when it was a long one or went wrong.
+func _plan_kick(told: Dictionary, kick: GridKick, its: Dictionary) -> void:
+	var whistle := kick.over + 1.0
+	_next.append({"told": told, "film": kick, "its": its, "kind": "play", "at": 0.0, "pre": BEFORE, "ends": whistle + SEES_OUT, "whistle": whistle})
+	if kick.kicks == "goal" and (not kick.good or int(its["far"]) >= 45):
+		_next.append({"told": told, "film": kick, "its": its, "kind": "replay", "at": maxf(kick.kicked + 0.35, 0.0), "ends": whistle + 0.5, "whistle": whistle, "slow": 0.5, "side": 1.0})
 
 
 func _begin() -> void:
 	var told: Dictionary = now["told"]
-	var its: Dictionary = told["now"]
+	var its: Dictionary = now.get("its", told["now"])
 	var quarter: int = its["quarter"]
 	# They change ends after every quarter.
 	var way := (1 if int(its["side"]) == 0 else -1) * (1 if quarter % 2 == 0 else -1) * _way
 	if now["kind"] in ["play", "replay"]:
 		stadium.put_under(its["spot"], way)
-		crew.bring(told["play"], its["side"])
+		crew.bring(now.get("film", told["play"]), its["side"])
 		_near = 0.0
 		_look = Vector3(1, 1, 0) if now["kind"] == "play" else crew.ball.position
 		crew.show_at(now["at"], 1.0)
@@ -204,6 +228,9 @@ func _show(delta: float) -> void:
 
 
 func _film(delta: float) -> void:
+	if crew.snap is GridKick:
+		_film_kick(crew.snap, delta)
+		return
 	var shown := crew.snap
 	var to := crew.ball.position
 	to.y = 0.9 + maxf(to.y - 3.0, 0.0) * 0.5
@@ -230,6 +257,57 @@ func _film(delta: float) -> void:
 			camera.fov = 30.0
 			camera.position = Vector3(_look.x + 4.5, 2.2, _look.z + 9.5 * side)
 			camera.look_at(_look + Vector3(0, 0.15, 0))
+
+
+## Kicks are seen from behind the kicker, so that one sees whether it is straight. A punt is followed through the air to whoever waits.
+func _film_kick(kick: GridKick, delta: float) -> void:
+	var spot := crew.ball.position
+	var posts := Vector3(kick.line_of_posts(), 4.5, 0)
+	if kick.kicks == "goal":
+		if now["kind"] == "replay":
+			camera.fov = 32.0
+			camera.position = Vector3(posts.x + 13.0, 6.5, 3.0)
+			camera.look_at(Vector3(posts.x - 22.0, 5.0, 0))
+			return
+		match VIEWS[view]:
+			"Sideline":
+				_look = _look.lerp(Vector3(spot.x, 1.0 + spot.y * 0.35, 0), 1.0 - exp(-delta * 5.0))
+				camera.fov = 30.0
+				camera.position = Vector3(_look.x * 0.85 - 2.0, 11.0, 36.0)
+				camera.look_at(_look)
+			"High":
+				camera.fov = 36.0
+				camera.position = Vector3(posts.x + 17.0, 11.0, 5.0)
+				camera.look_at(Vector3(lerpf(posts.x - 30.0, posts.x - 12.0, clampf((spot.x + 7.0) / posts.x, 0.0, 1.0)), 2.0 + minf(spot.y, 9.0) * 0.5, 0))
+			_:
+				# Goes along behind it a little, and looks up with it.
+				var far := clampf((spot.x + 7.0) / (posts.x + 7.0), 0.0, 1.0)
+				_look = _look.lerp(Vector3(lerpf(4.0, posts.x, minf(far * 1.6, 1.0)), lerpf(1.2, 5.0, minf(far * 1.6, 1.0)), 0), 1.0 - exp(-delta * 3.0))
+				camera.fov = lerpf(36.0, 26.0, smoothstep(0.1, 1.0, far))
+				camera.position = Vector3(-21.0 + 6.0 * far, 5.2, -1.2)
+				camera.look_at(_look)
+		return
+	var flies := kick.kicked >= 0.0 and kick.time >= kick.kicked and kick.ball.holder == null
+	var to := Vector3(spot.x, 0.9 + maxf(spot.y - 3.0, 0.0) * 0.42, spot.z)
+	if kick.kicked < 0.0 or kick.time < kick.kicked:
+		to.x += 4.0
+	elif flies:
+		to.x += 5.0
+	_look = _look.lerp(to, 1.0 - exp(-delta * 4.0))
+	_near = lerpf(_near, 1.0 if kick.kicked >= 0.0 and not flies and kick.time > kick.kicked else 0.0, 1.0 - exp(-delta * 1.2))
+	match VIEWS[view]:
+		"Sideline":
+			camera.fov = 30.0
+			camera.position = Vector3(_look.x * 0.85 - 1.0, 15.0, 37.0)
+			camera.look_at(Vector3(_look.x, _look.y, _look.z * 0.5))
+		"High":
+			camera.fov = 42.0
+			camera.position = Vector3(_look.x - 26.0, 17.0, _look.z * 0.5)
+			camera.look_at(_look + Vector3(5.0, 0, 0))
+		_:
+			camera.fov = 38.0
+			camera.position = _look + Vector3(lerpf(-17.0, -11.0, _near), lerpf(6.0, 4.4, _near), 0.01)
+			camera.look_at(_look + Vector3(3.0, 0, 0))
 
 
 ## Between plays: along the stand, with the field below.

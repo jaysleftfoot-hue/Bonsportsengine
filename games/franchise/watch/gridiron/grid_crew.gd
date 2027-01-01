@@ -153,3 +153,36 @@ func show_at(time: float, delta: float) -> void:
 	remember()
 	play.rewind(int(at) + 1)
 	draw(at - int(at), delta)
+
+
+## The holder's left hand on top of the ball: how far its palm is back from the tip, and how far above it.
+const TIP_PALM := Vector2(0.022, 0.006)
+
+
+func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at: Vector3) -> void:
+	super(wearer, body, p, ball_at)
+	var play := snap as GridKick
+	if play == null or play.kicks != "goal" or body.id != GridKick.HOLDER:
+		return
+	if play.placed >= 0.0 or play.kicked >= 0.0 and play.time < play.kicked + 0.5:
+		# The other hand is open beside it, its palm towards the ball.
+		wearer.palms[1] = (body.facing.x - body.facing.z * 0.25).normalized()
+		wearer.tips[1] = (body.facing.z + Vector3(0, 0.15, 0)).normalized()
+		wearer.shut[1] = 0.10
+	if play.placed < 0.0:
+		return
+	var tip := ball_at + snap.ball.edge(Vector3.UP)
+	var from := (p[7] - tip).slide(Vector3.UP).normalized()
+	if p[7].distance_to(tip) > 0.24:
+		return
+	wearer.eyes = ball_at
+	wearer.spots[0] = tip + from * TIP_PALM.x + Vector3(0, TIP_PALM.y, 0)
+	# The palm lies over the tip, the thumb goes down one side and the fingers fold over the other, towards the kicker.
+	wearer.tips[0] = (-from + _flat_left(body) * 0.45).normalized()
+	wearer.palms[0] = (Vector3.DOWN - from * 0.15 + _flat_left(body) * -0.10).slide(wearer.tips[0]).normalized()
+	wearer.holds[0] = _outside.bind(ball_at)
+	wearer.shut[0] = 0.45
+
+
+static func _flat_left(body: BseAthlete) -> Vector3:
+	return body.facing.x.slide(Vector3.UP).normalized()

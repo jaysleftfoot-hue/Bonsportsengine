@@ -145,6 +145,8 @@ func clock_words(left: float) -> String:
 
 
 func down_words(its: Dictionary) -> String:
+	if int(its["down"]) < 0:
+		return "EXTRA PT"
 	return "%s & %s" % [DOWNS[clampi(its["down"], 1, 4)].to_upper(), "GOAL" if _to_goal(its) else str(its["need"])]
 
 
@@ -162,7 +164,7 @@ func state() -> BseBugState:
 	made.share = fposmod(_clock, 900.0) / 900.0
 	made.ball = 1 - int(_its["side"])
 	var near: Club = _clubs[_its["side"]] if int(_its["spot"]) <= 50 else _clubs[1 - int(_its["side"])]
-	made.extra = {"down": clampi(_its["down"], 1, 4), "to_go": 0 if _to_goal(_its) else int(_its["need"]), "spot": "%s %d" % [near.id.to_upper().left(3), int(_its["spot"]) if int(_its["spot"]) <= 50 else 100 - int(_its["spot"])], "play_clock": int(_play_clock)}
+	made.extra = {"down": clampi(_its["down"], 1, 4) if int(_its["down"]) > 0 else -1, "to_go": 0 if _to_goal(_its) else int(_its["need"]), "spot": "%s %d" % [near.id.to_upper().left(3), int(_its["spot"]) if int(_its["spot"]) <= 50 else 100 - int(_its["spot"])], "play_clock": int(_play_clock)}
 	made.big = _big
 	return made
 
@@ -181,7 +183,7 @@ func begin(scene: Dictionary) -> void:
 	if again or _again:
 		_since_cut = 0.0
 	_again = again
-	_its = told["now"]
+	_its = scene.get("its", told["now"])
 	_card = {}
 	_over.queue_redraw()
 	queue_redraw()
@@ -212,10 +214,14 @@ func tick(scene: Dictionary, delta: float) -> void:
 		_play_clock = maxf(_play_clock - delta, 1.0)
 		return
 	if scene["at"] > 1.0 and scene["at"] < scene["whistle"]:
+		# No time goes by on an extra point.
 		_clock = maxf(float(_its["clock"]) - (float(scene["at"]) - 1.0), float(told["clock"]))
 	if scene["at"] >= scene["whistle"] and not _told:
 		_told = true
-		_tell(told)
+		if scene.has("film"):
+			_tell_kick(told, scene["film"])
+		else:
+			_tell(told)
 
 
 ## The result at the whistle: the numbers, and under whose name it goes.
@@ -255,6 +261,33 @@ func _tell(told: Dictionary) -> void:
 		_third.put({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": tag if tag != "" else "%s & %d" % [DOWNS[clampi(_its["down"], 1, 4)].to_upper(), _its["need"]], "note": "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": what, "facts": sums.get(man, [[man.tall(), "HT"], [str(man.weight), "WT"], [str(man.age), "YRS"]])})
 	if tag in ["SAFETY", "FUMBLE", "INTERCEPTION"]:
 		_tv.tell(tag)
+
+
+## A kick that was seen: the numbers, and the kicker or the man who brought it back.
+func _tell_kick(told: Dictionary, kick: GridKick) -> void:
+	score = (told["score"] as Array).duplicate()
+	var foot: Man = _its["foot"]
+	var man := foot
+	var tag := "GOOD" if kick.good else "NO GOOD"
+	var what := ""
+	var facts: Array = told["sums"].get(foot, [])
+	if kick.kicks == "goal":
+		if _its["what"] == "extra":
+			what = "Extra point is good" if kick.good else ("Extra point hits the post" if kick.hit_post else "Misses the extra point")
+		else:
+			what = "Field goal from %d yards" % _its["far"] if kick.good else ("Off the post from %d yards" if kick.hit_post else "Misses from %d yards") % _its["far"]
+		_tv.tell(("EXTRA POINT" if _its["what"] == "extra" else "FIELD GOAL") + (" IS GOOD" if kick.good else " IS NO GOOD"))
+	else:
+		var end: Dictionary = told["end"]
+		tag = "PUNT"
+		what = "%d-yard punt, %s" % [end["gross"], {"fair catch": "fair catch", "downed": "downed at the %d" % end["to"], "touchback": "touchback", "out of bounds": "out of bounds"}.get(end["ends"], "touchback" if end["touchback"] else "no return")]
+		facts = [[str(end["gross"]), "YARDS"], ["%.1f" % end["hangs"], "HANG TIME"]]
+		if end["back"] >= 5:
+			man = end["returner"]
+			tag = "RETURN"
+			what = "Brings it back %d yards" % end["back"]
+			facts = [[str(end["back"]), "YARDS"], [man.tall(), "HT"], [str(man.weight), "WT"]]
+	_third.put({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": tag, "note": "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": what, "facts": facts})
 
 
 func _kick(told: Dictionary) -> void:

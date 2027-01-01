@@ -23,6 +23,7 @@ var taken_home := false
 ## What is no football the game knows, such as a ball nobody gets hold of: then it is played again.
 var void_ := false
 var film: Array = []
+var _all: Array[StringName] = OF_ALL
 var _brings_down: Man
 var _tipped: Man
 var _let_go: Man
@@ -119,11 +120,15 @@ func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZER
 	var own := call.duplicate()
 	var bodies: Array = [[], []]
 	for i in 22:
-		var place: String = (OFFENSE[i] if i < 11 else DEFENSE[i - 11])[0]
+		var place := _place_of(i)
 		bodies[int(i >= 11)].append([people[i].height, people[i].weight, sense(people[i], place, forms.x if i < 11 else forms.y, more)])
 	own["men"] = bodies
 	_strips = call.get("strips", false)
 	super(seed_used, call["kind"], own)
+
+
+func _place_of(i: int) -> String:
+	return (OFFENSE[i] if i < 11 else DEFENSE[i - 11])[0]
 
 
 func _after() -> void:
@@ -260,7 +265,7 @@ func _still() -> Array:
 		for name in OF_MAN:
 			row.append(_own(man.get(name)))
 		men.append(row)
-	return [men, OF_BALL.map(func(name: StringName) -> Variant: return _own(ball.get(name))), OF_ALL.map(func(name: StringName) -> Variant: return get(name))]
+	return [men, OF_BALL.map(func(name: StringName) -> Variant: return _own(ball.get(name))), _all.map(func(name: StringName) -> Variant: return get(name))]
 
 
 ## Lists are copied, or the next step would write into what was kept.
@@ -280,5 +285,5 @@ func rewind(to: int) -> void:
 				man.set(OF_MAN[k], _own(row[k + 1]))
 	for k in OF_BALL.size():
 		ball.set(OF_BALL[k], _own(still[1][k]))
-	for k in OF_ALL.size():
-		set(OF_ALL[k], still[2][k])
+	for k in _all.size():
+		set(_all[k], still[2][k])
