@@ -462,6 +462,7 @@ func make_pose(step: float) -> void:
 	_twist = Vector4.ZERO
 	if _strides > 0.0:
 		_twist = _gait.trunk(phase + TWISTS_EARLY) * Vector4(SWAYS, SWAYS, 1, 1) * _strides * lerpf(TWISTS.x, TWISTS.y, smoothstep(3.0, 8.0, pace))
+	_waits(step, pace)
 	_coil(step)
 	# Whoever turns round comes up first and goes down again on the other side.
 	var comes_up := 1.0 - COMES_UP * smoothstep(0.7, 1.8, absf(angle_difference(_yaw, turns_to))) * float(flies < 0.0 and not drives)
@@ -937,6 +938,38 @@ func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) ->
 		return from + tips * Vector3(-side * 0.02, -0.26, 0.36)
 	var swing := sin((phase + 0.5 * i + 0.25) * TAU) * clampf(pace * 0.05, 0.02, 0.33)
 	return from + tips * Vector3(-side * 0.03, -0.33, 0.12 + swing)
+
+
+## How much somebody who stands may move with it: all of it while he only waits, nothing in a stance he has to hold still. A sport says
+## it for its own stances.
+func idles() -> float:
+	return 0.5 if pose == "ready" else 1.0
+
+
+## Nobody stands like a post: his trunk goes with his weight from foot to foot, and he breathes, deeper the more tired he is. The sway
+## is a recording of somebody who waits; athletes between two efforts move more than he did.
+const WAITS_MORE := 2.2
+const BREATHES := 0.010
+## The slow shift from one foot to the other that the recorded man hardly did, in radians of his trunk; an estimate from players on film.
+const SHIFTS := 0.035
+static var _waiting := BseClip.from_file((BseClip as Script).resource_path.get_base_dir() + "/clips/idle.json")
+var _waited := 0.0
+var _still := 0.0
+
+
+func _waits(step: float, pace: float) -> void:
+	_still = move_toward(_still, idles() * float(pace < 0.35 and clip == null and not drives and flies < 0.0), 0.8 * step)
+	if _still <= 0.0:
+		return
+	_waited += step
+	# Everybody has his own moment and his own pace, or a whole line would sway together.
+	var own := fposmod(id * 0.618, 1.0)
+	var at := pingpong((_waited * (0.85 + 0.3 * own) + own * 14.0), 14.0)
+	var up := _waiting.up(at)
+	var turns := _waiting.turns(at)
+	var breath := sin(TAU * (_waited * lerpf(0.55, 0.27, _legs) + own)) * BREATHES * lerpf(3.0, 1.0, _legs)
+	var shift := (sin(TAU * (_waited * (0.10 + 0.05 * own) + own)) + 0.45 * sin(TAU * (_waited * 0.27 + own * 3.0))) * SHIFTS
+	_twist += Vector4((up.x + 0.016) * WAITS_MORE + shift, (up.z + 0.006) * WAITS_MORE + breath, turns.x * WAITS_MORE, (turns.y - 0.03) * WAITS_MORE) * _still
 
 
 ## How far a foot is from its usual place in the stance he takes.

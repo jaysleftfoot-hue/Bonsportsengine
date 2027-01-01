@@ -61,6 +61,10 @@ func foot_set(i: int) -> Vector3:
 	return Vector3(0, 0, -0.24) if pose == "three" and i == hand else Vector3.ZERO
 
 
+func idles() -> float:
+	return 1.0 if pose in ["loose", "hips"] else 0.35 if pose in ["wait", "ready"] else 0.0
+
+
 func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) -> Vector3:
 	match pose:
 		"three":
