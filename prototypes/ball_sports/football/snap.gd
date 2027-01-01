@@ -1104,12 +1104,16 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	var pressed := 99.0
 	# How long until somebody is on him, from what he sees and feels.
 	var soon := 99.0
+	var feels := false
 	for man in crowd.men:
 		if man.team == 1 and not man.limp:
 			var off := man.middle.distance_to(qb.middle)
 			pressed = minf(pressed, off)
-			soon = minf(soon, maxf(off - 0.7, 0.0) / maxf((man.speed - qb.speed).dot((qb.middle - man.middle) / maxf(off, 0.1)), 0.8))
-	var feels := soon < 0.28 + qb.rating("Offensive IQ") * 0.0042
+			var his := maxf(off - 0.7, 0.0) / maxf((man.speed - qb.speed).dot((qb.middle - man.middle) / maxf(off, 0.1)), 0.8)
+			soon = minf(soon, his)
+			# He looks downfield: who comes from ahead he sees early, who comes round behind him he only feels when he is there.
+			var seen := smoothstep(-0.35, 0.45, _flat(man.middle - qb.middle).normalized().dot((qb.facing.z + Vector3.RIGHT).normalized()))
+			feels = feels or his < lerpf(0.10, 0.28, seen) + qb.rating("Offensive IQ") * lerpf(0.0018, 0.0042, seen)
 	if feels and _wind > time + 0.06 and target:
 		_wind = time + 0.06
 	if _wind < 0.0 or time < _wind:
@@ -1150,7 +1154,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 					if worth > best:
 						best = worth
 						pick = man
-			if pick and (best > 4.4 - (clock - 1.5) * 0.8 or pressed < 1.7 or feels or clock > 3.6):
+			if pick and (best > 4.95 - (clock - 1.5) * lerpf(0.25, 0.60, qb.rating("Reading defenses") * 0.01) or feels or clock > 4.2):
 				target = pick
 				# At the latest then; a rushed one throws with whatever his feet do.
 				_wind = time + (0.45 if pressed > 1.5 and not feels else 0.10)
