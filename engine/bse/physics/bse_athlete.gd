@@ -749,6 +749,7 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 	if not down and swung > LANDS and (plant[i].is_finite() or x[13 + i].y < TOUCHES and x[13 + i].y < _foot_was[i]):
 		# It came down a little before its time. It stands where it landed; nobody drags it on along the ground.
 		down = true
+		foot.y = minf(foot.y, 0.09)
 	_foot_was[i] = x[13 + i].y
 	if not down:
 		plant[i] = Vector3.INF

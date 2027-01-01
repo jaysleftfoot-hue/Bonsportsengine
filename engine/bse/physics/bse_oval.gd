@@ -189,15 +189,23 @@ func parts_from(man: BseAthlete) -> void:
 		var k := BseAthlete.PARTS[part * 2 + 1]
 		var a := man.x[i]
 		var b := man.x[k]
+		var thick := man.thick[part] + (PADS if part in AGAINST else 0.0)
 		var u := clampf((at - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0, 1)
 		var way := a.lerp(b, u) - at
 		var far := way.length()
-		if far > LONG + man.thick[part] or far < 0.0001:
+		if far > LONG + thick or far < 0.0001:
 			continue
 		way /= far
-		var deep := man.thick[part] - (far - edge(way).dot(way))
+		var deep := thick - (far - edge(way).dot(way))
 		if deep <= 0.0:
 			continue
+		if part in AGAINST and holder:
+			# Chest against the ball is chest against whoever holds it: it keeps both apart.
+			var half := way * minf(deep * 0.5, 0.006)
+			for q in BseAthlete.POINTS:
+				holder.x[q] -= half
+			at -= half
+			deep *= 0.5
 		var by := way * (minf(deep, 0.012) / (u * u + (1.0 - u) * (1.0 - u)))
 		man.x[i] += by * (1.0 - u)
 		man.x[k] += by * u
@@ -301,7 +309,18 @@ func carried(h := 1.0 / 240) -> void:
 				break
 		if _led or _settles > 0.0:
 			_steadies(man)
-	if how != 1:
+	if how == 1:
+		# Between two hands it is as solid: it lies against his chest and on the turf, and his hands stay on it.
+		var was := at
+		for round in 3:
+			_seat(man)
+			if not _lies_on_turf():
+				break
+		var gives := (at - was).limit_length(GRIPS)
+		if gives.length_squared() > 0.000001:
+			_draws(man, 7, gives)
+			_draws(man, 8, gives)
+	else:
 		_wards_off(man)
 	for i in BseAthlete.POINTS:
 		man.x[i] -= _drawn
@@ -311,7 +330,7 @@ func carried(h := 1.0 / 240) -> void:
 
 ## Where it lies under his arm, from the middle between his shoulders: outwards, up and ahead. Then which way its nose points, and where
 ## the forearm round it lies, seen from it.
-static var NEST := Vector3(0.212, -0.180, 0.247)
+static var NEST := Vector3(0.205, -0.170, 0.205)
 static var NOSE := Vector3(0.02, 0.35, 1.00)
 static var ROUND := Vector3(1.00, -0.25, 0.22)
 
@@ -411,7 +430,7 @@ func _steadies(man: BseAthlete) -> void:
 
 
 ## How much further out his pads and his shirt are than his body.
-static var PADS := 0.035
+static var PADS := 0.046
 ## The parts of who carries it that it lies against: trunk, shoulders and hips. His arms give way to it.
 static var AGAINST: Array[int] = [0, 1, 2]
 
@@ -422,18 +441,40 @@ func _wards_off(man: BseAthlete) -> void:
 	if how == 0:
 		# And his knees come up beside it.
 		for side in 2:
-			_wards(man, 9 + side, 11 + side, 0.2, 1.0, man.thick[8 + side])
+			_wards(man, 9 + side, 11 + side, 0.0, 1.0, man.thick[8 + side] + PADS * 0.6)
 	_wards(man, 5 + other, 7 + other, 0.35, 1.0, man.thick[6 + other])
 	if how == 0:
-		_wards(man, 5 + arm, 7 + arm, 0.0, 0.72, man.thick[6 + arm] + 0.006)
+		_lies_along(man)
+		_wards(man, 5 + arm, 7 + arm, 0.0, 0.72, man.thick[6 + arm] * DRAWN, SLIMMER / DRAWN)
 		_wards(man, 3 + arm, 5 + arm, 0.3, 1.0, man.thick[4 + arm] + 0.006)
 
 
-func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: float) -> void:
+## How much of a forearm's thickness is drawn at the elbow and at the wrist, and how fast an elbow closes on the ball, in metres a step.
+const DRAWN := 0.85
+const SLIMMER := 0.35
+const CLOSES := 0.004
+
+
+## The forearm round it lies on it: with air between them the elbow comes in until they touch.
+func _lies_along(man: BseAthlete) -> void:
+	var air := INF
+	var share := 0.0
+	for q in 5:
+		var at_share := lerpf(0.0, 0.72, q / 4.0)
+		var gap := outside(man.x[5 + arm].lerp(man.x[7 + arm], at_share)) - man.thick[6 + arm] * lerpf(DRAWN, SLIMMER, at_share)
+		if gap < air:
+			air = gap
+			share = at_share
+	if air > 0.001 and air < 0.08:
+		var spot := man.x[5 + arm].lerp(man.x[7 + arm], share)
+		_draws(man, 5 + arm, (at - spot).normalized() * minf(air / maxf(1.0 - share, 0.3), CLOSES))
+
+
+func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: float, slims := 1.0) -> void:
 	for q in 5:
 		var share := lerpf(from, to, q / 4.0)
 		var spot := man.x[one].lerp(man.x[two], share)
-		var deep := thick - outside(spot)
+		var deep := thick * lerpf(1.0, slims, share) - outside(spot)
 		if deep > 0.0:
 			var own := (spot - at) * turn
 			var way := (turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))).normalized()

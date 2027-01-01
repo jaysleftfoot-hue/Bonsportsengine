@@ -137,6 +137,7 @@ func draw(share: float, delta: float) -> void:
 
 ## What he looks at and what his hands are for.
 ## Where the palm lies on a tucked ball, and which way its fingers go: towards its nose, outwards or inwards, and down or up.
+const TOUCHES_IT := 0.11
 static var PALM := Vector3(0.71, 0.82, -0.12)
 static var TIPS := Vector3(0.03, 0.51, -0.30)
 
@@ -145,6 +146,7 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 	var has := snap.ball.holder == body
 	var free := snap.ball.holder == null
 	var front := body.facing.z
+	var snaps: bool = body.place == "C" and free and (not snap.snapped or snap._in_snap)
 	wearer.eyes = ball_at if not has and (body.team == 1 or free) else Vector3.INF
 	var passes := has and snap.ball.how == 2
 	if passes:
@@ -155,12 +157,23 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 		wearer.palms[i] = Vector3.ZERO
 		wearer.spots[i] = Vector3.INF
 		wearer.holds[i] = Callable()
+		wearer.shuns[i] = _outside.bind(ball_at) if snap.ball.holder and p[5 + i].distance_squared_to(ball_at) < 0.25 else Callable()
+		wearer.rounds[i] = has and snap.ball.how == 0 and i == snap.ball.arm
 		# Hands hang half open, each man's a little differently, and only close on something.
 		var own := body.id * 0.618 - floorf(body.id * 0.618)
 		wearer.shut[i] = {"ready": 0.14, "wait": 0.22, "loose": 0.28, "hips": 0.25, "set": 0.25}.get(body.pose, 0.42) + own * 0.08
 		if body.pose == "ready":
 			# Who has to run closes his hands loosely.
 			wearer.shut[i] = lerpf(wearer.shut[i], 0.42, smoothstep(2.5, 4.5, body.speed.length()))
+		if not has and (not free or snaps) and snap.ball.outside(p[7 + i] - ball_at + snap.ball.at) < (0.15 if snaps else TOUCHES_IT):
+			# Whoever's hand comes against a held ball, it lies on it: he who just gave it away, or who reaches for it.
+			var beside := (p[7 + i] - ball_at).normalized()
+			wearer.spots[i] = ball_at + snap.ball.edge(beside)
+			wearer.holds[i] = _outside.bind(ball_at)
+			wearer.palms[i] = -beside
+			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized()
+			wearer.shut[i] = 0.2
+			continue
 		if body.limp and not has:
 			wearer.shut[i] = 0.3
 			continue

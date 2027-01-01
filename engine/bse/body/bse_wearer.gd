@@ -29,6 +29,15 @@ var spots: Array[Vector3] = [Vector3.INF, Vector3.INF]
 ## For a hand that holds something round: tells how far a point of the world is outside of it, in metres. Every finger then bends until it
 ## lies on it. An empty Callable for a hand that is just `shut`.
 var holds: Array[Callable] = [Callable(), Callable()]
+## Whether the forearm lies round what that hand holds, and how far its elbow is swung for it, in radians.
+var rounds: Array[bool] = [false, false]
+## Something in the way of an arm that doesn't hold it, told like `holds`: the elbow swings aside for it. An empty Callable for nothing.
+var shuns: Array[Callable] = [Callable(), Callable()]
+var _swing: Array[float] = [0.0, 0.0]
+## From the middle of a forearm to its skin, at the elbow and at the wrist, in metres; how far an elbow swings at most, and how fast.
+const FOREARM := Vector2(0.034, 0.018)
+const SWINGS := 0.9
+const SWINGS_BY := 12.0
 ## From the middle of a finger to the skin under it.
 const FINGER := 0.010
 ## Where a wrist is from the spot its palm lies on.
@@ -275,6 +284,9 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 		if swung > most and swung < 3.1:
 			out = pole.slerp(out, most / swung).slide(line).normalized()
 	_pole[i] = breast.transposed() * out
+	var swing := _lies_round(i, at, line, far, was[2], was[3], out, holds[i]) if rounds[i] and holds[i].is_valid() else _goes_past(i, at, line, far, was[2], was[3], out) if shuns[i].is_valid() else 0.0
+	_swing[i] = move_toward(_swing[i], swing, SWINGS_BY * delta) if delta > 0.0 else swing
+	out = out.rotated(line, _swing[i])
 	var joint := BseLimb.joint(at, line, far, was[2], was[3], out)
 	var hinge := out.cross(line).normalized()
 	var upper: Basis = BseLimb.frame((joint - at).normalized(), hinge) * was[0]
@@ -385,6 +397,55 @@ func _leg(i: int, p: PackedVector3Array, root: Vector3, pelvis: Basis, small: fl
 	_turn("toe" + s, foot * Basis(Vector3.RIGHT, -clampf(tilt, 0.0, 0.85) * (1.0 - air)), foot)
 
 
+## The air between a forearm and a thing, with the elbow swung that far.
+func _air(swing: float, top: Vector3, line: Vector3, far: float, a: float, b: float, out: Vector3, thing: Callable) -> float:
+	var elbow := skeleton.global_transform * BseLimb.joint(top, line, far, a, b, out.rotated(line, swing))
+	var end := skeleton.global_transform * (top + line * far)
+	var least := INF
+	for q in 6:
+		var share := q * 0.16
+		least = minf(least, thing.call(elbow.lerp(end, share)) - lerpf(FOREARM.x, FOREARM.y, share))
+	return least
+
+
+## An arm that has nothing to do with it only swings when it would be in it.
+func _goes_past(i: int, top: Vector3, line: Vector3, far: float, a: float, b: float, out: Vector3) -> float:
+	if _air(0.0, top, line, far, a, b, out, shuns[i]) > 0.0:
+		return 0.0
+	return _lies_round(i, top, line, far, a, b, out, shuns[i])
+
+
+## How far his elbow swings round the line from shoulder to hand until the forearm just touches what he has under his arm: the least swing
+## that does it, or the one that leaves the least air.
+func _lies_round(i: int, top: Vector3, line: Vector3, far: float, a: float, b: float, out: Vector3, thing: Callable) -> float:
+	var air := _air.bind(top, line, far, a, b, out, thing)
+	var now: float = air.call(_swing[i])
+	if absf(now) < 0.0015:
+		return _swing[i]
+	var best := _swing[i]
+	var left := absf(now)
+	for way: float in [1.0, -1.0]:
+		var before := _swing[i]
+		var was := now
+		for step in 8:
+			var next := before + way * 0.12
+			if absf(next) > SWINGS:
+				break
+			var got: float = air.call(next)
+			if signf(got) != signf(was):
+				var hit := lerpf(before, next, was / (was - got))
+				if left > 0.0 or absf(hit - _swing[i]) < absf(best - _swing[i]):
+					best = hit
+					left = 0.0
+				break
+			if absf(got) < left - 0.0005:
+				left = absf(got)
+				best = next
+			before = next
+			was = got
+	return best
+
+
 ## The fingers go round what the hand holds: joint after joint bends just until the next one touches.
 func _wraps(i: int) -> void:
 	var s := SIDES[i]
@@ -425,7 +486,7 @@ func _wraps(i: int) -> void:
 
 ## How far a hand keeps back from where its palm would lie, because a knuckle or the thumb would be in what it holds, in metres.
 var _back: Array[float] = [0.0, 0.0]
-const BACK_MOST := 0.06
+const BACK_MOST := 0.02
 ## Less than this deep a finger only lies on it, and how far the hand sinks onto it at a time, in metres.
 const TOUCHED := 0.002
 const SINKS := 0.005

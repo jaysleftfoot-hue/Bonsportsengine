@@ -316,8 +316,15 @@ func step() -> void:
 			ball.throw_it(SNAP_FROM, how["with"], 250)
 	if snapped:
 		_think()
+	if ball.holder and ball.how == 1 and ball.holder.place != "QB" and (ball.holder.limp or over >= 0.0):
+		# Going down with it, and afterwards: he pulls it in.
+		ball.arm = (ball.holder as Man).tucks
+		ball.regrip(0)
 	if ball.holder:
 		ball.carried()
+	if not snapped:
+		# The center has his hand on it before anybody moves.
+		man_at("C").hand_to[1] = ball.at + Vector3(0, 0.07, 0)
 	_arms_slide()
 	_open_hands()
 	crowd.tick(STEP, _ball_step)
