@@ -597,6 +597,10 @@ func _show(dt: float, snap := false) -> void:
 			var drop := 0.50 if plan.does in ["contact", "bunt"] else (1.15 if plan.kind == "bb" and _now.has("last") else 99.0)
 			if _clock > drop and actor.job == "bat":
 				_let_go(actor)
+				if _clock - drop > 0.25:
+					# The picture starts later than that, so the bat lies near the plate already.
+					_loose.transform = Transform3D(Basis.from_euler(Vector3(0, 0.7, PI / 2)), Vector3(1.1 if plan.left else -1.1, 0.035, 1.3))
+					_drop_speed = Vector3.ZERO
 				actor.wear("run")
 		for act in (plan.men[key] as ManTrack).acts:
 			if act.has("tags") and absf(_clock - float(act["at"]) - 0.4) < 0.6:

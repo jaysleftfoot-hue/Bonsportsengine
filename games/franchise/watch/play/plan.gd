@@ -529,7 +529,7 @@ func _search(want: String, from: Vector3) -> Dictionary:
 			"deep", "right":
 				good = got["air"] and by in FAR and there.length() > (78.0 if want == "deep" else 70.0)
 			"liner":
-				good = got["air"] and by in NEAR and there.y < 2.3 and time < 1.0
+				good = got["air"] and by in NEAR and there.y < 2.3 + loose * 0.5 and time < 1.0 + loose
 			"ground":
 				good = not got["air"] and by in NEAR and to_first < first - 0.10 + loose
 			"middle":
@@ -548,7 +548,7 @@ func _search(want: String, from: Vector3) -> Dictionary:
 				good = not got["air"] and by in FAR and time + 1.2 + _throw_time(by, there, BASES[3]) > third + 0.1 - loose
 		if good:
 			return path
-		if kept.is_empty() or want in ["1b", "2b", "3b"] and not got["air"] and by in FAR and (kept["air"] or not kept["by"] in FAR):
+		if kept.is_empty() or want == "liner" and got["air"] and not kept["air"] or want in ["1b", "2b", "3b"] and not got["air"] and by in FAR and (kept["air"] or not kept["by"] in FAR):
 			kept = path
 	return kept
 
