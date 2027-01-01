@@ -43,9 +43,9 @@ static func units(club: Club) -> Dictionary:
 
 ## What playing at home is worth on every play, in yards.
 const HOME := 0.15
-## What the heads of both sides are worth on an ordinary play, taken out again so that the averages stay those of the real league: yards a
-## run, share of passes caught, length of a catch.
-const READ := [0.0, 0.0, 0.0]
+## What keeps the averages those of the real league: yards a run, share of passes caught, length of a catch. It makes up for what the
+## heads of both sides and the flags come to on an ordinary play.
+const READ := [0.05, 0.005, 0.015]
 ## A team that mostly runs or mostly throws is easier to read, but it also rehearses that more than anything else. What a full lean is
 ## worth: yards a run, and the edge of a passing game that leans to the pass.
 const REHEARSED := {false: [1.9, 0.9], true: [2.8, -3.0]}

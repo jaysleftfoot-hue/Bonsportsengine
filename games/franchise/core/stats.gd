@@ -28,7 +28,14 @@ static func of(man: Man) -> Dictionary:
 		var each := func(what: float) -> float: return snappedf(what / games, 0.1)
 		var part := func(good: String, all: String) -> float: return snappedf(n.call(good) * 100.0 / maxf(n.call(all), 1), 0.1)
 		return {"PTS": each.call(n.call("pts")), "REB": each.call(n.call("orb") + n.call("drb")), "AST": each.call(n.call("ast")), "STL": each.call(n.call("stl")), "BLK": each.call(n.call("blk")), "TO": each.call(n.call("tov")), "FG%": part.call("fgm", "fga"), "3P%": part.call("tpm", "tpa"), "FT%": part.call("ftm", "fta"), "3PM": each.call(n.call("tpm")), "MIN": each.call(n.call("sec") / 60.0), "PM": each.call(n.call("pm")), "GP": n.call("g")}
-	match Sport.kind(Sport.FOOTBALL, man.place):
+	var made := _gridder(r, Sport.kind(Sport.FOOTBALL, man.place))
+	made["PEN"] = n.call("pen")
+	return made
+
+
+static func _gridder(r: Dictionary, kind: String) -> Dictionary:
+	var n := func(key: String) -> int: return int(r.get(key, 0))
+	match kind:
 		"passer":
 			var tries := maxf(n.call("att"), 1)
 			var parts: Array = [(n.call("cmp") / tries - 0.3) * 5.0, (n.call("yds") / tries - 3.0) * 0.25, n.call("td") / tries * 20.0, 2.375 - n.call("int") / tries * 25.0]

@@ -32,8 +32,11 @@ var _decks: Array[Dictionary] = []
 var _rust: Array[float] = []
 var _ordinary := 0.0
 var _minds: GridMinds
+var flags: GridFlags
 var _reach := 1.0
 var _big: Array = []
+## Every flag that counted: [quarter, club, what and who, what it did, what it was worth in points].
+var _costly: Array = []
 var _opened := 0
 var _half := false
 var _had: Array[int] = [0, 0]
@@ -69,8 +72,9 @@ func _init(its_world: World, its_game: Dictionary, in_detail := false) -> void:
 			for i in mini(starts, mine[place].size()):
 				(mine[place][i] as Man).add("g", 1)
 		men.append(mine)
-		total.append({"pass": 0, "run": 0, "first": 0, "lost": 0, "sacks": 0, "plays": 0})
+		total.append({"pass": 0, "run": 0, "first": 0, "lost": 0, "sacks": 0, "plays": 0, "flags": 0, "flag_yards": 0, "flag_first": 0})
 	_minds = GridMinds.new(w, clubs, men, rng.randi())
+	flags = GridFlags.new(self)
 	_reach = 0.85 if not w.college else 1.25
 	side = rng.randi_range(0, 1)
 	_opened = side
@@ -95,7 +99,7 @@ func kicker(who: int) -> Man:
 const EXTRA := 0.945
 
 
-## What comes next. "what" is "play", "goal" for a field goal or "punt". With a play: "card" from the playbook and how the defense stands,
+## What comes next. "what" is "play", "goal" for a field goal, "punt", or "flag" when somebody moves before the ball does. With a play: "card" from the playbook and how the defense stands,
 ## "alone" man against man and "comes" with a blitz.
 func call_it() -> Dictionary:
 	var foe := 1 - side
@@ -103,6 +107,14 @@ func call_it() -> Dictionary:
 	var guard: Array = _plans[foe]
 	var behind := score[foe] - score[side]
 	var now := {"what": "play", "side": side, "spot": spot, "down": down, "need": need, "quarter": quarter(), "clock": clock, "extra": extra, "score": score.duplicate(), "behind": behind}
+	var jumps := flags.before(side)
+	if not jumps.is_empty():
+		now.merge({"what": "flag", "flag": jumps, "used": 5.0}, true)
+		if close:
+			# Only for whoever shows them lined up. Nobody learns anything from a play that never was.
+			now["card"] = Playbook.call_play(rng, books[side], _decks[side], 1.0, down, need, plan[1], 0.0)
+			now["run"] = now["card"]["kind"] in Playbook.RUNS
+		return now
 	now["used"] = (32.5 if not w.college else 29.5) + [5.0, 0.0, -6.0][plan[2]] + float(books[side]["seconds"]) * 0.8
 	if down == 4:
 		var far := 100 - spot + 17
@@ -133,6 +145,8 @@ func call_it() -> Dictionary:
 
 ## How it ends by the odds. Nothing is written down yet. "how" is run, sack, caught, missed or stolen, and good or wide for a kick.
 func roll(now: Dictionary) -> Dictionary:
+	if now["what"] == "flag":
+		return {"how": "flag", "gain": 0, "lost": false}
 	if now["what"] == "goal":
 		var good := chance(now)
 		if rng.randf() < good:
@@ -252,8 +266,12 @@ func _roll_pass(now: Dictionary) -> Dictionary:
 
 
 ## Writes down how a snap ended, for the men, the score and the clock, and gets the next one ready. Returns what somebody who shows the
-## game wants to know: what was called, how it ended and where things stand now.
+## game wants to know: what was called, how it ended and where things stand now. Flags are ruled on here, unless end["flag"] has been.
 func settle(now: Dictionary, end: Dictionary) -> Dictionary:
+	if not end.has("flag"):
+		end["flag"] = flags.judge(now, end)
+	var flag: Dictionary = end["flag"]
+	var taken: bool = not flag.is_empty() and flag["ruling"] == "taken"
 	var foe := 1 - side
 	var behind: int = now["behind"]
 	var quarter_then: int = now["quarter"]
@@ -262,7 +280,12 @@ func settle(now: Dictionary, end: Dictionary) -> Dictionary:
 	var words := ""
 	var change := -1
 	var told := {"now": now, "end": end, "points": 0, "after": -1, "safety": false, "first": false}
-	if now["what"] == "goal":
+	if not flag.is_empty():
+		told["flag"] = flag
+	if not flag.is_empty() and flag["voids"]:
+		change = _step_off(now, end, flag, told)
+		used = 7.0 if end["how"] == "missed" else minf(used, 15.0)
+	elif now["what"] == "goal":
 		var foot: Man = now["foot"]
 		foot.add("fga", 1)
 		if end["how"] == "good":
@@ -273,6 +296,8 @@ func settle(now: Dictionary, end: Dictionary) -> Dictionary:
 		change = end["to"]
 	elif now["what"] == "punt":
 		change = end["to"]
+		if taken:
+			change += -int(flag["moved"]) if flag["by"] == foe else int(flag["moved"])
 	else:
 		_book(now, end)
 		if end["how"] == "missed":
@@ -324,15 +349,25 @@ func settle(now: Dictionary, end: Dictionary) -> Dictionary:
 				need = mini(10, 100 - spot)
 			else:
 				down += 1
-				if down > 4:
-					change = 100 - spot
+			if taken:
+				_on_top(flag, told)
+			if down > 4:
+				change = 100 - spot
 	if points > 0:
 		score[side] += points
 		quarters[side][quarter_then] += points
 		if close:
 			_big.append([quarter_then, side, words, score[0], score[1]])
+	if taken:
+		_charge(flag)
+		if close:
+			_costly.append([quarter_then, flag["by"], "%s, %s" % [flag["name"], flag["man"].short()] if flag["man"] else flag["name"], GridFlags.did(flag, now, end), flag["cost"]])
 	told["points"] = points
 	clock -= used if clock > 300 or behind <= 0 else used * 0.62
+	if taken and flag["by"] == foe and flag["voids"] and extra == 0 and change < 0:
+		# Time never runs out on a foul of the defense.
+		if clock <= 0.0: clock = 1.0
+		elif clock <= 1800.0 and not _half: clock = 1801.0
 	_go_on(change)
 	told["changed"] = change >= 0
 	told["score"] = score.duplicate()
@@ -340,6 +375,60 @@ func settle(now: Dictionary, end: Dictionary) -> Dictionary:
 	told["quarter"] = quarter()
 	told["over"] = over
 	return told
+
+
+## The play never was: the ball goes where the flag takes it. Returns where the other side gets it, or -1 when it stays with this one.
+func _step_off(now: Dictionary, _end_: Dictionary, flag: Dictionary, told: Dictionary) -> int:
+	var to: Dictionary = flag["to"]
+	if to.get("safety", false):
+		score[1 - side] += 2
+		quarters[1 - side][now["quarter"]] += 2
+		told["safety"] = true
+		return 35
+	spot = to["spot"]
+	down = to["down"]
+	need = to["need"]
+	if to["first"]:
+		_moves_chains(told)
+	return 100 - spot if down > 4 else -1
+
+
+## Yards that come on top of what the play gained.
+func _on_top(flag: Dictionary, told: Dictionary) -> void:
+	if flag["by"] == side:
+		spot -= flag["moved"]
+		if not told["first"]:
+			need += flag["moved"]
+		return
+	spot += flag["moved"]
+	if not told["first"]:
+		_moves_chains(told)
+	down = 1
+	need = mini(10, 100 - spot)
+
+
+func _moves_chains(told: Dictionary) -> void:
+	total[side]["first"] += 1
+	total[side]["flag_first"] += 1
+	told["first"] = true
+
+
+## Into the books of the man and his club.
+func _charge(flag: Dictionary) -> void:
+	total[flag["by"]]["flags"] += 1
+	total[flag["by"]]["flag_yards"] += flag["moved"]
+	var man: Man = flag["man"]
+	if man == null:
+		return
+	man.add("pen", 1)
+	man.add("peny", flag["moved"])
+	if GridFlags.FOULS[flag["key"]].get("off", false):
+		# He has seen enough of this game, if there is somebody else for his place.
+		for place: String in men[flag["by"]]:
+			var some: Array = men[flag["by"]][place]
+			if some.size() > 1 and man in some:
+				some.erase(man)
+				flag["sent off"] = true
 
 
 func _go_on(change: int) -> void:
@@ -431,4 +520,5 @@ func _end() -> void:
 	game["away_score"] = score[0]
 	game["home_score"] = score[1]
 	if close:
-		game["box"] = {"line": quarters, "extra": extra > 0, "total": total, "big": _big, "heads": _minds.told}
+		_costly.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
+		game["box"] = {"flags": _costly.slice(0, 3), "line": quarters, "extra": extra > 0, "total": total, "big": _big, "heads": _minds.told}

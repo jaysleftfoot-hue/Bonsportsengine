@@ -108,9 +108,9 @@ static func stat_columns(sport: String, place: String) -> Array:
 	if sport == BASKETBALL:
 		return [["PTS", "Points"], ["REB", "Rebounds"], ["AST", "Assists"], ["FG%", "Shooting"], ["3P%", "Threes"], ["MIN", "Minutes"]]
 	match kind(sport, place):
-		"passer": return [["YDS", "Yards"], ["TD", "Touchdowns"], ["INT", "Intercepted"], ["PCT", "Completed"], ["RTG", "Passer rating"]]
-		"runner": return [["YDS", "Yards"], ["ATT", "Carries"], ["AVG", "Per carry"], ["TD", "Touchdowns"], ["REC", "Catches"]]
-		"catcher": return [["REC", "Catches"], ["YDS", "Yards"], ["AVG", "Per catch"], ["TD", "Touchdowns"], ["DROP", "Drops"]]
-		"blocker": return [["GS", "Starts"]]
+		"passer": return [["YDS", "Yards"], ["TD", "Touchdowns"], ["INT", "Intercepted"], ["PCT", "Completed"], ["RTG", "Passer rating"], ["PEN", "Flags"]]
+		"runner": return [["YDS", "Yards"], ["ATT", "Carries"], ["AVG", "Per carry"], ["TD", "Touchdowns"], ["REC", "Catches"], ["PEN", "Flags"]]
+		"catcher": return [["REC", "Catches"], ["YDS", "Yards"], ["AVG", "Per catch"], ["TD", "Touchdowns"], ["DROP", "Drops"], ["PEN", "Flags"]]
+		"blocker": return [["GS", "Starts"], ["PEN", "Flags"]]
 		"kicker": return [["FGM", "Made"], ["PCT", "Percent"], ["LONG", "Longest"], ["PTS", "Points"]]
-	return [["TKL", "Tackles"], ["SACK", "Sacks"], ["TFL", "For loss"], ["INT", "Interceptions"], ["PD", "Passes defended"]]
+	return [["TKL", "Tackles"], ["SACK", "Sacks"], ["TFL", "For loss"], ["INT", "Interceptions"], ["PD", "Passes defended"], ["PEN", "Flags"]]
