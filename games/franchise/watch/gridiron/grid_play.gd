@@ -7,9 +7,9 @@ extends GridSnap
 const DEPTHS := {"quick": 4.6, "middle": 10.5, "deep": 24.0, "screen": 1.0, "action": 12.0}
 const LATE := 11.0
 ## What is kept of every man, besides the points of his body, and of the ball.
-const OF_MAN: Array[StringName] = [&"pose", &"limp", &"speed", &"facing", &"middle", &"tucks", &"phase", &"hangs"]
+const OF_MAN: Array[StringName] = [&"pose", &"limp", &"speed", &"facing", &"middle", &"tucks", &"phase", &"hangs", &"hand_to", &"in_both"]
 const OF_BALL: Array[StringName] = [&"at", &"turn", &"speed", &"holder", &"how", &"arm", &"grips", &"points", &"laces", &"fingers", &"tailwards", &"raised", &"_turned", &"_off"]
-const OF_ALL: Array[StringName] = [&"time", &"tick", &"snapped", &"thrown", &"over", &"_in_snap", &"target", &"spot", &"carrier", &"result"]
+const OF_ALL: Array[StringName] = [&"time", &"tick", &"snapped", &"thrown", &"over", &"_in_snap", &"target", &"spot", &"carrier", &"result", &"_hand_off"]
 
 ## The men of the franchise by the number of their body: eleven of the offense, eleven of the defense.
 var people: Array[Man] = []
@@ -258,9 +258,14 @@ func _still() -> Array:
 	for man in crowd.men:
 		var row := [man.x.duplicate()]
 		for name in OF_MAN:
-			row.append(man.get(name) if name != &"hangs" else man.hangs.duplicate())
+			row.append(_own(man.get(name)))
 		men.append(row)
-	return [men, OF_BALL.map(func(name: StringName) -> Variant: return ball.get(name)), OF_ALL.map(func(name: StringName) -> Variant: return get(name))]
+	return [men, OF_BALL.map(func(name: StringName) -> Variant: return _own(ball.get(name))), OF_ALL.map(func(name: StringName) -> Variant: return get(name))]
+
+
+## Lists are copied, or the next step would write into what was kept.
+static func _own(what: Variant) -> Variant:
+	return what.duplicate() if typeof(what) >= TYPE_ARRAY else what
 
 
 ## Puts everybody back where he was at that step.
@@ -271,8 +276,9 @@ func rewind(to: int) -> void:
 		var row: Array = still[0][i]
 		man.x = (row[0] as PackedVector3Array).duplicate()
 		for k in OF_MAN.size():
-			man.set(OF_MAN[k], row[k + 1])
+			if row[k + 1] != null:
+				man.set(OF_MAN[k], _own(row[k + 1]))
 	for k in OF_BALL.size():
-		ball.set(OF_BALL[k], still[1][k])
+		ball.set(OF_BALL[k], _own(still[1][k]))
 	for k in OF_ALL.size():
 		set(OF_ALL[k], still[2][k])
