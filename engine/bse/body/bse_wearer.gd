@@ -31,6 +31,8 @@ var spots: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var holds: Array[Callable] = [Callable(), Callable()]
 ## From the middle of a finger to the skin under it.
 const FINGER := 0.010
+## Where a wrist is from the spot its palm lies on.
+var _rests: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _held: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
 ## From the wrist to where a hand touches what it holds, and from the bone to the skin there.
 const TOUCHES := 0.080
@@ -172,6 +174,14 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 			_wraps(i)
 			_thumb_wraps(i, delta)
 			_keeps_out(i)
+			# What he holds lies in his hand: never air between them.
+			for round in 4:
+				if not _closes_up(i, small):
+					break
+				_arm(i, p, at_chest, breast, small, 0.00001)
+				_wraps(i)
+				_lay_thumb(i)
+			_draws[i] = Vector3.ZERO
 		elif _thumb[i] != [0.0, 0.0, 0.0, 0.0]:
 			for k in 4:
 				_thumb[i][k] = move_toward(_thumb[i][k], 0.0, 6.0 * delta)
@@ -230,13 +240,25 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 			var bend := from.angle_to(wants)
 			fingers = plain.slerp(wants, clampf(1.15 / maxf(bend, 0.01), 0.0, 1.0)).normalized() if plain.angle_to(wants) < 3.0 else plain
 			on = spots[i] * small - fingers * TOUCHES - over * (SKIN + _back[i])
+		if delta > 0.0 and holds[i].is_valid() and _wrist[i].is_finite():
+			# A wrist doesn't always get there. The palm is on it all the same, however the hand is turned.
+			var real := (_held[i] * _palm[i].transposed()).orthonormalized()
+			var misses := smoothstep(0.15, 0.50, maxf(real.y.angle_to(fingers), real.z.angle_to(over)))
+			on = on.lerp(spots[i] * small - real.y * TOUCHES - real.z * (SKIN + _back[i]), misses)
+			# Half of the way at a time, or hand and arm chase each other to and fro.
+			var rests := on - spots[i] * small
+			if _rests[i].is_finite():
+				rests = _rests[i].lerp(rests, 0.45)
+			_rests[i] = rests
+			on = spots[i] * small + rests
 		lies = 1.0 - smoothstep(0.20, 0.34, wrist.distance_to(on))
-		_lies[i] = move_toward(_lies[i], lies, 9.0 * delta) if delta > 0.0 else lies
+		_lies[i] = move_toward(_lies[i], lies, (20.0 if holds[i].is_valid() else 9.0) * delta) if delta > 0.0 else lies
 		lies = _lies[i]
-		wrist = wrist.lerp(on, lies)
+		wrist = wrist.lerp(on, lies) + _draws[i]
 	else:
 		_lies[i] = 0.0
 		_back[i] = 0.0
+		_rests[i] = Vector3.INF
 	var gap := wrist - at
 	var far := clampf(gap.length(), 0.05, (was[2] + was[3]) * 0.999)
 	var line := gap.normalized()
@@ -380,6 +402,12 @@ func _wraps(i: int) -> void:
 			var next: Vector3 = on + (_off["%s_3%s" % [finger, s]] as Vector3) * (1.0 if part == 0 else 0.85)
 			var least := -0.30 if part == 0 else 0.0
 			var most: float = [1.35, 1.55, 0.95][part]
+			# What a finger goes past it doesn't close on: then it only lies bent beside it.
+			var open := most * 0.35
+			var shuts := _held[i] * (above * Basis(_curl[name], most))
+			if holds[i].call(world * (at + shuts * on)) > FINGER and (part == 2 or holds[i].call(world * (at + shuts * next)) > FINGER) and holds[i].call(world * (at + _held[i] * (above * Basis(_curl[name], most * 0.5)) * on)) > FINGER:
+				most = open
+				least = open
 			for round in 6:
 				var half := (least + most) * 0.5
 				var turned := _held[i] * (above * Basis(_curl[name], half))
@@ -407,6 +435,43 @@ func _keeps_out(i: int) -> void:
 	for name: String in ["index_1", "middle_1", "pinky_1", "index_2", "middle_2", "ring_2", "pinky_2", "index_3", "pinky_3", "thumb_1", "thumb_2", "thumb_3"]:
 		deep = maxf(deep, FINGER - holds[i].call(world * skeleton.get_bone_global_pose(_bone[name + SIDES[i]]).origin))
 	_back[i] = clampf(_back[i] + deep * 0.6, 0.0, BACK_MOST)
+
+
+## How far the whole hand still has to go to what it holds.
+var _draws: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## More air than this between a hand and what it holds is a gap, and a hand further off than this isn't holding it, in metres.
+const AIR := Vector2(0.014, 0.16)
+
+
+func _closes_up(i: int, small: float) -> bool:
+	if not spots[i].is_finite() or palms[i] == Vector3.ZERO:
+		return false
+	var world := skeleton.global_transform
+	var near := INF
+	var from := Vector3.ZERO
+	for name: String in ["index_1", "middle_1", "pinky_1", "index_2", "middle_2", "ring_2", "pinky_2", "index_3", "middle_3", "ring_3", "pinky_3", "thumb_2", "thumb_3"]:
+		var at := world * skeleton.get_bone_global_pose(_bone[name + SIDES[i]]).origin
+		var off: float = holds[i].call(at)
+		if off < near:
+			near = off
+			from = at
+	# The palm is thicker than a finger.
+	var hand := world * skeleton.get_bone_global_pose(_bone["hand" + SIDES[i]]).origin
+	var palm := (world * skeleton.get_bone_global_pose(_bone["middle_1" + SIDES[i]]).origin).lerp(hand, 0.45)
+	var flat: float = holds[i].call(palm) - 0.005
+	if flat < near:
+		near = flat
+		from = palm
+	if near > AIR.y or near > FINGER - 0.003 and near < AIR.x:
+		return false
+	# Straight to the skin of it, or straight out of it.
+	var way := Vector3.ZERO
+	for axis in 3:
+		var bit := Vector3.ZERO
+		bit[axis] = 0.004
+		way[axis] = holds[i].call(from + bit) - holds[i].call(from - bit)
+	_draws[i] += way.normalized() * (FINGER - near) * small
+	return true
 
 
 func _lay_thumb(i: int) -> void:

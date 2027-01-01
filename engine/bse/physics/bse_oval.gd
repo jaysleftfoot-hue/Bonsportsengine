@@ -180,8 +180,33 @@ func meet(man: BseAthlete, h: float) -> void:
 			hits.append("%s %s" % [man.place, BseAthlete.PART_NAMES[part]])
 
 
+## A held ball is as solid as a loose one: whoever comes against it gives way, a little every step.
+func parts_from(man: BseAthlete) -> void:
+	if man.middle.distance_squared_to(at) > 1.7:
+		return
+	for part in BseAthlete.THICK.size():
+		var i := BseAthlete.PARTS[part * 2]
+		var k := BseAthlete.PARTS[part * 2 + 1]
+		var a := man.x[i]
+		var b := man.x[k]
+		var u := clampf((at - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0, 1)
+		var way := a.lerp(b, u) - at
+		var far := way.length()
+		if far > LONG + man.thick[part] or far < 0.0001:
+			continue
+		way /= far
+		var deep := man.thick[part] - (far - edge(way).dot(way))
+		if deep <= 0.0:
+			continue
+		var by := way * (minf(deep, 0.012) / (u * u + (1.0 - u) * (1.0 - u)))
+		man.x[i] += by * (1.0 - u)
+		man.x[k] += by * u
+
+
 ## A ball is drawn in within a tenth of a second, it doesn't jump into its place.
 var _settles := 0.0
+## While his hand is still taking it to its place under his arm.
+var _led := false
 var _off := Vector3.ZERO
 
 
@@ -208,9 +233,11 @@ func regrip(way: int) -> void:
 	how = way
 	_off = Vector3.ZERO
 	_settles = 0.0
+	_led = way == 0
 	carried(0.0)
 	_off = before - at
 	_settles = 1.0
+	_led = way == 0
 	at = before
 	turn = Basis(_turned)
 
@@ -221,6 +248,14 @@ func carried(h := 1.0 / 240) -> void:
 	var right := man.x[8]
 	match how:
 		1:
+			var between := man.x[7] - right
+			var wide := between.length()
+			if wide > APART:
+				# Two hands on one ball stay on it.
+				var pulls := between / wide * minf((wide - APART) * 0.5, GRIPS)
+				man.x[7] -= pulls
+				man.x[8] += pulls
+				right = man.x[8]
 			at = (man.x[7] + right) * 0.5
 			var across := (man.x[7] - right).normalized()
 			_point(man.facing.y.lerp(man.facing.z, 0.3).slide(across).normalized())
@@ -237,10 +272,27 @@ func carried(h := 1.0 / 240) -> void:
 			var nest := tucked(man, arm)
 			at = nest[0]
 			_point(nest[1])
+			var lags := man.x[7 + arm] - nest[3]
+			var far := lags.length()
+			if far > SLACK * 4.0:
+				# Somebody pulled his arm away: the ball goes with his hand.
+				if not _led:
+					_moves_on(-lags / far * (far - SLACK * 0.5))
+				_led = true
+			if _led:
+				# His hand takes it there: it is never ahead of the hand.
+				if far > SLACK * 1.5:
+					at += lags / far * (far - SLACK * 0.5)
+				else:
+					_led = false
+					_moves_on(lags / maxf(far, 0.001) * maxf(far - SLACK * 0.5, 0.0))
+			_keeps(man, nest[3])
 	_settles = maxf(_settles - h * 6.0, 0.0)
 	at += _off * _settles
 	if how == 0:
 		_seat(man)
+		if _led or _settles > 0.0:
+			_steadies(man)
 	if how != 1:
 		_wards_off(man)
 	speed = man.v[7 + arm] if how == 0 else man.v[8]
@@ -276,9 +328,38 @@ static func tucked(man: BseAthlete, under := 1) -> Array[Vector3]:
 	return [middle, nose, outer, palm, (elbow - man.x[3 + under]).normalized()]
 
 
+## How far his palm may be from its place on the ball, and how fast it comes back, in metres a step.
+const SLACK := 0.06
+const GRIPS := 0.02
+## The furthest two hands on it are from each other.
+const APART := 0.27
+
+
+## His hand holds on to it: when somebody pulls at his arm it stays on the ball.
+func _keeps(man: BseAthlete, palm: Vector3) -> void:
+	var off := palm - man.x[7 + arm]
+	var far := off.length()
+	if far > SLACK:
+		man.x[7 + arm] += off / far * minf(far - SLACK, GRIPS)
+
+
+## It goes over from one way of lying to the other, not at once.
+func _moves_on(by: Vector3) -> void:
+	_off = _off * _settles + by
+	_turned = turn.get_rotation_quaternion()
+	_settles = 1.0
+
+
+## Until it lies under his arm his other hand stays on it, if it was there.
+func _steadies(man: BseAthlete) -> void:
+	var hand := man.x[8 - arm]
+	var far := outside(hand) - 0.025
+	if far > 0.0 and far < 0.22:
+		man.x[8 - arm] += (at - hand).normalized() * minf(far, GRIPS)
+
+
 ## How much further out his pads and his shirt are than his body.
 static var PADS := 0.035
-static var gap := Vector3.ZERO
 ## The parts of who carries it that it lies against: trunk, shoulders and hips. His arms give way to it.
 static var AGAINST: Array[int] = [0, 1, 2]
 
@@ -286,6 +367,10 @@ static var AGAINST: Array[int] = [0, 1, 2]
 ## His arms go past it and not through it: the other forearm, and under his arm also the two halves of the arm round it.
 func _wards_off(man: BseAthlete) -> void:
 	var other := 1 - arm if how == 0 else 0
+	if how == 0:
+		# And his knees come up beside it.
+		for side in 2:
+			_wards(man, 9 + side, 11 + side, 0.2, 1.0, man.thick[8 + side])
 	_wards(man, 5 + other, 7 + other, 0.35, 1.0, man.thick[6 + other])
 	if how == 0:
 		_wards(man, 5 + arm, 7 + arm, 0.0, 0.72, man.thick[6 + arm] + 0.006)

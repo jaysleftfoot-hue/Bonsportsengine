@@ -136,6 +136,11 @@ func draw(share: float, delta: float) -> void:
 
 
 ## What he looks at and what his hands are for.
+## Where the palm lies on a tucked ball, and which way its fingers go: towards its nose, outwards or inwards, and down or up.
+static var PALM := Vector3(0.71, 0.82, -0.12)
+static var TIPS := Vector3(0.03, 0.51, -0.30)
+
+
 func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at: Vector3) -> void:
 	var has := snap.ball.holder == body
 	var free := snap.ball.holder == null
@@ -156,7 +161,7 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 		if body.pose == "ready":
 			# Who has to run closes his hands loosely.
 			wearer.shut[i] = lerpf(wearer.shut[i], 0.42, smoothstep(2.5, 4.5, body.speed.length()))
-		if body.limp:
+		if body.limp and not has:
 			wearer.shut[i] = 0.3
 			continue
 		if has and (i == (snap.ball.arm if snap.ball.how == 0 else 1) or (snap.ball.outside(p[7 + i] - ball_at + snap.ball.at) < 0.07 if snap.ball.how == 0 else p[7].distance_to(ball_at) < 0.42)):
@@ -168,11 +173,16 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			var nose := snap.ball.axis()
 			if nose.dot(p[7 + i] - p[5 + i]) < 0.0:
 				nose = -nose
+			var turns := 1.0 if i == 1 else -1.0
 			var inside := -BseOval.tucked(body, i)[2].slide(nose).normalized()
-			var out := (nose * 0.75 - inside * 0.66).normalized()
+			var out := (nose * PALM.x - inside * PALM.y - nose.cross(inside) * turns * PALM.z).normalized()
+			# On its way there the hand stays on the side of the ball where his arm is.
+			var is_at := p[7 + i] - ball_at
+			var away := smoothstep(0.05, 0.14, is_at.distance_to(snap.ball.edge(out) + out * 0.025)) * smoothstep(0.05, 0.09, is_at.length())
+			out = out.lerp(is_at.normalized(), away).normalized()
 			wearer.spots[i] = ball_at + snap.ball.edge(out)
 			wearer.palms[i] = -out
-			wearer.tips[i] = nose * 0.55 + inside * 0.80
+			wearer.tips[i] = nose * TIPS.x + inside * TIPS.y + nose.cross(inside) * turns * TIPS.z
 			wearer.shut[i] = 0.35
 			continue
 		if passes and wearer.spots[i].is_finite():

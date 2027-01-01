@@ -329,6 +329,9 @@ func _ball_step(h: float) -> void:
 		return
 	if ball.holder:
 		ball.carried()
+		for man in crowd.men:
+			if man != ball.holder:
+				ball.parts_from(man)
 		return
 	var parts := maxi(ceili(ball.speed.length() * h / 0.03), 1)
 	for i in parts:
@@ -743,7 +746,7 @@ func _offense(man: Man, qb: Man, hb: Man) -> void:
 		if _hand_off < 0.0:
 			if time > 0.28:
 				# He comes to the quarterback's side early and takes the ball already running downfield, not across.
-				var aside := qb.middle.z + 0.60 * by - man.middle.z
+				var aside := qb.middle.z + 0.78 * by - man.middle.z
 				man.want = Vector3(lerpf(4.6, 0.8, clampf((absf(aside) - 0.12) * 2.0, 0.0, 1.0)), 0, clampf(aside * 7.0, -4.2, 4.2))
 				man.face = atan2(4.0, -0.8 * by)
 				if man.middle.distance_to(qb.middle) < 1.4:
@@ -841,7 +844,8 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	qb.low = 0.93
 	qb.face = PI / 2
 	if ball.holder != qb:
-		qb.want = Vector3.ZERO if _hand_off < 0.0 else Vector3(-1.5, 0, 1.2)
+		# Who gave it away gets out of the other one's way.
+		qb.want = Vector3.ZERO if _hand_off < 0.0 else Vector3(-0.8, 0, signf(qb.middle.z - hb.middle.z) * 2.2)
 		if thrown and _threw >= 0.0:
 			_follows_through(qb)
 			return
@@ -864,9 +868,17 @@ func _quarterback(qb: Man, hb: Man) -> void:
 			qb.face = atan2(to.x - qb.middle.x, to.z - qb.middle.z)
 			# He steps to him and gets down to where he will carry it.
 			qb.want = _flat(to - qb.chest()).limit_length(1.0) * (2.2 * smoothstep(0.40, 0.70, _flat(to - qb.chest()).length()))
+			# Not into his way: a shoulder's breadth stays between them.
+			var aside_now := hb.middle.z - qb.middle.z
+			if absf(aside_now) < 0.80:
+				qb.want.z = -signf(aside_now) * (0.80 - absf(aside_now)) * 6.0
 			qb.lean = 0.42
 			qb.low = 0.84
 			# A hand on either side of it, until it lies in the other one's arms.
+			# He turns to him first: until then it stays in front of his chest.
+			var reach := to - qb.chest()
+			var sees := smoothstep(0.55, 0.90, _flat(reach).normalized().dot(qb.ahead()))
+			to = qb.chest() + (qb.ahead() * 0.34 + Vector3.DOWN * 0.18).lerp(reach.limit_length(0.72), sees)
 			var aside := Vector3.UP.cross(_flat(to - qb.chest()).normalized()) * 0.108
 			qb.hand_to[0] = to + aside
 			qb.hand_to[1] = to - aside
@@ -1361,6 +1373,13 @@ func _run_with(man: Man) -> void:
 	# One step after the other: a cut is a push of the feet, not a new direction at once.
 	_run_to = _run_to.move_toward(Vector3(cos(_lane), 0, sin(_lane)) * fast, CUTS_BY * STEP)
 	man.want = _run_to
+	if man.place == "HB" and kind == "run":
+		# Past the quarterback first, then to the hole.
+		var giver := man_at("QB")
+		var by := man.middle - giver.middle
+		if giver != man and by.x < 0.25 and absf(by.z) < 0.85:
+			man.want = Vector3(maxf(man.want.x, 3.5), 0, signf(by.z) * (0.85 - absf(by.z)) * 6.0)
+			_run_to = man.want
 	man.face = atan2(man.want.x, man.want.z)
 	if crowd.held(man) > 0:
 		# Whoever hangs on him shortens his steps and bends him down.
