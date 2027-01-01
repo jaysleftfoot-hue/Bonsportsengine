@@ -984,7 +984,7 @@ func _block(man: GridBody, other: GridBody) -> void:
 const FINISH_EVERY := 12
 const FINISHES_FOR := 0.70
 ## The chance each time against an even opponent who stands well, and how much more it is against one who is off balance.
-static var FINISH := Vector2(0.0015, 0.012)
+static var FINISH := Vector2(0.003, 0.024)
 ## So many points better make that chance 2.7 times as big.
 const FINISH_EDGE := 12.0
 ## How hard his arms shove then, in newtons: at no strength, for each point of strength and of blocking, and for each point he is better.
