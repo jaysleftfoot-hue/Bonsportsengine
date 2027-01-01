@@ -823,7 +823,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		# His hand lies on the floor and never goes into it, and nor do his fingers.
 		var least := (into * Vector3(0, figure.high, 0)).y + (0.046 + maxf(-points[i].y, 0.0) * 0.150) / size
 		wrist.y = lerpf(wrist.y, maxf(wrist.y, least), figure.falls)
-	wrist = trunk.origin + held * _ends[i].step(chest_in * (wrist - trunk.origin), _time, HARDEST * _harder)
+	wrist = trunk.origin + held * _ends[i].step(chest_in * (wrist - trunk.origin), _time, HARDEST * _harder, from, a + b)
 	S.append(wrist.distance_to(w0))
 	round = clampf(_elbows[i].step(Vector3(round, 0, 0), _time, ELBOW_PUSH, FADES).x, -2.6, 2.6)
 	var arm := can.stopped(BseLimb.solve(start, wrist, a, b, BseArm.round_way(held, wrist - start, round, side), FOLDS), start, wrist, a, b, held, side)
@@ -1026,7 +1026,7 @@ func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	var middle := skeleton.get_bone_global_pose(_bone["chest"]).origin
 	var had: Array[Vector3] = was["arm"]
 	var at := held.inverse() * (had[1] - middle)
-	var goes := _lasts[i].step(at, _time, HARDEST * _harder)
+	var goes := _lasts[i].step(at, _time, HARDEST * _harder, held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
 	if goes.distance_squared_to(at) < 0.0000005:
 		return
 	var start: Vector3 = was["start"]

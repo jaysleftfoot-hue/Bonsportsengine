@@ -14,8 +14,9 @@ func reset() -> void:
 	_begun = false
 
 
-## most is the hardest it may speed up or brake, per second and per second.
-func step(target: Vector3, time: float, most: float) -> Vector3:
+## most is the hardest it may speed up or brake, per second and per second. Something on a limb `reach` long that begins at `middle`
+## brakes before the limb is straight, and doesn't fly on past it. Nor does it cut closer to `middle` than `nearest`: it goes round.
+func step(target: Vector3, time: float, most: float, middle := Vector3.ZERO, reach := INF, nearest := 0.0) -> Vector3:
 	if not _begun:
 		_begun = true
 		at = target
@@ -29,7 +30,24 @@ func step(target: Vector3, time: float, most: float) -> Vector3:
 	var wanted := (target - _was) / time
 	if far > 0.00001:
 		wanted += behind / far * minf(far / time, sqrt(1.4 * most * far))
+	if reach < INF:
+		var out := at - middle
+		var room := reach - out.length()
+		var way := out.normalized()
+		var outward := wanted.dot(way)
+		var least := sqrt(1.4 * most * room) if room > 0.0 else maxf(room / time, -sqrt(-1.4 * most * room))
+		if outward > least:
+			wanted += way * (least - outward)
+		room = out.length() - nearest
+		least = -sqrt(1.4 * most * room) if room > 0.0 else 0.0
+		outward = wanted.dot(way)
+		if outward < least:
+			wanted += way * (least - outward)
 	speed += (wanted - speed).limit_length(most * time)
 	at += speed * time
+	if nearest > 0.0 and at.distance_to(middle) < nearest:
+		var off := (at - middle).normalized()
+		at = middle + off * nearest
+		speed -= off * minf(speed.dot(off), 0.0)
 	_was = target
 	return at

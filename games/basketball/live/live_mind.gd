@@ -1214,7 +1214,7 @@ func _go_for_ball(man: LiveMan, still_up: bool) -> void:
 				man.jump(clampf(need / man.leap, 0.2, 1.0))
 			elif left <= takes + 0.24:
 				# Nobody goes up from straight legs: he bends them first.
-				man.crouch = minf(man.crouch + LiveGame.STEP * 7.0, 0.55)
+				man.crouch = minf(man.crouch + LiveGame.STEP * 7.0, 0.55 * clampf(need / (0.6 * man.leap), 0.0, 1.0))
 	elif man.side != game.attack or not _crash.has(man):
 		_get_back(man)
 	hands_out(man)
