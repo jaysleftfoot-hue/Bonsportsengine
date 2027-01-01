@@ -78,9 +78,9 @@ func _process(delta: float) -> void:
 	if _follow:
 		var man: Man = _snap.man_at(_follow)
 		var at := man.hips() * Vector3(1, 0, 1) + Vector3.UP * 0.95
-		_camera.fov = 32.0
+		_camera.fov = 32.0 if not "zoom" in OS.get_cmdline_user_args() else 11.0
 		_camera.position = at + Vector3(1.2, 0.25, 5.2)
-		_camera.look_at(at)
+		_camera.look_at(at + (Vector3.UP * 0.45 if "zoom" in OS.get_cmdline_user_args() else Vector3.ZERO))
 	if _since >= _ends:
 		for one: Array in [["physics step", _physics], ["models", _picture], ["whole frame", _frames]]:
 			var all: PackedFloat64Array = one[1]

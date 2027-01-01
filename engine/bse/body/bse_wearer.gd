@@ -24,6 +24,11 @@ var eyes := Vector3.INF
 var shut: Array[float] = [0.35, 0.35]
 ## Which way the palms go, in the world, or ZERO for as they hang from the arms.
 var palms: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## A spot in the world that a palm lies on, or INF. With `palms` and `tips`: the arm then goes where the skin of the hand touches it.
+var spots: Array[Vector3] = [Vector3.INF, Vector3.INF]
+## From the wrist to where a hand touches what it holds, and from the bone to the skin there.
+const TOUCHES := 0.080
+const SKIN := 0.018
 ## Where fingers point when a palm has a way to go.
 var tips: Array[Vector3] = [Vector3.UP, Vector3.UP]
 
@@ -153,6 +158,24 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 	var collar := breast * Basis(Vector3.BACK, way * clampf(reach.y + 0.35, 0.0, 1.0) * 0.24) * Basis(Vector3.UP, -way * clampf(reach.z, -0.4, 1.0) * 0.16)
 	var at := at_chest + breast * (_off["clavicle" + s] as Vector3) + collar * (_off["upper_arm" + s] as Vector3)
 	var wrist := elbow.lerp(hand, WRIST)
+	var fingers := Vector3.ZERO
+	var over := Vector3.ZERO
+	var lies := 0.0
+	if spots[i].is_finite() and palms[i] != Vector3.ZERO:
+		# The palm lies flat on what it holds, and the fingers never point into it. The wrist only bends so far, and that depends on
+		# where the wrist is: two rounds are enough.
+		over = palms[i].normalized()
+		var wants := tips[i].slide(over).normalized()
+		var on := wrist
+		for round in 2:
+			var from := (on - elbow).normalized()
+			var plain := from.slide(over)
+			plain = plain.normalized() if plain.length() > 0.05 else wants
+			var bend := from.angle_to(wants)
+			fingers = plain.slerp(wants, clampf(1.15 / maxf(bend, 0.01), 0.0, 1.0)).normalized() if plain.angle_to(wants) < 3.0 else plain
+			on = spots[i] * small - fingers * TOUCHES - over * SKIN
+		lies = 1.0 - smoothstep(0.20, 0.34, wrist.distance_to(on))
+		wrist = wrist.lerp(on, lies)
 	var gap := wrist - at
 	var far := clampf(gap.length(), 0.05, (was[2] + was[3]) * 0.999)
 	var line := gap.normalized()
@@ -177,6 +200,8 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 		if palm.length_squared() > 0.01:
 			palm = palm.normalized()
 			held = Basis(ahead.cross(palm), ahead, palm) * _palm[i]
+	if lies > 0.0:
+		held = Basis(held.get_rotation_quaternion().slerp((Basis(fingers.cross(over), fingers, over) * _palm[i]).get_rotation_quaternion(), lies))
 	# The roll of the hand is spread along the forearm.
 	var rolls := (fore.transposed() * held).get_rotation_quaternion()
 	var axis: Vector3 = was[5]

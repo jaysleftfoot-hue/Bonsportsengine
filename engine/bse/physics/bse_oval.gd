@@ -28,6 +28,12 @@ var turning := Vector3.ZERO
 var holder: BseAthlete
 ## 0 tucked under the right arm, 1 between both hands, 2 in the right hand.
 var how := 0
+## In the right hand: which way the ball lies from the palm, which way its nose points and where the laces are. INF: as the arm goes.
+var grips := Vector3.INF
+var points := Vector3.INF
+var laces := Vector3.INF
+## From the middle of a palm to the middle of the ball.
+const PALM := 0.100
 var last_touch: BseAthlete
 var touched_ground := false
 var bounces := 0
@@ -164,15 +170,31 @@ var _settles := 0.0
 var _off := Vector3.ZERO
 
 
+var _turned := Quaternion.IDENTITY
+
+
 func taken_by(man: BseAthlete, way: int) -> void:
 	var before := at
 	holder = man
 	how = way
+	grips = Vector3.INF
+	points = Vector3.INF
+	laces = Vector3.INF
+	regrip(way)
+
+
+## Another way of holding it: it goes there over a moment, not at once.
+func regrip(way: int) -> void:
+	var before := at
+	_turned = turn.get_rotation_quaternion()
+	how = way
 	_off = Vector3.ZERO
+	_settles = 0.0
 	carried(0.0)
 	_off = before - at
 	_settles = 1.0
 	at = before
+	turn = Basis(_turned)
 
 
 ## In the hands of whoever has it. A held ball goes where his hands go: hands first.
@@ -185,8 +207,13 @@ func carried(h := 1.0 / 240) -> void:
 			var across := (man.x[7] - right).normalized()
 			_point(man.facing.y.lerp(man.facing.z, 0.3).slide(across).normalized())
 		2:
-			at = right + (right - man.x[6]).normalized() * 0.075
-			_point((man.ahead() + Vector3(0, 0.35, 0)).normalized())
+			if grips.is_finite():
+				# On the palm, with room between hand and ball, not in the middle of his fist.
+				at = right + grips.slide(points.normalized()).normalized() * PALM
+				_point(points)
+			else:
+				at = right + (right - man.x[6]).normalized() * 0.075
+				_point((man.ahead() + Vector3(0, 0.35, 0)).normalized())
 		_:
 			var arm := (right - man.x[6]).normalized()
 			at = man.x[6].lerp(right, 0.72) + Vector3(0, 0.12, 0).slide(arm)
@@ -199,7 +226,12 @@ func carried(h := 1.0 / 240) -> void:
 func _point(way: Vector3) -> void:
 	var y := way.normalized()
 	var x := y.cross(Vector3(0.1, 0.9, 0.4)).normalized()
+	if laces.is_finite() and laces.slide(y).length() > 0.1:
+		# The laces are on its own -x.
+		x = -laces.slide(y).normalized()
 	turn = Basis(x, y, x.cross(y))
+	if _settles > 0.0:
+		turn = Basis(turn.get_rotation_quaternion().slerp(_turned, _settles))
 	turning = Vector3.ZERO
 
 

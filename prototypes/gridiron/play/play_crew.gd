@@ -141,11 +141,26 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 	var free := snap.ball.holder == null
 	var front := body.facing.z
 	wearer.eyes = ball_at if not has and (body.team == 1 or free) else Vector3.INF
+	var passes := has and snap.ball.how == 2
+	if passes:
+		# Side on to the field, but he looks downfield to his man.
+		wearer.eyes = snap.target.x[2] if snap.target else p[2] + Vector3(15.0, -1.0, 0)
 	for i in 2:
 		wearer.palms[i] = Vector3.ZERO
+		wearer.spots[i] = Vector3.INF
 		wearer.shut[i] = 0.45
 		if body.limp:
 			wearer.shut[i] = 0.3
+			continue
+		if has and (i == 1 or p[7].distance_to(ball_at) < 0.42):
+			# The palm lies on the skin of the ball, on the side where his hand is.
+			wearer.spots[i] = ball_at + snap.ball.edge((p[7 + i] - ball_at).normalized())
+		if passes and wearer.spots[i].is_finite():
+			# Palms on the ball, fingers up and round its front.
+			var nose := snap.ball.points.normalized()
+			wearer.palms[i] = ball_at - p[7 + i]
+			wearer.tips[i] = (nose * 0.75 + front * 0.75) if i == 0 else (nose * 0.45 + snap.ball.laces * 0.9)
+			wearer.shut[i] = 0.16 if i == 0 else 0.20
 			continue
 		if body.pose == "three" and i == 1:
 			wearer.palms[i] = -front
@@ -155,10 +170,10 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			wearer.palms[i] = front
 			wearer.tips[i] = Vector3.UP + front * 0.4
 			wearer.shut[i] = 0.25
-		elif has and i == 1:
+		elif has and wearer.spots[i].is_finite():
 			wearer.palms[i] = ball_at - p[7 + i]
-			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized()
-			wearer.shut[i] = 0.5
+			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized() if snap.ball.how == 0 else Vector3.UP + front * 0.6
+			wearer.shut[i] = 0.35
 		elif free and p[7 + i].distance_to(ball_at) < 0.9:
 			wearer.palms[i] = ball_at - p[7 + i]
 			wearer.tips[i] = Vector3.UP + (p[7 + i] - p[5 + i]).normalized() * 0.7

@@ -24,6 +24,8 @@ const ROUND: Array[float] = [0.10, 0.12, 0.13, 0.09, 0.09, 0.05, 0.05, 0.045, 0.
 ## Bones: from, to. The first ones are the trunk, which doesn't bend.
 const BONES: Array[int] = [0, 1, 0, 3, 0, 4, 0, 9, 0, 10, 1, 3, 1, 4, 1, 9, 1, 10, 3, 4, 9, 10, 3, 9, 4, 10, 3, 10, 4, 9,
 	3, 5, 4, 6, 5, 7, 6, 8, 9, 11, 10, 12, 11, 13, 12, 14, 1, 2]
+## How many of them are the trunk's.
+const TRUNK := 15
 ## Solid parts: from, to, and how thick. Spine, shoulders, hips, head, arms, legs.
 const PARTS: Array[int] = [0, 1, 3, 4, 9, 10, 2, 2, 3, 5, 4, 6, 5, 7, 6, 8, 9, 11, 10, 12, 11, 13, 12, 14]
 const THICK: Array[float] = [0.125, 0.10, 0.105, 0.12, 0.052, 0.052, 0.042, 0.042, 0.078, 0.078, 0.052, 0.052]
@@ -67,6 +69,12 @@ var hand_speed := Vector3.ZERO
 var drives := false
 ## How fast hips and shoulders turn when they turn for a swing or a throw, in radians a second; 0 for an ordinary turn.
 var whips := 0.0
+## How far his shoulders are turned to the left of his hips, in radians: hips lead and shoulders follow in a throw or a swing.
+var coils := 0.0
+var _coiled := 0.0
+## How far a back twists between hips and shoulders, in radians (about 45 degrees), and how fast, in radians a second.
+const COILS_MOST := 0.78
+const COILS_BY := 9.0
 
 # --- What he is able to do ---
 var top := 8.5
@@ -283,6 +291,9 @@ func goes_down(now: float) -> void:
 	hand_to = [Vector3.INF, Vector3.INF]
 	foot_to = [Vector3.INF, Vector3.INF]
 	whips = 0.0
+	coils = 0.0
+	elbows = Vector3.INF
+	elbow_ways = [Vector3.INF, Vector3.INF]
 	grips = false
 
 
@@ -290,6 +301,7 @@ func goes_down(now: float) -> void:
 
 func make_pose(step: float) -> void:
 	if limp:
+		_coil(step)
 		return
 	# He turns round first, as fast as feet can.
 	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
@@ -307,6 +319,7 @@ func make_pose(step: float) -> void:
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
 	var pace := way.length()
+	_coil(step)
 	_lean = move_toward(_lean, lean, (2.6 if flies < 0.0 else 6.0) * step)
 	_low = move_toward(_low, low, 0.9 * step)
 	var leans := _lean + clampf(pace * 0.012, 0.0, 0.1)
@@ -340,7 +353,8 @@ func make_pose(step: float) -> void:
 	high -= _sinks
 	var hip := Vector3(0, high, 0)
 	for i: int in [0, 1, 2, 3, 4, 9, 10]:
-		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
+		var half := 0.0 if i == 2 else _coiled * (0.5 if i in [1, 3, 4] else -0.5)
+		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)).rotated(Vector3.UP, half) * size)
 	# He keeps his eyes ahead as far as a neck goes back.
 	_goal[2] = _goal[1] + Basis(Vector3.RIGHT, maxf(leans * 0.45, leans - 0.70)) * ((STAND[2] - STAND[1]) * size)
 	# Legs: one foot stands still on the ground while the body goes over it, the other swings.
@@ -496,6 +510,12 @@ static func _bend(from: Vector3, to: Vector3, one: float, two: float, out: Vecto
 	return [from + way * share + aside * sqrt(maxf(one * one - share * share, 0.0)), from + way * far]
 
 
+## Which way his elbows go in his own space, x to the outside, or INF for as they usually do.
+var elbows := Vector3.INF
+## Which way from his shoulder each elbow is, in the world, or INF: for a throw the elbow's own way matters as much as the hand's.
+var elbow_ways: Array[Vector3] = [Vector3.INF, Vector3.INF]
+
+
 func _arms(turn: Basis, pace: float, tips: Basis) -> void:
 	for i in 2:
 		var side := 1.0 - 2.0 * i
@@ -508,9 +528,17 @@ func _arms(turn: Basis, pace: float, tips: Basis) -> void:
 		# No hand goes behind his own back.
 		var reach := to - from
 		reach.z = maxf(reach.z, -0.30)
-		var arm := _bend(from, from + reach, long[15 + i], long[17 + i], Vector3(side * 0.6, -0.8, -0.45))
+		var arm := _bend(from, from + reach, long[15 + i], long[17 + i], _elbow_goes(i, turn))
 		_goal[5 + i] = arm[0]
 		_goal[7 + i] = arm[1]
+
+
+## Which way an elbow goes, seen in `space`.
+func _elbow_goes(i: int, space: Basis) -> Vector3:
+	if elbow_ways[i].is_finite():
+		return space.inverse() * elbow_ways[i]
+	var out := elbows if elbows.is_finite() else Vector3(0.6, -0.8, -0.45)
+	return Vector3((1.0 - 2.0 * i) * out.x, out.y, out.z)
 
 
 ## Where a hand is when it has nothing to do, in his own space: a sport adds its stances here. `from` is his shoulder.
@@ -559,7 +587,7 @@ func act(h: float, grip: float) -> void:
 			var from := x[3 + i]
 			var way := facing.inverse() * (hand_to[i] + root - _hips_then - from)
 			way.z = maxf(way.z, -0.30)
-			arms.append_array(_bend(from, from + facing * way, long[15 + i], long[17 + i], facing * Vector3((1.0 - 2.0 * i) * 0.6, -0.8, -0.45)))
+			arms.append_array(_bend(from, from + facing * way, long[15 + i], long[17 + i], facing * _elbow_goes(i, facing)))
 		else:
 			arms.append_array([Vector3.INF, Vector3.INF])
 	for i in POINTS:
@@ -738,6 +766,19 @@ func move(h: float) -> void:
 	for i in POINTS:
 		prev[i] = x[i]
 		x[i] += v[i] * h
+
+
+## His back twists: the trunk keeps being one solid piece, but of another shape.
+func _coil(step: float) -> void:
+	var to := clampf(coils, -COILS_MOST, COILS_MOST)
+	if to == _coiled:
+		return
+	_coiled = move_toward(_coiled, to, COILS_BY * step)
+	for k in TRUNK:
+		var ends: Array[Vector3] = [STAND[BONES[k * 2]], STAND[BONES[k * 2 + 1]]]
+		for e in 2:
+			ends[e] = ends[e].rotated(Vector3.UP, _coiled * (0.5 if BONES[k * 2 + e] in [1, 3, 4] else -0.5))
+		long[k] = (ends[0] - ends[1]).length() * size
 
 
 ## Bones keep their length, and joints only bend the way they do.
