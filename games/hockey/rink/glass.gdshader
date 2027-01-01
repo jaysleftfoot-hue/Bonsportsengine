@@ -3,7 +3,7 @@ shader_type spatial;
 // two meet, and the lamps of the roof smeared over them.
 render_mode cull_disabled, shadows_disabled, depth_draw_never, specular_disabled;
 
-uniform vec3 tint : source_color = vec3(0.80, 0.90, 0.96);
+uniform vec3 tint : source_color = vec3(0.50, 0.58, 0.63);
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
 // How tall a pane is, in metres. UV is in metres too.
 const float TALL = 1.53;

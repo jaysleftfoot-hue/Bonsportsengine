@@ -1,7 +1,7 @@
 shader_type spatial;
 // Draws the ice and its markings. Distances below are in feet, measured from centre ice.
 
-uniform vec3 ice_color : source_color = vec3(0.735, 0.745, 0.74);
+uniform vec3 ice_color : source_color = vec3(0.765, 0.775, 0.77);
 uniform vec3 red : source_color = vec3(0.56, 0.035, 0.085);
 uniform vec3 blue : source_color = vec3(0.03, 0.14, 0.38);
 uniform vec3 crease_color : source_color = vec3(0.42, 0.70, 0.88);
@@ -23,7 +23,7 @@ varying vec2 feet;
 
 // The lamps under the roof: how far apart they hang along and across the ice, and how high, in metres.
 const vec2 APART = vec2(7.6, 6.4);
-const float HIGH = 17.0;
+const float HIGH = 9.0;
 
 void vertex() {
 	feet = VERTEX.xz / 0.3048;
@@ -58,7 +58,7 @@ float scratches(vec2 p, float angle, float size) {
 float lamps(vec2 at, vec2 soft) {
 	vec2 off = abs(fract(at / APART + 0.5) - 0.5) * APART;
 	vec2 lit = 1.0 - smoothstep(vec2(0.3), vec2(0.3) + soft, off);
-	vec2 end = 1.0 - smoothstep(vec2(24.0, 9.0), vec2(29.0, 12.5), abs(at));
+	vec2 end = 1.0 - smoothstep(vec2(27.0, 12.0), vec2(33.0, 17.0), abs(at));
 	return lit.x * lit.y * end.x * end.y;
 }
 
@@ -138,6 +138,6 @@ void fragment() {
 	ROUGHNESS = rough;
 	vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
 	float flatly = 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);
-	EMISSION = vec3(1.0, 0.985, 0.95) * mirrored(at, back, 1.0 + rough * 6.0) * (0.34 + 0.75 * flatly * flatly * flatly) * (1.0 - marks * 0.5);
+	EMISSION = vec3(1.0, 0.985, 0.95) * mirrored(at, back, 1.0 + rough * 6.0) * (0.42 + 0.9 * flatly * flatly * flatly) * (1.0 - marks * 0.5);
 	SPECULAR = 0.9;
 }
