@@ -13,6 +13,8 @@ var _too_high := 0
 ## How often the shaft runs through his body or a leg, and an elbow or forearm through his body.
 var _pierced := 0
 var _ribs := 0
+## How far the tip of each thumb is from the middle of the shaft.
+var _thumbs := PackedFloat32Array()
 ## How far each wrist bends towards the palm or the back of the hand, and how far each hand turns from frame to frame.
 var _bends := PackedFloat32Array()
 var _turns := PackedFloat32Array()
@@ -90,7 +92,7 @@ func _test_hands() -> void:
 	var close := 0
 	for gap in _gaps:
 		close += int(gap < 0.2)
-	for list: PackedFloat32Array in [_gaps, _off, _askew, _top_off, _bends, _turns]:
+	for list: PackedFloat32Array in [_gaps, _off, _askew, _top_off, _bends, _turns, _thumbs]:
 		list.sort()
 	var count := _gaps.size()
 	_check(count > 1500, "players hold their sticks with both hands most of the time (%d)" % count)
@@ -99,6 +101,9 @@ func _test_hands() -> void:
 	_check(_off[count * 98 / 100] < 0.02, "the lower fist is on the shaft (%.3f m off)" % _off[count * 98 / 100])
 	_check(_top_off[count * 98 / 100] < 0.03, "the top fist is on the shaft (%.3f m off)" % _top_off[count * 98 / 100])
 	_check(_askew[count * 98 / 100] < 0.25, "the shaft runs straight through the fists (%.2f rad askew)" % _askew[count * 98 / 100])
+	# The tip of one that lies over the fingers, off the shaft, is 59 mm away.
+	var thumb := Vector3(_thumbs[_thumbs.size() * 3 / 100], _thumbs[_thumbs.size() / 2], _thumbs[_thumbs.size() * 97 / 100]) * 1000.0
+	_check(thumb.x > 28.0 and thumb.y < 46.0 and thumb.z < 54.0, "and both thumbs lie round it, neither in it nor in the air (%.0f, %.0f and %.0f mm from its middle)" % [thumb.x, thumb.y, thumb.z])
 	_check(_inside < count * 0.05, "the top hand stays out of the chest (%d of %d)" % [_inside, count])
 	_check(_pierced < count * 0.01, "the shaft never runs through his body or legs (%d of %d)" % [_pierced, count])
 	_check(_ribs < count * 0.02, "elbows and forearms stay outside his body (%d of %d)" % [_ribs, count])
@@ -131,6 +136,12 @@ func _look(figure: SkaterFigure) -> void:
 			_turns.append((_last[figure] as Array)[now.size() - 1].get_rotation_quaternion().angle_to(now[-1].get_rotation_quaternion()))
 		fists.append(pose * Vector3(0, SkaterFigure.Footing.FIST, 0) - stick.origin)
 		_askew.append(pose.basis.z.angle_to(along))
+		var thumb := skeleton.find_bone("thumb_2" + ("_L" if limb == foot._arm else "_R"))
+		var first := skeleton.get_bone_global_pose(thumb)
+		var ends: Vector3 = preload("res://match/hand_shapes.gd").THUMB_MODELLED[3] * Vector3(1.0 if limb == foot._arm else -1.0, 1, 1)
+		var at := first * (skeleton.get_bone_global_rest(thumb).affine_inverse() * (skeleton.get_bone_global_rest(limb[2]) * ends)) - stick.origin
+		if limb == foot._top_arm or foot.bow.w <= 0.0:
+			_thumbs.append((at - along * at.dot(along)).length())
 	_last[figure] = now
 	_gaps.append((fists[0] - fists[1]).dot(along))
 	_off.append((fists[0] - along * fists[0].dot(along)).length())

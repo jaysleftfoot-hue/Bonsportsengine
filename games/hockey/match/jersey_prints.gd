@@ -17,7 +17,7 @@ func back_for(player: Player, team: Team) -> Texture2D:
 		var font := TeamArt.font(team)
 		add_text(viewport, player.last_name.to_upper(), Rect2(0, 0, BACK_SIZE.x, 120), 84, Color.WHITE, 0, font)
 		add_text(viewport, str(player.number), Rect2(16, 100, BACK_SIZE.x - 32, 500), 410, Color.WHITE, 44, font)
-		_backs[player.id] = viewport.get_texture()
+		_backs[player.id] = keep_small(viewport)
 	return _backs[player.id]
 
 
@@ -27,7 +27,7 @@ func letter_for(letter: String, team: Team) -> Texture2D:
 	if not _letters.has(key):
 		var viewport := _new_viewport(LETTER_SIZE)
 		add_text(viewport, letter, Rect2(8, 0, LETTER_SIZE.x - 16, LETTER_SIZE.y), 116, Color.WHITE, 16, TeamArt.font(team))
-		_letters[key] = viewport.get_texture()
+		_letters[key] = keep_small(viewport)
 	return _letters[key]
 
 
@@ -38,7 +38,7 @@ func crest_for(team: Team) -> Texture2D:
 		_add_ring(viewport, 0, 26)
 		_add_ring(viewport, 42, 8)
 		add_text(viewport, team.id, Rect2(72, 0, CREST_SIZE.x - 144, CREST_SIZE.y), 210)
-		_crests[team.id] = viewport.get_texture()
+		_crests[team.id] = keep_small(viewport)
 	return _crests[team.id]
 
 
@@ -64,6 +64,36 @@ func _new_viewport(size: Vector2i) -> SubViewport:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport)
 	return viewport
+
+
+## A picture drawn once, with smaller and smaller copies of itself. What a viewport draws has none of those, and seen from the stands a number
+## of it breaks up into loose pixels. Empty at first, and filled in as soon as it has been drawn.
+static func keep_small(viewport: SubViewport) -> Texture2D:
+	if DisplayServer.get_name() == "headless":
+		return viewport.get_texture()
+	var kept := ImageTexture.create_from_image(Image.create_empty(viewport.size.x, viewport.size.y, true, Image.FORMAT_RGBA8))
+	_copy_over(viewport, kept)
+	return kept
+
+
+## Twice, as its text may not be ready the first time.
+static func _copy_over(viewport: SubViewport, kept: ImageTexture) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	for wait: int in [2, 8]:
+		for i in wait:
+			await tree.process_frame
+			if not is_instance_valid(viewport) or not viewport.is_inside_tree():
+				return
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		if not is_instance_valid(viewport) or not viewport.is_inside_tree():
+			return
+		var drawn := viewport.get_texture().get_image()
+		if drawn == null or drawn.is_empty():
+			return
+		drawn.convert(Image.FORMAT_RGBA8)
+		drawn.generate_mipmaps()
+		kept.update(drawn)
 
 
 ## Draws a picture that never changes again in the next few frames, as its text may not be ready in the first one.

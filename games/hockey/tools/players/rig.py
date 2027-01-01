@@ -771,6 +771,45 @@ BLOCKER_SAVE = adjust(BUTTERFLY, pelvis=(-0.10, 0.04, 0.485), feet=kneeling(-0.0
                       elbow_R=(-0.8, 0.5, -0.6), fingers_R=(-0.92, -0.05, -0.30), free_hand=dict(GOALIE["free_hand"], at=(0.42, -0.42, 0.82)))
 
 
+
+def kicked(side, out, knee=0.75):
+    """The leg on that side kicked out along the ice until its knee is nearly straight, the pad still a wall. The other one stays down."""
+    feet = kneeling()
+    name, sign = ("_L", 1) if side > 0 else ("_R", -1)
+    feet[name] = {"at": (sign * out, -0.12, 0.137), "toe_out": 24, "edge": -6, "knee": (-sign * 0.10, -0.80, knee), "kneel": 1, "front": (sign * 0.20, -0.97, 0.10)}
+    return feet
+
+
+def kick(side):
+    """A low shot into a corner: the pad on that side shoots out along the ice, and he leans over it with his hand above it."""
+    if side > 0:
+        return adjust(BUTTERFLY, pelvis=(0.07, 0.04, 0.475), feet=kicked(side, 0.97), hip_roll=5, chest_roll=6, twist=5, look_turn=20, look_down=16, heel=(-0.02, -0.68, 0.012),
+                      free_hand=dict(GOALIE["free_hand"], at=(0.68, -0.44, 0.66)))
+    return adjust(BUTTERFLY, pelvis=(-0.07, 0.04, 0.475), feet=kicked(side, 0.97), hip_roll=-5, chest_roll=-6, twist=-5, look_turn=-20, look_down=16, heel=(-0.34, -0.66, 0.012),
+                  free_hand=dict(GOALIE["free_hand"], at=(0.48, -0.42, 0.80)))
+
+
+def half(side):
+    """Half a butterfly: one pad goes down along the ice and the other skate stays under him, ready to push."""
+    name, sign, other = ("_L", 1, "_R") if side > 0 else ("_R", -1, "_L")
+    feet = {name: dict(kneeling()[name], at=(sign * 0.70, -0.08, 0.137)),
+            other: {"at": (-sign * 0.30, -0.16, 0), "toe_out": 10, "edge": -4, "knee": (-sign * 0.22, -1, 0.25), "kneel": 0}}
+    return adjust(BUTTERFLY, pelvis=(sign * 0.02, 0.08, 0.535), feet=feet, lean=18, bend=20, hip_roll=sign * 5, chest_roll=sign * 2, look_turn=sign * 12, look_down=12,
+                  heel=(-0.10 + 0.06 * sign, -0.70, 0.012), free_hand=dict(GOALIE["free_hand"], at=(0.56, -0.42, 0.82)))
+
+
+def lunge(side):
+    """The last thing he can do: he throws himself across, one pad out as far as it goes, the other leg behind him and his hand over the pad."""
+    feet = kicked(side, 1.06, 0.5)
+    name, sign = ("_R", -1) if side > 0 else ("_L", 1)
+    feet[name] = {"at": (sign * 0.70, 0.16, 0.137), "toe_out": 20, "edge": -6, "knee": (-sign * 0.20, -0.80, -0.5), "kneel": 1, "front": (sign * 0.36, -0.93, 0)}
+    if side > 0:
+        return adjust(BUTTERFLY, pelvis=(0.17, 0.05, 0.445), feet=feet, lean=16, bend=20, hip_roll=11, chest_roll=16, twist=6, look_turn=26, look_down=12, heel=(0.12, -0.74, 0.012),
+                      free_hand=dict(GOALIE["free_hand"], at=(0.98, -0.34, 0.74), fingers=(0.80, -0.40, 0.45)), elbow_L=(0.5, 0.6, -0.6))
+    return adjust(BUTTERFLY, pelvis=(-0.17, 0.05, 0.445), feet=feet, lean=16, bend=20, hip_roll=-11, chest_roll=-16, twist=-6, look_turn=-26, look_down=12, heel=(-0.66, -0.62, 0.05), shaft=(0.10, -0.30, -0.95),
+                  elbow_R=(-0.7, 0.6, -0.5), fingers_R=(-0.90, -0.30, 0.10), free_hand=dict(GOALIE["free_hand"], at=(0.36, -0.44, 0.78)))
+
+
 GOALIE_SEATED = adjust(GOALIE, pelvis=(0, 0.02, 0.58), lean=6, bend=20, heel=(-0.10, -0.60, 0.012),
                        feet={"_L": {"at": (0.27, -0.50, 0), "toe_out": 8, "knee": (0.15, -1, 0.6)}, "_R": {"at": (-0.27, -0.50, 0), "toe_out": 8, "knee": (-0.15, -1, 0.6)}},
                        free_hand=dict(GOALIE["free_hand"], at=(0.34, -0.42, 0.78)))
@@ -815,8 +854,18 @@ def goalie_raise(t):
 
 
 def save(pose):
-    """Down in 0.18 seconds, there until the rebound is dealt with, and back up in half a second."""
-    return sequence((0, GOALIE), (0.13, pose), (0.62, pose), (1, GOALIE))
+    """Down in 0.18 seconds, there until the rebound is dealt with, and back up in half a second. While he is down he gives with the shot,
+    sinks onto his pads and follows the puck with his head and hands: nobody holds quite still."""
+    def moved(base, sinks, bends, looks, rolls, up):
+        hand = base["free_hand"]
+        x, y, z = base["pelvis"]
+        return adjust(base, pelvis=(x, y + 0.012 * bends, z - sinks), bend=base["bend"] + 4 * bends, look_down=base.get("look_down", 8) + looks, chest_roll=base.get("chest_roll", 0) + rolls,
+                      free_hand=dict(hand, at=(hand["at"][0], hand["at"][1], hand["at"][2] + up)))
+
+    gives = moved(pose, 0.010, 1.0, 7, 1.5, -0.035)
+    looks = moved(pose, 0.004, 0.2, 13, -1.5, -0.010)
+    # The first moment stays exactly the pose: that is when the puck gets there.
+    return sequence((0, GOALIE), (0.13, pose), (0.26, gives), (0.46, looks), (0.62, moved(pose, 0.0, 0.3, 9, 0.0, 0.0)), (1, GOALIE))
 
 
 def animate(rig, goalie):
@@ -835,6 +884,10 @@ def animate(rig, goalie):
         record(rig, "save", 1.4, save(BUTTERFLY))
         record(rig, "glove", 1.4, save(GLOVE_SAVE))
         record(rig, "blocker", 1.4, save(BLOCKER_SAVE))
+        for name, side in (("left", 1), ("right", -1)):
+            record(rig, "kick_" + name, 1.4, save(kick(side)))
+            record(rig, "half_" + name, 1.4, save(half(side)))
+            record(rig, "lunge_" + name, 1.4, save(lunge(side)))
         posts.animate(rig, record, adjust, mix, spelled_out, GOALIE)
     else:
         record(rig, "ready", 2.0, ready)

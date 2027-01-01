@@ -57,7 +57,7 @@ func _view_for(league: League, home: Team, away: Team, minutes: float, number: i
 	root_box.add_child(view._score)
 	var row := HBoxContainer.new()
 	root_box.add_child(row)
-	for text: String in ["Pause", "1x", "2x", "4x", "8x", "16x", "Ice level", "Back to menus"]:
+	for text: String in ["Pause", "1x", "2x", "4x", "8x", "16x", "Broadcast", "End view", "Ice level", "Back to menus"]:
 		var button := Button.new()
 		button.text = text
 		row.add_child(button)

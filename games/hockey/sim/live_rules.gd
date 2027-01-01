@@ -123,6 +123,14 @@ func dress(side: int, lineup: Dictionary) -> void:
 	for unit: Array in units["power"]:
 		_scorers[side].append_array(_men_of(side, unit))
 	_order[side] = _men_of(side, SimMath.shootout_order(lineup, PuckBattle.scale(_rules) > 0.0))
+	# Every skater has to go before anybody goes again: the defensemen come after the forwards.
+	var back: Array = []
+	for unit: Array in squad.pairs:
+		back.append_array(unit)
+	back.sort_custom(func(one: LiveGame.Man, two: LiveGame.Man) -> bool: return one.player.rating("shooting") > two.player.rating("shooting"))
+	for man: LiveGame.Man in back:
+		if not man in _order[side]:
+			_order[side].append(man)
 	if side == 1:
 		for i in 2:
 			_plans[i] = str(Tactics.plan_for(game.sides[i].team, game.sides[1 - i].team).get("pull_goalie", "normal"))
@@ -448,7 +456,7 @@ func changes() -> bool:
 			continue
 		if (unit[0] as LiveGame.Man).shift > SHORT_SHIFT and (not game.owner in unit or game.owner.role == "G"):
 			_three[i] = (_three[i] + 1) % _threes[i].size()
-			game._put_on(game.sides[i])
+			game._change_over(game.sides[i])
 		elif (unit[0] as LiveGame.Man).shift > SHORT_SHIFT and game.puck_at().x * game.dir(i) < BLUE and game._room(game.owner) > 5.0:
 			# With three on, the one with the puck is always one of them: he keeps it, and the others go.
 			_swap_two(i, unit)

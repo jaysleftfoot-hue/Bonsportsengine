@@ -79,6 +79,8 @@ const TURNS_WITH := 0.35
 const LOST := 2.1
 ## A shift, in seconds of play.
 const SHIFT := 42.0
+## A change on the fly: his replacement comes on when he is this near the bench, in metres.
+const HOPS_ON := 2.4
 ## How often a carrier thinks again, in seconds: quick minds a little sooner.
 const THINK := 0.3
 ## How readily a carrier shoots: his chance each time he thinks, per point of how likely the shot is to go in.
@@ -95,6 +97,8 @@ class Man:
 	var player: Player
 	var side := 0
 	var role := ""
+	## He skates to the bench for a change. His replacement comes on when he is nearly there.
+	var heads_off := false
 	var pos := Vector2.ZERO
 	var vel := Vector2.ZERO
 	var facing := Vector2.RIGHT
@@ -324,6 +328,9 @@ class Squad:
 	var line := 0
 	var pair := 0
 	var on: Array[Man] = []
+	## A change on the fly that is still going on: who is to come on, and who stays out there until it is his turn to go.
+	var swaps := {}
+	var next_swap := 0.0
 
 
 var phase := Phase.WAIT
@@ -488,10 +495,10 @@ func _man(player: Player, role: String, side: int) -> Man:
 	return man
 
 
-func _put_on(side: Squad) -> void:
-	var was := side.on.duplicate()
-	# Whoever comes on comes over the boards at his bench. Whoever goes off skates there.
+## Whoever should be out there for this side now.
+func _who(side: Squad, was: Array[Man]) -> Array[Man]:
 	var index := sides.find(side)
+	var all: Array[Man] = []
 	# PENALTIES: their special units first.
 	var special: Array[Man] = []
 	if law.has_fouls():
@@ -500,21 +507,125 @@ func _put_on(side: Squad) -> void:
 	if special.is_empty():
 		# RULES: three on three, a sixth skater or a shootout. Otherwise the line, the pair and the goalie.
 		own = law.on_ice(index, was)
-	side.on.clear()
 	if not special.is_empty():
-		side.on.append_array(special)
+		all.append_array(special)
 		var sixth := law.sixth_skater(index, special) if law.pulls_goalie(index) and not pens.goalie_off[index] else null
 		if sixth:
 			sixth.role = "X"
-			side.on.append(sixth)
+			all.append(sixth)
 		elif not pens.goalie_off[index]:
-			side.on.append(side.goalie)
+			all.append(side.goalie)
 	elif not own.is_empty():
-		side.on.append_array(own)
+		all.append_array(own)
 	else:
 		for man: Man in coach.healthy(index, coach.five(index)):
-			side.on.append(man)
-		side.on.append(side.goalie)
+			all.append(man)
+		all.append(side.goalie)
+	return all
+
+
+## A change during play. They don't all go at once: each goes when it is safe for him, and his replacement comes on for him.
+func _change_over(side: Squad) -> void:
+	side.swaps.clear()
+	var target := _who(side, side.on)
+	var gone: Array[Man] = []
+	for man in side.on:
+		if man.role != "G" and not man in target:
+			gone.append(man)
+	for man in target:
+		if man.role == "G" or man in side.on or gone.is_empty():
+			continue
+		var best := gone[0]
+		for other in gone:
+			if _alike(other, man) > _alike(best, man):
+				best = other
+		side.swaps[man] = best
+		gone.erase(best)
+	side.next_swap = clock + _rng.randf_range(0.0, 0.5)
+	_put_on(side)
+
+
+func _alike(one: Man, two: Man) -> int:
+	return 2 if one.role == two.role else (1 if (one.role in ["LD", "RD"]) == (two.role in ["LD", "RD"]) else 0)
+
+
+## The change goes on, a man or two at a time.
+func _swap(i: int) -> void:
+	var side := sides[i]
+	if side.swaps.is_empty():
+		return
+	var at := puck_at()
+	var ahead := at.x * dir(i)
+	var ours := owner.side == i if owner else false
+	# They are coming, or about to.
+	var safe := ahead > -4.0 and (ours or ahead > BLUE + 2.0) and (owner != null or puck_speed().x * dir(i) > -2.0)
+	var changed := false
+	var heading := 0
+	var defender_off := false
+	for man: Man in side.swaps.keys():
+		var old: Man = side.swaps[man]
+		if not old.heads_off:
+			continue
+		var gap := old.pos.distance_to(_bench_spot(old))
+		if old == owner or old == _target or old.down > 0.0:
+			old.heads_off = false
+		elif gap < HOPS_ON or (not safe and gap < HOPS_ON * 2.0):
+			side.swaps.erase(man)
+			changed = true
+		elif not safe:
+			# Not now: he turns round and gets back into it.
+			old.heads_off = false
+		else:
+			heading += 1
+			defender_off = defender_off or old.role in ["LD", "RD"]
+	# A power play unit goes almost together while the puck is out of their end: five fresh men have to be set up again at once.
+	var unit := pens.has_power(i)
+	if safe and heading < (4 if unit else 2) and clock >= side.next_swap:
+		var best: Man
+		var least := INF
+		for man: Man in side.swaps:
+			var old: Man = side.swaps[man]
+			var defends := old.role in ["LD", "RD"]
+			if old.heads_off or old == owner or old == _target or old == _passer or old.bare or old.down > 0.0 or old.stagger > 0.0 or old == minds[i].get("presser"):
+				continue
+			if defends and not unit and (defender_off or ahead < 2.0 and not (ours and _room(owner) > 5.0)):
+				# One stays back, and neither goes while it could come the other way.
+				continue
+			if ahead > BLUE and old.pos.x * dir(i) > BLUE + (5.0 if ours else 1.0) and old.shift < SHIFT * 1.6:
+				# He is in the middle of it in there, with the puck or after it.
+				continue
+			if not ours and not defends and ahead > BLUE and old.shift < SHIFT * 1.3:
+				# They have it in their own end: nobody leaves the forecheck short unless his legs are gone.
+				continue
+			var cost := old.pos.distance_to(_bench_spot(old)) - 0.6 * minf(old.pos.distance_to(at), 20.0)
+			if cost < least:
+				least = cost
+				best = old
+		if best:
+			best.heads_off = true
+			best.doing = ""
+			side.next_swap = clock + (_rng.randf_range(0.15, 0.45) if unit else _rng.randf_range(0.7, 1.7))
+	if changed:
+		_put_on(side)
+
+
+func _put_on(side: Squad) -> void:
+	var was := side.on.duplicate()
+	# Whoever comes on comes over the boards at his bench. Whoever goes off skates there.
+	var index := sides.find(side)
+	var target := _who(side, was)
+	for man: Man in side.swaps.keys():
+		var old: Man = side.swaps[man]
+		var place := target.find(man)
+		if place < 0 or old in target or not old in was or old.hurt or pens.is_out(old):
+			side.swaps.erase(man)
+			continue
+		old.role = man.role
+		target[place] = old
+	side.on.assign(target)
+	for man in side.on:
+		if not man in side.swaps.values():
+			man.heads_off = false
 	var entering := 0
 	for man in side.on:
 		if man.leaving:
@@ -526,10 +637,11 @@ func _put_on(side: Squad) -> void:
 		if man in was:
 			continue
 		man.shift = 0.0
+		man.heads_off = false
 		if was.is_empty():
 			continue
 		# Over the boards, each at his own place along the bench.
-		man.pos = Vector2(Benches.half(index) * (2.2 + entering * 1.7 + _rng.randf_range(-0.3, 0.3)), -Benches.HALF_WIDTH + 0.5)
+		man.pos = Vector2(Benches.half(index) * (2.2 + (entering if phase != Phase.PLAY else side.on.find(man) % 5) * 1.7 + _rng.randf_range(-0.3, 0.3)), -Benches.HALF_WIDTH + 0.5)
 		if man.role == "G":
 			man.pos.x = Benches.half(index) * Benches.BENCH_GATES[0]
 		entering += 1
@@ -551,6 +663,7 @@ func _put_on(side: Squad) -> void:
 	for old: Man in was:
 		if not old in side.on:
 			old.leaving = true
+			old.heads_off = false
 			old.doing = ""
 	var going: Array[Man] = []
 	for man in men:
@@ -831,6 +944,11 @@ func _set_faceoff(spot: Vector2, wait: float, puck_stays := false) -> void:
 	# The visitors first: the home coach sees who they send.
 	for i: int in [1, 0]:
 		var side := sides[i]
+		if law.may_change(i) and not side.swaps.is_empty(): # RULES
+			# In the middle of a change: now they can all go.
+			side.swaps.clear()
+			_put_on(side)
+			continue
 		if not law.may_change(i) or law.next_shift(i): # RULES
 			_put_on(side)
 			continue
@@ -1063,10 +1181,14 @@ func _whistle(spot: Vector2) -> void:
 
 
 func _change_lines() -> void:
+	for i in 2:
+		_swap(i)
 	if law.changes(): # RULES
 		return
 	# On the fly: when his line has been out long enough and the puck is far from their own net.
 	for i in 2:
+		if not sides[i].swaps.is_empty():
+			continue
 		if pens.changes(self, i): # PENALTIES
 			continue
 		var side := sides[i]
@@ -1079,7 +1201,7 @@ func _change_lines() -> void:
 			continue
 		if coach.by_man(i):
 			if coach.turn(i):
-				_put_on(side)
+				_change_over(side)
 			continue
 		var changed := false
 		var lines_for := coach.shift_length(i, false)
@@ -1091,7 +1213,7 @@ func _change_lines() -> void:
 			side.pair = coach.next_pair(i)
 			changed = true
 		if changed:
-			_put_on(side)
+			_change_over(side)
 
 
 # --- Thinking ---
@@ -1115,7 +1237,7 @@ func _think() -> void:
 		for i in 2:
 			var best := INF
 			for man in sides[i].on:
-				if man.role == "G" or man.busy_until > clock + 0.3 or man.bare:
+				if man.role == "G" or man.busy_until > clock + 0.3 or man.bare or man.heads_off:
 					continue
 				var time := _time_to(man, at + puck_speed() * 0.4)
 				if man == _target:
@@ -1162,7 +1284,7 @@ func _think() -> void:
 				if FIX.get("holds", 0.0) > 0.0 and man.role in ["LD", "RD"] and (owner.pos.x - net_of(i).x) * dir(i) > GOAL_LINE + BLUE and far_off > 3.5 * 1.7:
 					far_off *= 2.0
 				far_off = LiveSense.stays_on(self, man, far_off)
-				if man.role != "G" and man.down <= 0.0 and far_off < nearest:
+				if man.role != "G" and man.down <= 0.0 and far_off < nearest and not man.heads_off:
 					nearest = far_off
 					presser = man
 		minds[i]["presser"] = presser
@@ -1180,7 +1302,7 @@ func _think() -> void:
 				var spot := _between(owner, net)
 				var soonest := INF
 				for man in side.on:
-					if man.role == "G" or man.down > 0.0 or man == presser and gap > 12.0:
+					if man.role == "G" or man.down > 0.0 or man.heads_off or man == presser and gap > 12.0:
 						continue
 					# It is a defender's job before it is a forward's.
 					# It is a defender's job before it is a forward's, and the ones who read the game are there sooner.
@@ -1208,6 +1330,8 @@ func _think() -> void:
 			man.on_puck = man == presser or owner == null and (man == chasers[i] or man == _target)
 			if man.role == "G":
 				_mind_net(man)
+			elif man.heads_off and man != owner and man != _target:
+				_go(man, _bench_spot(man), man.top() * 0.9)
 			elif _delayed == i and (man.pos.x * dir(i) > BLUE - 0.5 or man == owner or man == chasers[i]):
 				# In there ahead of the puck: he gets back out over the line before anything else. Nobody goes in after it.
 				_go(man, Vector2((BLUE - 2.0) * dir(i), man.pos.y), man.top())
@@ -1574,8 +1698,10 @@ func _carry(man: Man) -> void:
 		stats["alone"] = int(stats.get("alone", 0)) + 1
 	var most_open: Man
 	var most := 0.3
+	# They worked to get it in there. Out over the line again it goes only from a man in real trouble, or from one who doesn't think.
+	var stays_in := in_zone and not (room < 1.5 and held > 0.5 or _rng.randf() < clampf(0.04 - 0.04 * man.decides, 0.0, 0.15))
 	for mate in sides[man.side].on:
-		if mate == man or mate.role == "G" or mate.down > 0.0 or mate.bare:
+		if mate == man or mate.role == "G" or mate.down > 0.0 or mate.bare or mate.heads_off:
 			continue
 		if _rng.randf() < clampf(0.14 - 0.09 * man.decides, 0.03, 0.3):
 			# He doesn't see him.
@@ -1583,6 +1709,9 @@ func _carry(man: Man) -> void:
 		var to := mate.pos + mate.vel * 0.4
 		if ahead < BLUE and mate.pos.x * forward > BLUE + 0.2:
 			# He is offside.
+			continue
+		if stays_in and to.x * forward < BLUE + 0.5:
+			stats["stays_in"] = int(stats.get("stays_in", 0)) + 1
 			continue
 		var behind := (man.pos.x - to.x) * forward
 		if alone and behind > 1.0:

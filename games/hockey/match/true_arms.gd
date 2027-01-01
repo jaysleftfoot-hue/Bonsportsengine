@@ -25,6 +25,8 @@ const MOST_FOLD := 2.6
 ## than this, as a sine, doesn't show it.
 const MOST_TWIST := 1.3
 const FOLDED := 0.3
+## How far his upper arm turns inwards at ease, with the elbow ahead of him and straight out to the side, in radians.
+const EASY_TURN := Vector2(1.5, 1.05)
 ## How many ways round an elbow is tried where the one it has won't do.
 const TRIES := 24
 ## Half the width and depth of his trunk under his clothes, for his own arms, in metres. A sleeve gives a little.
@@ -36,6 +38,10 @@ const THIGH := Vector2(0.115, 0.095)
 ## A free hand has its thumb up and turned in this much, in radians.
 const TURNED_IN := 0.5
 
+## How fast a palm turns over at most, in radians a second: a hand that hangs, and one that holds the stick or is taking hold of it.
+const PALM_PACE := Vector2(16.0, 22.0)
+const HURRIES := 1.75
+
 ## Which way each elbow was drawn last, on his chest, lower hand first.
 var _ways: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How far each hand was moved out of him or the ice.
@@ -45,7 +51,14 @@ var _thighs: Array[Array] = []
 var top_free := 0.0
 
 
+## How each hand was drawn last, told by the stick and by its own forearm, and whether that is still good.
+var _palms: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _hung: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _knows_palms := false
+
+
 func forget() -> void:
+	_knows_palms = false
 	_ways.fill(Vector3.ZERO)
 	_moved.fill(Vector3.ZERO)
 
@@ -80,6 +93,37 @@ func follow(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, li
 	var chest := skeleton.get_bone_global_pose(footing._chest).basis.orthonormalized() * skeleton.get_bone_global_rest(footing._chest).basis.orthonormalized().inverse()
 	_arm(skeleton, footing, footing._top_arm, 1, chest, top_free, lies, 0.0, false)
 	_arm(skeleton, footing, footing._arm, 0, chest, free, lies, 0.0, false)
+
+
+## The very last: no palm turns over from one picture to the next. One on the shaft rolls round it, and the fist stays where it is.
+func calm_palms(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, lies: bool, delta: float) -> void:
+	var held := skeleton.get_bone_global_pose(footing._stick)
+	var stick := held.basis.get_rotation_quaternion()
+	for which in 2:
+		var limb := footing._arm if which == 0 else footing._top_arm
+		var off := maxf(free, footing.hangs) if which == 0 else top_free
+		var hand := skeleton.get_bone_global_pose(limb[2])
+		var goes := hand.basis.get_rotation_quaternion()
+		if _knows_palms and not lies:
+			# What the stick does, the hand on it does too, and one that hangs goes with its forearm.
+			var from := (stick * _palms[which]).slerp(skeleton.get_bone_global_pose(limb[1]).basis.get_rotation_quaternion() * _hung[which], off)
+			var turns := from.angle_to(goes)
+			var most := lerpf(PALM_PACE.y, PALM_PACE.x, off) * delta
+			var fore := skeleton.get_bone_global_pose(limb[1]).origin.direction_to(hand.origin)
+			if turns > most and (from.slerp(goes, most / turns) * Vector3.UP).angle_to(fore) > maxf(MOST_WRIST, hand.basis.y.angle_to(fore)):
+				# Better quick than bent further than a wrist goes.
+				most *= HURRIES
+			if turns > most:
+				goes = from.slerp(goes, most / turns)
+				var fist := hand * Vector3(0, SkaterFigure.Footing.FIST, 0)
+				var turned := Basis(goes)
+				BseLimb.move_end(skeleton, limb, hand, (fist - turned.y * SkaterFigure.Footing.FIST - hand.origin) * (1.0 - off))
+				skeleton.set_bone_global_pose(limb[2], Transform3D(turned, skeleton.get_bone_global_pose(limb[2]).origin))
+		_palms[which] = stick.inverse() * goes
+		_hung[which] = skeleton.get_bone_global_pose(limb[1]).basis.get_rotation_quaternion().inverse() * goes
+	# It hangs on his top hand, but is where it should be already.
+	skeleton.set_bone_global_pose(footing._stick, held)
+	_knows_palms = true
 
 
 ## How far his hand had to go for it. Not `moves` is for a hand that was moved already. A picture that is drawn again, with no
@@ -164,6 +208,25 @@ func _way(footing: SkaterFigure.Footing, shoulder: Vector3, elbow: Vector3, hand
 			if costs < least:
 				least = costs
 				wants = by
+	if not lies and _strained(shoulder, hand, best.rotated(line, wants), chest, side, a, b) > 0.0:
+		# He lets the elbow down until the shoulder is at ease: no further than it has to, coming from where it was if that was all right.
+		var from := wants
+		var least := INF
+		var ease := drawn
+		if absf(drawn) > most or _strained(shoulder, hand, best.rotated(line, drawn), chest, side, a, b) > 0.0:
+			for i in 9:
+				var by := lerpf(-most, most, i / 8.0)
+				var costs := _strained(shoulder, hand, best.rotated(line, by), chest, side, a, b) + absf(by - from) * 0.12 + absf(by - drawn) * 0.12
+				if costs < least:
+					least = costs
+					ease = by
+		for i in 4:
+			var half := (from + ease) * 0.5
+			if _strained(shoulder, hand, best.rotated(line, half), chest, side, a, b) > 0.0:
+				from = half
+			else:
+				ease = half
+		wants = ease
 	var pace := PACE
 	var deep := _wrong(footing, shoulder, hand, best.rotated(line, drawn), side, a, b, lies)
 	if deep > 0.012 or _wrong(footing, shoulder, hand, best.rotated(line, wants), side, a, b, lies) > 0.012:
@@ -212,6 +275,16 @@ func _twisted(shoulder: Vector3, hand: Vector3, way: Vector3, thumb: Vector3, a:
 	if back.length() < FOLDED or to.length_squared() < 0.01:
 		return 0.0
 	return maxf(back.angle_to(to) - MOST_TWIST, 0.0)
+
+
+## How much further his upper arm would be turned inwards with the elbow that way than is easy for him, in radians.
+func _strained(shoulder: Vector3, hand: Vector3, way: Vector3, chest: Basis, side: float, a: float, b: float) -> float:
+	var elbow := _elbow(shoulder, hand, way, a, b)
+	var upper := chest.inverse() * shoulder.direction_to(elbow)
+	var fore := chest.inverse() * elbow.direction_to(hand)
+	if sin(upper.angle_to(fore)) < TrueJoints.BENT:
+		return 0.0
+	return maxf(-lerpf(EASY_TURN.x, EASY_TURN.y, smoothstep(0.35, 0.95, upper.x * side)) - TrueJoints.twist(Basis.IDENTITY, upper, fore, side), 0.0)
 
 
 func _elbow(shoulder: Vector3, hand: Vector3, way: Vector3, a: float, b: float) -> Vector3:
