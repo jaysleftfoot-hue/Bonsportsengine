@@ -790,11 +790,11 @@ func _block(man: Man, other: Man) -> void:
 	man.pose = "block"
 	var skill := man.rating("Run block" if kind == "run" else "Pass block", 60.0)
 	if kind == "pass" and man.place != "WR":
-		# Between him and the quarterback, waiting for him, low.
+		# Between him and the quarterback, waiting for him: he sits in it, knees bent and the back nearly straight.
 		var line := _flat(guards - other.middle).normalized()
 		var to := other.middle + other.speed * 0.25 + line * 0.85
-		man.lean = 0.42
-		man.low = 0.83
+		man.lean = SITS.x
+		man.low = SITS.y
 		_go(man, to, 3.4, other.middle)
 		if far < 1.25:
 			man.work(other, -_flat(guards - other.middle), 1.6)
@@ -826,7 +826,9 @@ func _block(man: Man, other: Man) -> void:
 
 
 ## How far a blocker keeps the other one's chest from his, in metres for a man of 1.85 m; an estimate from pictures.
-const ARMS_OUT := 0.60
+const ARMS_OUT := 0.70
+## Lean and height of a pass blocker who waits for his man.
+const SITS := Vector2(0.28, 0.74)
 
 
 func _hands_on(man: Man, other: Man) -> void:

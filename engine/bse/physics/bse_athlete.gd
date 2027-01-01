@@ -715,12 +715,23 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 	if _shift[i] >= 0.0:
 		_shift[i] += step / (SHIFT if still else CATCH_UP)
 		_late[i] = Vector3.ZERO
+		if _shift[i] > LANDS and x[13 + i].y < TOUCHES and x[13 + i].y < _foot_was[i]:
+			# It is down: the step is over where it landed.
+			_shift[i] = -1.0
+			plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
+			_late[i] = turn.inverse() * (plant[i] - under) - foot
+			_late[i].y = 0.0
+			_foot_was[i] = x[13 + i].y
+			var lands := turn.inverse() * (plant[i] - under)
+			lands.y = foot.y if still else 0.09
+			return lands
+		_foot_was[i] = x[13 + i].y
 		if _shift[i] >= 1.0:
 			_shift[i] = -1.0
 			if still:
 				plant[i] = under + turn * foot
 			return foot
-		return (turn.inverse() * (_shift_from[i] - under)).lerp(foot, smoothstep(0.0, 1.0, _shift[i])) + Vector3(0, pow(sin(_shift[i] * PI), PICKS_UP) * 0.09, 0)
+		return (turn.inverse() * (_shift_from[i] - under)).lerp(foot, smoothstep(0.0, 1.0, minf(_shift[i] * 1.15, 1.0))) + Vector3(0, pow(sin(_shift[i] * PI), PICKS_UP) * 0.09, 0)
 	if still:
 		_late[i] = Vector3.ZERO
 		if not plant[i].is_finite():
@@ -735,6 +746,10 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 			_shift_from[i] = plant[i]
 			plant[i] = Vector3.INF
 		return stays
+	if not down and swung > LANDS and (plant[i].is_finite() or x[13 + i].y < TOUCHES and x[13 + i].y < _foot_was[i]):
+		# It came down a little before its time. It stands where it landed; nobody drags it on along the ground.
+		down = true
+	_foot_was[i] = x[13 + i].y
 	if not down:
 		plant[i] = Vector3.INF
 		return foot + _late[i] * (1.0 - smoothstep(0.0, 0.7, swung))
@@ -813,6 +828,10 @@ const STOPS := 0.7
 ## How high the lowest step is, and how soon a foot is up there: under 1 is sooner.
 const CLEARS := 0.11
 const PICKS_UP := 0.6
+## From which share of its swing on a foot that comes down stays there, and how low an ankle is then, in metres.
+const LANDS := 0.60
+const TOUCHES := 0.125
+var _foot_was: Array[float] = [0.09, 0.09]
 const OTHER_LOW := 0.13
 
 
@@ -934,6 +953,13 @@ func act(h: float, grip: float) -> void:
 			var placed := arms[((i - 5) % 2) * 2 + (i - 5) / 2]
 			if placed.is_finite():
 				to = placed
+		elif i >= 11 and on_feet and flies < 0.0:
+			# How high a foot is counts from the ground, not from his hips: while he sinks or rises his legs bend, and his feet stay down.
+			to.y += (hip_goal.y - root.y) * (1.0 if i >= 13 else 0.5)
+			if i >= 13 and plant[i - 13].is_finite() and not clip_legs:
+				# The ground stays where it is while his hips go on.
+				to.x = plant[i - 13].x
+				to.z = plant[i - 13].z
 		var kick := ((to - x[i]) * 16.0 + _goal_speed[i] + speed + (Vector3.ZERO if on_feet and i >= 11 else trunk_spin.cross(x[i] - middle)) - v[i]) * (0.35 if i < 13 or not plant[i - 13].is_finite() else STOPS)
 		if kick.length_squared() > most_kick * most_kick:
 			kick = kick.normalized() * most_kick
