@@ -111,7 +111,7 @@ function brim(w, X, Z, long, y, arch, hard) {
 }
 
 function cap() {
-  const Y = 95, X = 91, Z = 112, round = headBend(X, Y, Z, 0.9);
+  const Y = 82, X = 89, Z = 109, round = headBend(X, Y, Z, 0.9);
   // Stiff in front, softer behind.
   const w = new Work((u, v) => { const p = round(u, v), a = turnOf(u, v), r = Math.hypot(u, v); p[2] += 7 * Math.max(Math.cos(a), 0) * wave(95, 45, r); p[1] += 5 * Math.max(Math.cos(a), 0) * wave(60, 40, r); return p; });
   const rim = edge(Y, [[0, -2], [60, -6], [110, -24], [180, -34]]);
@@ -120,7 +120,7 @@ function cap() {
   const high = (u, v) => { const s = seam(u, v), e = hole(u, v); return 2.2 + 0.7 * wave(3, 1.6, s) - 0.9 * wave(0, 1.0, s) + 0.8 * wave(3.6, 1.2, e) + 0.35 * Math.sin(u * 0.11 + 1) * Math.sin(v * 0.09) * smooth(20, 90, v) * 2; };
   shell(w, HEAD, rim, high, (u, v) => { const s = seam(u, v), e = hole(u, v); return [(1 - 0.35 * wave(0, 1.6, s)) * (0.86 + 0.14 * smooth(0, 8, rim(u, v))) * (1 - 0.75 * wave(0, 2.0, e)), 0, 0, 0]; }, 0, 4);
   knob(w, [0, Y + 3, 0], [0, 1, 0], 6.5, [1, 1, 0, 0]);
-  brim(w, X + 3, Z + 9, 66, 6, 0.0040, 0); w.save('cap');
+  brim(w, X + 3, Z + 8, 76, 5, 0.0062, 0); w.save('cap');
 }
 
 function chest() {

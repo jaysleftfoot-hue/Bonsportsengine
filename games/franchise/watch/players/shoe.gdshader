@@ -16,6 +16,8 @@ uniform sampler2D mark : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform vec3 mark_color : source_color = vec3(0.1);
 // Shoes: how much of the collar is cut away. Socks: how high they go. In metres.
 uniform float cut = 0.0;
+// Soles: a hard plate on spikes.
+uniform bool spikes = false;
 // Sleeves: from where to where along the arm or leg.
 uniform vec2 run = vec2(0.0, 1.0);
 
@@ -99,6 +101,14 @@ void fragment() {
 	} else if (part == 1) {
 		dye = mix(color, accent, band(at.y, 0.016, 0.021));
 		dye = mix(dye, accent * 0.8, smoothstep(0.004, 0.002, at.y));
+		if (spikes) {
+			// The plate is thin, and below it only the spikes reach the ground.
+			float stud = 1.0 - smoothstep(0.16, 0.22, abs(fract(at.x * 7.0 + 0.25) - 0.5)) * 1.0;
+			stud *= 1.0 - band(at.x, 0.40, 0.58);
+			dye = mix(color, accent, smoothstep(0.016, 0.018, at.y));
+			dye = mix(dye, mix(vec3(0.012), vec3(0.34, 0.34, 0.35), stud), smoothstep(0.0115, 0.0100, at.y));
+			raised = smoothstep(0.0100, 0.0115, at.y) * 4.0;
+		}
 	} else if (part == 3) {
 		float top = min(1.0 - UV2.y, cut - at.y);
 		if (top < 0.0) {

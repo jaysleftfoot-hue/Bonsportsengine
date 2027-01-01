@@ -166,7 +166,7 @@ func _team(club: Club, side: int) -> Team:
 	var word := club.city if side == 0 else club.name
 	if word.length() > 11:
 		word = club.name if side == 0 else club.city
-	made.uniform = {"home": {"design": "classic", "base": "#f3f3f0", "shorts": "#f3f3f0", "word": word, "lines": 1}, "away": {"design": "classic", "base": "#a9adb2", "shorts": "#a9adb2", "word": word, "lines": 1}}
+	made.uniform = {"home": {"design": "classic", "base": "#ecece8", "shorts": "#ecece8", "word": word, "lines": 1}, "away": {"design": "classic", "base": "#a9adb2", "shorts": "#a9adb2", "word": word, "lines": 1}}
 	return made
 
 

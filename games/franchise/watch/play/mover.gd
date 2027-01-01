@@ -69,6 +69,7 @@ var _pushes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How thick his middle and his thighs are next to those of a man of 200 pounds.
 var girth := 1.0
 ## How much a chest protector adds to him in front, in metres.
+var belly := 0.0 ## How far his belly stands out in front.
 var padded := 0.0
 ## Where his chest is above his hips when he stands.
 var _chest_up := Vector3(0, 0.31, 0)
@@ -882,7 +883,7 @@ func _out_of_him(spot: Vector3, size: float) -> Vector3:
 	# Most spots are nowhere near him.
 	var off := spot - _low
 	off -= _back * clampf(off.dot(_back) / _back.length_squared(), 0.0, 1.0)
-	if off.length_squared() > (0.25 * girth + size + padded) ** 2:
+	if off.length_squared() > (0.25 * girth + size + padded + belly) ** 2:
 		return Vector3.ZERO
 	# Seen from the part of the back it is at, so that it turns and leans with him.
 	var turned := _by_hips if spot.y < _waist else _by_spine
@@ -895,7 +896,7 @@ func _out_of_him(spot: Vector3, size: float) -> Vector3:
 	if in_him.y <= -0.12 or in_him.y >= 0.58:
 		return Vector3.ZERO
 	var wide := lerpf(0.180, 0.190, smoothstep(0.05, 0.40, in_him.y)) * girth + size
-	var deep := (lerpf(0.150, 0.136, smoothstep(0.20, 0.40, in_him.y)) if in_him.z > 0.0 else 0.128) * girth + size + (padded if in_him.z > 0.0 else 0.0)
+	var deep := (lerpf(0.150, 0.136, smoothstep(0.20, 0.40, in_him.y)) if in_him.z > 0.0 else 0.128) * girth + size + (padded + belly * exp(-pow((in_him.y - 0.13) / 0.15, 2.0)) if in_him.z > 0.0 else 0.0)
 	# Flatter in front than an ellipse.
 	var share := pow(pow(absf(in_him.x) / wide, 2.5) + pow(absf(in_him.z) / deep, 2.5), 0.4)
 	if share >= 1.0 or share <= 0.05:
