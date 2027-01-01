@@ -262,9 +262,21 @@ def jersey(bulk):
         far = along_sleeve(draped)
         side = np.column_stack([np.sign(draped[:, 0]), np.ones(len(draped)), np.ones(len(draped))])
         middle = (SHOULDER + np.outer(far * 0.57, ARM)) * side
-        tight = 0.40 * smoothstep(0.78, 0.90, far) * (np.abs(draped[:, 0]) > 0.3)
-        draped = draped + (middle - draped) * tight[:, None]
-    return draped, faces, evened_print(draped, verts, faces), neck
+        out = draped - middle
+        # Evenly round there, like a cuff of knit, whatever the cloth did on its way down.
+        size = np.linalg.norm(out, axis=1)
+        wanted = np.interp(far, (0.74, 0.80, 0.845, 0.90), (0.0640, 0.0600, 0.0510, 0.0430))
+        even = smoothstep(0.74, 0.82, far) * (np.abs(draped[:, 0]) > 0.3)
+        draped = draped + out * (np.minimum(wanted / np.maximum(size, 1e-6), 1.25) - 1)[:, None] * even[:, None]
+        # And without the folds that lie on each other where it piled up against the cuff.
+        draped = draped + np.outer((along_sleeve(verts) - far) * 0.57 * even, ARM) * side
+    flat = evened_print(draped, verts, faces)
+    if b == 1:
+        # Stripes go round the forearm in level rings.
+        level = smoothstep(0.50, 0.62, along_sleeve(draped)) * (np.abs(draped[:, 0]) > 0.3)
+        side = np.column_stack([np.sign(draped[:, 0]), np.ones(len(draped)), np.ones(len(draped))])
+        flat = flat + np.outer((along_sleeve(draped) - along_sleeve(flat)) * 0.57 * level, ARM) * side
+    return draped, faces, flat, neck
 
 
 def evened_print(draped, flat, faces):
@@ -342,39 +354,12 @@ def sock():
 HAND_AXES = np.array([vec(0, -1, 0), ARM, unit(vec(1, 0, 1))])
 
 
-GLOVE_SIZE = 1.22
 # The catching glove was traced from a photo. At this size it is 113 cm round, inside the limit of 114.3.
 CATCHER_SIZE = 0.88
 
 
 def from_hand(part, size=1.0):
     return WRIST + part[0] * size @ HAND_AXES, part[1]
-
-
-def glove():
-    cuff = loft([
-        ring((0, -0.092, 0.002), 0.080, 0.076, 2.5, (1, 0, 0), (0, 0, -1)), ring((0, -0.04, 0.004), 0.070, 0.064, 2.5, (1, 0, 0), (0, 0, -1)),
-        ring((0, 0.012, 0.006), 0.052, 0.045, 2.4, (1, 0, 0), (0, 0, -1)),
-    ], 28, 4)
-    # The shaft of the stick crosses the hand at y 0.082 and z 0. The palm lies behind it, the fingers go right round it and
-    # the thumb closes over them, so nothing may come closer to that line than the shaft is thick.
-    palm = [blob((0, 0.046, 0.031), (0.053, 0.050, 0.0175), 2.8), blob((0, 0.004, 0.012), (0.047, 0.040, 0.037), 2.5),
-            blob((-0.022, 0.036, 0.004), (0.027, 0.028, 0.022), 2.3), blob((0.026, 0.030, 0.004), (0.025, 0.027, 0.022), 2.3)]
-    # Chunky padded rolls across the back of the hand.
-    rolls = [blob((0, y, 0.050), (0.054, 0.0128, 0.017), 3.0) for y in (-0.004, 0.024, 0.052, 0.080)]
-    fingers = []
-    for i in range(4):
-        x, size = 0.039 - 0.026 * i, (0.0142, 0.0148, 0.0146, 0.0134)[i]
-        joints = [(x, 0.080, 0.034), (x, 0.108, 0.021), (x, 0.1145, -0.008), (x, 0.098, -0.0275), (x, 0.066, -0.0290)]
-        fingers += [capsule(joints[j], joints[j + 1], size * (1 - 0.03 * j)) for j in range(4)]
-        fingers += [blob((x, 0.101, 0.034), (0.0128, 0.0135, 0.0125), 2.8), blob((x, 0.121, 0.004), (0.0126, 0.0105, 0.0145), 2.8)]
-    thumb = [capsule((0.044, 0.016, 0.004), (0.060, 0.044, -0.014), 0.0185, 0.0165), capsule((0.060, 0.044, -0.014), (0.050, 0.072, -0.044), 0.0160, 0.0145),
-             capsule((0.050, 0.072, -0.044), (0.028, 0.092, -0.050), 0.0145, 0.0125)]
-    thumb.append(blob((0.064, 0.042, -0.010), (0.013, 0.024, 0.016), 2.8, [(0.9, -0.3, 0), (0.3, 0.9, 0), (0, 0, 1)]))
-    hand = fuse(palm + rolls + fingers + thumb, 0.0046, 1, 0.6)
-    # The flared cuff has a raised panel on the back.
-    panel = blob((0, -0.052, 0.064), (0.050, 0.036, 0.014), 4.0, [(1, 0, 0), (0, 0.985, -0.17), (0, 0.17, 0.985)])
-    return from_hand(hand, GLOVE_SIZE), from_hand(fuse([cuff, panel], 0.0065, 2, 0.6), GLOVE_SIZE)
 
 
 def collar():
@@ -661,7 +646,8 @@ def pads(construction):
 
 
 def build(goalie):
-    """Everything the player wears, as a list of (material, vertices, faces, bones). Cloth adds where its points were before
+    """Everything the player wears, as a list of (material, vertices, faces, bones). The pieces of a glove add what they are made of
+    to the material, as in "glove:palm". Cloth adds where its points were before
     draping. Goalie gear adds where each point sits on its own piece, and in which panel. Leg pads are separate, see pads()."""
     parts = []
 
@@ -677,7 +663,7 @@ def build(goalie):
     parts.append(("jersey", draped, faces, TORSO + ARMS, flat))
     # A ribbed band finishes the neck.
     around = np.linspace(0, 2 * math.pi, 41)
-    band = tube([(NECK[0] * math.sin(a), 0.010 - NECK[1] * math.cos(a), edge + 0.003) for a in around], [0.0105] * 41, 10, 2, hint=(0, 0, 1))
+    band = tube([(NECK[0] * math.sin(a), 0.010 - NECK[1] * math.cos(a), edge + 0.004) for a in around], [0.0048] * 41, 12, 2, flat=2.3, hint=(0, 0, 1))
     add("glove_trim", band, ["chest"])
     seat, seat_faces = pants(GOALIE_PANTS if goalie else 1.0)
     # The part always hidden by the jersey is pulled in to leave room for it to move.
@@ -691,7 +677,7 @@ def build(goalie):
     add_pair("toe", flaps, ["foot", "shin"])
     add("base", collar(), ["neck", "chest"])
 
-    hand, cuff = glove()
+    hands = [(from_hand(part), bone, "glove" + (":" + kind if kind else "")) for part, bone, kind in gloves.pieces(gloves.GOALIE_LEANS if goalie else gloves.LEANS)]
     if goalie:
         mask, cage, straps, plastic, padding, plate = goalie_mask()
         add("helmet", plate, ["head"])
@@ -709,7 +695,10 @@ def build(goalie):
         add("lace", laces, ["hand_L"])
         add("base", woven, ["hand_L"])
         (verts, faces, places, zones), cuff = goalie_gear.blocker()
-        add("glove", mirror(hand), ["hand_R"])
+        # The hand that holds his stick never opens, and the blocker has its own cuff.
+        for part, bone, kind in hands:
+            if bone != "forearm":
+                add(kind, mirror(part), ["hand_R"])
         # The undershirt inside the open sleeves.
         add_pair("base", tube([ELBOW + ARM * d for d in (0.05, 0.15, 0.25)], [0.066, 0.060, 0.050], 20), ["forearm"])
         add("glove", mirror(from_hand(cuff)), ["hand_R"])
@@ -719,11 +708,8 @@ def build(goalie):
         add("helmet", dome, ["head"])
         add("fitting", fittings, ["head"])
         add("visor", visor, ["head"])
-        padding, leather, cuff = gloves.pieces()
-        for part, bone in padding:
-            add_pair("glove", from_hand(part), [bone])
-        add_pair("base", from_hand(leather), ["hand"])
-        add_pair("glove_trim", from_hand(cuff), ["forearm"])
+        for part, bone, kind in hands:
+            add_pair(kind, part, [bone])
     shaft, tape = stick(goalie)
     add("stick", shaft, ["stick"])
     add("tape", tape, ["stick"])

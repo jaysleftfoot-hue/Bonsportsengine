@@ -133,7 +133,7 @@ void fragment() {
 	color = mix(color, mix(color, vec3(0.9), 0.35), sewn);
 	// Creases: slanted on the body, wrapped around the arms.
 	vec2 fold = on_body ? vec2(side * 1.9 + height * 0.55 + sign(depth) * 0.31, height * 0.75) : vec2(depth * 0.9, sleeve * 1.9 + side);
-	float crease = texture(grain, fold).r;
+	float crease = mix(0.5, texture(grain, fold).r, unstretched(VERTEX, vec3(side, height, depth)));
 	NORMAL = raise(NORMAL, VERTEX, crease * 0.003 + (ink.x + ink.y) * 0.0006 + collar * 0.002 - seam * 0.0015 + sewn * 0.0004);
 	// Lettering is a smooth patch sewn over the mesh.
 	vec3 meshed = NORMAL;

@@ -25,6 +25,12 @@ uniform int shell = 0;
 // Where the stitching runs: 0 = nowhere, 1 = leg pads, 2 = pants.
 uniform int seams = 0;
 uniform vec3 thread_color : source_color = vec3(0.8);
+// Half the width of a stripe down the outside of pants, in metres.
+uniform float side_stripe = 0.0;
+// A glove is made of several things, marked in the green and blue of its points: padding in the main colour, a palm of suede, rolls
+// and binding in the stripe colour, and the dark lining between the rolls.
+uniform bool pieced = false;
+uniform vec3 palm_color : source_color = vec3(0.60, 0.52, 0.41);
 
 // A shaft that is bent, in the skeleton's space: its top end, its heel, how far it is out of line where the lower hand is (xyz) and how far
 // down that is (w). Straight when w is 0.
@@ -102,6 +108,12 @@ void fragment() {
 	// Roughness, metalness, clear coat and how far the artwork stands out, in metres.
 	vec4 finish = vec4(roughness, metallic, gloss, 0.0);
 	decorate(vec3(UV.x, height, depth), stripe_color, result, finish);
+	if (pieced) {
+		bool on_palm = COLOR.g > 0.5;
+		bool on_trim = COLOR.b > 0.5;
+		result = on_palm ? (on_trim ? vec3(0.014) : palm_color) : (on_trim ? stripe_color : result);
+		finish.r = on_palm ? 0.92 : finish.r;
+	}
 	if (shell > 0 && depth < 0.10) {
 		float over = abs(UV.x);
 		float slots = 0.0;
@@ -119,10 +131,16 @@ void fragment() {
 			finish.a += 0.0018 * smoothstep(0.2, 0.8, ridge) * smoothstep(1.850, 1.872, height);
 		}
 	}
+	if (side_stripe > 0.0) {
+		// Down the outside of the leg, edged on both sides.
+		float off = abs(depth - 0.008) + 10.0 * step(abs(UV.x), 0.155);
+		result = mix(result, edge_color, 1.0 - smoothstep(side_stripe - fwidth(depth), side_stripe + fwidth(depth), off));
+		result = mix(result, stripe_color, 1.0 - smoothstep(side_stripe * 0.6 - fwidth(depth), side_stripe * 0.6 + fwidth(depth), off));
+	}
 	vec2 sewn = stitching(UV.x, height, depth);
 	result = mix(result * (1.0 - 0.5 * sewn.y), thread_color, sewn.x);
 
-	float crease = texture(grain, vec2(UV.x * 2.0 + depth * 1.3, height * 1.7)).r;
+	float crease = mix(0.5, texture(grain, vec2(UV.x * 2.0 + depth * 1.3, height * 1.7)).r, unstretched(VERTEX, vec3(UV.x, height, depth)));
 	if (relief > 0.0) {
 		NORMAL = raise(NORMAL, VERTEX, crease * relief);
 	}

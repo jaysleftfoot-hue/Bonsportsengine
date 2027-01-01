@@ -372,6 +372,7 @@ func _wear_skater_gear(gear: Dictionary) -> void:
 	elif gear["gloves"] == "two-tone":
 		trim = _team.primary if _team.primary.get_luminance() > 0.06 else WHITE
 	_worn["glove"].set_shader_parameter("color", glove)
+	_worn["glove"].set_shader_parameter("stripe_color", trim)
 	_worn["glove_trim"].set_shader_parameter("color", trim)
 	var visor: String = gear["visor"]
 	var has_guard := visor in ["cage", "bubble"]
