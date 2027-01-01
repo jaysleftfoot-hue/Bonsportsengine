@@ -209,6 +209,7 @@ func _numbers(w: World) -> void:
 func _summer(w: World) -> void:
 	while w.phase == "playoffs":
 		Season.step(w)
+	_pay_summer(w)
 	var seen: Array = []
 	for i in 120:
 		if w.phase == "season":
@@ -253,6 +254,89 @@ func _five(w: World) -> void:
 	check(man.club and man.club != w.user and man.farm == 1, said)
 
 
+## Arbitration, longer contracts, qualifying offers and the picks they cost.
+func _pay_summer(w: World) -> void:
+	Season.next(w)
+	check(w.phase == "arbitration", "Arbitration follows the awards")
+	var free := 0
+	var loose := 0
+	for club in w.clubs:
+		for man in club.men:
+			if man.years <= 0 and man.asks <= 0.0:
+				loose += int(man.service < FarmRules.FREE)
+				free += 1
+	check(loose == 0 and free > 40, "%d men are free after six years, %d without an answer" % [free, loose])
+	var ways := {}
+	var low := [0.0, 0.0]
+	for row: Array in w.cases:
+		ways[row[7]] = int(ways.get(row[7], 0)) + 1
+		if row[7] == "Agreed":
+			low[0] += row[6]
+			low[1] += 1.0
+	check(w.cases.size() > 60 and ways.get("Agreed", 0) > ways.get("Let go", 0), "%d other cases: %s, $%.1f M on average" % [w.cases.size(), ways, low[0] / maxf(low[1], 1.0)])
+	check(w.early >= 2 * FarmRules.YEAR and w.early <= FarmRules.PAID, "Early from %d years %d days" % [w.early / FarmRules.YEAR, w.early % FarmRules.YEAR])
+	# Enough cases to try every answer.
+	for man in w.user.men.slice(0, 12):
+		if man.asks <= 0.0 and man.service < FarmRules.FREE:
+			man.service = maxi(man.service, FarmRules.PAID)
+			man.years = 0
+			man.mood = 80
+			man.asks = snappedf(PayRules.fair(w, man) * 1.15, 0.1)
+	var mine := PayRules.open_cases(w)
+	check(mine.size() >= 5, "%d of mine wait" % mine.size())
+	w.user.budget += 100
+	for i in 3:
+		var man: Man = mine[i]
+		var ask := man.asks
+		var said := PayRules.hearing(w, man, i)
+		check(man.years == 1 and (man.pay == ask or man.pay < ask) and man.asks == 0.0, said)
+	var gone: Man = mine[3]
+	check("free agent" in PayRules.let_go(w, gone) and gone in w.free_agents and gone.club == null, "%s has no contract" % gone.full())
+	var long: Man = mine[4]
+	long.age = mini(long.age, 29)
+	var words := PayRules.extend(w, long, 4)
+	check(long.years == 4 or PayRules.wont(w, long) != "", words)
+	check(Season.trade(w, w.clubs.filter(func(club: Club) -> bool: return club != w.user)[0], [mine[5]], [w.clubs.filter(func(club: Club) -> bool: return club != w.user)[0].men[0]]) .begins_with("Settle") if mine.size() > 5 else true, "Nobody is traded before his answer")
+	Season.next(w)
+	check(w.phase == "contracts" and PayRules.open_cases(w).is_empty() and w.user.men.all(func(man: Man) -> bool: return man.years > 0 or man.service >= FarmRules.FREE), "The rest met halfway")
+	var star: Man = w.user.best()
+	star.service = maxi(star.service, FarmRules.FREE)
+	star.years = 0
+	star.came = 0
+	star.had_offer = false
+	star.pay = PayRules.offer_size(w) + 10
+	var old: Man = w.user.men.filter(func(man: Man) -> bool: return man != star)[0]
+	var was := [old.years, old.pay, old.service, old.past]
+	old.service = PayRules.TEN
+	old.past = range(5).map(func(i: int) -> Array: return [w.year - i, w.user.id, 80, "", []])
+	var no := 0
+	for i in 200:
+		w.year += 1
+		no += int(PayRules.says_no(w, old))
+	w.year -= 200
+	old.past[4][1] = "elsewhere"
+	check(no > 100 and no < 160 and not PayRules.says_no(w, old), "With ten years and five here he refuses a trade %d of 200 times, with four never" % no)
+	old.tag = w.user.id
+	old.pay = 5.0
+	check(PayRules.answers(w, old, 21.0) and old.pay == 21.0 and old.years == 1 and old.tag == "", "A man worth less takes the qualifying offer")
+	old.years = was[0]
+	old.pay = was[1]
+	old.service = was[2]
+	old.past = was[3]
+	check("extra draft pick" in PayRules.offer(w, star), "A qualifying offer of $%.1f M to %s" % [PayRules.offer_size(w), star.full()])
+	Season.next(w)
+	check(star in w.free_agents and star.tag == w.user.id, "He says no and is on the market")
+	var other: Club = w.clubs.filter(func(club: Club) -> bool: return club != w.user)[3]
+	star.years = 3
+	Season._join(w, other, star)
+	w.user.budget -= 100
+	var owed := w.owed.size()
+	while w.phase == "market":
+		owed = maxi(owed, w.owed.size())
+		Season.next(w)
+	check(w.slots.size() == 600 and w.slot_rounds.count(0) >= 1 and w.slots.count(w.user) >= 20, "%d extra picks; I pick %d times, %s %d times" % [w.slot_rounds.count(0), w.slots.count(w.user), other.full(), w.slots.count(other)])
+
+
 func _kept(w: World) -> void:
 	var clubs := w.clubs.filter(func(club: Club) -> bool: return club.men.any(func(man: Man) -> bool: return man.loan != ""))
 	print("        %d Rule 5 men made a team" % clubs.size())
@@ -275,6 +359,7 @@ func _years(w: World, many: int) -> void:
 				home += int(not man.low_past.is_empty())
 		big.sort()
 		var t := Time.get_ticks_msec()
+		_pay_line(w)
 		print("%d: by level %s, top 1%% %d, payroll %.0f, %d of %d big leaguers came up, %d players, top prospects %s" % [w.year, " ".join(line), big[int(big.size() * 0.99)], mean(w.clubs.map(func(club: Club) -> float: return club.payroll())), home, big.size(), w.everybody().size(), " ".join(Farm.top(w, 5).map(func(man: Man) -> String: return "%d/%d" % [man.overall, man.ceiling]))])
 		if year == many:
 			break
@@ -292,3 +377,26 @@ func _years(w: World, many: int) -> void:
 				check(false, said)
 		_whole(w, str(w.year))
 		print("        %d s" % ((Time.get_ticks_msec() - t) / 1000))
+
+
+## Mean pay by time in the big leagues, and how far the clubs are from their budgets.
+func _pay_line(w: World) -> void:
+	var sums := {}
+	var most := 0.0
+	var over := 0
+	var long := 0
+	for club in w.clubs:
+		over += int(club.payroll() > club.budget)
+		for man in club.men:
+			var at := mini(man.service / FarmRules.YEAR, 7)
+			var row: Array = sums.get_or_add(at, [0, 0.0, 0])
+			row[0] += 1
+			row[1] += man.pay
+			row[2] += man.overall
+			most = maxf(most, man.pay)
+			long += int(man.years > 1)
+	var words: Array = []
+	for at in 8:
+		if sums.has(at):
+			words.append("%d:%dx%.1f(%d)" % [at, sums[at][0], sums[at][1] / sums[at][0], sums[at][2] / sums[at][0]])
+	print("        pay by years %s, most %.1f, prices %.2f, budget %.0f, %d over it, %d longer contracts, QO %.1f" % [" ".join(words), most, w.prices, mean(w.clubs.map(func(club: Club) -> float: return float(club.budget))), over, long, PayRules.offer_size(w)])

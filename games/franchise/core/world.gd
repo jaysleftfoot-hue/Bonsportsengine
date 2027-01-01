@@ -80,6 +80,14 @@ var abroad_year := 0
 ## Pro baseball: what players ask for, against the first year. It goes up when the clubs have money left.
 var prices := 1.0
 var five := {}
+## Arbitration: the big league time from which somebody goes early, and how it went this winter as
+## [club id, player, position, overall, he asked, the club said, he gets, how].
+var early := 0
+var cases: Array = []
+## Draft picks changing hands for free agents as [gets one, loses one], and the draft as a list with its rounds.
+var owed: Array = []
+var slots: Array[Club] = []
+var slot_rounds: Array = []
 ## What the assistant does: places men on the farm teams, and looks after the injured list.
 var helper: Array = [true, true]
 ## [title, player, club id, his numbers, player id]
@@ -138,6 +146,8 @@ static func make(new_sport: String, is_college: bool, club_id := "", luck := 9, 
 		Mods.pay(world, paid)
 	world._outsiders()
 	Season.start(world)
+	if Farm.on(world):
+		PayRules.first(world, paid)
 	return world
 
 

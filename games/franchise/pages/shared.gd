@@ -57,9 +57,13 @@ static func desk(world: World, club: Club) -> Array:
 				notes.append(["%s looks ready" % (ready[0] as Man).full(), "%d overall in Triple-A. Is there a place for him?" % (ready[0] as Man).overall, "farm", func(app: Control) -> void: app.visit("Farm clubs")])
 			if not world.waivers.is_empty():
 				notes.append(["%d player%s on waivers" % [world.waivers.size(), "" if world.waivers.size() == 1 else "s"], "%s is one of them." % (world.waivers[0][0] as Man).full(), "moves", func(app: Control) -> void: app.visit("Waivers")])
-		var ending := club.men.filter(func(man: Man) -> bool: return man.years == 1)
+			var due := club.men.filter(func(man: Man) -> bool: return PayRules.standing(world, man) == "Arbitration next")
+			if not due.is_empty():
+				due.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
+				notes.append(["%d player%s in arbitration %s" % [due.size(), "" if due.size() == 1 else "s", "after the season" if PayRules.playing(world) else "now"], "%s will cost the most." % (due[0] as Man).full(), "money", func(app: Control) -> void: app.visit("Contracts")])
+		var ending := club.men.filter(func(man: Man) -> bool: return man.years == 1 and (not Farm.on(world) or PayRules.standing(world, man) == "Free agent next"))
 		ending.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
-		notes.append(["%d contracts end this year" % ending.size(), "%s is the biggest name." % (ending[0] as Man).full() if not ending.is_empty() else "Nobody has to be signed again.", "money", func(app: Control) -> void: app.visit("Budget" if world.sport == Sport.BASEBALL else "Salary cap")])
+		notes.append(["%d contract%s this year" % [ending.size(), " ends" if ending.size() == 1 else "s end"], "%s is the biggest name." % (ending[0] as Man).full() if not ending.is_empty() else "Nobody has to be signed again.", "money", func(app: Control) -> void: app.visit("Contracts" if Farm.on(world) else "Budget" if world.sport == Sport.BASEBALL else "Salary cap")])
 		if not world.free_agents.is_empty():
 			notes.append(["Best man without a team", "%s, %s, %d overall." % [world.free_agents[0].full(), Sport.long_name(world.sport, world.free_agents[0].place).to_lower(), world.free_agents[0].overall], "recruit", func(app: Control) -> void: app.visit("Free agents")])
 		notes.append(["Your scouts filed new reports", "%d players are fully scouted for the draft." % world.prospects.filter(func(man: Man) -> bool: return man.scouted >= 80).size(), "check", func(app: Control) -> void: app.visit("Draft board" if world.sport == Sport.BASEBALL else "Scouting")])
@@ -429,7 +433,8 @@ static func _facts(world: World, man: Man) -> Array:
 		if man.farm > 0:
 			facts.append(["Plays for", "%s, %s" % [Farm.team(world, man.club, man.farm).full(), Farm.LEVELS[man.farm]]])
 		if man.farm == 0 or man.forty:
-			facts.append(["Contract", "%s, %d year%s" % [money_text(man, false), man.years, "" if man.years == 1 else "s"]])
+			facts.append(["Contract", "%s, %s" % [money_text(man, false), PayRules.standing(world, man).to_lower()]])
+			facts.append(["Free agent", "After %d" % PayRules.free_year(world, man)])
 		facts.append(["40-man list", ("Yes, %s" % ("no options left" if FarmRules.stuck(man) != "" or FarmRules.options_left(man) == 0 else "%d option year%s left" % [FarmRules.options_left(man), "" if FarmRules.options_left(man) == 1 else "s"])) if man.forty or man.farm == 0 else ("No, others can take him" if FarmRules.exposed(man) else "No")])
 		if man.service > 0:
 			facts.append(["Big league time", FarmRules.service_text(man)])
@@ -623,7 +628,9 @@ static func worth(man: Man) -> float:
 		# A farm player is worth what the scouts hope for, but less than somebody who can already do it.
 		var hope := man.overall * 0.45 + (man.ceiling + man.doubt * (1.0 - man.scouted / 100.0)) * 0.55
 		return maxf(pow(maxf(hope - 55, 0) / 10.0, 2.3) * 0.6, pow(maxf(man.overall - 55, 0) / 10.0, 2.3) * 0.8)
-	return pow(maxf(man.overall - 55, 0) / 10.0, 2.3) * (1.0 + maxf(30 - man.age, -6) * 0.045)
+	var worth := pow(maxf(man.overall - 55, 0) / 10.0, 2.3) * (1.0 + maxf(30 - man.age, -6) * 0.045)
+	# In pro baseball the years he can't leave yet count too.
+	return worth if man.service <= 0 else worth * (0.82 + 0.06 * mini(maxi(man.years + man.next_years, ceili((FarmRules.FREE - man.service) / float(FarmRules.YEAR))), 6))
 
 
 static func trades(on: Canvas) -> void:

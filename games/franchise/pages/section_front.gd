@@ -162,6 +162,9 @@ static func fact(w: World, name: String) -> Dictionary:
 			if w.prospects.is_empty():
 				return {"words": "The next class comes soon", "icon": "eye"}
 			return {"words": "%s is the big name" % w.prospects[0].full(), "man": w.prospects[0]}
+		"Contracts":
+			var due := club.men.filter(func(man: Man) -> bool: return PayRules.standing(w, man) == "Arbitration next").size()
+			return {"words": "%d in arbitration %s" % [due, "this fall" if PayRules.playing(w) else "now"] if due else "Who stays, and for how long", "icon": "money"}
 		"Budget", "Salary cap", "Sponsor money":
 			var left := (club.budget - club.payroll()) * (0.001 if w.college else 1.0)
 			return {"words": "$%.1f M %s" % [absf(left), "left" if left >= 0.0 else "over"], "icon": "money"}

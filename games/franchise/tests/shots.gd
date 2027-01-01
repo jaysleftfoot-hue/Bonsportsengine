@@ -136,6 +136,10 @@ func summer(app: Control, w: World, edition: String) -> void:
 			seen[key] = true
 			app.visit("Home")
 			await snap("%s_s%02d_%s" % [edition, seen.size(), key])
+			for view in [1, 2] if w.phase == "arbitration" else []:
+				app.set_meta("pay_view_arbitration", view)
+				app.visit("Contracts")
+				await snap("%s_s%02d_%s_%d" % [edition, seen.size(), key, view])
 		if w.phase in ["season", "playoffs"]:
 			var phase := w.phase
 			var size := w.bracket.size()

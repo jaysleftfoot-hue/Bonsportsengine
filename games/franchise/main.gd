@@ -270,6 +270,8 @@ func _sections() -> Array:
 	else:
 		moves = [["Trades", Shared.trades], ["Free agents", Shared.free_agents], ["Draft board" if ball else "Scouting", Shared.draft], ["Budget" if ball else "Salary cap", Shared.money]]
 		league = [["Standings", Shared.standings], ["Playoff picture", Shared.road], ["Leaders", Shared.leaders]]
+	if Farm.on(world):
+		moves.insert(2, ["Contracts", PayPages.page])
 	if world.sport == Sport.BASKETBALL:
 		league.insert(1, ["Bon Cup", Basketball.cup])
 	if ball:

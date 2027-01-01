@@ -574,7 +574,8 @@ static func button(w: World) -> String:
 			var game := w.next_game(w.user)
 			return "Sim the week off" if not game.is_empty() and int(game["day"]) / 7 + 1 > w.week else "Play week %d" % w.week
 		"playoffs": return "Play next game" if w.alive(w.user) else ("Play next day" if w.sport != Sport.FOOTBALL else "Play this round")
-		"awards": return "To signing day" if w.college else "To contracts"
+		"awards": return "To signing day" if w.college else ("To arbitration" if Farm.on(w) else "To contracts")
+		"arbitration": return "To contracts"
 		"contracts": return "To the market"
 		"market": return "Next market day" if w.market_day < MARKET_DAYS else "To the draft"
 		"draft": return ("To camp" if not Farm.on(w) else "To the Rule 5 draft") if draft_over(w) else ("Your pick" if on_clock(w) == w.user else "Sim to my pick")
@@ -597,11 +598,21 @@ static func next(w: World) -> String:
 				_signing_day(w)
 			else:
 				_grow_everybody(w)
-				_offers(w)
-				w.phase = "contracts"
+				if Farm.on(w):
+					PayRules.open(w)
+					w.phase = "arbitration"
+				else:
+					_offers(w)
+					w.phase = "contracts"
+		"arbitration":
+			PayRules.finish(w)
+			_offers(w)
+			w.phase = "contracts"
 		"contracts":
+			var size := PayRules.offer_size(w)
 			for man: Man in w.user.men.filter(func(man: Man) -> bool: return man.years <= 0):
-				_leave(w, man)
+				if not PayRules.answers(w, man, size):
+					_leave(w, man)
 			w.sort_market()
 			w.market_day = 1
 			w.phase = "market"
@@ -696,18 +707,24 @@ static func _leave(w: World, man: Man) -> void:
 		w.tell("%s leaves as a free agent." % man.full())
 	var club := man.club
 	club.men.erase(man)
+	club.pool.erase(man)
 	club.refresh()
 	man.club = null
+	man.farm = 0
 	man.forty = false
 	man.number = 0
+	man.next_years = 0
 	man.pay = w._worth(man)
 	man.years = 0
-	man.note = w._pick(["Wants to win now", "Wants the most money", "Wants to start", "Wants to stay near home", "Wants a long contract"])
+	man.note = w._pick(["Wants to win now", "Wants the most money", "Wants to start", "Wants to stay near home", "Wants a long contract"]) if man.tag == "" or club == w.user else PayRules.COSTS
 	w.free_agents.append(man)
 
 
 ## Clubs decide whom to keep. The user's own wait for an answer on the Contracts page.
 static func _offers(w: World) -> void:
+	var size := PayRules.offer_size(w) if Farm.on(w) else 0.0
+	# In baseball most of those who are free after six years want to see what others pay.
+	var stay := [0.45, 0.35] if Farm.on(w) else [0.72, 0.5]
 	for club in w.clubs:
 		var ending: Array = club.men.filter(func(man: Man) -> bool: return man.years <= 0)
 		ending.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
@@ -718,9 +735,12 @@ static func _offers(w: World) -> void:
 				man.pay = snappedf(man.pay * (1.0 + maxf(60 - man.mood, 0) * 0.008), 0.1)
 				continue
 			var starter := club.at(man.place).find(man) < w._starters(man.place)
-			if club.payroll() <= club.budget and w.rng.randf() < (0.72 if starter else 0.5) - maxf(man.age - 31, 0) * 0.08:
+			if club.payroll() <= club.budget and w.rng.randf() < stay[0 if starter else 1] - maxf(man.age - 31, 0) * 0.08:
 				man.years = w.rng.randi_range(1, 5 if man.age < 30 else 2)
 			else:
+				if size > 0.0 and man.pay >= size and PayRules.cant_offer(w, man) == "":
+					man.tag = club.id
+					man.had_offer = true
 				_leave(w, man)
 
 
@@ -737,6 +757,10 @@ static func resign(w: World, man: Man, years: int) -> String:
 
 static func _join(w: World, club: Club, man: Man) -> void:
 	w.free_agents.erase(man)
+	if Farm.on(w):
+		PayRules.moved(w, club, man)
+		if PayRules.playing(w):
+			man.came = w.year
 	man.club = club
 	man.forty = true
 	man.farm = 0
@@ -789,15 +813,16 @@ static func _open_draft(w: World) -> void:
 	w.order.sort_custom(func(a: Club, b: Club) -> bool: return a.share() < b.share() if a.won != b.won else a.scored - a.allowed < b.scored - b.allowed)
 	if Farm.on(w):
 		FarmRules.draft_order(w)
+		PayRules.slots(w)
 	w.picked.clear()
 
 
 static func draft_over(w: World) -> bool:
-	return w.pick >= w.order.size() * int(DRAFT_ROUNDS[w.sport]) or w.prospects.is_empty()
+	return w.pick >= (w.order.size() * int(DRAFT_ROUNDS[w.sport]) if w.slots.is_empty() else w.slots.size()) or w.prospects.is_empty()
 
 
 static func on_clock(w: World) -> Club:
-	return null if draft_over(w) else w.order[w.pick % w.order.size()]
+	return null if draft_over(w) else (w.order[w.pick % w.order.size()] if w.slots.is_empty() else w.slots[w.pick])
 
 
 static func _choice(w: World, club: Club) -> Man:
@@ -1004,6 +1029,8 @@ static func release(w: World, man: Man) -> String:
 	man.farm = 0
 	man.forty = false
 	man.listed = 0
+	man.next_years = 0
+	man.asks = 0.0
 	if not w.college:
 		if man.years > 0 and man.pay > 1.0:
 			club.dead += man.pay / 2.0 * clampf(1.0 - Coaches.gives(club, "dead"), 0.3, 1.0)
@@ -1051,6 +1078,12 @@ static func trade(w: World, other: Club, give: Array, get: Array) -> String:
 		return "Pick at least one player on both sides."
 	if w.phase == "playoffs" or w.phase == "season" and w.cursor > w.games.size() * 0.72:
 		return "The trade deadline has passed."
+	if Farm.on(w):
+		for man: Man in give + get:
+			if PayRules.says_no(w, man):
+				return "%s says no. With ten years in the big leagues and five with his club, he may." % man.full()
+			if man.asks > 0.0:
+				return "Settle arbitration with %s first." % man.full()
 	var pays := func(sum: float, man: Man) -> float: return sum + man.pay
 	var more: float = get.reduce(pays, 0.0) - give.reduce(pays, 0.0)
 	if more > 0 and w.user.payroll() + more > w.user.budget:
@@ -1070,6 +1103,8 @@ static func trade(w: World, other: Club, give: Array, get: Array) -> String:
 			return "They said no. They have no room for %s, their players there are better." % man.full()
 	for pair: Array in [[give, w.user, other], [get, other, w.user]]:
 		for man: Man in pair[0]:
+			if PayRules.playing(w):
+				man.came = w.year
 			if man.farm > 0:
 				(pair[1] as Club).pool.erase(man)
 				(pair[2] as Club).pool.append(man)

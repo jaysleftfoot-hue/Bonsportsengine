@@ -112,8 +112,9 @@ static func raise(w: World, man: Man) -> void:
 	man.forty = true
 	man.kept = false
 	man.listed = 0
-	if man.service == 0:
-		man.years = 6
+	if man.service == 0 and man.years >= 6:
+		man.years = 1
+		man.pay = PayRules.LEAST
 	man.years = maxi(man.years, 1)
 	man.pay = maxf(man.pay, 0.8)
 	club.men.append(man)
@@ -227,6 +228,7 @@ static func _cleared(w: World, row: Array) -> void:
 ## To another club's 40-man list: to the farm clubs when he may go there, else to the big team.
 static func _give(w: World, man: Man, club: Club) -> void:
 	man.club = club
+	man.came = w.year
 	man.forty = true
 	man.years = maxi(man.years, 1)
 	man.pay = maxf(man.pay, 0.8)
@@ -252,6 +254,7 @@ static func _free(w: World, man: Man) -> void:
 	man.loan = ""
 	man.number = 0
 	man.years = 0
+	man.next_years = 0
 	if man.overall >= 58:
 		man.pay = w._worth(man)
 		man.note = "Just wants a chance"
@@ -564,8 +567,8 @@ static func take_five(w: World, man: Man) -> String:
 	man.club = club
 	man.farm = 0
 	man.forty = true
-	man.years = 6
-	man.pay = 0.8
+	man.years = 1
+	man.pay = PayRules.LEAST
 	man.kept = false
 	club.men.append(man)
 	man.number = w.free_number(club, man)
@@ -610,13 +613,11 @@ static func close_year(w: World) -> void:
 			man.seasons += 1
 			man.loan = ""
 			man.listed = 0
-			# Those without six years in the big leagues can't leave. From three years on they are paid by what they do.
-			if man.years <= 0 and man.service < FREE:
-				man.years = 1
-				man.pay = 0.8 if man.service < PAID else maxf(snappedf(w._worth(man) * (0.45 + 0.15 * (man.service / YEAR - 3)), 0.1), 0.8)
 		for man: Man in club.pool.duplicate():
 			man.seasons += 1
 			man.kept = false
+			if man.service > 0:
+				man.years -= 1
 			if man.seasons >= 7 and not man.forty:
 				club.pool.erase(man)
 				_free(w, man)

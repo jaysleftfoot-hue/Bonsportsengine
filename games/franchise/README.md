@@ -21,6 +21,9 @@ the top right) goes back to the first screen. Space plays the next game, Esc sto
 - **The minor leagues** of pro baseball have a page group of their own (Farm): six teams for every club in 14 leagues, from
   Triple-A to the Dominican league, with their games, numbers and champions. You call up, send down, skip levels, keep the
   40-man list, claim players on waivers, sign teenagers abroad and hold the Rule 5 draft, or leave all that to your assistant.
+- **Contracts** in pro baseball (Moves > Contracts) go by time in the big leagues: the lowest pay for three years, arbitration up
+  to six, then free agency. You meet halfway, go to a hearing, sign somebody for longer or let him go. A qualifying offer
+  brings an extra draft pick when he leaves, and costs his new club one.
 - **Draft classes**: export one in a college game (League > Draft class, or signing day), import it in the pro game (Scouting).
   They are plain text files in the folder the button opens, so you can write your own.
 
@@ -28,7 +31,8 @@ the top right) goes back to the first screen. Space plays the next game, Esc sto
 - `core/` the leagues, the games and the calendar. `ball_sim.gd` plays baseball, `grid_sim.gd` football, `hoop_sim.gd` basketball,
   `playbook.gd` holds the plays, `calendar.gd` makes the schedules, `season.gd` runs the year: games, injuries, trades, signings,
   playoffs, awards, the summer. `world.gd` makes a new league, `keeper.gd` saves and loads, `draft_class.gd` reads and writes classes.
-  `farm.gd` plays the minor leagues and teaches the young ones, `farm_rules.gd` has the 40-man list, options, waivers and Rule 5.
+  `farm.gd` plays the minor leagues and teaches the young ones, `farm_rules.gd` has the 40-man list, options, waivers and Rule 5,
+  `pay_rules.gd` arbitration, longer contracts and qualifying offers.
   `ballplayer.gd` has the baseball ratings, what each counts at every position and the kinds of players.
 - `ui/` the looks, badges, portraits, buttons and lists
 - `pages/` the pages: `shared.gd`, `baseball.gd`, `football.gd`, `basketball.gd`, `book_pages.gd`, `class_pages.gd`, `award_pages.gd`,

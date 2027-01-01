@@ -2,11 +2,11 @@ class_name Office
 extends RefCounted
 ## Everything that moves a franchise on: starting and loading one, playing ahead, box scores, the playoffs and the summer.
 
-const STAGES := {"playoffs": "Playoffs", "awards": "Awards", "contracts": "Contracts", "market": "Free agents", "draft": "Draft", "rule5": "Rule 5", "signing": "Signing day", "portal": "Transfer portal", "camp": "Camp"}
+const STAGES := {"playoffs": "Playoffs", "awards": "Awards", "arbitration": "Arbitration", "contracts": "Contracts", "market": "Free agents", "draft": "Draft", "rule5": "Rule 5", "signing": "Signing day", "portal": "Transfer portal", "camp": "Camp"}
 
 
 static func stages(w: World) -> Array:
-	return ["playoffs", "awards", "signing", "portal", "camp"] if w.college else (["playoffs", "awards", "contracts", "market", "draft", "rule5", "camp"] if Farm.on(w) else ["playoffs", "awards", "contracts", "market", "draft", "camp"])
+	return ["playoffs", "awards", "signing", "portal", "camp"] if w.college else (["playoffs", "awards", "arbitration", "contracts", "market", "draft", "rule5", "camp"] if Farm.on(w) else ["playoffs", "awards", "contracts", "market", "draft", "camp"])
 
 
 static func _title_font(on: Canvas) -> Font:
@@ -332,6 +332,7 @@ static func summer(on: Canvas) -> void:
 	match w.phase:
 		"playoffs": bracket(on)
 		"awards": _awards(on)
+		"arbitration": PayPages.page(on)
 		"contracts": _contracts(on)
 		"market": Shared.free_agents(on)
 		"draft": _draft_room(on)
@@ -522,12 +523,19 @@ static func _contracts(on: Canvas) -> void:
 	if men.is_empty():
 		return
 	var side := on.sheet(Rect2(all.end.x - 370, all.position.y, 370, all.size.y - 100))
-	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 42), left.size - Vector2(16, 50)), [["Player", 3.2, "man", func(man: Man) -> Man: return man], ["Plays", 0.9, "num", func(man: Man) -> String: return man.place], ["Age", 0.8, "num", func(man: Man) -> int: return man.age, func(man: Man) -> int: return man.age], ["Overall", 1.1, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall], ["Asks for", 1.3, "num", func(man: Man) -> String: return Shared.money_text(man, false), func(man: Man) -> float: return man.pay], ["Morale", 1.3, "text", func(man: Man) -> String: return "Won't stay" if man.mood < 35 else Shared._mood(man.mood)]], men, Shared._row(on))
+	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 42), left.size - Vector2(16, 50)), [["Player", 3.2, "man", func(man: Man) -> Man: return man], ["Plays", 0.9, "num", func(man: Man) -> String: return man.place], ["Age", 0.8, "num", func(man: Man) -> int: return man.age, func(man: Man) -> int: return man.age], ["Overall", 1.1, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall], ["Asks for", 1.3, "num", func(man: Man) -> String: return Shared.money_text(man, false), func(man: Man) -> float: return man.pay], ["Morale", 1.3, "text", func(man: Man) -> String: return "Has your offer" if man.tag != "" else ("Won't stay" if man.mood < 35 else Shared._mood(man.mood))]], men, Shared._row(on))
 	table.chosen.connect(func(man: Man) -> void: Shared.side_card(side, man))
 	table.opened.connect(on.app.card)
 	var years := [2]
 	on.tabs(Rect2(all.end.x - 370, all.end.y - 92, 370, 40), ["1 year", "2", "3", "4", "5"], 1, func(i: int) -> void: years[0] = i + 1)
-	Press.make(on, Rect2(all.end.x - 370, all.end.y - 46, 370, 46), "Keep him", func() -> void:
+	var full := 370.0
+	if Farm.on(w):
+		full = 126.0
+		Press.make(on, Rect2(all.end.x - 238, all.end.y - 46, 238, 46), "Qualifying offer, $%.1f M" % PayRules.offer_size(w), func() -> void:
+			var answer := PayRules.offer(w, table.things[table.at])
+			on.app.again()
+			on.app.say(answer), "plain")
+	Press.make(on, Rect2(all.end.x - 370, all.end.y - 46, full, 46), "Keep him", func() -> void:
 		var man: Man = table.things[table.at]
 		if man.pay > room_left:
 			on.app.say("He asks for %s and you have $%.1f M." % [Shared.money_text(man, false), room_left])
@@ -550,14 +558,13 @@ static func _draft_room(on: Canvas) -> void:
 	var left := Rect2(all.position, Vector2(all.size.x - 432, all.size.y))
 	on.paint(func(to: Canvas) -> void: look.box_strip(to, left))
 	var side := on.sheet(Rect2(all.end.x - 420, all.position.y, 420, all.size.y))
-	var many := w.order.size()
 	side.paint(func(to: Canvas) -> void:
 		var top := Rect2(0, 0, 420, 128)
 		var ball := w.sport == Sport.BASEBALL
 		if clock:
 			to.draw_rect(top, Look.dark_enough(clock.primary, 5.0))
 			Emblem.draw(to, clock, Rect2(12, 14, 100, 100))
-			look.say(to, Rect2(126, 12, 290, 24), "Round %d, pick %d" % [w.pick / many + 1, w.pick % many + 1], look.label, 19 if ball else 15, Color.WHITE)
+			look.say(to, Rect2(126, 12, 290, 24), PayRules.round_text(w), look.label, 19 if ball else 15, Color.WHITE)
 			look.say(to, Rect2(126, 38, 290, 40), "Your pick!" if mine else clock.full(), look.head, 30 if ball else 23, Color.WHITE)
 			look.say(to, Rect2(126, 82, 290, 24), "Choose somebody from the list." if mine else "On the clock", look.label, 18 if ball else 15, Color(1, 1, 1, 0.85))
 		else:

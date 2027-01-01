@@ -696,6 +696,8 @@ static func open_year(w: World) -> void:
 			man.moves = 0
 			man.since = -99
 			man.listed = 0
+			man.began = man.service
+			man.asks = 0.0
 
 
 # Lists for the pages

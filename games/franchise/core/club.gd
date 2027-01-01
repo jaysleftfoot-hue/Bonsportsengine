@@ -105,7 +105,7 @@ func payroll() -> float:
 		sum += man.pay
 	for man in pool:
 		# Somebody with a big contract is paid in the minors too.
-		if man.forty and man.service > 0 and man.pay > 0.8:
+		if man.service > 0 and man.pay > 0.8:
 			sum += man.pay
 	return sum
 

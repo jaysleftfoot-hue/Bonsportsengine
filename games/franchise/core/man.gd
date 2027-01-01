@@ -81,6 +81,15 @@ var loan := ""
 var passed := false
 var signed_at := 22
 var seasons := 0
+## His contract after this one, what he asks for in arbitration, and his big league time when the season began.
+var next_years := 0
+var next_pay := 0.0
+var asks := 0.0
+var began := 0
+## The year he came during a season, the club whose qualifying offer he has, and whether he ever had one.
+var came := 0
+var tag := ""
+var had_offer := false
 ## This season's numbers by level, his seasons before as [year, level, line], and how well the season taught him.
 var low := {}
 var low_past: Array = []
