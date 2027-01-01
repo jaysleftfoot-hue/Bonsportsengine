@@ -32,8 +32,12 @@ var how := 0
 var grips := Vector3.INF
 var points := Vector3.INF
 var laces := Vector3.INF
+## Which way the fingers of that hand go, or INF when nobody says.
+var fingers := Vector3.INF
 ## How far his palm is from the middle of it towards the tail, in metres.
 var tailwards := 0.0
+## How much further up his fingers than the middle of his palm it lies, in metres: then there is air between it and the palm.
+var raised := 0.0
 ## From the middle of a palm to the middle of the ball.
 const PALM := 0.100
 var last_touch: BseAthlete
@@ -191,7 +195,9 @@ func taken_by(man: BseAthlete, way: int) -> void:
 	grips = Vector3.INF
 	points = Vector3.INF
 	laces = Vector3.INF
+	fingers = Vector3.INF
 	tailwards = 0.0
+	raised = 0.0
 	regrip(way)
 
 
@@ -221,7 +227,7 @@ func carried(h := 1.0 / 240) -> void:
 		2:
 			if grips.is_finite():
 				# On the palm, with room between hand and ball, not in the middle of his fist.
-				at = right + grips.slide(points.normalized()).normalized() * PALM + points.normalized() * tailwards
+				at = right + from_hand()
 				_point(points)
 			else:
 				at = right + (right - man.x[6]).normalized() * 0.075
@@ -233,6 +239,20 @@ func carried(h := 1.0 / 240) -> void:
 	_settles = maxf(_settles - h * 6.0, 0.0)
 	at += _off * _settles
 	speed = man.v[8]
+
+
+## From the throwing hand to the middle of the ball.
+func from_hand() -> Vector3:
+	var nose := points.normalized()
+	var up := fingers.slide(nose).slide(grips.slide(nose).normalized()) if fingers.is_finite() else Vector3.ZERO
+	return grips.slide(nose).normalized() * PALM + nose * tailwards + up.normalized() * raised
+
+
+## The way out of that palm: square to the skin of the ball where it lies, which slopes towards the tail.
+func palm_way() -> Vector3:
+	var nose := points.normalized()
+	var wide := WIDE * sqrt(maxf(1.0 - tailwards * tailwards / (LONG * LONG), 0.1))
+	return (grips.slide(nose).normalized() * (wide / (WIDE * WIDE)) + nose * (tailwards / (LONG * LONG))).normalized()
 
 
 func _point(way: Vector3) -> void:

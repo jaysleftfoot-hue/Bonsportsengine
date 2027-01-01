@@ -163,7 +163,11 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			# Palms on the ball, fingers up and round its front.
 			var nose := snap.ball.points.normalized()
 			wearer.palms[i] = ball_at - p[7 + i]
-			wearer.tips[i] = (nose * 0.75 + front * 0.75) if i == 0 else (nose * 0.45 + snap.ball.laces * 0.9)
+			wearer.tips[i] = (Vector3.UP * 0.55 - body.facing.x * 0.80 - nose * 0.15) if i == 0 else (nose * 0.45 + snap.ball.laces * 0.9)
+			if i == 1 and snap.ball.fingers.is_finite():
+				wearer.palms[i] = snap.ball.palm_way()
+				wearer.tips[i] = snap.ball.fingers
+				wearer.spots[i] = ball_at + snap.ball.edge(-wearer.palms[i]) - snap.ball.fingers.slide(wearer.palms[i]).normalized() * snap.ball.raised
 			wearer.shut[i] = 0.16 if i == 0 else 0.20
 			continue
 		if body.pose == "four" or body.pose == "three" and i == (body as Man).hand:

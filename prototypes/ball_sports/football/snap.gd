@@ -88,6 +88,7 @@ const SNAP_FROM := Vector3(-0.38, 0.42, 0)
 var _in_snap := false
 ## The throw: the front foot steps, then the hips turn, then the arm comes.
 const STEPS_IN := 0.22
+static var THROW := BseClip.from_file((Snap as Script).resource_path.get_base_dir() + "/clips/throw.json")
 const LETS_GO := 0.48
 ## After the ball has left: when his arm has come through and he stands balanced again.
 const RECOVERS := 0.42
@@ -777,7 +778,6 @@ func _quarterback(qb: Man, hb: Man) -> void:
 			qb.want = Vector3.ZERO
 			if qb.speed.length() < 0.45 and qb.plant[0].is_finite() and qb.plant[1].is_finite():
 				_wind = time
-				_set_feet(qb)
 		elif time > 1.15:
 			var best := -99.0
 			var pick: Man
@@ -811,8 +811,6 @@ func _quarterback(qb: Man, hb: Man) -> void:
 				_wind = time + (0.45 if pressed > 1.5 else 0.15)
 		return
 	# The arm: back past the ear, then ahead. The ball leaves the hand in front of the shoulder.
-	if not _steps_to.is_finite():
-		_set_feet(qb)
 	var how := _lead(qb, target)
 	var to_him := _flat(how["to"] - qb.middle).normalized()
 	var since := time - _wind
@@ -821,25 +819,11 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	var yaw := atan2(to_him.x, to_him.z)
 	qb.pose = "set"
 	qb.low = 0.88
-	# He pushes off the back foot and drives his weight on to the front one.
-	qb.want = to_him * (0.1 if since < STEPS_IN else 1.3)
-	qb.lean = 0.06
-	qb.foot_to[1] = _feet_then[1]
-	qb.foot_to[0] = _steps_to
 	var up := Vector3.UP
 	var right := to_him.cross(up)
 	# The other hand stays on the ball until the arm goes back, then reaches to his man and comes in to the chest.
-	_throwing_arm(qb, yaw, since - LETS_GO, smoothstep(0.02, 0.18, since), since > 0.10)
-	# Back with the nose away from his man, level on the hand, then over the top with the arm until the nose is ahead. The hand has the
-	# rear half of it, under it at first and behind it and to the outside when it leaves.
-	var goes := smoothstep(LETS_GO - 0.15, LETS_GO + 0.01, since)
-	var over_it := deg_to_rad(lerpf(158.0, 9.0, goes))
-	var loads := smoothstep(0.0, 0.16, since)
-	ball.points = ball.points.lerp(to_him * cos(over_it) + up * sin(over_it), loads)
-	ball.tailwards = 0.035 * loads
-	ball.grips = ball.grips.lerp((up * 0.75 - right * 0.45).lerp(-right * 0.75 - up * 0.35 + to_him * 0.2, goes), loads)
-	ball.laces = ball.laces.lerp((up * 0.2 + to_him * 0.5 + right * 0.5).lerp(up * 0.8 + right * 0.4, goes), loads)
-	_laces_under()
+	_throwing_arm(qb, yaw, since - LETS_GO, smoothstep(0.02, 0.20, since), since > 0.10)
+	_grips(qb, to_him, smoothstep(0.0, 0.16, since), smoothstep(LETS_GO - 0.16, LETS_GO - 0.01, since))
 	if since >= LETS_GO:
 		var leaves := ball.at
 		how = _lead(qb, target, leaves)
@@ -855,7 +839,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		_note("throws to %s at %.0f mph, %.0f yards in the air" % [target.place, with.length() * 2.237, _flat(aims - leaves).length() / 0.9144])
 
 
-## The ball high in front of the throwing shoulder, nose up, a hand on either side of it and the laces under the fingers of the right.
+## The ball high in front of the throwing shoulder, nose down and out, both hands on its upper half, a hand on either side of it and the laces under the fingers of the right.
 func _holds_high(qb: Man) -> void:
 	var left := qb.facing.x
 	var ahead := qb.facing.z
@@ -866,13 +850,56 @@ func _holds_high(qb: Man) -> void:
 		ball.points = up
 		ball.grips = left
 		ball.regrip(2)
-	ball.points = (up * 0.93 + left * 0.22 + ahead * 0.22).normalized()
-	ball.grips = (left * 0.97 + ahead * 0.22).slide(ball.points).normalized()
-	ball.laces = (ahead * 0.80 - left * 0.60).normalized()
+	ball.points = (-up * 0.80 - left * 0.38 + ahead * 0.46).normalized()
+	ball.fingers = (ahead * 0.72 - left * 0.42 + up * 0.38).normalized()
+	ball.grips = (-ball.points).slide(ball.fingers).normalized().cross(ball.fingers).normalized()
+	ball.tailwards = REAR
+	ball.raised = RAISED
+	ball.laces = ball.fingers
 	_laces_under()
-	var spot := qb.chest() + ahead * 0.29 - left * 0.14 - up * 0.04
-	qb.hand_to[1] = spot - ball.grips * OvalBall.PALM
-	qb.hand_to[0] = ball.at + (left * 0.98 + ahead * 0.02).slide(ball.points).normalized() * OvalBall.PALM
+	var spot := qb.chest() + ahead * 0.27 - left * 0.15 - up * 0.05
+	qb.hand_to[1] = spot - ball.from_hand()
+	# The other hand lies easy on the upper half too, on the side of his chest.
+	qb.hand_to[0] = ball.at - ball.points * 0.035 + (left * 0.66 + ahead * 0.70).slide(ball.points).normalized() * OvalBall.PALM
+
+
+## How the ball lies in a throwing hand: its nose goes out past the little finger, this far from where the fingers point, and the palm is
+## on its rear half.
+const NOSE_OFF := deg_to_rad(84.0)
+const REAR := 0.045
+## And so far up in the fingers that the thumb gets under it.
+const RAISED := 0.032
+## How far a forearm rolls so that the palm comes to the biceps, and how much of the rest the ball turns off the fingers as it leaves.
+const SUPINES := deg_to_rad(75.0)
+
+
+## The ball goes with the hand and the hand with the forearm, so that it never lies on the palm like on a tray. `into` is how far he has come
+## from holding it with both hands, `goes` how far the arm is on its way ahead: only then the forearm rolls and turns the nose to his man.
+func _grips(qb: Man, to_him: Vector3, into: float, goes: float) -> void:
+	var fingers := (qb.x[8] - qb.x[6]).normalized()
+	var thumb := (qb.x[4] - qb.x[6]).slide(fingers)
+	if thumb.length() < 0.02:
+		return
+	thumb = thumb.normalized()
+	var ahead := to_him.slide(fingers)
+	if ahead.length() > 0.1:
+		# Turned about the forearm, the little finger comes round to his man.
+		var rolls := clampf((-thumb).signed_angle_to(ahead, fingers), -0.3, SUPINES)
+		thumb = thumb.rotated(fingers, rolls * goes)
+	var palm := thumb.cross(fingers)
+	var nose := fingers * cos(NOSE_OFF) - thumb * sin(NOSE_OFF)
+	# The last of it is the ball rolling off the fingers.
+	var off := nose.angle_to(to_him)
+	if off > 0.001 and off < 3.1:
+		nose = nose.slerp(to_him, goes * goes * goes * minf(0.5 / off, 1.0))
+	ball.points = ball.points.normalized().slerp(nose, into)
+	ball.grips = ball.grips.lerp(palm, into).slide(ball.points).normalized()
+	ball.fingers = fingers if not ball.fingers.is_finite() else ball.fingers.lerp(fingers, into).normalized()
+	ball.tailwards = REAR
+	ball.raised = RAISED
+	var over := fingers.slide(ball.points).slide(ball.grips).normalized()
+	ball.laces = ball.laces.lerp(-ball.grips * cos(FINGERS_REACH) + over * sin(FINGERS_REACH), into)
+	_laces_under()
 
 
 ## The laces lie under the fingertips of the throwing hand, and not further round the ball than fingers reach.
@@ -886,25 +913,12 @@ func _laces_under() -> void:
 	ball.laces = palm.rotated(nose, signf(goes) * FINGERS_REACH)
 
 
-## Where he stands when he starts to throw, and where his front foot goes: as far as a stride, and so that his weight comes between both feet.
-func _set_feet(qb: Man) -> void:
-	for i in 2:
-		_feet_then[i] = Vector3(qb.x[13 + i].x, 0.09, qb.x[13 + i].z)
-	var to_him := _flat(_lead(qb, target)["to"] - qb.middle).normalized()
-	var right := to_him.cross(Vector3.UP)
-	var under := qb.hips() + _flat(qb.speed) * 0.2 - _feet_then[1]
-	# A real stride ahead of where his weight is, also when the back foot is already far behind it.
-	var stride := clampf(under.dot(to_him) + 0.46 * qb.size, 0.78 * qb.size, 1.05 * qb.size)
-	_steps_to = _feet_then[1] + to_him * stride + right * clampf(under.dot(right) * 2.0, -0.35, 0.10)
-
 
 ## The arm goes on across his body to the other hip, and the back foot comes after it.
 func _follows_through(qb: Man) -> void:
 	var since := time - _threw
 	if since > RECOVERS:
-		qb.coils = 0.0
-		qb.tilts = Vector3.ZERO
-		qb.whips = 0.0
+		qb.clip_ends()
 		qb.elbow_ways = [Vector3.INF, Vector3.INF]
 		qb.foot_to = [Vector3.INF, Vector3.INF]
 		# He stands up again and looks after the ball: the low stance is for those who wait for somebody.
@@ -918,37 +932,15 @@ func _follows_through(qb: Man) -> void:
 	qb.pose = "set"
 	qb.lean = 0.06
 	qb.low = 0.88
-	qb.want = _to_him * (0.7 if since < 0.3 else 0.0)
-	qb.foot_to[0] = _steps_to
-	qb.foot_to[1] = _feet_then[1] if since < 0.10 else _steps_to + _to_him * 0.12 * qb.size + right * 0.30
 	_throwing_arm(qb, atan2(_to_him.x, _to_him.z), since, 1.0, true)
 
 
-## Hips, shoulders and arms at that moment of the throw: 0 is when the ball leaves. `into` is how far he has gone from his hold into it.
+## All of him at that moment of the throw: 0 is when the ball leaves. `into` is how far he has gone from his hold into it.
 func _throwing_arm(qb: Man, yaw: float, t: float, into: float, parted: bool) -> void:
-	var now := ThrowMotion.at(t)
-	var to_him := Vector3(sin(yaw), 0, cos(yaw))
-	var right := to_him.cross(Vector3.UP)
-	# A body that heavy is a little behind what its muscles do.
-	var soon := ThrowMotion.at(t + 0.035)
-	var hips_on: float = soon["hips"]
-	var shoulders_on: float = soon["shoulders"]
-	qb.face = yaw - (hips_on + shoulders_on) * 0.5
-	qb.coils = (hips_on - shoulders_on) * into
-	qb.whips = 12.0
-	var over: Vector2 = soon["trunk"]
-	qb.tilts = (to_him * over.x - right * over.y) * into
-	var space := Basis(to_him, Vector3.UP, right)
-	var arm := ThrowMotion.at(t + 0.04 * smoothstep(-0.25, -0.08, t))
-	var elbow: Vector3 = space * (arm["elbow"] as Vector3)
-	var hand: Vector3 = qb.x[4] + elbow * qb.long[16] + space * (arm["forearm"] as Vector3) * qb.long[18]
-	qb.hand_to[1] = qb.hand_to[1].lerp(hand, into)
-	qb.elbow_ways[1] = (qb.facing * Vector3(-0.30, -1.0, -0.10)).normalized().slerp(elbow, into)
+	qb.plays(THROW, t, yaw, into, true)
+	qb.clip_arm(1, into, 0.04)
 	if parted:
-		var other: Vector3 = now["other"]
-		other.z = -other.z
-		qb.elbow_ways[0] = qb.facing * Vector3(0.6, -0.75, 0.15)
-		qb.hand_to[0] = qb.x[3] + space * other * (qb.long[15] + qb.long[17])
+		qb.clip_arm(0, into)
 
 
 func _lead(qb: Man, to: Man, from := Vector3.INF) -> Dictionary:

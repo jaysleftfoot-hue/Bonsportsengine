@@ -48,6 +48,16 @@ var _look := Vector2.ZERO
 var _shut_now: Array[float] = [-1.0, -1.0]
 var _palm: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
 var _curl := {}
+## Round these a thumb swings in front of the palm and away from the fingers, and how far finger by finger stands from the middle one.
+var _opposes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _spreads: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _fans := {}
+## Left and right: how far the thumb is swung in front, away, and how far its two last joints are bent.
+var _thumb: Array = [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+## How far a thumb goes: in front of the palm and away from the fingers from how it hangs, and its two last joints, in radians.
+const OPPOSES := 0.95
+const SPREADS := 0.45
+const THUMB_BENDS: Array[float] = [0.80, 1.05]
 
 
 ## `scale` is how much bigger the model is drawn than its bones are.
@@ -84,6 +94,16 @@ func _init(on: Skeleton3D, scale := 1.0) -> void:
 				var name := "%s_%d%s" % [finger, part + 1, SIDES[i]]
 				var along := on.get_bone_global_rest(_bone[name]).basis.y.normalized()
 				_curl[name] = along.cross(palm).normalized()
+				if part == 0:
+					var flat := along.slide(palm)
+					_fans[finger + SIDES[i]] = flat.signed_angle_to(ahead, palm)
+		var aside := (index - pinky).slide(ahead).slide(palm).normalized()
+		_opposes[i] = aside.cross(palm).normalized()
+		_spreads[i] = ahead.cross(aside).normalized()
+		for part in 2:
+			var name := "thumb_%d%s" % [part + 2, SIDES[i]]
+			var along := on.get_bone_global_rest(_bone[name]).basis.y.normalized()
+			_curl[name] = along.cross((palm * 0.8 - aside * 0.6).slide(along).normalized()).normalized()
 
 
 ## From the middle joint of a limb to its end, over the bones between.
@@ -130,6 +150,13 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 		_leg(i, p, root, pelvis, small, limp)
 		if holds[i].is_valid():
 			_wraps(i)
+			_thumb_wraps(i, delta)
+		elif _thumb[i] != [0.0, 0.0, 0.0, 0.0]:
+			for k in 4:
+				_thumb[i][k] = move_toward(_thumb[i][k], 0.0, 6.0 * delta)
+			_lay_thumb(i)
+		if holds[i].is_valid():
+			pass
 		elif absf(shut[i] - _shut_now[i]) > 0.02:
 			_fingers(i, delta)
 
@@ -277,7 +304,8 @@ func _wraps(i: int) -> void:
 	var world := skeleton.global_transform
 	var hand := skeleton.get_bone_global_pose(_bone["hand" + s]).origin
 	for finger in FINGERS:
-		var above := Basis.IDENTITY
+		# Closer together than they hang.
+		var above := Basis(_palm[i].transposed().z, (_fans[finger + s] as float) * 0.5)
 		var at := hand + _held[i] * (_off[finger + "_1" + s] as Vector3)
 		for part in 3:
 			var name := "%s_%d%s" % [finger, part + 1, s]
@@ -293,11 +321,72 @@ func _wraps(i: int) -> void:
 				else:
 					most = half
 			var own := above * Basis(_curl[name], least)
-			_turn(name, own, above)
+			_turn(name, own, above if part > 0 else Basis.IDENTITY)
 			at += _held[i] * (own * on)
 			above = own
 	# Let go, they open from about here.
 	_shut_now[i] = 0.45
+
+
+func _lay_thumb(i: int) -> void:
+	var s := SIDES[i]
+	var now: Array = _thumb[i]
+	var one := Basis(_opposes[i], now[0]) * Basis(_spreads[i], now[1])
+	var two := one * Basis(_curl["thumb_2" + s], now[2])
+	_turn("thumb_1" + s, one, Basis.IDENTITY)
+	_turn("thumb_2" + s, two, one)
+	_turn("thumb_3" + s, two * Basis(_curl["thumb_3" + s], now[3]), two)
+
+
+## The thumb goes to the other side of what the fingers are round: of all the ways it can swing, the one whose end lies on it furthest
+## from the fingertips. Its two last joints bend until they touch.
+func _thumb_wraps(i: int, delta: float) -> void:
+	var s := SIDES[i]
+	var world := skeleton.global_transform
+	var hand := _held[i]
+	var base := skeleton.get_bone_global_pose(_bone["hand" + s]).origin + hand * (_off["thumb_1" + s] as Vector3)
+	var frame := _palm[i].transposed()
+	var to_two: Vector3 = _off["thumb_2" + s]
+	var to_three: Vector3 = _off["thumb_3" + s]
+	var to_end := to_three * 0.85
+	var best: Array = _thumb[i]
+	var most := -INF
+	for a in 7:
+		for b in 5:
+			var swings := lerpf(-0.25, OPPOSES, a / 6.0)
+			var away := lerpf(-0.35, SPREADS, b / 4.0)
+			var one := Basis(_opposes[i], swings) * Basis(_spreads[i], away)
+			var two_at := base + hand * (one * to_two)
+			var deep := minf(holds[i].call(world * two_at) - FINGER, 0.0)
+			var found: Array = [swings, away, 0.0, 0.0]
+			var above := one
+			var at := two_at
+			var off := 0.0
+			for part in 2:
+				var on := to_three if part == 0 else to_end
+				var axis: Vector3 = _curl["thumb_%d%s" % [part + 2, s]]
+				var least := -0.20
+				var high := THUMB_BENDS[part]
+				for round in 5:
+					var half := (least + high) * 0.5
+					if holds[i].call(world * (at + hand * (above * Basis(axis, half) * on))) > FINGER:
+						least = half
+					else:
+						high = half
+				above = above * Basis(axis, least)
+				at += hand * (above * on)
+				found[part + 2] = least
+				off = holds[i].call(world * at) - FINGER
+				deep += minf(off, 0.0)
+			var reached := hand.transposed() * (at - base)
+			var good := reached.dot(frame.z) - reached.dot(frame.y) * 0.9 + deep * 12.0 - maxf(off, 0.0) * 5.0 - absf(swings - _thumb[i][0]) * 0.004
+			if good > most:
+				most = good
+				best = found
+	var quick := 1.0 - exp(-delta * 22.0)
+	for k in 4:
+		_thumb[i][k] = lerpf(_thumb[i][k], best[k], quick)
+	_lay_thumb(i)
 
 
 func _fingers(i: int, delta: float) -> void:
