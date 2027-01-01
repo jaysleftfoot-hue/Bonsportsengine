@@ -1,7 +1,8 @@
 extends SceneTree
 const B := ["hip","abdomen","chest","neck","head","rCollar","rShldr","rForeArm","rHand","lCollar","lShldr","lForeArm","lHand","rThigh","rShin","rFoot","lThigh","lShin","lFoot"]
 func _init() -> void:
-	var dir := "res://mocap/cmu/"
+	# The second word after "--", such as cmu_2, reads the other folder.
+	var dir := "res://mocap/%s/" % (OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else "cmu")
 	var up := Basis(Vector3(1,0,0), Vector3(0,0,-1), Vector3(0,1,0))
 	for n in DirAccess.get_files_at(dir):
 		if not n.ends_with(".fbx"): continue

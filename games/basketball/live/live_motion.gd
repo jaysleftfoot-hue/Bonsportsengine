@@ -37,6 +37,8 @@ static var _loops := {}
 static var _shots := {}
 static var _parts := 32
 static var _landing := PackedFloat32Array()
+## What both hands do in a pass, a layup and a ball that is brought down: [rows, which row is the moment that counts].
+static var _moves := {}
 
 ## How much of each way he moves now, and how much the recordings decide at all.
 var shares := PackedFloat32Array([1, 0, 0, 0, 0, 0])
@@ -60,9 +62,21 @@ var _leans := 0.0
 var _legs := 1.0
 
 
+static var _loaded := false
+static var _loads := Mutex.new()
+
+
 static func _load() -> void:
-	if not _gaits.is_empty():
-		return
+	# Many games can begin at once, each in a thread of its own.
+	if not _loaded:
+		_loads.lock()
+		if not _loaded:
+			_read()
+			_loaded = true
+		_loads.unlock()
+
+
+static func _read() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	_parts = int(data["samples"])
 	_landing = PackedFloat32Array(data["landing"])
@@ -81,6 +95,8 @@ static func _load() -> void:
 		_gaits.append(one)
 	for name: String in data["dribble"]:
 		_loops[name] = PackedFloat32Array(data["dribble"][name])
+	for name: String in data["moves"]:
+		_moves[name] = [PackedFloat32Array(data["moves"][name]["hands"]), int(data["moves"][name]["zero"])]
 	for name: String in data["shots"]:
 		_shots[name] = PackedFloat32Array(data["shots"][name])
 
@@ -205,6 +221,42 @@ static func bounce(on: float, low: float) -> PackedFloat32Array:
 		var deep: PackedFloat32Array = _loops["low"]
 		out[k] = lerpf(lerpf(calm[from * 5 + k], calm[to * 5 + k], at - int(at)), lerpf(deep[from * 5 + k], deep[to * 5 + k], at - int(at)), low)
 	return out
+
+
+## Where a hand is this many seconds after the moment that counts (see mocap/make_motion/moves.mjs): to his left, up and ahead of the
+## middle between his shoulders, in lengths of his arm.
+static func hand(kind: String, which: int, when: float) -> Vector3:
+	_load()
+	var rows: PackedFloat32Array = _moves[kind][0]
+	var last := rows.size() / 6 - 1
+	var at := clampf(when * 30.0 + int(_moves[kind][1]), 0.0, float(last))
+	var from := mini(int(at), last - 1)
+	var a := from * 6 + which * 3
+	return Vector3(rows[a], rows[a + 1], rows[a + 2]).lerp(Vector3(rows[a + 6], rows[a + 7], rows[a + 8]), at - from)
+
+
+## Where the middle between both hands is then.
+static func hands(kind: String, when: float) -> Vector3:
+	return (hand(kind, 0, when) + hand(kind, 1, when)) * 0.5
+
+
+## How long after the start of that recording the hands are this far over his shoulders (lengths of his arm) on their way down.
+static func down_from(up: float) -> float:
+	var when := 0.0
+	while when < 0.55 and hands("down", when).y > up:
+		when += 1.0 / 60.0
+	return when
+
+
+## How far a ball that he caught is on its way down in front of him after this many seconds: up and ahead, from 0 to 1. He starts
+## where the recording is as high as he got it.
+## The ball stops in his hands before it comes down, and the higher he got it the longer that takes: eases is that time.
+static func brings(starts: float, since: float, eases := 0.0) -> Vector2:
+	since = since * since / (2.0 * eases) if since < eases else since - eases * 0.5
+	var first := hands("down", starts)
+	var last := hands("down", 9.0)
+	var now := hands("down", starts + since)
+	return Vector2(clampf((now.y - first.y) / minf(last.y - first.y, -0.001), 0.0, 1.0), clampf((now.z - first.z) / minf(last.z - first.z, -0.001), 0.0, 1.0))
 
 
 ## How much lower his hips are this long after his feet came down, for every metre he fell.

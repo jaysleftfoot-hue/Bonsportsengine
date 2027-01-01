@@ -47,6 +47,8 @@ class Pose:
 	## A jump shot: his form, and how far he is, from 0 to 1 as he leaves the floor.
 	var form: LiveShot.Form
 	var shot := 0.0
+	## How long ago the ball left his hands in a pass.
+	var gone := 0.0
 	## The middle of the rim he shoots at, and whether he goes up off one foot.
 	var rim := Vector3.ZERO
 	var one_foot := false
@@ -125,6 +127,10 @@ static func take(game: LiveGame) -> LiveFrame:
 		if man.act == LiveMan.Do.SHOOT:
 			pose.form = man.plan.get("form")
 			pose.shot = clampf(man.since / float(man.plan["up"]), 0.0, 1.0)
+		elif man.act == LiveMan.Do.PASS and man.plan.has("up"):
+			# The recorded pass takes 0.43 s from the belly until it is gone. He starts somewhere in it.
+			pose.shot = clampf(1.0 - (float(man.plan["up"]) - man.since) / 0.43, 0.0, 1.0)
+			pose.gone = maxf(man.since - float(man.plan.get("left", man.since)), 0.0)
 		pose.rim = Vector3(game.hoop(man.side).x, Basket.HEIGHT, 0)
 		pose.one_foot = man.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and man.plan.get("running", true) and man.plan.get("feet", 1) == 1
 		pose.feet = man.plan.get("feet", 1) if man.act == LiveMan.Do.DUNK else 1

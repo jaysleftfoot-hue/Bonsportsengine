@@ -53,6 +53,10 @@ var ball_at := Vector3.ZERO
 ## How far from there it is drawn, as long as he isn't the one who has it, and how fast it goes.
 var ball_aside := Vector3.ZERO
 var ball_speed := Vector3.ZERO
+## Told how far the ball is from there in his hands, as soon as he knows.
+var takes_ball := Callable()
+## How deep he sits between the ball and the hoop, from 0 to 1.
+var deep := 0.0
 var lean := Vector2.ZERO
 var bend := 0.0
 var toes := 0.0
@@ -98,6 +102,8 @@ var aims := 0.0
 var arch := 0.0
 ## 1 while he shoots: his weight is over the front of his feet, not behind them.
 var drive := 0.0
+## How much his body does what it does in a recorded pass or a jump for the ball.
+var throws := 0.0
 ## In the air as it is drawn, which ends later than for the engine.
 var aloft := false
 
@@ -227,6 +233,7 @@ func jump_to(now: LiveFrame.Pose) -> void:
 	rests = 0.0
 	guards = 0.0
 	guarding = 0.0
+	deep = 0.0
 	falls = 1.0 if now.fall > 0.0 else 0.0
 	for i in 2:
 		feet[i].at = _home(i, 0.14)
@@ -581,10 +588,17 @@ func _shoot(now: LiveFrame.Pose, time: float) -> void:
 		if now.form:
 			# Some turn into it more than others.
 			to[3] *= 0.6 + now.form.turned * 3.0
+	elif now.act == LiveMan.Do.PASS:
+		to = LiveMotion.shot("pass", now.shot, now.gone)
+	elif aloft:
+		to = LiveMotion.shot("board", 1.0, _since_up)
+	elif now.crouch > 0.0 and now.act in [LiveMan.Do.NOTHING, LiveMan.Do.CONTEST]:
+		to = LiveMotion.shot("board", now.crouch * 2.0, 0.0)
+	throws = move_toward(throws, 1.0 if not to.is_empty() and not finishes and now.act != LiveMan.Do.SHOOT else 0.0, time * 7.0)
 	if to.is_empty():
 		return
 	for k in 6:
-		shot_body[k] = lerpf(shot_body[k], to[k] * (off_hand if k >= 3 else 1.0), 1.0 - exp(-time * 22.0))
+		shot_body[k] = lerpf(shot_body[k], to[k] * (off_hand if k >= 3 and now.act != LiveMan.Do.PASS else 1.0), 1.0 - exp(-time * 22.0))
 
 
 # --- Feet ---
@@ -935,6 +949,7 @@ func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: floa
 	rests = move_toward(rests, 1.0 if tired else 0.0, time * (1.3 if tired else 2.4))
 	var beside := Vector2(cos(hips), -sin(hips)).dot(Vector2(watch.x, watch.z) - place)
 	guards = lerpf(guards, clampf(beside * 1.6, -1.0, 1.0), 1.0 - exp(-time * 5.0))
+	deep = move_toward(deep, smoothstep(0.45, 0.85, now.low) if move == "defend" else 0.0, time * 3.0)
 	guarding = move_toward(guarding, {"defend": 1.0, "ready": 0.5}.get(move, 0.0), time * 4.0)
 	if rests > 0.0:
 		for i in 2:

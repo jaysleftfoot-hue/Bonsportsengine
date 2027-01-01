@@ -270,6 +270,12 @@ func jump(share := 1.0) -> void:
 	toes = 0.0
 
 
+## A place told from the middle between his shoulders in lengths of his arm, as the recordings have it, when he works along this line.
+func from_chest(told: Vector3, line: Vector2) -> Vector3:
+	var middle := (shoulder(0) + shoulder(1)) * 0.5
+	return middle + (Vector3(line.y, 0, -line.x) * told.x + Vector3(0, told.y, 0) + Vector3(line.x, 0, line.y) * told.z) * arm
+
+
 func can_reach(where: Vector3, more := 0.0) -> bool:
 	return minf(shoulder(0).distance_to(where), shoulder(1).distance_to(where)) < arm + more
 

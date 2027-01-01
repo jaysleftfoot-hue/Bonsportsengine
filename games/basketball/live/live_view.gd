@@ -90,6 +90,7 @@ func _ready() -> void:
 		var seat := 0
 		for line: GameSim.Man in sim.squad(side).men:
 			var figure := LiveFigure.new()
+			figure.takes_ball = _ball_taken
 			figure.id = line.player.id
 			figure.side = side
 			add_child(figure)
@@ -237,7 +238,13 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 	for figure: LiveFigure in _everybody():
 		figure.ball_aside = _ball_off
 		figure.ball_speed = two.pace
-	for id: int in figures:
+	# Whoever has it moves first: where his hands take the ball, everybody else's hands make room for it in the same picture.
+	var order := figures.keys()
+	for id: int in two.men:
+		if two.men[id].has_ball and figures.has(id):
+			order.erase(id)
+			order.push_front(id)
+	for id: int in order:
 		var figure: LiveFigure = figures[id]
 		if two.men.has(id):
 			var after: LiveFrame.Pose = two.men[id]
@@ -259,6 +266,13 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 			if stands:
 				figure.skeleton.advance(figure.waited)
 			figure.waited = 0.0
+
+
+## Called as soon as the hands of the man who has it are where they are.
+func _ball_taken(off: Vector3) -> void:
+	_ball_off = off
+	for figure: LiveFigure in _everybody():
+		figure.ball_aside = off
 
 
 ## Just before it is drawn, with everybody's hands where they are: a ball in somebody's hands is where his palms are.

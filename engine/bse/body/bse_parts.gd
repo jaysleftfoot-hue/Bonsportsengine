@@ -36,6 +36,9 @@ var _took := 0.0
 var _bones := {}
 ## How early he makes room, in metres between the two.
 var skin := SKIN
+## How far ahead he sees somebody coming, and how much sooner that lets him make room.
+var ahead := AHEAD
+var sooner := SOONER
 var most: Array[float] = MOST.duplicate()
 ## The same as lists: every bone once and where it is now, and per part its name, which two of them it joins and how thick it is.
 var _used := PackedInt32Array()
@@ -116,7 +119,7 @@ static func meet(one: BseParts, two: BseParts) -> void:
 		var a: Array = one.parts[name]
 		var mine: int = MOVES[name]
 		var half: Vector3 = a[3]
-		var long: float = a[4] + one.skin + SOONER
+		var long: float = a[4] + one.skin + one.sooner
 		for with: String in two.parts:
 			var b: Array = two.parts[with]
 			var there: Vector3 = b[3]
@@ -128,7 +131,7 @@ static func meet(one: BseParts, two: BseParts) -> void:
 			var deep: float = a[2] + b[2] + one.skin - gap.length()
 			var his: int = MOVES[with]
 			var out := gap.normalized()
-			deep += clampf(((b[5] as Vector3) - (a[5] as Vector3)).dot(out) * AHEAD, 0.0, SOONER)
+			deep += clampf(((b[5] as Vector3) - (a[5] as Vector3)).dot(out) * one.ahead, 0.0, one.sooner)
 			if out.length_squared() < 0.5:
 				out = (half - there).normalized()
 			if mine >= 2 and his >= 2:

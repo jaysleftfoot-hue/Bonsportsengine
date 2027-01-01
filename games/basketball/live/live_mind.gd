@@ -62,8 +62,13 @@ func think() -> void:
 		play["shot"] = true
 		on_shot(game.flight["by"])
 	for man in game.men:
-		if man.fall > 0.0 or man.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK, LiveMan.Do.PASS]:
+		if man.fall > 0.0 or man.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK]:
 			continue
+		if man.act == LiveMan.Do.PASS and (man == game.holder or man.since - float(man.plan.get("left", man.since)) < 0.10):
+			# Once the ball is gone only his arms still follow it. His legs go on.
+			continue
+		if man.act == LiveMan.Do.NOTHING:
+			man.crouch = move_toward(man.crouch, 0.0, LiveGame.STEP * 4.0)
 		if man == game.holder:
 			_with_ball(man)
 		elif man.act == LiveMan.Do.CONTEST or man.act == LiveMan.Do.POKE:
@@ -296,8 +301,8 @@ func _worth(side: int) -> float:
 	var left := minf(game.shot_clock, game.seconds_left())
 	var pace: int = game.squad(side).plan["pace"]
 	var worth := 1.06 - (pace - 2) * 0.035
-	worth -= 0.32 * (1.0 - clampf((left - 5.0) / 10.0, 0.0, 1.0))
-	worth -= 0.55 * (1.0 - clampf((left - 0.8) / 5.0, 0.0, 1.0))
+	worth -= 0.32 * (1.0 - clampf((left - 6.5) / 10.0, 0.0, 1.0))
+	worth -= 0.55 * (1.0 - clampf((left - 1.2) / 5.0, 0.0, 1.0))
 	var lead: int = game.squad(side).points - game.squad(1 - side).points
 	if game.period() >= 2 and game.seconds_left() < 120.0:
 		if lead > 0:
@@ -487,7 +492,8 @@ func _decide(man: LiveMan, goal: Vector2, far: float, iq: int) -> void:
 		if best and best_value > _worth_now + 0.12:
 			_give(man, best)
 		return
-	if left < 1.3 and far < 14.0:
+	# Shooting takes half a second, and so does a pass and a catch: there is no time for both any more.
+	if left < 1.6 and far < 14.0:
 		_try_shot(man, 9.0)
 		return
 	if value >= _worth_now and value >= best_value - 0.04 and far < 9.0:
@@ -686,18 +692,24 @@ func _give(man: LiveMan, to: LiveMan) -> void:
 		return
 	if not game.pick_up():
 		return
+	man.begin(LiveMan.Do.PASS, {"to": to})
+	over_or_under(man, to)
+
+
+## Over a man in the way, or past him off the floor. He decides as he starts, and once more before he pushes.
+func over_or_under(man: LiveMan, to: LiveMan) -> void:
 	var far := man.at.distance_to(to.at)
-	var how := {"to": to}
 	var closest := 9.0
 	for foe: LiveMan in game.fives[1 - man.side]:
-		var near := Geometry2D.get_closest_point_to_segment(foe.at, man.at, to.at)
+		var there := foe.at + foe.speed * LiveGame.PUSHES_FOR
+		var near := Geometry2D.get_closest_point_to_segment(there, man.at, to.at)
 		if near.distance_to(man.at) > 0.6 and near.distance_to(to.at) > 0.7:
-			closest = minf(closest, near.distance_to(foe.at))
+			closest = minf(closest, near.distance_to(there))
 	if closest < 1.0 and far > 4.5:
-		how["lob"] = true
-	elif closest < 1.3 and far < 7.0:
-		how["bounce"] = true
-	man.begin(LiveMan.Do.PASS, how)
+		man.plan["lob"] = true
+		man.plan.erase("bounce")
+	elif closest < 1.3 and far < 7.0 and not man.plan.get("lob", false):
+		man.plan["bounce"] = true
 
 
 ## How likely somebody gets a hand on a pass from one to the other.
@@ -710,7 +722,8 @@ func _pass_risk(from: LiveMan, to: LiveMan) -> float:
 	var fast := 11.0
 	var most := 0.0
 	for foe: LiveMan in game.fives[1 - from.side]:
-		var off := foe.at - from.at
+		# Where that one is by the time the ball is gone.
+		var off := foe.at + foe.speed * 0.09 - from.at
 		var along := off.dot(line)
 		if along < 0.15 or along > far + 0.2:
 			continue
@@ -1199,6 +1212,9 @@ func _go_for_ball(man: LiveMan, still_up: bool) -> void:
 			var takes := sqrt(2.0 * need / LiveMan.PULL)
 			if left <= takes + 0.04:
 				man.jump(clampf(need / man.leap, 0.2, 1.0))
+			elif left <= takes + 0.24:
+				# Nobody goes up from straight legs: he bends them first.
+				man.crouch = minf(man.crouch + LiveGame.STEP * 7.0, 0.55)
 	elif man.side != game.attack or not _crash.has(man):
 		_get_back(man)
 	hands_out(man)
