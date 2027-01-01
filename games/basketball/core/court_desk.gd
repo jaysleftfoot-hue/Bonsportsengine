@@ -84,6 +84,11 @@ func common() -> Array:
 
 func grade(one: BseRace, school: String, topic: String) -> float:
 	var team: Team = _teams[school]
+	var effect: String = {"coach": "name", "campus": "campus", "spotlight": "stage"}.get(topic, "")
+	return clampf(_grade(one, school, topic, team) + Bench.gives(team, effect) + (Bench.gives(team, "portal") if one and one.from != "" else 0.0), 3.0, 99.0)
+
+
+func _grade(one: BseRace, school: String, topic: String, team: Team) -> float:
 	match topic:
 		"playing_time":
 			return _minutes(one, school, (_players[one.id] as Player).exact_overall())
@@ -152,7 +157,7 @@ func need(school: String, position: String) -> float:
 
 
 func recruiter(school: String) -> float:
-	return (_teams[school] as Team).coach.recruiting
+	return clampf((_teams[school] as Team).coach.recruiting + Bench.gives(_teams[school], "sway") * 240.0, 25.0, 120.0)
 
 
 func warmth() -> float:
@@ -164,11 +169,32 @@ func restless() -> float:
 
 
 func points() -> int:
-	return int(league.rules.get("recruiting_points", 500))
+	return points_of(user())
+
+
+func points_of(school: String) -> int:
+	return snappedi(roundi(int(league.rules.get("recruiting_points", 500)) * (1.0 + Bench.gives(_teams.get(school), "points"))), 5)
+
+
+## Points for looks before the season.
+func looks() -> int:
+	return roundi(int(league.rules.get("recruiting_points", 500)) * 0.08 * (1.0 + Bench.gives(league.user_team, "looks"))) * 10
+
+
+func eye() -> float:
+	return 1.0 + Bench.gives(league.user_team, "scouting")
+
+
+func roads(school: String) -> float:
+	return 1.0 + Bench.gives(_teams[school], "roads")
+
+
+func before_season() -> bool:
+	return league.phase == League.PRESEASON
 
 
 func visits() -> int:
-	return int(league.rules.get("visits", 6))
+	return int(league.rules.get("visits", 6)) + roundi(Bench.gives(league.user_team, "visits"))
 
 
 func next_visit() -> int:
@@ -189,7 +215,7 @@ func visit_days(most: int) -> Array[Fixture]:
 
 ## For newcomers alone, in thousands a year. What the others get comes out of another pot.
 func fund(school: String) -> float:
-	return 150.0 + 2850.0 * pow(reach(school), 1.7)
+	return (150.0 + 2850.0 * pow(reach(school), 1.7)) * (1.0 + Bench.gives(_teams[school], "money"))
 
 
 func opinion(one: BseRace) -> float:

@@ -42,7 +42,7 @@ func _ready() -> void:
 	second.visible = false
 	box = first
 	_players = _table(box, [
-		StatTable.col("Player", 110, {"grow": 1.0, "left": true, "fixed": true}), StatTable.col("Pos", 36, {"left": true, "fixed": true}),
+		StatTable.col("Player", 110, {"grow": 1.0, "left": true, "fixed": true}), StatTable.col("Pos", 44, {"left": true, "fixed": true}),
 		StatTable.col("OVR", 48, {"kind": "rating", "tip": "Overall", "fixed": true}), StatTable.col("PTS", 44, {"tip": "Points a game", "fixed": true, "kind": "one", "always": true}),
 		StatTable.col("REB", 40, {"tip": "Rebounds a game", "fixed": true, "kind": "one", "always": true}), StatTable.col("AST", 40, {"tip": "Assists a game", "fixed": true, "kind": "one", "always": true})])
 	box = second
@@ -204,13 +204,13 @@ func _build_to_do() -> void:
 		if sure > 0:
 			jobs.append(["%s not sure about you any more. Call them." % (UiKit.plural(sure, "recruit") + (" is" if sure == 1 else " are")), "Recruiting", "signing", UiKit.BAD])
 		if open > 0:
-			var free := Recruiting.points_left(league)
+			var free := trail.looks_left() if trail.before_season() else Recruiting.points_left(league)
 			if trail.by_staff():
 				jobs.append(["%s to fill. Your staff works on it until you take over." % UiKit.plural(open, "scholarship"), "Recruiting", "signing", UiKit.ACCENT])
 			elif league.board.is_empty():
 				jobs.append(["%s for next season and nobody on your board." % UiKit.plural(open, "scholarship"), "Recruiting", "signing", UiKit.WARNING])
 			elif free > 0:
-				jobs.append(["%d recruiting points are not used. You have %s to fill." % [free, UiKit.plural(open, "scholarship")], "Recruiting", "signing", UiKit.ACCENT])
+				jobs.append(["%d %s points are not used. You have %s to fill." % [free, "scouting" if trail.before_season() else "recruiting", UiKit.plural(open, "scholarship")], "Recruiting", "signing", UiKit.ACCENT])
 			else:
 				jobs.append(["%s to fill, all points in use." % UiKit.plural(open, "scholarship"), "Recruiting", "signing", UiKit.GOOD])
 		else:

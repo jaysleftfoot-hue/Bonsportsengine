@@ -44,6 +44,12 @@ Players
 names.json, or "names" in league.json
   { "first": [ ... ], "last": [ ... ], "towns": [ ... ] } for the made-up players of your league.
 
+farms.json (pro baseball)
+  { "leagues": [ { "id": "INT", "name": "My Triple-A League" } ],
+    "clubs": { "MAD": { "teams": [ { "city": "Des Moines", "state": "IA", "name": "Detasselers" } ] } } }
+  Renames the minor leagues and the farm teams. The teams of a club stand in the order Triple-A, Double-A, High-A, Single-A.
+  All names are in the game's own data/farm_baseball.json.
+
 Logos
   "Team logos" makes a folder for every team. Put a logo.png (or .webp or .jpg) in it.
 
@@ -270,11 +276,15 @@ static func form(edition: String) -> BseRosterForm:
 			made.ratings[name] = name
 	if sport == Sport.BASEBALL:
 		made.ratings_also = Ballplayer.ALSO
+	elif sport == Sport.FOOTBALL:
+		made.ratings_also = Gridder.ALSO
 	made.columns.assign(["team", "squad", "first_name", "last_name", "position", "number", "age", "height", "weight", "throws", "bats", "year", "redshirt", "overall", "potential", "salary", "contract_years", "hometown", "state"])
 	for key: String in (["age", "contract_years"] if college else ["year", "redshirt"]) + ([] if sport == "baseball" else ["bats"]) + ([] if sport == "baseball" and not college else ["squad"]):
 		made.columns.erase(key)
-	made.also = {"throws": ["throws", "hand", "handed", "shoots", "arm"] if sport != "baseball" else ["throws", "hand", "t"], "bats": ["bats", "b", "hits"], "year": ["year", "class", "yr", "grade"], "redshirt": ["redshirt", "rs"]}
-	made.numbers = {"number": [0, 99], "age": [17, 46], "height": [60, 92], "weight": [130, 420], "overall": [38, 99], "potential": [38, 99], "salary": [0, 100_000_000], "contract_years": [0, 10]}
+	if sport == Sport.BASEBALL:
+		made.columns.insert(made.columns.find("position") + 1, "also_plays")
+	made.also = {"also_plays": ["secondary", "secondaryposition", "secondarypositions", "secondpos", "otherpositions"], "throws": ["throws", "hand", "handed", "shoots", "arm"] if sport != "baseball" else ["throws", "hand", "t"], "bats": ["bats", "b", "hits"], "year": ["year", "class", "yr", "grade"], "redshirt": ["redshirt", "rs"]}
+	made.numbers = {"number": [0, 99], "age": [15, 46], "height": [60, 92], "weight": [130, 420], "overall": [30, 99], "potential": [30, 99], "salary": [0, 100_000_000], "contract_years": [0, 10]}
 	made.fractions = ["salary"]
 	made.lengths = ["height"]
 	made.grades = {"potential": LETTERS}
@@ -283,6 +293,10 @@ static func form(edition: String) -> BseRosterForm:
 		made.choices["year"] = {"FR": ["freshman", "1", "rsfr", "frrs"], "SO": ["sophomore", "2", "rsso", "sors"], "JR": ["junior", "3", "rsjr", "jrrs"], "SR": ["senior", "4", "5", "rssr", "srrs", "gr", "graduate"]}
 		made.choices["redshirt"] = {"yes": ["y", "true", "1", "x", "rs"], "no": ["n", "false", "0"]}
 	made.words = ["hometown", "state"]
+	if sport == Sport.BASEBALL:
+		made.words.append("also_plays")
+	else:
+		made.also.erase("also_plays")
 	made.rating_limits = [25, 99]
 	return made
 
@@ -468,6 +482,8 @@ static func _even(w: World, club: Club) -> void:
 					best = man
 			if best == null:
 				break
+			if w.sport == Sport.BASEBALL:
+				best.also = Ballplayer.read_places(best.also + "," + best.place, place)
 			best.place = place
 			w.judge(best)
 	if Season.trouble(w, club) != "":
@@ -492,6 +508,7 @@ static func _player(w: World, club: Club, row: Dictionary, man: Man, paid: Dicti
 		man.place = row["position"]
 		w._ratings(man, level if row.has("overall") or not given.is_empty() else float(man.overall))
 	var before := man.overall
+	var moved: bool = man.place != row["position"]
 	man.place = row["position"]
 	man.club = club
 	man.number = row.get("number", -1)
@@ -506,6 +523,12 @@ static func _player(w: World, club: Club, row: Dictionary, man: Man, paid: Dicti
 			man.age = 18 + man.year + int(man.redshirt)
 	if w.sport == Sport.BASEBALL:
 		Ballplayer.complete(w, man)
+		if row.has("also_plays"):
+			man.also = Ballplayer.read_places(row["also_plays"], man.place)
+		elif moved or man.hand == "L" and man.also != "":
+			Ballplayer.learn_places(w.rng, man)
+	elif w.sport == Sport.FOOTBALL:
+		Gridder.complete(w, man)
 	man.ratings.merge(given, true)
 	w.judge(man)
 	if row.has("overall"):
@@ -571,7 +594,7 @@ static func export(w: World, path: String) -> Error:
 
 static func _row(w: World, club: Club, man: Man, squad: String) -> Dictionary:
 	# Potential is the letter the scouts give him, so that the file gives nothing away.
-	return {"team": club.id, "squad": squad, "first_name": man.first, "last_name": man.last, "position": man.place, "number": man.number, "age": man.age, "height": man.height, "weight": man.weight, "throws": man.hand, "bats": man.bats, "year": Man.CLASSES[clampi(man.year, 0, 3)], "redshirt": "yes" if man.redshirt else "no", "overall": man.overall, "potential": man.potential, "salary": roundi(man.pay * (1000.0 if w.college else 1_000_000.0)), "contract_years": man.years, "hometown": man.town, "state": man.state, "ratings": man.ratings}
+	return {"team": club.id, "squad": squad, "first_name": man.first, "last_name": man.last, "position": man.place, "also_plays": man.also.replace(", ", "/") if man.also != "" else "none", "number": man.number, "age": man.age, "height": man.height, "weight": man.weight, "throws": man.hand, "bats": man.bats, "year": Man.CLASSES[clampi(man.year, 0, 3)], "redshirt": "yes" if man.redshirt else "no", "overall": man.overall, "potential": man.potential, "salary": roundi(man.pay * (1000.0 if w.college else 1_000_000.0)), "contract_years": man.years, "hometown": man.town, "state": man.state, "ratings": man.ratings}
 
 
 ## An example player for every position of the first club.
@@ -583,7 +606,7 @@ static func template(edition: String, path: String) -> Error:
 		var ratings := {}
 		for name in Sport.rating_names(sport, place):
 			ratings[name] = 70
-		rows.append({"team": club["id"], "squad": "", "first_name": "Example", "last_name": Sport.long_name(sport, place), "position": place, "number": rows.size() + 1, "age": 25, "height": Sport.PLACES[sport][place][2], "weight": Sport.PLACES[sport][place][3], "throws": "R", "bats": "R", "year": "SO", "redshirt": "no", "overall": 70, "potential": "B", "salary": 50000 if edition.ends_with("college") else 2500000, "contract_years": 2, "hometown": "Madison", "state": "WI", "ratings": ratings})
+		rows.append({"team": club["id"], "squad": "", "first_name": "Example", "last_name": Sport.long_name(sport, place), "position": place, "also_plays": {"SS": "2B/3B", "CF": "LF/RF"}.get(place, ""), "number": rows.size() + 1, "age": 25, "height": Sport.PLACES[sport][place][2], "weight": Sport.PLACES[sport][place][3], "throws": "R", "bats": "R", "year": "SO", "redshirt": "no", "overall": 70, "potential": "B", "salary": 50000 if edition.ends_with("college") else 2500000, "contract_years": 2, "hometown": "Madison", "state": "WI", "ratings": ratings})
 	return BseRosterFile.write(path, form(edition), rows)
 
 

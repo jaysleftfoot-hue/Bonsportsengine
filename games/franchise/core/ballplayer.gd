@@ -54,6 +54,24 @@ const ALSO := {"Contact vs R": ["contactr", "conr", "contactright"], "Contact vs
 ## Gifts that have little to do with how good he is: a star isn't fast because he is a star.
 const GIFTS: Array[String] = ["Speed", "Stealing", "Baserunning", "Bunting", "Drag bunting", "Durability", "Arm strength"]
 
+## Who can play somewhere else too: [how often, how often a second one on top, where and how likely]. Shortstops and center
+## fielders have the best gloves and legs, so they can move to the easier spots around them.
+const SECOND := {
+	"SS": [0.72, 0.40, {"2B": 5.0, "3B": 4.0, "CF": 0.8, "LF": 0.5}],
+	"CF": [0.70, 0.42, {"LF": 4.5, "RF": 4.5, "2B": 0.5}],
+	"2B": [0.40, 0.25, {"SS": 2.5, "3B": 3.0, "LF": 1.5, "1B": 0.5}],
+	"3B": [0.38, 0.22, {"1B": 3.5, "2B": 2.0, "SS": 1.0, "LF": 1.0}],
+	"LF": [0.34, 0.18, {"RF": 3.5, "1B": 1.5, "CF": 1.0}],
+	"RF": [0.34, 0.18, {"LF": 3.5, "CF": 1.5, "1B": 1.0}],
+	"1B": [0.22, 0.10, {"LF": 2.0, "3B": 1.0, "RF": 0.7}],
+	"C": [0.14, 0.05, {"1B": 3.0, "3B": 0.6, "LF": 0.5}],
+	"DH": [0.28, 0.08, {"1B": 3.0, "LF": 2.0}],
+}
+## What a game away from his own position costs in points of overall: a spot he knows, one close to it, anything else.
+const AWAY: Array[float] = [1.5, 7.0, 15.0]
+## And what it costs his team's fielding.
+const LOST: Array[float] = [0.06, 0.25, 0.40]
+
 static var _counts := {}
 static var _lock := Mutex.new()
 
@@ -87,6 +105,66 @@ static func counts(place: String) -> Dictionary:
 	return found
 
 
+## Finds out where else he can play. A good glove for his level gets him there more often.
+static func learn_places(rng: RandomNumberGenerator, man: Man) -> void:
+	man.also = ""
+	if not SECOND.has(man.place):
+		return
+	var row: Array = SECOND[man.place]
+	var glove := (float(man.ratings.get("Fielding", 50)) + float(man.ratings.get("Reaction", 50))) / 2.0 - float(SHAPE[man.place].get("Fielding", 0)) - man.overall
+	var from: Dictionary = (row[2] as Dictionary).duplicate()
+	if man.hand == "L":
+		# Nobody who throws with his left hand plays these.
+		for place: String in ["2B", "3B", "SS"]:
+			from.erase(place)
+	var known: Array[String] = []
+	for chance: float in [row[0], row[1]]:
+		if from.is_empty() or rng.randf() > chance + clampf(glove * 0.012, -0.12, 0.15):
+			break
+		var all := 0.0
+		for place: String in from:
+			all += from[place]
+		var roll := rng.randf() * all
+		for place: String in from:
+			roll -= from[place]
+			if roll <= 0.0 or place == from.keys()[-1]:
+				known.append(place)
+				from.erase(place)
+				break
+	man.also = ", ".join(known)
+
+
+## Whoever is used near his own position all the time learns to play there.
+static func used_to(w: World) -> void:
+	for club in w.clubs:
+		for row: Array in club.lineup():
+			var man: Man = row[0]
+			if away(man, row[1]) == 1 and not "," in man.also and not (man.hand == "L" and row[1] in ["2B", "3B", "SS"]):
+				man.also = row[1] if man.also == "" else man.also + ", " + row[1]
+
+
+## Positions somebody wrote into a file, "2B/3B" for example: only those that exist and aren't his own.
+static func read_places(said: String, place: String) -> String:
+	var known: Array[String] = []
+	for one in said.to_upper().replace("/", ",").replace(";", ",").replace(" ", ",").split(",", false):
+		if SECOND.has(one) and one != place and not one in known and not pitches(place):
+			known.append(one)
+	return ", ".join(known.slice(0, 3))
+
+
+## 0 for a spot he knows, 1 for one close to his own, 2 for anything else, -1 for his own or the plate only.
+static func away(man: Man, place: String) -> int:
+	if man.place == place or place == "DH":
+		return -1
+	return 0 if man.plays(place) else (1 if Club._near(man.place, place) else 2)
+
+
+## How good he is at a position. Never better than at his own.
+static func overall_at(man: Man, place: String) -> float:
+	var step := away(man, place)
+	return float(man.overall) if step < 0 else minf(man.overall, _sum(man, place)) - AWAY[step]
+
+
 ## Gives a man all his ratings, so that his overall comes out near level.
 static func ratings(w: World, man: Man, level: float) -> void:
 	var style: Dictionary = _style(w, HITTERS if not pitches(man.place) else PITCHERS)
@@ -103,6 +181,7 @@ static func ratings(w: World, man: Man, level: float) -> void:
 			own[pair[1]] = own[pair[0]] - float(shape.get(pair[0], 0)) + float(shape.get(pair[1], 0)) - float(split.get(pair[0], 0.0)) + float(split.get(pair[1], 0.0)) + w.rng.randfn(0, 3.0)
 	man.ratings = own
 	_settle(man, level + w.rng.randfn(0, 2.4))
+	learn_places(w.rng, man)
 
 
 static func _style(w: World, from: Array) -> Dictionary:
@@ -140,9 +219,10 @@ static func _settle(man: Man, wanted: float, tries := 1) -> void:
 	judge(man)
 
 
-static func _sum(man: Man) -> float:
-	var shape: Dictionary = SHAPE[man.place]
-	var much := counts(man.place)
+static func _sum(man: Man, where := "") -> float:
+	var place := where if where != "" else man.place
+	var shape: Dictionary = SHAPE[place]
+	var much := counts(place)
 	var sum := 0.0
 	var parts := 0.0
 	for name: String in much:

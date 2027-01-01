@@ -169,7 +169,7 @@ static func _club_words(look: Look, club: Club, room: float, size_of: int) -> St
 	if room > 190:
 		tries.push_front(club.full())
 	for words: String in tries:
-		if look.width_of(words, look.strong, size_of) * 0.8 <= room - 38:
+		if look.width_of(words, look.strong, size_of) * 0.8 <= room - 42:
 			return words
 	return club.id
 
@@ -185,7 +185,7 @@ func _cell(look: Look, column: Array, place: Rect2, thing: Variant, color: Color
 	match column[2] as String:
 		"overall":
 			if int(value) > 0:
-				look.overall(self, Rect2(place.get_center() - Vector2(18, 12), Vector2(36, 24)), int(value), 19 if baseball else 15)
+				look.overall(self, Rect2(place.get_center() - Vector2(minf(look.overall_wide, place.size.x) / 2.0, 12), Vector2(minf(look.overall_wide, place.size.x), 24)), int(value), 19 if baseball else 15)
 		"grade":
 			var good := str(value).left(1)
 			look.say(self, place, str(value), look.head if baseball else look.strong, 20 if baseball else 16, color if is_at else {"A": Look.GOOD, "D": Look.WARN, "F": Look.BAD}.get(good, color), HORIZONTAL_ALIGNMENT_CENTER)

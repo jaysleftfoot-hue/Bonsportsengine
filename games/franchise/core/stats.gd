@@ -3,20 +3,26 @@ extends RefCounted
 ## Turns what was counted in games into the numbers on the back of the card.
 
 
+## Baseball, from any row of counted things.
+static func ball(r: Dictionary, place: String) -> Dictionary:
+	var n := func(key: String) -> int: return int(r.get(key, 0))
+	if place in ["SP", "RP"]:
+		var innings: float = n.call("outs") / 3.0
+		return {"W-L": "%d-%d" % [n.call("w"), n.call("l")], "ERA": snappedf(n.call("er") * 9.0 / innings, 0.01) if innings > 0 else 0.0, "IP": snappedf(innings, 0.1), "K": n.call("k"), "BB": n.call("bb"), "WHIP": snappedf((n.call("h") + n.call("bb")) / innings, 0.01) if innings > 0 else 0.0, "SV": n.call("sv")}
+	var at_bats := maxf(n.call("ab"), 1)
+	var average: float = n.call("h") / at_bats
+	var bases: float = (n.call("h") + n.call("bb")) / maxf(n.call("pa"), 1)
+	var power: float = (n.call("h") + n.call("d") + 2 * n.call("t") + 3 * n.call("hr")) / at_bats
+	return {"AVG": snappedf(average, 0.001), "HR": n.call("hr"), "RBI": n.call("rbi"), "OPS": snappedf(bases + power, 0.001), "R": n.call("r"), "SB": n.call("sb")}
+
+
 static func of(man: Man) -> Dictionary:
 	var r := man.raw
 	if man.club == null:
 		return {}
 	var n := func(key: String) -> int: return int(r.get(key, 0))
 	if man.club.sport == Sport.BASEBALL:
-		if man.place in ["SP", "RP"]:
-			var innings: float = n.call("outs") / 3.0
-			return {"W-L": "%d-%d" % [n.call("w"), n.call("l")], "ERA": snappedf(n.call("er") * 9.0 / innings, 0.01) if innings > 0 else 0.0, "IP": snappedf(innings, 0.1), "K": n.call("k"), "BB": n.call("bb"), "WHIP": snappedf((n.call("h") + n.call("bb")) / innings, 0.01) if innings > 0 else 0.0, "SV": n.call("sv")}
-		var at_bats := maxf(n.call("ab"), 1)
-		var average: float = n.call("h") / at_bats
-		var bases: float = (n.call("h") + n.call("bb")) / maxf(n.call("pa"), 1)
-		var power: float = (n.call("h") + n.call("d") + 2 * n.call("t") + 3 * n.call("hr")) / at_bats
-		return {"AVG": snappedf(average, 0.001), "HR": n.call("hr"), "RBI": n.call("rbi"), "OPS": snappedf(bases + power, 0.001), "R": n.call("r"), "SB": n.call("sb")}
+		return ball(r, man.place)
 	if man.club.sport == Sport.BASKETBALL:
 		var games := maxf(n.call("g"), 1)
 		var each := func(what: float) -> float: return snappedf(what / games, 0.1)

@@ -287,8 +287,8 @@ static func week(w: World) -> void:
 		var clever := 0.0
 		var men: Array = club.fit("QB").slice(0, 1) + club.fit("WR").slice(0, 2) + club.fit("C").slice(0, 1)
 		for man: Man in men:
-			clever += float(man.ratings.get("Offensive IQ", 70)) / men.size()
-		club.known = minf(100.0, club.known + (100.0 - club.known) * 0.09 * clampf(clever / 72.0, 0.6, 1.4))
+			clever += float(man.ratings.get("Awareness", 70)) / men.size()
+		club.known = minf(100.0, club.known + (100.0 - club.known) * 0.09 * clampf(clever / 72.0, 0.6, 1.4) * (1.0 + Coaches.gives(club, "know")))
 
 
 ## Between two seasons players leave and forget, and a school that keeps losing tries something else. A pro club keeps its own.

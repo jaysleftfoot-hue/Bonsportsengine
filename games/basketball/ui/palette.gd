@@ -11,7 +11,7 @@ const READABLE := 4.5
 ## Used if even the game's own file is damaged.
 const COLORS := {
 	"background": "#070a0f", "panel": "#0f151e", "stripe": "#151d28", "raised": "#222d3b", "line": "#2b3747",
-	"text": "#eef3f9", "muted": "#a3b2c4", "accent": "#7fd0f5", "go": "#ffb52e",
+	"text": "#eef3f9", "muted": "#a3b2c4", "accent": "#ffe54a", "go": "#c4211b", "value": "#ffe54a", "section": "#1f45a3",
 	"good": "#74dd98", "warning": "#ffa264", "bad": "#ff8d86",
 	"replay_tag": "#e2f04a", "replay_panel": "#0f151e", "replay_wipe": "#f4f7fb",
 }

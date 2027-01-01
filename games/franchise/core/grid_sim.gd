@@ -1,7 +1,8 @@
 class_name GridSim
 extends RefCounted
 ## One football game, play by play. Each side is judged as units (passing, running, protection, rush, coverage, stopping the
-## run) against the league's ordinary team. IQ is the biggest part of every unit.
+## run) against the league's ordinary team. Awareness and
+## play recognition are the biggest part of every unit.
 
 ## Every kind of run: yards, how wild it is, how often it is fumbled.
 const RUNS := {"inside": [0.0, 0.92, 1.0], "outside": [-0.05, 1.2, 1.0], "option": [0.05, 1.12, 1.5], "quarterback": [0.0, 1.0, 1.15]}
@@ -25,25 +26,40 @@ static func units(club: Club) -> Dictionary:
 	var front: Array = [["LE", 1], ["DT", 2], ["RE", 1]]
 	var backers: Array = [["LOLB", 1], ["MLB", 1], ["ROLB", 1]]
 	var backs: Array = [["CB", 3], ["FS", 1], ["SS", 1]]
-	var quarterback: float = mean.call([["QB", 1]], {"Short accuracy": 1.2, "Deep accuracy": 0.8, "Throw power": 0.5, "Reading defenses": 1.5, "Offensive IQ": 1.5, "Pocket sense": 0.8, "On the run": 0.4, "Composure": 0.4})
-	var hands: float = mean.call([["WR", 3], ["TE", 1]], {"Catching": 1, "Route running": 1, "Speed": 0.8, "Finding space": 1.2, "Offensive IQ": 1.2, "Release": 0.5, "In traffic": 0.6})
-	var block: float = mean.call(line, {"Pass block": 1.5, "Footwork": 0.8, "Hand use": 0.6, "Assignments": 1.2, "Offensive IQ": 1.2})
-	var open: float = mean.call(line, {"Run block": 1.5, "Strength": 1, "Assignments": 1, "Offensive IQ": 1.2})
-	var back: float = mean.call([["HB", 1]], {"Vision": 1.5, "Break tackle": 1, "Elusiveness": 1, "Speed": 0.8, "Acceleration": 0.6, "Offensive IQ": 1.3})
-	var rush: float = mean.call(front, {"First step": 1.3, "Finesse moves": 1, "Power moves": 1, "Defensive IQ": 2.0})
-	var cover: float = mean.call(backs, {"Man coverage": 1, "Zone coverage": 1, "Speed": 0.6, "Ball skills": 1, "Press": 0.4, "Defensive IQ": 2.6})
-	var middle: float = mean.call(backers, {"Zone coverage": 1, "Play recognition": 1.3, "Defensive IQ": 2.4, "Tackling": 0.6, "Shed blocks": 0.5})
-	var wall: float = mean.call(front, {"Run defense": 1.5, "Strength": 1, "Play recognition": 1, "Shed blocks": 0.8, "Defensive IQ": 2.0})
+	var quarterback: float = mean.call([["QB", 1]], {"Awareness": 3.0, "Short throw accuracy": 1, "Medium throw accuracy": 1, "Deep throw accuracy": 0.7, "Throw power": 0.5, "Throw under pressure": 0.8, "Throw on the run": 0.4, "Play action": 0.3, "Break sack": 0.2})
+	var hands: float = mean.call([["WR", 3], ["TE", 1]], {"Awareness": 2.4, "Catching": 1.2, "Catch in traffic": 0.6, "Short route running": 0.5, "Medium route running": 0.5, "Deep route running": 0.5, "Release": 0.5, "Speed": 0.8, "Acceleration": 0.4, "Spectacular catch": 0.2})
+	var block: float = mean.call(line, {"Awareness": 2.4, "Pass block": 1.5, "Pass block power": 0.8, "Pass block finesse": 0.8, "Strength": 0.4})
+	var open: float = mean.call(line, {"Awareness": 2.2, "Run block": 1.5, "Run block power": 0.7, "Run block finesse": 0.7, "Strength": 0.8, "Impact block": 0.3})
+	var back: float = mean.call([["HB", 1]], {"Ball carrier vision": 2.0, "Awareness": 1.2, "Break tackle": 0.9, "Trucking": 0.5, "Stiff arm": 0.3, "Juke move": 0.6, "Spin move": 0.3, "Speed": 0.9, "Acceleration": 0.7, "Change of direction": 0.4, "Agility": 0.3})
+	var rush: float = mean.call(front, {"Finesse moves": 1.2, "Power moves": 1.2, "Acceleration": 0.7, "Speed": 0.4, "Play recognition": 1, "Awareness": 1, "Block shedding": 0.3})
+	var cover: float = mean.call(backs, {"Man coverage": 1, "Zone coverage": 1, "Speed": 0.7, "Acceleration": 0.3, "Press": 0.3, "Catching": 0.2, "Jumping": 0.2, "Play recognition": 1.4, "Awareness": 1.4})
+	var middle: float = mean.call(backers, {"Play recognition": 2.2, "Awareness": 1.6, "Zone coverage": 0.8, "Man coverage": 0.3, "Tackle": 0.8, "Pursuit": 0.5, "Block shedding": 0.5})
+	var wall: float = mean.call(front, {"Block shedding": 1.5, "Strength": 1, "Tackle": 0.6, "Pursuit": 0.4, "Play recognition": 1.7, "Awareness": 1.2})
 	return {"pass": quarterback * 0.58 + hands * 0.42, "run": back * 0.45 + open * 0.55, "block": block, "rush": rush, "cover": cover * 0.72 + middle * 0.28, "stop": wall * 0.6 + middle * 0.4,
-		"blitz": mean.call(backers, {"Blitzing": 1, "Speed": 0.4}), "hit": mean.call(backers + backs, {"Hit power": 1, "Tackling": 0.3}),
-		"quarterback": quarterback, "sense": mean.call([["QB", 1]], {"Pocket sense": 1, "Reading defenses": 1}), "man": mean.call([["CB", 3]], {"Man coverage": 1, "Press": 0.5}), "zone": mean.call(backs, {"Zone coverage": 1, "Defensive IQ": 1}), "deep": mean.call([["QB", 1]], {"Deep accuracy": 1, "Throw power": 1}), "short": mean.call([["QB", 1]], {"Short accuracy": 1, "Reading defenses": 1}),
-		"power": mean.call(line, {"Strength": 1, "Run block": 1}), "burst": mean.call([["HB", 1]], {"Speed": 1, "Acceleration": 1, "Elusiveness": 0.6}), "legs": mean.call([["QB", 1]], {"Speed": 1.4, "On the run": 0.6})}
+		"blitz": mean.call(backers, {"Power moves": 0.5, "Finesse moves": 0.5, "Speed": 0.5, "Acceleration": 0.4}), "hit": mean.call(backers + backs, {"Hit power": 1, "Tackle": 0.3}),
+		"quarterback": quarterback, "sense": mean.call([["QB", 1]], {"Throw under pressure": 1, "Break sack": 0.5, "Awareness": 1}), "man": mean.call([["CB", 3]], {"Man coverage": 1, "Press": 0.5, "Speed": 0.4}), "zone": mean.call(backs, {"Zone coverage": 1, "Play recognition": 1}), "deep": mean.call([["QB", 1]], {"Deep throw accuracy": 1, "Throw power": 1}), "short": mean.call([["QB", 1]], {"Short throw accuracy": 1, "Awareness": 1}),
+		"power": mean.call(line, {"Strength": 1, "Run block power": 1}), "burst": mean.call([["HB", 1]], {"Speed": 1, "Acceleration": 1, "Juke move": 0.6}), "legs": mean.call([["QB", 1]], {"Speed": 1.4, "Throw on the run": 0.6})}
+
+
+## What playing at home is worth on every play, in yards.
+const HOME := 0.15
 
 
 static func play(w: World, game: Dictionary, close := false) -> void:
 	var rng := w.rng
 	var clubs: Array[Club] = [game["away"], game["home"]]
 	var u: Array[Dictionary] = [w.unit_z(clubs[0]), w.unit_z(clubs[1])]
+	# What the coaches add, in parts of what playing at home is worth.
+	var staff: Array[float] = [Coaches.edge(clubs[0], clubs[1], false, game), Coaches.edge(clubs[1], clubs[0], true, game)]
+	var throws: Array[float] = []
+	var runs: Array[float] = []
+	for who in 2:
+		throws.append(HOME * (staff[who] - staff[1 - who] + Coaches.gives(clubs[who], "pass") - Coaches.gives(clubs[1 - who], "cover")))
+		runs.append(HOME * (staff[who] - staff[1 - who] + Coaches.gives(clubs[who], "run") - Coaches.gives(clubs[1 - who], "stop")))
+		if w.college:
+			u[who] = u[who].duplicate()
+			u[who]["block"] += 0.4 * Coaches.gives(clubs[who], "block")
+			u[who]["rush"] += 0.4 * Coaches.gives(clubs[who], "rush")
 	var plans: Array = []
 	var books: Array[Dictionary] = []
 	var decks: Array[Dictionary] = []
@@ -82,7 +98,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 		var foe := 1 - side
 		var plan: Array = plans[side]
 		var guard: Array = plans[foe]
-		var edge := (1.0 if side == 1 else -1.0) * (0.15 if not w.college else 0.15)
+		var edge := (1.0 if side == 1 else -1.0) * HOME
 		var a := u[side]
 		var d := u[foe]
 		var change := -1
@@ -96,7 +112,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 			if not go:
 				var foot: Man = men[side]["K"][0] if not men[side]["K"].is_empty() else men[side]["P"][0]
 				if far <= 55 or far <= 60 and behind <= 3 and behind >= 0 and clock < 60:
-					var good := clampf(0.99 - pow(maxf(far - 20, 0) / 38.0, 1.7) * 0.36 + (foot.overall - 74) * 0.004, 0.05, 0.99)
+					var good := clampf(0.99 - pow(maxf(far - 20, 0) / 38.0, 1.7) * 0.36 + (float(foot.ratings.get("Kick accuracy", 70)) - Gridder.shape(foot.place, "Kick accuracy") - 73) * 0.0042 + (float(foot.ratings.get("Kick power", 70)) - 80) * 0.004 * clampf((far - 32) / 20.0, 0.0, 1.0), 0.05, 0.99)
 					foot.add("fga", 1)
 					if rng.randf() < good:
 						points = 3
@@ -144,7 +160,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					carrier = _pick(rng, men[side][about["who"]], [0.5, 0.3, 0.2])
 				var watch: float = [-0.55, 0.0, 0.50][guard[3]]
 				# Doing one thing all day makes a team very good at it, and the other thing a surprise.
-				var mean: float = (4.0 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"] - rust[side]) + edge + watch + float(sort[0]) + 0.13 * strong + 0.22 * trick + 1.9 * maxf(lean, 0.0)
+				var mean: float = (4.0 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"] - rust[side]) + edge + runs[side] + watch + float(sort[0]) + 0.13 * strong + 0.22 * trick + 1.9 * maxf(lean, 0.0)
 				gain = roundi(mean - 1.6 + rng.randfn(0, 2.4) * float(sort[1]) + (-log(maxf(rng.randf(), 0.0001)) * 1.6))
 				if rng.randf() < 0.022 * float(sort[1]):
 					gain += rng.randi_range(8, 45)
@@ -177,7 +193,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					var skill: float = a["run"] if kind == "action" else (a["deep"] if depth > 0 else (a["short"] if depth < 0 else 0.0))
 					var match_up: float = ([d["man"], 0.0, d["zone"]][guard[4]] as float) * 0.012
 					var watch: float = [0.030, 0.0, -0.022][guard[3]]
-					var worth: float = (a["pass"] - d["cover"] - rust[side]) * reach + edge + 0.35 * trick + (3.6 if lean > 0.0 else 0.9) * lean
+					var worth: float = (a["pass"] - d["cover"] - rust[side]) * reach + edge + throws[side] + 0.35 * trick + (3.6 if lean > 0.0 else 0.9) * lean
 					var caught: float = clampf(0.645 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + float(sort[2]) + watch - match_up + (0.022 if blitz == 2 else 0.0), 0.35, 0.86)
 					var stolen: float = clampf(0.0235 * exp(-0.22 * worth + 0.18 * depth) * (1.45 if behind > 8 and clock < 600 else 1.0), 0.004, 0.10)
 					var roll := rng.randf()
@@ -196,7 +212,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 								if man in pool:
 									continue
 								pool.append(man)
-								shares.append(float(one[2]) * exp((float(man.ratings.get("Offensive IQ", 70)) + float(man.ratings.get("Catching", 70)) - 150.0) * 0.012))
+								shares.append(float(one[2]) * exp((float(man.ratings.get("Awareness", 70)) + float(man.ratings.get("Catching", 70)) - Gridder.shape(man.place, "Catching") - 150.0) * 0.012))
 						var target := _pick(rng, pool, shares) if not pool.is_empty() else men[side]["WR"][0] as Man
 						var long := (11.3 if not w.college else 12.1) + 2.2 * depth + 0.42 * worth
 						if target.place == "HB" and kind != "screen":

@@ -6,7 +6,7 @@ const CHANCE := 0.0052
 
 
 static func after_game(league: League, team: Team, player: Player, minutes: float) -> void:
-	var chance := CHANCE * minutes / 25.0 * (2.2 - player.rating("durability") / 62.0) * float(league.rules.get("injuries", 1.0))
+	var chance := CHANCE * minutes / 25.0 * (2.2 - player.rating("durability") / 62.0) * float(league.rules.get("injuries", 1.0)) * clampf(1.0 - Bench.gives(team, "hurt"), 0.4, 1.4)
 	if league.luck.randf() >= chance:
 		return
 	var total := 0
@@ -17,7 +17,7 @@ static func after_game(league: League, team: Team, player: Player, minutes: floa
 		at -= kind[3]
 		if at < 0:
 			player.injury = kind[0]
-			player.injury_days = league.luck.randi_range(kind[1], kind[2])
+			player.injury_days = maxi(roundi(league.luck.randi_range(kind[1], kind[2]) * clampf(1.0 - Bench.gives(team, "heal"), 0.4, 1.4)), 1)
 			break
 	if team == league.user_team:
 		league.add_news("%s is out %s: %s." % [player.full_name(), "%d days" % player.injury_days if player.injury_days > 1 else "a day", player.injury], [team])

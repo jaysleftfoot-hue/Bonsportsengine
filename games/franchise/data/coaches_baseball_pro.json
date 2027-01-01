@@ -1,0 +1,488 @@
+{
+	"about": "What coaches of the pro league can learn. \"gives\" is for one of three steps. A mod can bring its own coaches.json: kinds with the same id replace these, new ones are added.",
+	"against": [
+		"sway",
+		"learn",
+		"learn_off",
+		"learn_def",
+		"learn_bat",
+		"learn_arm",
+		"learn_new",
+		"learn_old",
+		"learn_shot",
+		"learn_ball",
+		"learn_guard",
+		"learn_mind",
+		"learn_body",
+		"mood",
+		"hurt",
+		"heal",
+		"fame",
+		"name",
+		"stage",
+		"campus",
+		"portal",
+		"talk",
+		"pass",
+		"run",
+		"block",
+		"cover",
+		"stop",
+		"rush",
+		"prep",
+		"road",
+		"home",
+		"big",
+		"bat_bb",
+		"bat_hit",
+		"bat_hr",
+		"bat_k",
+		"arm_k",
+		"arm_bb",
+		"arm_hr",
+		"arm_hit",
+		"glove",
+		"shoot",
+		"guard",
+		"rival",
+		"late",
+		"deal",
+		"learn_farm",
+		"free"
+	],
+	"jobs": [
+		"Manager",
+		"First base coach",
+		"Third base coach"
+	],
+	"wage": 320,
+	"nature_words": {
+		"friend": "His door is always open. Players stay happier.",
+		"numbers": "Has a spreadsheet for every team in the top ten.",
+		"sergeant": "Players learn 3% faster, and some can't stand him."
+	},
+	"tastes": [
+		[],
+		[
+			"swing",
+			"swing",
+			"teacher",
+			"fire"
+		],
+		[
+			"arm",
+			"arm",
+			"leather",
+			"film"
+		]
+	],
+	"kinds": [
+		{
+			"id": "scout",
+			"name": "Cross Checker",
+			"icon": "film",
+			"color": "9b6be0",
+			"about": "Has slept in more rental cars than beds.",
+			"perk": {
+				"words": "Scouts find out 10% more every week",
+				"gives": {
+					"scouting": 0.1
+				}
+			},
+			"skills": [
+				{
+					"id": "scouting",
+					"name": "Extra radar gun",
+					"words": "Draft scouting finds out more every week",
+					"gives": {
+						"scouting": 0.1
+					}
+				},
+				{
+					"id": "board",
+					"name": "More miles",
+					"words": "Scouts can follow more prospects",
+					"gives": {
+						"board": 0.15
+					}
+				},
+				{
+					"id": "looks",
+					"name": "Summer leagues",
+					"words": "Know more of a new draft class",
+					"gives": {
+						"looks": 4
+					},
+					"count": true
+				},
+				{
+					"id": "eye",
+					"name": "Makeup of a big leaguer",
+					"words": "Gems and busts show up sooner",
+					"gives": {
+						"eye": 0.05
+					},
+					"sign": "-"
+				}
+			]
+		},
+		{
+			"id": "swing",
+			"name": "Swing Doctor",
+			"icon": "bat",
+			"color": "e8a12f",
+			"about": "Can fix a hitch over the phone.",
+			"perk": {
+				"words": "Hitters learn 4% faster",
+				"gives": {
+					"learn_bat": 0.04
+				}
+			},
+			"skills": [
+				{
+					"id": "bat_bb",
+					"name": "Take your base",
+					"words": "More walks",
+					"gives": {
+						"bat_bb": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "bat_hit",
+					"name": "Line drive machine",
+					"words": "More hits",
+					"gives": {
+						"bat_hit": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "bat_hr",
+					"name": "Launch angle",
+					"words": "More home runs",
+					"gives": {
+						"bat_hr": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "learn_bat",
+					"name": "Cage rats",
+					"words": "Hitters learn faster",
+					"gives": {
+						"learn_bat": 0.04
+					}
+				}
+			]
+		},
+		{
+			"id": "arm",
+			"name": "Arm Whisperer",
+			"icon": "ball",
+			"color": "c8402f",
+			"about": "Teaches a slider that has its own mailing address.",
+			"perk": {
+				"words": "Pitchers learn 4% faster",
+				"gives": {
+					"learn_arm": 0.04
+				}
+			},
+			"skills": [
+				{
+					"id": "arm_k",
+					"name": "Put-away pitch",
+					"words": "More strikeouts",
+					"gives": {
+						"arm_k": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "arm_bb",
+					"name": "Pound the zone",
+					"words": "Fewer walks",
+					"gives": {
+						"arm_bb": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "arm_hr",
+					"name": "Keep it down",
+					"words": "Fewer home runs allowed",
+					"gives": {
+						"arm_hr": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "learn_arm",
+					"name": "Pitch lab",
+					"words": "Pitchers learn faster",
+					"gives": {
+						"learn_arm": 0.04
+					}
+				}
+			]
+		},
+		{
+			"id": "leather",
+			"name": "Dirt and Leather",
+			"icon": "glove",
+			"color": "b8743a",
+			"about": "A clean uniform makes him nervous.",
+			"perk": {
+				"words": "Better fielding in every game",
+				"gives": {
+					"glove": 0.2
+				}
+			},
+			"skills": [
+				{
+					"id": "glove",
+					"name": "Thousand ground balls",
+					"words": "Better fielding",
+					"gives": {
+						"glove": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "arm_hit",
+					"name": "Stand over there",
+					"words": "Fewer hits fall in",
+					"gives": {
+						"arm_hit": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "bat_k",
+					"name": "Two-strike approach",
+					"words": "Fewer strikeouts at the plate",
+					"gives": {
+						"bat_k": 0.3
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "learn_old",
+					"name": "Scheduled day off",
+					"words": "Players over 30 lose less every year",
+					"gives": {
+						"learn_old": 0.06
+					}
+				}
+			]
+		},
+		{
+			"id": "teacher",
+			"name": "Farm Director",
+			"icon": "book",
+			"color": "49b26b",
+			"about": "Knows the bus schedule of every farm club by heart.",
+			"perk": {
+				"words": "Everybody learns 3% faster",
+				"gives": {
+					"learn": 0.03
+				}
+			},
+			"skills": [
+				{
+					"id": "learn",
+					"name": "Fundamentals",
+					"words": "Everybody learns faster",
+					"gives": {
+						"learn": 0.03
+					}
+				},
+				{
+					"id": "learn_farm",
+					"name": "Farm to table",
+					"words": "Players in the farm clubs learn faster",
+					"gives": {
+						"learn_farm": 0.05
+					}
+				},
+				{
+					"id": "learn_new",
+					"name": "September call-ups",
+					"words": "Players under 25 learn faster",
+					"gives": {
+						"learn_new": 0.05
+					}
+				},
+				{
+					"id": "mood",
+					"name": "Open door",
+					"words": "Players stay happier",
+					"gives": {
+						"mood": 0.08
+					}
+				}
+			]
+		},
+		{
+			"id": "film",
+			"name": "Sign Reader",
+			"icon": "phone",
+			"color": "2f9be8",
+			"about": "Reads signs. All of them legally, he says.",
+			"perk": {
+				"words": "Better against teams in the top ten",
+				"gives": {
+					"prep": 0.12
+				}
+			},
+			"skills": [
+				{
+					"id": "prep",
+					"name": "Spray charts",
+					"words": "Better against teams in the top ten",
+					"gives": {
+						"prep": 0.15
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "rival",
+					"name": "Nineteen games a year",
+					"words": "Better against division rivals",
+					"gives": {
+						"rival": 0.12
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "road",
+					"name": "Red-eye legs",
+					"words": "Better on the road",
+					"gives": {
+						"road": 0.12
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "film_learn",
+					"name": "Video room",
+					"words": "Everybody learns faster",
+					"gives": {
+						"learn": 0.02
+					}
+				}
+			]
+		},
+		{
+			"id": "fire",
+			"name": "Rally Cap",
+			"icon": "flame",
+			"color": "ef6a35",
+			"about": "Down six in the ninth is his favorite score.",
+			"perk": {
+				"words": "Better in every playoff game",
+				"gives": {
+					"big": 0.12
+				}
+			},
+			"needs": {
+				"deed": "ranked",
+				"many": 25,
+				"words": "Beat teams of the top ten 25 times"
+			},
+			"skills": [
+				{
+					"id": "home",
+					"name": "Bobblehead night",
+					"words": "Better at home",
+					"gives": {
+						"home": 0.12
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "big",
+					"name": "October baseball",
+					"words": "Better in the playoffs",
+					"gives": {
+						"big": 0.15
+					},
+					"unit": "of home field"
+				},
+				{
+					"id": "hurt",
+					"name": "Long toss",
+					"words": "Fewer injuries",
+					"gives": {
+						"hurt": 0.06
+					},
+					"sign": "-"
+				},
+				{
+					"id": "heal",
+					"name": "Training room",
+					"words": "Hurt players come back sooner",
+					"gives": {
+						"heal": 0.06
+					},
+					"sign": "-"
+				}
+			]
+		},
+		{
+			"id": "booster",
+			"name": "Front Office",
+			"icon": "money",
+			"color": "d9c23a",
+			"about": "Reads contracts on the beach.",
+			"perk": {
+				"words": "Your own players ask for 2% less",
+				"gives": {
+					"deal": 0.02
+				}
+			},
+			"needs": {
+				"deed": "wins",
+				"many": 120,
+				"words": "Win 120 games"
+			},
+			"skills": [
+				{
+					"id": "deal",
+					"name": "Hometown discount",
+					"words": "Your own players ask for less when they sign again",
+					"gives": {
+						"deal": 0.03
+					},
+					"sign": "-"
+				},
+				{
+					"id": "trade",
+					"name": "Player to be named later",
+					"words": "Other teams ask for less in trades",
+					"gives": {
+						"trade": 0.01
+					},
+					"sign": "-"
+				},
+				{
+					"id": "dead",
+					"name": "Buyout clause",
+					"words": "You owe less to players you release",
+					"gives": {
+						"dead": 0.12
+					},
+					"sign": "-"
+				},
+				{
+					"id": "money",
+					"name": "Owner on speed dial",
+					"words": "More money for your staff",
+					"gives": {
+						"money": 0.08
+					}
+				}
+			]
+		}
+	]
+}

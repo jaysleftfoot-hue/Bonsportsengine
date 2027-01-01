@@ -61,9 +61,9 @@ static func frame(on: Canvas) -> void:
 	Press.make(on, Rect2(1172, 9, 34, 34), "All teams", app.choose_team, "round", "team")
 	Press.make(on, Rect2(1216, 9, 34, 34), "Save and leave", app.title, "round", "settings")
 	for i in app.sections.size():
-		var tab := Press.make(on, Rect2(100 + i * 138, 0, 134, 52), app.sections[i][0].to_upper(), func() -> void: app.go(i), "tab")
+		var tab := Press.make(on, Rect2(100 + i * 138, 0, 134, 52), app.sections[i][0].to_upper(), func() -> void: app.enter(i), "tab")
 		tab.lit = i == app.section
-	if app.trail.is_empty() and app.names().size() > 1:
+	if app.trail.is_empty() and app.names().size() > 1 and app.page >= 0:
 		on.tabs(Rect2(24, 60, minf(app.names().size() * 170.0, 876), 34), app.names(), app.page, func(i: int) -> void: app.go(app.section, i))
 	elif not app.trail.is_empty():
 		Press.make(on, Rect2(24, 60, 110, 34), "Back", app.back)
@@ -86,7 +86,9 @@ static func home(on: Canvas) -> void:
 	# The star of the team, in front of its letters.
 	on.paint(func(to: Canvas) -> void:
 		look.say(to, Rect2(396, 80, 480, 330), club.id, look.head_tilted, 264, Color(look.mark, 0.20), HORIZONTAL_ALIGNMENT_CENTER))
-	star(on, hero, Rect2(420, 68, 440, 600), club, 0.4)
+	var stage := on.sheet(Rect2(420, 68, 440, 600))
+	star(stage, hero, Rect2(0, 0, 440, 600), club, 0.4)
+	Motion.breathe(stage, 1.02)
 	# The next game.
 	on.paint(func(to: Canvas) -> void:
 		var cup: String = game.get("cup", "")
@@ -264,7 +266,7 @@ static func plan(on: Canvas) -> void:
 	var game := world.next_game(club)
 	if world.phase == "playoffs" and world.alive(club):
 		for tie: Dictionary in world.bracket[-1]:
-			if club in [tie["a"], tie["b"]]:
+			if tie["winner"] == null and club in [tie["a"], tie["b"]]:
 				game = {"home": tie["a"], "away": tie["b"], "day": world.today}
 	if game.is_empty():
 		on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "No game to plan for right now.", look.strong, 20, look.ink, HORIZONTAL_ALIGNMENT_CENTER))

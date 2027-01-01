@@ -1,7 +1,7 @@
 class_name HubScreen
 extends Control
-## The office: the team's bar at the top with the Continue button, the strip of screens under it,
-## the open screen, and the scores along the bottom. The screens are in ui/tabs, plus the player and game pages. Each one is
+## The office: the silver bar with the name of the page, the strip of screens under it, the open screen,
+## and the dock along the bottom with the date, the scores and the button that goes on. The screens are in ui/tabs, plus the player and game pages. Each one is
 ## made when it is first opened and refreshes whenever it is shown.
 
 signal save_pressed
@@ -15,15 +15,14 @@ signal team_changed
 
 ## How long to sim before drawing a frame, so that the window keeps responding.
 const SIM_BUDGET_MSEC := 40
-const BAR_HEIGHT := 62
-const NAV_HEIGHT := 36
+const DOCK_HEIGHT := 58
 
 ## Every screen in the strip under the bar: { group: { title: [script, icon] } }. To add a screen, make a
 ## HubTab for it and add a line here.
 static var SCREENS := {
 	"": {"Home": [HomeTab, "home"]},
 	"Team": {"Roster": [RosterTab, "roster"], "Lineup": [LineupTab, "lines"], "Tactics": [TacticsTab, "tactics"], "Uniforms": [UniformsTab, "jersey"]},
-	"Program": {"Recruiting": [RecruitingTab, "signing"], "Portal": [PortalTab, "trades"]},
+	"Program": {"Recruiting": [RecruitingTab, "signing"], "Portal": [PortalTab, "trades"], "Coaches": [CoachesTab, "staff"]},
 	"League": {
 		"Schedule": [ScheduleTab, "schedule"], "Standings": [StandingsTab, "standings"], "Rankings": [RankingsTab, "leaders"], "Bracket": [BracketTab, "playoffs"],
 		"Leaders": [LeadersTab, "leaders"], "History": [HistoryTab, "history"],
@@ -50,7 +49,7 @@ var _search: SearchBox
 var _content: MarginContainer
 var _backdrop: Backdrop
 var _ticker: Ticker
-var _form: FormStrip
+var _frame: TopFrame
 var _nav := {}
 ## The buttons of the groups, and the strips with the screens of each, by group.
 var _groups := {}
@@ -64,18 +63,15 @@ var _stop_simming := false
 
 
 func _ready() -> void:
-	_backdrop = Backdrop.new(league.user_team)
+	_backdrop = Backdrop.new()
 	add_child(_backdrop)
 	var whole := UiKit.column(self, 0)
 	whole.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_bar(whole)
-	_build_nav(whole)
+	_frame = TopFrame.make(whole, first_tab)
+	_build_nav()
 	_content = UiKit.margin(whole, UiKit.EDGE, UiKit.SPACE)
 	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_ticker = Ticker.new()
-	_ticker.league = league
-	_ticker.game_chosen.connect(open_game)
-	whole.add_child(_ticker)
+	_build_dock(whole)
 	refresh()
 	open_tab(first_tab)
 	if league.is_fired:
@@ -124,7 +120,6 @@ func go_back(steps := -1) -> void:
 func refresh() -> void:
 	var team := league.user_team
 	_record.text = "%s, %s in the %s" % [team.record_text(), TeamForm.ordinal(TeamForm.place(league, team)), str(league.conference(team.conference)["short"]).trim_prefix("The ")] if team.games() > 0 else league.season_text() + " season"
-	_form.show_results(team.results)
 	_ticker.refresh()
 	_refresh_date()
 	_refresh_go()
@@ -133,13 +128,18 @@ func refresh() -> void:
 
 func _refresh_date() -> void:
 	var dated := league.phase in [League.SEASON, League.CONFERENCE_WEEK, League.PLAYOFFS]
-	_date.text = "%s   %s" % [UiKit.date(league, league.day, true) if dated else league.season_text(), league.playoffs_nickname() if league.phase == League.PLAYOFFS else League.PHASE_TITLES[league.phase]]
+	_date.text = "%s   %s" % [UiKit.date(league, league.day) if dated else league.season_text(), league.playoffs_nickname() if league.phase == League.PLAYOFFS else League.PHASE_TITLES[league.phase]]
 	var fixture := league.next_game() if dated else null
 	if fixture:
 		_next.text = "Next: %s, %s" % [_against(fixture, true), UiKit.date(league, fixture.day)]
 	else:
 		_next.text = "Goal: %s" % Director.goal_text(league) if not dated else "No games on the schedule"
 	_next.tooltip_text = _next.text
+
+
+## Writes the name of the open screen on the silver bar.
+func name_page(title: String) -> void:
+	_frame.name_page(title)
 
 
 ## Such as "at #4 Harbor Mills".
@@ -155,6 +155,7 @@ func _current() -> HubTab:
 func _refresh_tab() -> void:
 	if _current():
 		_current().refresh()
+		_backdrop.tint_to(_current().mood())
 
 
 func _show_place() -> void:
@@ -173,6 +174,8 @@ func _show_place() -> void:
 	tab.open(_visited[_place]["about"])
 	tab.refresh()
 	UiKit.is_opening = false
+	name_page(tab.heading if tab.heading != "" else title)
+	_backdrop.tint_to(tab.mood())
 	_backdrop.look_from(_nav.keys().find(title) / float(_nav.size()) if _nav.has(title) else 1.0)
 	UiKit.enter(tab)
 	if UiKit.motion:
@@ -200,39 +203,43 @@ func _make_tab(title: String) -> HubTab:
 	return tab
 
 
-func _build_bar(parent: Node) -> void:
-	var bar := Control.new()
-	bar.custom_minimum_size.y = BAR_HEIGHT
-	parent.add_child(bar)
-	var row := UiKit.row(bar, 12)
+## The bar along the bottom: the team, the date, the scores, and the way forward.
+func _build_dock(parent: Node) -> void:
+	var dock := Control.new()
+	dock.custom_minimum_size.y = DOCK_HEIGHT
+	dock.draw.connect(func() -> void: _draw_dock(dock))
+	parent.add_child(dock)
+	var row := UiKit.row(dock, 12)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 10
+	row.offset_left = 14
 	row.offset_right = -12
-	var arrows := UiKit.row(row, 2)
-	arrows.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_back = UiKit.icon_button(arrows, "back", "Back (Alt+Left)", go_back, "BarButton")
-	_forward = UiKit.icon_button(arrows, "forward", "Forward (Alt+Right)", go_back.bind(1), "BarButton")
-	UiKit.picture(row, UiKit.team_picture(league.user_team, 50), 50)
-	var names := _build_team_name(row)
-	_build_search(row)
+	row.offset_top = 5
+	UiKit.picture(row, UiKit.team_picture(league.user_team, 44), 44)
+	_build_team_name(row)
+	var when := UiKit.column(row, -1)
+	when.alignment = BoxContainer.ALIGNMENT_CENTER
+	when.custom_minimum_size.x = 216
+	when.size_flags_horizontal = Control.SIZE_FILL
+	_date = UiKit.short_label(when, "", UiKit.BODY, UiKit.VALUE)
+	_date.uppercase = true
+	_next = UiKit.short_label(when, "", UiKit.SMALL)
+	_ticker = Ticker.new()
+	_ticker.league = league
+	_ticker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ticker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ticker.game_chosen.connect(open_game)
+	row.add_child(_ticker)
 	_build_go(row)
-	bar.draw.connect(func() -> void: _draw_bar(bar, names.global_position.x - bar.global_position.x + names.size.x + 52))
-	names.item_rect_changed.connect(bar.queue_redraw)
-	# On a small screen the search box makes room for the buttons.
-	var fit := func() -> void: _search.custom_minimum_size.x = 236.0 if bar.size.x > 1700.0 else (150.0 if bar.size.x > 1400.0 else 110.0)
-	bar.resized.connect(fit)
 
 
-## A plate in the team's color as far as its name goes, and the dark rest of the bar.
-func _draw_bar(bar: Control, end: float) -> void:
-	bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(UiKit.BACKGROUND, 0.9))
-	var lean := bar.size.y * 0.5
-	var canvas := bar.get_canvas_item()
-	Gloss.paint(canvas, Rect2(Vector2.ZERO, bar.size), Color(0.05, 0.055, 0.065), 0.0, 0.0, 0.0, 0.12)
-	Gloss.paint(canvas, Rect2(-40, 0, end + 26, bar.size.y), UiKit.TEAM_BAR, 0.5, 0.0, 0.0, 0.26)
-	Gloss.swoosh(bar, Rect2(end - lean - 14, 0, lean + 12, bar.size.y), 0.5)
-	Slashes.stroke(bar, Rect2(end - lean + 2, 0, lean + 6, bar.size.y), UiKit.TEAM_LINE, 0.5)
-	bar.draw_rect(Rect2(0, bar.size.y - 1, bar.size.x, 1), Color("8b929c"))
+## Black, with a glowing line of blue steel along the top.
+func _draw_dock(dock: Control) -> void:
+	dock.draw_rect(Rect2(Vector2.ZERO, dock.size), Color(0.004, 0.008, 0.02, 0.94))
+	var glow := Color("4d82a6")
+	var wide := dock.size.x
+	dock.draw_polygon(PackedVector2Array([Vector2(0, 3), Vector2(wide, 3), Vector2(wide, 20), Vector2(0, 20)]), PackedColorArray([Color(glow, 0.34), Color(glow, 0.34), Color(glow, 0.0), Color(glow, 0.0)]))
+	for line: Array in [[0.0, 4.0, "1b3850"], [1.0, 2.0, "9cc6de"]]:
+		dock.draw_rect(Rect2(0, line[0], wide, line[1]), Color(line[2]))
 
 
 func _build_search(parent: Node) -> void:
@@ -241,7 +248,7 @@ func _build_search(parent: Node) -> void:
 	_search.layer = self
 	for group: String in SCREENS:
 		_search.screens.append_array(SCREENS[group].keys())
-	_search.custom_minimum_size.x = 236
+	_search.custom_minimum_size.x = 190
 	_search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_search.player_chosen.connect(open_player)
 	_search.team_chosen.connect(open_team)
@@ -249,60 +256,36 @@ func _build_search(parent: Node) -> void:
 	parent.add_child(_search)
 
 
-func _build_team_name(parent: Node) -> Control:
-	var names := UiKit.column(parent, -4)
+func _build_team_name(parent: Node) -> void:
+	var names := UiKit.column(parent, -3)
 	names.alignment = BoxContainer.ALIGNMENT_CENTER
-	var text := league.user_team.full_name().to_upper()
-	if UiKit.title_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY).x > 300:
-		text = league.user_team.school.to_upper()
-	var wide := UiKit.title_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.HEADING).x
-	# As wide as the name, within reason, so the plate behind it ends where the name does.
-	names.custom_minimum_size.x = clampf(wide + 6, 200, 300)
+	names.custom_minimum_size.x = 156
 	names.size_flags_horizontal = Control.SIZE_FILL
-	var title := UiKit.link(names, text, func() -> void: open_team(league.user_team), UiKit.HEADING)
+	var title := UiKit.link(names, league.user_team.school.to_upper(), func() -> void: open_team(league.user_team), UiKit.TITLE)
 	title.tooltip_text = league.user_team.full_name()
-	title.add_theme_font_override("font", UiKit.title_font)
-	var letters := UiKit.HEADING
-	while letters > UiKit.TINY and UiKit.title_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > names.custom_minimum_size.x:
+	title.add_theme_font_override("font", UiKit.head_font)
+	var letters := UiKit.TITLE
+	while letters > UiKit.TINY and UiKit.head_font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > 154:
 		letters -= 1
 	title.add_theme_font_size_override("font_size", letters)
-	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		title.add_theme_color_override(state, UiKit.ON_TEAM)
-	var under := UiKit.row(names, 8)
-	_record = UiKit.short_label(under, "", UiKit.SMALL, UiKit.ON_TEAM_MUTED)
-	UiKit.as_tag(_record, UiKit.BODY)
-	# The rest of the bar, with the team's form right after the plate.
-	var rest := UiKit.margin(parent, 0)
-	rest.add_theme_constant_override("margin_left", 54)
-	rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rest.clip_contents = true
-	_form = FormStrip.make(rest, [], 5)
-	return names
+	_record = UiKit.short_label(names, "", UiKit.SMALL, UiKit.MUTED)
 
 
 func _build_go(parent: Node) -> void:
-	var row := UiKit.row(parent, 14)
-	var when := UiKit.column(row, -1)
-	when.alignment = BoxContainer.ALIGNMENT_CENTER
-	when.custom_minimum_size.x = 232
-	_date = UiKit.short_label(when, "", UiKit.BODY + 1)
-	_date.add_theme_font_override("font", UiKit.label_font)
-	_date.uppercase = true
-	_next = UiKit.short_label(when, "", UiKit.SMALL, UiKit.MUTED)
-	_next.uppercase = true
-	var buttons := UiKit.row(row, 4)
+	var buttons := UiKit.row(parent, 6)
 	buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	buttons.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_watch = UiKit.main_button(buttons, "WATCH", watch_next)
-	_watch.custom_minimum_size = Vector2(96, 50)
+	_watch.custom_minimum_size = Vector2(92, 44)
 	_watch.tooltip_text = "Watch your next game in 3D"
 	_go = Button.new()
 	_go.theme_type_variation = "GoButton"
-	_go.custom_minimum_size = Vector2(190, 50)
+	_go.custom_minimum_size = Vector2(188, 44)
 	_go.pressed.connect(_on_go)
 	buttons.add_child(_go)
-	var words := UiKit.column(_go, -10)
+	var words := UiKit.column(_go, -7)
 	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	words.offset_left = 20
+	words.offset_left = 14
 	words.offset_right = -32
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	var ink := Palette.ink_on(UiKit.GO)
@@ -330,18 +313,22 @@ func _build_go(parent: Node) -> void:
 	buttons.add_child(_more)
 
 
-## The strip of screens, with the groups apart from each other. It scrolls when a mod adds more than fit.
-func _build_nav(parent: Node) -> void:
-	var strip := PanelContainer.new()
-	var look := UiKit.box(Color(UiKit.PANEL, 0.9), 8, 0, 0)
-	look.border_color = UiKit.LINE
-	look.border_width_bottom = 1
-	strip.add_theme_stylebox_override("panel", look)
-	strip.custom_minimum_size.y = NAV_HEIGHT
-	parent.add_child(strip)
-	var row := UiKit.row(strip, 8)
+## The groups on the dark end of the silver bar, and the screens of the open one on the strip under it.
+func _build_nav() -> void:
+	for group: String in SCREENS:
+		var opens: String = SCREENS[group].keys()[0]
+		var head := UiKit.button(_frame.groups, group.to_upper() if group != "" else opens.to_upper(), open_tab.bind(opens))
+		head.theme_type_variation = "GroupButton"
+		head.toggle_mode = true
+		head.tooltip_text = ", ".join(SCREENS[group].keys())
+		head.toggled.connect(func(_on: bool) -> void: _show_group(_visited[_place]["title"]))
+		_groups[group] = head
+	var gym := UiKit.button(_frame.groups, "GYM", func() -> void: gym_pressed.emit())
+	gym.theme_type_variation = "GroupButton"
+	gym.tooltip_text = "Walk around your home court and take some shots"
+	var row := _frame.strip
+	KeyCap.make(row, "Q", "The screen before this one (Q)", _turn.bind(-1))
 	var area := ScrollContainer.new()
-	area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	area.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	area.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	area.follow_focus = true
@@ -349,35 +336,38 @@ func _build_nav(parent: Node) -> void:
 	var list := UiKit.row(area, 0)
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for group: String in SCREENS:
-		var opens: String = SCREENS[group].keys()[0]
-		var head := UiKit.button(list, group.to_upper() if group != "" else opens.to_upper(), open_tab.bind(opens))
-		head.theme_type_variation = "GroupButton"
-		head.toggle_mode = true
-		head.tooltip_text = ", ".join(SCREENS[group].keys())
-		head.toggled.connect(func(_on: bool) -> void: _show_group(_visited[_place]["title"]))
-		_groups[group] = head
-	var gym := UiKit.button(list, "GYM", func() -> void: gym_pressed.emit())
-	gym.theme_type_variation = "GroupButton"
-	gym.tooltip_text = "Walk around your home court and take some shots"
-	var gap := Control.new()
-	gap.custom_minimum_size.x = 34
-	gap.draw.connect(func() -> void: Gloss.swoosh(gap, Rect2(6, 0, 24, gap.size.y), 0.5))
-	list.add_child(gap)
-	for group: String in SCREENS:
-		var strip_row := UiKit.row(list, 2)
-		_strips[group] = strip_row
-		if group == "":
-			continue
+		var strip := UiKit.row(list, 2)
+		_strips[group] = strip
 		for title: String in SCREENS[group]:
-			var button := UiKit.button(strip_row, title.to_upper(), open_tab.bind(title))
+			var button := UiKit.button(strip, title.to_upper(), open_tab.bind(title))
 			button.theme_type_variation = "NavButton"
-			button.tooltip_text = "%s: %s" % [group, title]
+			button.tooltip_text = "%s: %s" % [group, title] if group != "" else title
 			button.toggle_mode = true
 			# A second click on the open screen must not switch the mark off.
 			button.toggled.connect(func(_on: bool) -> void: button.set_pressed_no_signal(_place >= 0 and _visited[_place]["title"] == title))
 			_nav[title] = button
+	# As wide as its screens, but it scrolls when a mod adds more than fit.
+	var fit := func() -> void: area.custom_minimum_size.x = minf(list.get_combined_minimum_size().x, maxf(size.x - 640.0, 200.0))
+	list.minimum_size_changed.connect(fit)
+	resized.connect(fit)
+	KeyCap.make(row, "E", "The next screen (E)", _turn.bind(1))
+	UiKit.spacer(row).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_build_search(row)
+	var tools := UiKit.row(row, 0)
+	tools.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_back = UiKit.icon_button(tools, "back", "Back (Alt+Left)", go_back, "QuietButton")
+	_forward = UiKit.icon_button(tools, "forward", "Forward (Alt+Right)", go_back.bind(1), "QuietButton")
 	for tool: Array in [["save", "Save the league (Ctrl+S)", func() -> void: save_pressed.emit()], ["settings", "Settings", func() -> void: settings_pressed.emit()], ["leave", "Main menu", _on_menu]]:
-		UiKit.icon_button(row, tool[0], tool[1], tool[2], "QuietButton").size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		UiKit.icon_button(tools, tool[0], tool[1], tool[2], "QuietButton")
+	for tool: Control in tools.get_children():
+		tool.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## Goes to the screen before or after the open one, through all groups.
+func _turn(by: int) -> void:
+	var titles := _nav.keys()
+	var at := titles.find(_visited[_place]["title"])
+	open_tab(titles[posmod(at + by, titles.size())] if at >= 0 else titles[0])
 
 
 ## Marks the group of the open screen and shows its screens. The player and game pages keep the group that was open.
@@ -400,6 +390,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		go_back()
 	elif key.alt_pressed and key.keycode == KEY_RIGHT:
 		go_back(1)
+	elif key.keycode in [KEY_Q, KEY_E] and not key.ctrl_pressed and not key.alt_pressed:
+		_turn(-1 if key.keycode == KEY_Q else 1)
 	elif key.ctrl_pressed and key.keycode == KEY_F:
 		_search.grab_focus()
 	elif key.ctrl_pressed and key.keycode == KEY_S:
@@ -449,7 +441,7 @@ func steps() -> Array[Dictionary]:
 		return [_way("Find a new school", "The athletic director let you go", _offer_new_job)]
 	match league.phase:
 		League.PRESEASON:
-			return [_way("Start the season", "Opening day is %s" % UiKit.date(league, 0), _on_start_season),
+			return [_way("Start season", "Opens %s" % UiKit.date(league, 0), _on_start_season),
 				_way("Let the staff set the recruiting board", "", _let_staff)]
 		League.LEAVING:
 			var waiting := league.unhappy().size()

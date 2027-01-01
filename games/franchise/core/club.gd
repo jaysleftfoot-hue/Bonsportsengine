@@ -31,6 +31,9 @@ var group_won := 0
 var group_lost := 0
 var scored := 0
 var allowed := 0
+## The head coach and his two assistants (see BseCoachTree), and what they give next to the other staffs.
+var staff: Array = []
+var gives := {}
 ## True for a win, oldest first.
 var results: Array[bool] = []
 ## Place in the top 25, or 0.
@@ -41,6 +44,9 @@ var defense := 0
 var budget := 0
 ## Still owed to players who were released this year.
 var dead := 0.0
+## Pro baseball: level to [won, lost, last series], and what is left to spend abroad.
+var farms := {}
+var bonus := 0.0
 
 
 func full() -> String:
@@ -79,7 +85,7 @@ func last(count: int) -> String:
 func at(place: String) -> Array[Man]:
 	var found: Array[Man] = []
 	for man in men:
-		if man.place == place:
+		if man.place == place and man.listed == 0:
 			found.append(man)
 	found.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 	return found
@@ -97,6 +103,10 @@ func payroll() -> float:
 	var sum := dead
 	for man in men:
 		sum += man.pay
+	for man in pool:
+		# Somebody with a big contract is paid in the minors too.
+		if man.service > 0 and man.pay > 0.8:
+			sum += man.pay
 	return sum
 
 
@@ -152,9 +162,9 @@ func _free(place: String, used: Array) -> Man:
 	var best: Man = null
 	var top := -99.0
 	for man in men:
-		if man in used or man.place in ["SP", "RP"]:
+		if man in used or man.place in ["SP", "RP"] or man.listed > 0:
 			continue
-		var worth := float(man.overall) - (0.0 if man.place == place or place == "DH" else (6.0 if _near(man.place, place) else 14.0)) - (60.0 if man.weeks_out > 0 else 0.0)
+		var worth := Ballplayer.overall_at(man, place) - (60.0 if man.weeks_out > 0 else 0.0)
 		if worth > top:
 			top = worth
 			best = man
@@ -166,6 +176,14 @@ static func _near(one: String, two: String) -> bool:
 		if one in group and two in group:
 			return true
 	return false
+
+
+## Everybody who can take over a spot in the batting order, the best first: men who know it and aren't in the order already.
+func for_spot(place: String, now: Man) -> Array:
+	var busy := lineup().map(func(row: Array) -> Man: return row[0])
+	var found := men.filter(func(man: Man) -> bool: return man == now or not man in busy and man.listed == 0 and not Ballplayer.pitches(man.place) and (place == "DH" or man.plays(place)))
+	found.sort_custom(func(a: Man, b: Man) -> bool: return Ballplayer.overall_at(a, place) > Ballplayer.overall_at(b, place))
+	return found
 
 
 ## Today's nine: the coach's order, with somebody else for a man who is hurt.
@@ -238,7 +256,7 @@ func refresh() -> void:
 		if not man in men:
 			minutes.erase(man)
 	for place: String in _depth.keys():
-		var order: Array = (_depth[place] as Array).filter(func(man: Man) -> bool: return man in men)
+		var order: Array = (_depth[place] as Array).filter(func(man: Man) -> bool: return man in men and man.listed == 0)
 		for man in at(place):
 			if not man in order:
 				var spot := 0
@@ -247,6 +265,6 @@ func refresh() -> void:
 				order.insert(spot, man)
 		_depth[place] = order
 	for row: Array in _lineup:
-		if not row[0] in men:
+		if not row[0] in men or (row[0] as Man).listed > 0:
 			_lineup = []
 			break

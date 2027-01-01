@@ -96,6 +96,8 @@ Changes to a pack apply to new leagues, not to saved ones.
 
 **Goalies in the draft** are few, about one pick in ten, and seldom go in the first round. Nobody looks like a star at 18: their grades are no better than those of skaters picked near them. They grow slowly and can surprise until they are 26, so a few late picks become starters and most early ones don't. The numbers are `GOALIE_GAP` in `core/draft.gd` and `GOALIE_SURPRISES` in `core/development.gd`.
 
+**The draft in 3D:** "Next pick" makes one pick, "My next pick" goes on until it's your turn. With "3D draft" on, Commissioner Bon reads the picks on a stage and the player walks out in his new jersey. Turn it on or off on the Draft page or in the settings. The stage is `stage/draft_show.gd`. Bon and the walk (`bon.scn`, `walk.res`) are recorded from the franchise games with their `tests/record_bon.gd`.
+
 **Generational talents:** at least once in seven drafts there is a player everybody has been waiting for, marked with a gold star. He can play in the league at 18 and becomes one of the best there are. How often he comes and how good he is stands at the top of `core/generational.gd`.
 
 ### How good the teams are

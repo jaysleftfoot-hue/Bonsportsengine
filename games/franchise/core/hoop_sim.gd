@@ -4,6 +4,8 @@ extends RefCounted
 ## Everything a man does comes from how far his ratings are from an ordinary pro's. The two IQs are in nearly every one of them.
 
 const TURNS := 16
+## What playing at home is worth. The skills of coaches are parts of it.
+const HOME := 0.014
 ## Turns in which the bench plays, the most usual ones first. Every position has its own, so a team never changes all five at once.
 const BENCH := [[4, 5, 11, 12, 10, 3, 6, 13, 2, 9, 7, 14, 1, 8, 0, 15], [3, 4, 11, 10, 5, 12, 2, 13, 6, 9, 14, 7, 1, 8, 0, 15], [5, 6, 12, 11, 4, 13, 10, 3, 7, 2, 9, 14, 1, 8, 0, 15], [2, 3, 10, 11, 4, 9, 12, 5, 13, 6, 14, 7, 1, 8, 0, 15], [3, 4, 5, 12, 11, 10, 13, 2, 6, 9, 14, 7, 1, 8, 0, 15]]
 
@@ -59,6 +61,11 @@ class Five:
 	var five: Array[Body] = []
 	var score := 0
 	var form := 0.0
+	## What the coaches add: to every shot, against every shot, at the end of a close game, at the line.
+	var shoot := 0.0
+	var guard := 0.0
+	var late := 0.0
+	var free := 0.0
 	# What the five on the floor are together.
 	var calls := 0.0
 	var feed := 0.0
@@ -73,7 +80,7 @@ class Five:
 
 static func play(w: World, game: Dictionary, close: bool) -> void:
 	var rng := w.rng
-	var sides: Array[Five] = [_side(w, game["away"], game, -0.014), _side(w, game["home"], game, 0.014)]
+	var sides: Array[Five] = [_side(w, game["away"], game, HOME * (-1.0 + Coaches.edge(game["away"], game["home"], false, game))), _side(w, game["home"], game, HOME * (1.0 + Coaches.edge(game["home"], game["away"], true, game)))]
 	var many := roundi(rng.randfn(99.3 + (sides[0].plan[0] + sides[1].plan[0] - 2) * 2.6, 3.2))
 	var line: Array = [[], []]
 	var extra := 0
@@ -121,6 +128,10 @@ static func _side(w: World, club: Club, game: Dictionary, edge: float) -> Five:
 	side.club = club
 	side.plan = Hoops.plan_of(w, club)
 	side.form = w.rng.randfn(edge, 0.035)
+	side.shoot = HOME * 2.0 * Coaches.gives(club, "shoot")
+	side.guard = HOME * 2.0 * Coaches.gives(club, "guard")
+	side.late = HOME * Coaches.gives(club, "late")
+	side.free = Coaches.gives(club, "free")
 	var known := {}
 	var rows := Hoops.rotation(club)
 	for k in 5:
@@ -246,6 +257,7 @@ static func _possession(rng: RandomNumberGenerator, us: Five, them: Five, late: 
 	var move: int = us.plan[2] - 1
 	# Close to the end the clever ones count for more, and nobody plays as hard with a big lead.
 	var brain := (us.head - them.mind) * (0.07 if late else 0.045) + us.form - them.form - clampf((us.score - them.score) * 0.0065, -0.14, 0.14)
+	brain += us.shoot - them.guard + (us.late - them.late if late else 0.0)
 	for shot in 4:
 		var who := _caller(rng, us)
 		# The ball is lost.
@@ -357,7 +369,7 @@ static func _board(rng: RandomNumberGenerator, us: Five, them: Five) -> bool:
 static func _line(rng: RandomNumberGenerator, us: Five, who: Body, many: int) -> bool:
 	var good := false
 	for i in many:
-		good = rng.randf() < who.free
+		good = rng.randf() < who.free + us.free
 		who.fta += 1
 		if good:
 			who.ftm += 1

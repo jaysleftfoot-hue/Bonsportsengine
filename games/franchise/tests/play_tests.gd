@@ -54,7 +54,7 @@ func _initialize() -> void:
 		var trail := w.trail
 		for one in trail.races:
 			one.effort = 0
-			one.scouting = false
+			one.scouting = 0
 			# Pressing every button may have filled the board.
 			if one.sides.has(w.user.id) and one.is_open():
 				one.sides[w.user.id]["offer"] = false
@@ -105,6 +105,17 @@ func _initialize() -> void:
 	check(w.user.record() == record and names == again, "Continue brings back the same record and players")
 	app.play("end")
 	await rest()
+	if Farm.on(w):
+		check(w.drafting and w.phase == "season", "Sim to the playoffs stops on draft day")
+		await _press_all("draft day")
+		while w.drafting:
+			if Season.on_clock(w) == w.user:
+				Season.take(w, Season.advice(w))
+			app.play()
+			await rest()
+		await _press_all("after the draft")
+		app.play("end")
+		await rest()
 	check(w.phase == "playoffs", "Sim to the playoffs")
 	app.play("end")
 	await rest()
@@ -149,7 +160,7 @@ func _press_all(called: String) -> void:
 				app.trail.clear()
 				app.go(section, page)
 				await process_frame
-				var all := app.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one is Press and one.is_visible_in_tree() and one.title not in ["Save and leave", "Release", "Release him", "Open the folder", "Finish the draft", "Sim ahead", "Watch", Season.button(app.world)])
+				var all := app.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one is Press and one.is_visible_in_tree() and one.title not in ["Save and leave", "Release", "Release him", "To waivers", "Open the folder", "Finish the draft", "Sim ahead", "Watch", Season.button(app.world)])
 				if number >= all.size():
 					break
 				(all[number] as Press).pressed.emit()

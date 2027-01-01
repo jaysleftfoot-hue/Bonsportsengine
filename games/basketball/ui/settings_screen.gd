@@ -12,10 +12,7 @@ var league: League
 
 
 func _ready() -> void:
-	var column := UiKit.page(self)
-	var header := UiKit.row(column)
-	UiKit.icon_button(header, "back", "Back (Esc)", func() -> void: closed.emit())
-	UiKit.page_title(header, "Settings")
+	var column := UiKit.framed(self, "Settings", func() -> void: closed.emit())
 	var body := UiKit.column(column, 10)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var halves := UiKit.row(UiKit.scroll(body), 14)

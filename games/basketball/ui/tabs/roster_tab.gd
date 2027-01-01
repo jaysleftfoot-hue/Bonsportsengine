@@ -34,6 +34,10 @@ func open(about: Variant) -> void:
 	_table_view.scroll_to_top()
 
 
+func mood() -> Color:
+	return mood_of(_team)
+
+
 func refresh() -> void:
 	if _team == null or league.team_by_id(_team.id) == null:
 		_team = league.user_team

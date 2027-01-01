@@ -14,6 +14,7 @@ const SILVER := Color("d5deea")
 
 
 func dress() -> void:
+	fronts = true
 	narrow = true
 	down = 40.0
 	lift = 2.0
@@ -250,3 +251,19 @@ func button(on: Press, all: Rect2, hot: bool) -> void:
 			say(on, all.grow_individual(-8, 0, -8, 0), on.title, head, 19, Color(ink, 0.4) if on.disabled else ink, HORIZONTAL_ALIGNMENT_CENTER)
 	if on.has_focus() and on.kind != "bare":
 		rim(on, all.grow(-1), 7.0 if on.kind != "line" else all.size.y / 2.0 - 1, Color.WHITE, 2.5)
+
+
+## Blue glass full of stars, with a red foot that turns orange.
+func poster(on: CanvasItem, size: Vector2, color: Color, hot: bool) -> void:
+	shade(on, Rect2(Vector2.ZERO, size), color.lerp(BLUE, 0.35).lightened(0.16 if hot else 0.05), BLUE_DARK)
+	star(on, Vector2(size.x * 0.30, size.y * 0.36), minf(size.y * 0.34, 130), Color(1, 1, 1, 0.09))
+	star(on, Vector2(size.x * 0.62, size.y * 0.16), minf(size.y * 0.18, 60), Color(1, 1, 1, 0.07))
+
+
+func poster_words(on: CanvasItem, size: Vector2, title: String, words: String, big: bool, hot: bool) -> void:
+	var high := 98.0 if big else 60.0
+	shade(on, Rect2(0, size.y - high - 40, size.x, 40), Color(0, 0, 0.03, 0), Color(0, 0, 0.03, 0.6))
+	shade(on, Rect2(0, size.y - high, size.x, high), ORANGE if hot else RED, ORANGE_DARK if hot else RED_DARK)
+	on.draw_rect(Rect2(0, size.y - high, size.x, 1.5), SILVER)
+	_poster_lines(on, size, title, words, big, chosen_ink if hot else Color.WHITE)
+	on.draw_rect(Rect2(Vector2.ZERO, size).grow(-0.75), Color.WHITE if hot else SILVER, false, 2.5 if hot else 1.5)

@@ -1,9 +1,10 @@
 extends SceneTree
-## What baseball players look like: the spread of overalls and ratings, platoon splits, and that no rating is stuck.
+## What players look like: the spread of overalls and ratings, and that no rating is stuck.
+## Start: --script res://tests/spread.gd -- [baseball or football]
 func _initialize() -> void:
 	World.names()
 	for college in [false, true]:
-		var w := World.make("baseball", college, "", 3)
+		var w := World.make(OS.get_cmdline_user_args()[0] if not OS.get_cmdline_user_args().is_empty() else "baseball", college, "", 3)
 		var by := {}
 		for man in w.everybody():
 			for key in ["overall"] + man.ratings.keys():

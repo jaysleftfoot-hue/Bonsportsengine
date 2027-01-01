@@ -19,6 +19,9 @@ func _run() -> void:
 	await _wait(12)
 	if args[1] == "start":
 		await _keep(args[0], "start")
+		main._screen._show(true)
+		await _wait(110)
+		await _keep(args[0], "start_new")
 		main.show_settings()
 		await _wait(6)
 		await _keep(args[0], "settings")

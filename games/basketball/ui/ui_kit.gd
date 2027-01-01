@@ -22,7 +22,7 @@ const QUICK := 0.13
 ## has in the "fonts" folder next to his theme.json. Without either, the font Godot brings is used.
 const FONT_FOLDER := "res://ui/fonts/"
 ## How big the figures' face is set against the size asked for: it is taller than the names' face.
-const FIGURE_SCALE := 0.84
+const FIGURE_SCALE := 0.92
 ## The dark edge round a light figure that sits on a colour or a picture: the panels' own dark blue, not
 ## black, and thin enough to lift the figure without being seen as an outline. Figures on the dark rows and
 ## panels have none, where it could not be seen, so each of them is drawn once.
@@ -32,12 +32,12 @@ const FIGURE_EDGE_FROM := 24
 ## From letters this high the edge is two pixels and not one.
 const FIGURE_EDGE_BIG := 40
 const FONTS := {
-	"text": "Saira.ttf@500@82", "bold": "Saira.ttf@700@82", "label": "Saira.ttf@600@68",
-	"heading": "Saira.ttf@750@68", "title": "SairaItalic.ttf@850@84",
+	"text": "Blinker-SemiBold.ttf", "bold": "Blinker-Bold.ttf", "label": "Blinker-SemiBold.ttf",
+	"heading": "Blinker-ExtraBold.ttf", "title": "Blinker-Black.ttf",
 	# The figures in tables, and the small capitals above values and columns. Another typeface for either is this one line.
-	"number": "Saira.ttf@600@66", "caption": "Saira.ttf@650@68",
+	"number": "Blinker-SemiBold.ttf", "caption": "Blinker-Bold.ttf",
 	# The big figures: ratings, stats, scores and records. After the first "@" is the weight, after the second the width.
-	"figure": "Saira.ttf@700@66",
+	"figure": "Blinker-ExtraBold.ttf",
 }
 ## The size of the screen, in the units used here, that everything has to fit on.
 const SMALLEST := Vector2i(1280, 720)
@@ -72,6 +72,11 @@ static var TEAM_PLATE := Color("222d3b")
 static var TEAM_SECOND := Color("7fd0f5")
 ## The same for the frame round what the keyboard is on.
 static var TEAM_FOCUS := Color("7fd0f5")
+
+## Values beside their titles, in every table and on every card.
+static var VALUE := Color("ffe54a")
+## The blue of section bars, table heads and chosen rows.
+static var SECTION := Color("1f45a3")
 
 static var palette := Palette.read()
 static var plain_font: Font
@@ -123,6 +128,8 @@ static func _take_colors(team: Team) -> void:
 	RAISED = colors["raised"]
 	LINE = colors["line"]
 	ACCENT = colors["accent"]
+	VALUE = colors["value"]
+	SECTION = colors["section"]
 	GO = colors["go"]
 	TEXT = colors["text"]
 	MUTED = colors["muted"]
@@ -134,15 +141,11 @@ static func _take_colors(team: Team) -> void:
 	ON_TEAM_MUTED = Palette.softer(ON_TEAM, TEAM_BAR, 0.25)
 	TEAM_LINE = team.secondary if team else ACCENT
 	TEAM_MARK = Palette.mark_color(team.primary, team.secondary, STRIPE) if team else ACCENT
-	TEAM_FILL = TEAM_BAR if team and palette.team_bar else ACCENT.darkened(0.12)
-	if Palette.contrast(TEAM_FILL, PANEL) < 1.7:
-		TEAM_FILL = TEAM_MARK
-	TEAM_PLATE = TEAM_BAR if team and palette.team_bar else PANEL.lerp(RAISED, 0.85)
-	# A black team gets charcoal, so that its plate still stands out from the page.
-	while Palette.contrast(TEAM_PLATE, PANEL) < 1.3:
-		TEAM_PLATE = TEAM_PLATE.lightened(0.04)
-	TEAM_SECOND = _seen_on(Color(team.secondary, 1.0), TEAM_PLATE, PANEL, 1.9) if team else TEAM_MARK
-	TEAM_FOCUS = Palette.readable(Color(team.secondary, 1.0), PANEL, 4.5) if team else ACCENT
+	# The menus are the same blue for everybody. A team's own colors are on its crest, its pictures and its pages.
+	TEAM_FILL = SECTION
+	TEAM_PLATE = SECTION
+	TEAM_SECOND = TEXT
+	TEAM_FOCUS = TEXT
 
 
 ## The color, or the nearest lighter or darker one that stands out from both backgrounds.
@@ -171,6 +174,8 @@ static func _make_fonts() -> void:
 static func _font(use: String, weight: float, width: float, air := 0) -> Font:
 	var font := FontVariation.new()
 	font.spacing_glyph = air
+	# The heavy capitals have hardly any air between words.
+	font.spacing_space = 3 if use in ["heading", "title", "number", "figure"] else 0
 	font.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 	for type: String in ["ttf", "otf"]:
 		var own := "%s/fonts/%s.%s" % [Palette.OWN_FOLDER, use, type]
@@ -218,8 +223,8 @@ static func sheet(side := 12.0, top := 10.0) -> Sheet:
 	result.content_margin_right = side
 	result.content_margin_top = top
 	result.content_margin_bottom = top
-	result.top = PANEL.lightened(0.05)
-	result.bottom = PANEL.darkened(0.35)
+	result.top = Color(PANEL, 0.90)
+	result.bottom = Color(PANEL.darkened(0.45), 0.95)
 	return result
 
 
@@ -227,13 +232,13 @@ static func sheet(side := 12.0, top := 10.0) -> Sheet:
 static func _make_glossy(theme: Theme) -> void:
 	var kinds := {
 		"Button": [RAISED, 0.0], "OptionButton": [RAISED, 0.0], "MenuButton": [RAISED, 0.0], "DangerButton": [RAISED, 0.0],
-		"MainButton": [TEAM_FILL, SLANT], "GoButton": [GO, SLANT], "BarButton": [_plate(), 0.0],
-		"StackButton": [PANEL.lightened(0.04), 0.0],
+		"MainButton": [TEAM_FILL, 0.0], "GoButton": [GO, 0.0], "BarButton": [RAISED, 0.0],
+		"StackButton": [PANEL, 0.0],
 	}
 	theme.set_type_variation("StackButton", "Button")
 	for type: String in kinds:
 		var color: Color = kinds[type][0]
-		var ink := Palette.ink_on(color) if type != "BarButton" else ON_TEAM
+		var ink := Palette.ink_on(color)
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var was := theme.get_stylebox("normal" if type == "StackButton" else state, "Button" if type == "StackButton" else type)
 			var shade := color
@@ -242,14 +247,15 @@ static func _make_glossy(theme: Theme) -> void:
 			elif type == "StackButton" and state != "normal":
 				shade = TEAM_FILL
 			elif state == "hover":
-				shade = _shifted(color, ink, 0.16)
+				shade = TEAM_FILL if color == RAISED else _shifted(color, ink, 0.16)
 			elif state != "normal":
 				shade = color.darkened(0.25)
 			var plate := Gloss.make(shade, was.content_margin_left, was.content_margin_top, kinds[type][1])
-			plate.shine = 0.10 if state == "disabled" else (0.22 if color.get_luminance() < 0.5 else 0.45)
+			plate.shine = 0.06 if state == "disabled" else (0.16 if color == RAISED or type == "StackButton" else 0.26)
+			plate.radius = 6.0
+			plate.steel = 2.0 if state != "disabled" else 1.0
 			if type == "StackButton":
-				plate.caps = 7.0
-				plate.content_margin_left = 20
+				plate.content_margin_left = 16
 				plate.content_margin_top = 2
 				plate.content_margin_bottom = 2
 			theme.set_stylebox(state, type, plate)
@@ -260,14 +266,12 @@ static func _make_glossy(theme: Theme) -> void:
 	var on_fill := Palette.ink_on(TEAM_FILL)
 	for state: String in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "icon_hover_color", "icon_pressed_color"]:
 		theme.set_color(state, "StackButton", on_fill)
-	for type: String in ["NavButton", "NavTight", "GroupButton", "Segment"]:
-		for state: String in ["normal", "pressed", "hover_pressed"]:
-			var was := theme.get_stylebox(state, type)
-			if state == "normal" and type.begins_with("Nav"):
-				continue
-			var shade := RAISED.darkened(0.25) if state == "normal" else TEAM_PLATE
-			var plate := Gloss.make(shade, was.content_margin_left, was.content_margin_top, SLANT, 1.5)
-			plate.shine = 0.14 if state == "normal" else 0.32
+	for type: String in ["Segment"]:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var was := theme.get_stylebox("normal", type)
+			var shade := PANEL if state == "normal" else TEAM_PLATE
+			var plate := Gloss.make(shade, was.content_margin_left, was.content_margin_top, 0.0, 1.2 if state == "normal" else 2.0)
+			plate.shine = 0.08 if state == "normal" else 0.22
 			theme.set_stylebox(state, type, plate)
 	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
 		theme.set_color(state, "Segment", Palette.ink_on(TEAM_PLATE))
@@ -350,8 +354,7 @@ static func _style_buttons(theme: Theme) -> void:
 	_button_kind(theme, "GoButton", "Button", GO, Palette.ink_on(GO), 14, 5)
 	for type: String in ["MainButton", "GoButton"]:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-			(theme.get_stylebox(state, type) as StyleBoxFlat).skew = Vector2(SLANT, 0)
-			(theme.get_stylebox(state, type) as StyleBoxFlat).set_corner_radius_all(0)
+			(theme.get_stylebox(state, type) as StyleBoxFlat).set_corner_radius_all(5)
 	_button_kind(theme, "DangerButton", "Button", RAISED, Palette.readable(BAD, RAISED))
 	_line_button(theme, "DangerButton")
 	_button_kind(theme, "QuietButton", "Button", Color.TRANSPARENT, MUTED, 7, 5)
@@ -433,20 +436,20 @@ static func _style_nav(theme: Theme) -> void:
 	for kind: Array in [["NavButton", 14, BODY + 1], ["NavTight", 6, BODY], ["GroupButton", 16, BODY + 1]]:
 		var type: String = kind[0]
 		_button_kind(theme, type, "Button", Color.TRANSPARENT, MUTED, kind[1], 2)
-		theme.set_stylebox("hover", type, slab(Color(TEXT, 0.08), kind[1], 2))
-		# The open screen is a plate in the team's first color with a lip in its second.
-		var chosen := slab(TEAM_PLATE, kind[1], 2)
-		chosen.border_color = TEAM_SECOND
+		theme.set_stylebox("hover", type, box(Color(TEXT, 0.08), kind[1], 2, 0))
+		# The open screen is yellow, with a line under it.
+		var chosen := box(Color(VALUE, 0.07), kind[1], 2, 0)
+		chosen.border_color = VALUE
 		chosen.border_width_bottom = 3
 		theme.set_stylebox("pressed", type, chosen)
 		theme.set_stylebox("hover_pressed", type, chosen)
 		# Heavy capitals, like the names in the tables.
 		theme.set_font("font", type, head_font)
 		theme.set_font_size("font_size", type, kind[2])
-		for state: String in ["font_hover_color", "font_focus_color", "icon_hover_color"]:
+		for state: String in ["font_color", "font_hover_color", "font_focus_color", "icon_hover_color"]:
 			theme.set_color(state, type, TEXT)
 		for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
-			theme.set_color(state, type, Palette.ink_on(TEAM_PLATE))
+			theme.set_color(state, type, VALUE)
 
 
 ## Gives the buttons of a strip less room while they don't all fit in `area`, so that the last one isn't cut off.
@@ -478,7 +481,7 @@ static func _style_segments(theme: Theme) -> void:
 		chosen.border_color = _seen_on(TEAM_SECOND, TEXT, TEXT, 1.9)
 		chosen.border_width_bottom = 3
 		theme.set_stylebox(state, "Segment", chosen)
-	(theme.get_stylebox("focus", "Segment") as StyleBoxFlat).skew = Vector2(SLANT, 0)
+	(theme.get_stylebox("focus", "Segment") as StyleBoxFlat).set_corner_radius_all(5)
 	theme.set_font("font", "Segment", head_font)
 	theme.set_font_size("font_size", "Segment", BODY)
 	theme.set_color("font_hover_color", "Segment", TEXT)
@@ -620,14 +623,6 @@ static func picture(parent: Node, texture: Texture2D, size: int) -> TextureRect:
 	return result
 
 
-## A full-screen page with a background and margins. Returns the column to fill.
-static func page(screen: Control) -> VBoxContainer:
-	screen.add_child(Backdrop.new())
-	var margins := margin(screen, 20)
-	margins.set_anchors_preset(Control.PRESET_FULL_RECT)
-	return column(margins, 12)
-
-
 static func margin(parent: Node, sides: int, top := sides) -> MarginContainer:
 	var result := MarginContainer.new()
 	for side: String in ["left", "right"]:
@@ -701,23 +696,20 @@ static func draw_figure(on: CanvasItem, at: Vector2, text: String, letters: int,
 	on.draw_string(figure_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters, color)
 
 
-## The name of a page, large and leaning forward.
-static func page_title(parent: Node, text: String) -> Label:
-	# A black band that ends in a stroke of steel.
-	var band := MarginContainer.new()
-	band.add_theme_constant_override("margin_left", 16)
-	band.add_theme_constant_override("margin_right", 46)
-	band.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	band.draw.connect(func() -> void:
-		Gloss.paint(band.get_canvas_item(), Rect2(Vector2.ZERO, band.size - Vector2(16, 0)), Color(0.02, 0.02, 0.03), 0.0, 6.0, 0.0, 0.2)
-		var lean := band.size.y * 0.5
-		band.draw_colored_polygon(PackedVector2Array([Vector2(band.size.x - 6, 0), Vector2(band.size.x + 1, 0), Vector2(band.size.x + 1, 0), Vector2(band.size.x - lean, band.size.y)]), TEAM_MARK)
-		Gloss.swoosh(band, Rect2(band.size.x - lean - 20, 0, lean + 14, band.size.y), 0.5)
-		Slashes.stroke(band, Rect2(band.size.x - lean - 2, 0, lean + 5, band.size.y), TEAM_MARK, 0.5))
-	parent.add_child(band)
-	var result := headline(band, text.to_upper(), BIG - 6)
-	result.add_theme_font_override("font", title_font)
-	return result
+## A page of its own under the frame, for screens outside a league. `back` is the way out, on Esc.
+static func framed(screen: Control, title: String, back := Callable()) -> VBoxContainer:
+	screen.add_child(Backdrop.new())
+	var whole := column(screen, 0)
+	whole.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var frame := TopFrame.make(whole, title)
+	screen.set_meta("frame", frame)
+	if back.is_valid():
+		KeyCap.make(frame.strip, "ESC", "Back", back)
+		var words := headline(frame.strip, "Back", BODY + 1)
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var room := margin(whole, 16, 12)
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return column(room, 12)
 
 
 ## The type for a player's or a team's name in a list or on a card: heavy, narrow capitals, as in the tables.
@@ -786,7 +778,7 @@ static func fact(parent: Node, title: String, value: String, color := TEXT, size
 	both.add_theme_constant_override("separation", -3)
 	parent.add_child(both)
 	caption(both, title)
-	var result := headline(both, value, size, color)
+	var result := headline(both, value, size, VALUE if color == TEXT else color)
 	# Words among the figures are capitals, like the names beside the figures of a table.
 	result.uppercase = not is_figure(value)
 	return result
@@ -957,13 +949,37 @@ static func panel(parent: Node, title := "") -> VBoxContainer:
 	return inside
 
 
-## The heading of a panel. Things added to the row it returns end up on the right.
+## The heading of a panel: white capitals in the middle of a blue bar that fades at both ends. Things added to the row it
+## returns end up on the right.
 static func panel_title(parent: Node, title: String) -> HBoxContainer:
 	var bar := row(parent, 8)
-	bar.add_child(Slashes.new())
+	bar.custom_minimum_size.y = 30
+	bar.draw.connect(func() -> void: section_bar(bar, Rect2(-8, 0, bar.size.x + 16, bar.size.y)))
+	var edge := Control.new()
+	edge.custom_minimum_size.x = 2
+	bar.add_child(edge)
 	var text := short_label(bar, title.to_upper(), TITLE + 1, TEXT)
 	text.add_theme_font_override("font", head_font)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.size_flags_vertical = Control.SIZE_FILL
+	bar.child_entered_tree.connect(func(_more: Node) -> void:
+		# With a button beside it, the title starts on the left.
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT)
 	return bar
+
+
+## The blue bar itself, lighter in the middle and clear at both ends.
+static func section_bar(on: CanvasItem, area: Rect2, color := SECTION) -> void:
+	var stops := [[0.0, 0.0], [0.12, 0.85], [0.5, 1.0], [0.88, 0.85], [1.0, 0.0]]
+	for i in stops.size() - 1:
+		var from := area.position.x + area.size.x * float(stops[i][0])
+		var to := area.position.x + area.size.x * float(stops[i + 1][0])
+		var a := Color(color, stops[i][1])
+		var b := Color(color, stops[i + 1][1])
+		var middle := area.position.y + area.size.y * 0.55
+		on.draw_polygon(PackedVector2Array([Vector2(from, area.position.y), Vector2(to, area.position.y), Vector2(to, middle), Vector2(from, middle)]), PackedColorArray([a.darkened(0.42), b.darkened(0.42), b, a]))
+		on.draw_polygon(PackedVector2Array([Vector2(from, middle), Vector2(to, middle), Vector2(to, area.end.y), Vector2(from, area.end.y)]), PackedColorArray([a, b, b.darkened(0.30), a.darkened(0.30)]))
 
 
 ## A small button at the end of a panel's heading, for the page with more about it.

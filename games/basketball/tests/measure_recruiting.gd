@@ -68,11 +68,11 @@ func _plan(league: League, way: String) -> void:
 				if one.is_in(me) and one.sides[me]["offer"]:
 					trail.offer(one)
 				trail.set_effort(one, 0)
-				if one.scouting:
-					trail.set_scouting(one, false)
+				if one.scouting > 0:
+					trail.set_scouting(one, 0)
 		for one: BseRace in trail.board():
-			if one.is_open() and not one.scouting and trail.host.known(one) < 0.76:
-				trail.set_scouting(one, true)
+			if one.is_open() and one.scouting == 0 and trail.host.known(one) < 0.76:
+				trail.set_scouting(one, 2)
 	for one: BseRace in trail.board():
 		if one.is_open() and one.stage >= BseRace.TOP_5 and one.is_in(me) and one.sides[me]["offer"]:
 			if one.sides[me]["money"] == 0.0:

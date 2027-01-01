@@ -111,6 +111,11 @@ static func _nature(school: String, topic: String) -> float:
 
 func grade(one: BseRace, school: String, topic: String) -> float:
 	var here: Club = _clubs[school]
+	var more := Coaches.gives(here, "name" if topic == "coach" else topic) if topic in ["coach", "stage", "campus"] else 0.0
+	return _grade(one, school, topic, here) + more + (Coaches.gives(here, "portal") if one and one.from != "" else 0.0)
+
+
+func _grade(one: BseRace, school: String, topic: String, here: Club) -> float:
 	match topic:
 		"playing_time":
 			var man: Man = _men[one.id]
@@ -179,15 +184,35 @@ func need(school: String, position: String) -> float:
 
 
 func recruiter(school: String) -> float:
-	return clampf(_nature(school, "recruiter") * 0.45 + 30.0 + _reach[school] * 30.0, 25.0, 99.0)
+	return clampf(_nature(school, "recruiter") * 0.45 + 30.0 + _reach[school] * 30.0 + Coaches.gives(_clubs[school], "sway") * 240.0, 25.0, 120.0)
 
 
 func points() -> int:
-	return POINTS[w.sport]
+	return points_of(w.user.id)
+
+
+func points_of(school: String) -> int:
+	return snappedi(roundi(POINTS[w.sport] * (1.0 + Coaches.gives(_clubs[school], "points"))), 5)
+
+
+func looks() -> int:
+	return roundi(POINTS[w.sport] * 0.06 * (1.0 + Coaches.gives(w.user, "looks"))) * 10
+
+
+func eye() -> float:
+	return 1.0 + Coaches.gives(w.user, "scouting")
+
+
+func roads(school: String) -> float:
+	return 1.0 + Coaches.gives(_clubs[school], "roads")
+
+
+func before_season() -> bool:
+	return w.phase == "season" and w.today == 0 and not w.games.is_empty() and not w.games[0]["played"]
 
 
 func visits() -> int:
-	return 24 if w.sport == Sport.FOOTBALL else 14
+	return (24 if w.sport == Sport.FOOTBALL else 14) + roundi(Coaches.gives(w.user, "visits"))
 
 
 func next_visit() -> int:
@@ -198,7 +223,7 @@ func next_visit() -> int:
 
 
 func fund(school: String) -> float:
-	return maxf(_clubs[school].budget - float(_team(school)["pay"]), 0.0)
+	return maxf(_clubs[school].budget * (1.0 + Coaches.gives(_clubs[school], "money")) - float(_team(school)["pay"]), 0.0)
 
 
 func opinion(one: BseRace) -> float:

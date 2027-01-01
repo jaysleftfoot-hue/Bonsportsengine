@@ -11,7 +11,7 @@ const LONG_CLASSES: Array[String] = ["Freshman", "Sophomore", "Junior", "Senior"
 var first := ""
 var last := ""
 var place := ""
-## Where else he can play.
+## Where else he can play. In baseball that can be more than one: "2B, 3B".
 var also := ""
 var number := 0
 var age := 25
@@ -64,6 +64,37 @@ var note := ""
 var scouted := 0
 var wanted := false
 var badge := ""
+## Pro baseball. Which farm team he plays for, see Farm.LEVELS. 0 is the big club.
+var farm := 0
+## On the 40-man list, and whether the user has put him at his level himself.
+var forty := false
+var kept := false
+## Days in the big leagues, option years used up, days and trips down this season, and the day of the last one.
+var service := 0
+var options := 0
+var down := 0
+var moves := 0
+var since := -99
+## 10 or 60 on the injured list, the club he was taken from in the Rule 5 draft, and whether he has been through waivers.
+var listed := 0
+var loan := ""
+var passed := false
+var signed_at := 22
+var seasons := 0
+## His contract after this one, what he asks for in arbitration, and his big league time when the season began.
+var next_years := 0
+var next_pay := 0.0
+var asks := 0.0
+var began := 0
+## The year he came during a season, the club whose qualifying offer he has, and whether he ever had one.
+var came := 0
+var tag := ""
+var had_offer := false
+## This season's numbers by level, his seasons before as [year, level, line], and how well the season taught him.
+var low := {}
+var low_past: Array = []
+var lesson := 0.0
+var lessons := 0
 
 
 func add(what: String, many: int) -> void:
@@ -71,8 +102,12 @@ func add(what: String, many: int) -> void:
 
 
 ## The letter shown before anybody has seen him play.
+func boy() -> int:
+	return 14 if signed_at > 0 and signed_at <= 17 and age <= 17 else 0
+
+
 func today() -> String:
-	return grade(overall + 6 + doubt * 0.5 * (1.0 - scouted / 100.0))
+	return grade(overall + 6 + boy() + doubt * 0.5 * (1.0 - scouted / 100.0))
 
 
 ## What full scouting turns up: "gem", "bust" or nothing.
@@ -91,15 +126,17 @@ func tier_hint() -> String:
 	return {"gem": "Impact or better", "bust": "Impact at most"}.get(badge, "As expected" if scouted >= 85 else "Not known yet")
 
 
-## How good a recruit looks at one thing. Wrong by a letter or two until he is scouted.
-func looks(what: String) -> float:
-	var off := (absi(hash(what + str(id))) % 1000 / 999.0 - 0.5) * 14.0 + doubt * 0.5
-	return float(ratings.get(what, 60)) + off * (1.0 - scouted / 100.0)
+## His scouting report: [[what, how good he is at it, or -1 while nobody has found out], ...].
+func report() -> Array:
+	var things: Array = Sport.report(sport_of(), place)
+	# Somebody on a team has been seen by everybody.
+	var known := things if club else BseRecruiting.uncovered(id, scouted / 100.0, things)
+	return things.map(func(what: String) -> Array: return [what, float(ratings.get(what, 60)) if what in known else -1.0])
 
 
-## The few things a recruiter shows: [[what, how good it looks], ...].
-func key_stats() -> Array:
-	return Sport.KEYS[Sport.kind(sport_of(), place)].map(func(what: String) -> Array: return [what, looks(what)])
+## The letter for something from his report, or "?".
+static func seen_grade(value: float) -> String:
+	return "?" if value < 0.0 else grade(value)
 
 
 func sport_of() -> String:
@@ -112,6 +149,21 @@ func full() -> String:
 
 func short() -> String:
 	return "%s. %s" % [first.left(1), last]
+
+
+## Whether he knows a position, his own or another.
+func plays(where: String) -> bool:
+	return place == where or also != "" and where in also.split(", ")
+
+
+## "Shortstop, also 2B and 3B".
+func job_text(sport: String) -> String:
+	return Sport.long_name(sport, place) + (", also " + also.replace(", ", " and ") if also != "" else "")
+
+
+## "SS, 2B, 3B".
+func places_text() -> String:
+	return place + (", " + also if also != "" else "")
 
 
 func tall() -> String:

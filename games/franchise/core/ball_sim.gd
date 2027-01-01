@@ -8,7 +8,7 @@ extends RefCounted
 const STRIKEOUT := 0.222
 const WALK := 0.071
 const HOMER := 0.0272
-const ON_GRASS := 0.280
+const ON_GRASS := 0.286
 ## What playing a position for one game is worth, in thousandths of a run: a shortstop is harder to find than a first baseman.
 const POSITION := {"C": 77, "SS": 46, "2B": 15, "3B": 15, "CF": 15, "LF": -46, "RF": -46, "1B": -77, "DH": -108}
 ## How far ratings move the rates. Lower means closer races.
@@ -42,6 +42,31 @@ static func _both(w: World, man: Man, home: float) -> Dictionary:
 	return {"R": _arm(w, man, "R", home), "L": _arm(w, man, "L", home)}
 
 
+## Playing at home, and the coaches.
+func _edge(who: int) -> float:
+	return HOME * ((1.0 if who == 1 else -1.0) + staff[who] - staff[1 - who])
+
+
+func _throws(man: Man, who: int) -> Dictionary:
+	var both := _both(w, man, _edge(who))
+	for hand: String in both:
+		_taught(both[hand], who, "arm")
+	return both
+
+
+## Adds what the hitting and the pitching coach teach: strikeouts, walks, home runs, hits.
+func _taught(effect: Array, who: int, what: String) -> Array:
+	var club := clubs[who]
+	if club.gives.is_empty():
+		return effect
+	var side_ := 1.0 if what == "arm" else -1.0
+	effect[0] += side_ * HOME * 0.10 * Coaches.gives(club, what + "_k")
+	effect[1] -= side_ * HOME * 0.10 * Coaches.gives(club, what + "_bb")
+	effect[2] -= side_ * HOME * 0.11 * Coaches.gives(club, what + "_hr")
+	effect[3] -= side_ * HOME * 0.048 * Coaches.gives(club, what + "_hit")
+	return effect
+
+
 ## The whole game at once.
 static func play(w: World, game: Dictionary, close := false) -> void:
 	var sim := BallSim.new(w, game, close)
@@ -61,6 +86,8 @@ var clubs: Array[Club] = []
 var orders: Array = []
 var bats: Array = []
 var gloves: Array[float] = [0.0, 0.0]
+## What the coaches of each side add, in parts of what playing at home is worth.
+var staff: Array[float] = [0.0, 0.0]
 var arms: Array = [[], []]
 var effects: Array = [[], []]
 var left: Array[float] = [0.0, 0.0]
@@ -102,33 +129,37 @@ func _init(world: World, new_game: Dictionary, new_close := false) -> void:
 	rng = w.rng
 	clubs = [game["away"], game["home"]]
 	for who in 2:
-		var edge := HOME if who == 1 else -HOME
+		staff[who] = Coaches.edge(clubs[who], clubs[1 - who], who == 1, game)
+	for who in 2:
+		var edge := _edge(who)
 		var order := clubs[who].ready_lineup()
 		orders.append(order)
 		var mine: Array = []
 		for row: Array in order:
 			var man: Man = row[0]
-			mine.append({"R": _bat(w, man, "R", edge), "L": _bat(w, man, "L", edge)})
+			mine.append({"R": _taught(_bat(w, man, "R", edge), who, "bat"), "L": _taught(_bat(w, man, "L", edge), who, "bat")})
 			if row[1] != "DH":
 				gloves[who] += (0.9 * w.z(man, "Fielding") + 1.2 * w.z(man, "Reaction") + 0.35 * w.z(man, "Arm strength") + 0.45 * w.z(man, "Arm accuracy")) * 0.125 * (0.4 + 0.6 * float(Ballplayer.GLOVE[row[1]]))
 			if row[1] == "C":
 				behind[who] = [w.z(man, "Blocking"), 0.7 * w.z(man, "Pop time") + 0.35 * w.z(man, "Arm accuracy")]
-			# A man out of his own position costs outs.
-			if row[1] != "DH" and row[1] != man.place:
-				gloves[who] -= 0.25
+			# A man out of his own position costs outs, hardly any where he has played before.
+			var step := Ballplayer.away(man, row[1])
+			if step >= 0:
+				gloves[who] -= Ballplayer.LOST[step]
 			man.add("g", 1)
+		gloves[who] += 0.38 * Coaches.gives(clubs[who], "glove")
 		bats.append(mine)
 		var starter := clubs[who].next_starter(game["day"])
 		arms[who].append(starter)
 		starter.add("g", 1)
 		starter.add("gs", 1)
 		starter.last_day = game["day"]
-		effects[who] = _both(w, starter, edge)
+		effects[who] = _throws(starter, who)
 		left[who] = rng.randfn(21.6 + clampf(w.z(starter, "Stamina") * 0.7, -1.8, 1.4), 2.4)
 	# College games have more walks and more balls that find grass.
 	free = WALK * (1.22 if w.college else 1.0)
 	deep = HOMER * (1.12 if w.college else 1.0)
-	grass = ON_GRASS + (0.038 if w.college else 0.0)
+	grass = ON_GRASS + (0.032 if w.college else 0.0)
 	odds = BallOdds.of(w.college)
 	for who in 2:
 		var man: Man = arms[who][0]
@@ -285,8 +316,9 @@ func _close_books() -> void:
 			if row[1] == "DH":
 				continue
 			var good := (0.9 * w.z(man, "Fielding") + 1.2 * w.z(man, "Reaction") + 0.35 * w.z(man, "Arm strength") + 0.45 * w.z(man, "Arm accuracy")) * 0.125 * (0.4 + 0.6 * float(Ballplayer.GLOVE[row[1]]))
-			if row[1] != man.place:
-				good -= 0.25
+			var step := Ballplayer.away(man, row[1])
+			if step >= 0:
+				good -= Ballplayer.LOST[step]
 			# A hit taken away is worth about three quarters of a run.
 			man.add("glove", roundi(1000.0 * 0.034 * good * grass * 0.75 * _faced[who]))
 
@@ -306,7 +338,7 @@ func _batter(tells: Dictionary) -> bool:
 			_stints[field] = {"came": int(next.raw.get("outs", 0)), "chance": ahead > 0 and ahead <= 3}
 			next.add("g", 1)
 			next.last_day = game["day"]
-			effects[field] = _both(w, next, HOME if field == 1 else -HOME)
+			effects[field] = _throws(next, field)
 			left[field] = rng.randf_range(3.5, 7.5)
 			allowed[field] = 0
 			now = next

@@ -21,6 +21,9 @@ func _initialize() -> void:
 		w.user = Club.new()
 		var a := w.clubs[1]
 		var b := w.clubs[2]
+		# No coaches: only the book may differ.
+		a.gives = {}
+		b.gives = {}
 		var u := {}
 		for name: String in w.unit_z(a):
 			u[name] = 0.0
@@ -41,16 +44,18 @@ func _initialize() -> void:
 			GridSim.play(w, game)
 			var mine: int = game["home_score"] if number % 2 else game["away_score"]
 			var their: int = game["away_score"] if number % 2 else game["home_score"]
-			wins += 1.0 if mine > their else 0.0
+			wins += 1.0 if mine > their else (0.5 if mine == their else 0.0)
 			points += Vector2(mine, their) / many
 			for man in a.men:
 				runs += Vector3(float(man.raw.get("ryds", 0)), float(man.raw.get("yds", 0)), float(man.raw.get("car", 0))) / many
 		found[i] = [wins / many, styles[i], points, runs], styles.size(), 6)
 	WorkerThreadPool.wait_for_group_task_completion(group)
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	# The two teams are not quite alike, so every book is judged by what the plain one gets against itself.
+	var fair: float = found.filter(func(row: Array) -> bool: return row[1] == "Pro Style")[0][0]
 	var bad := 0
 	for row: Array in found:
-		bad += int(absf(row[0] - 0.5) > 0.045)
+		bad += int(absf(row[0] - fair) > 0.045)
 		print("  %.3f %-16s %.1f to %.1f points, %.0f rushing on %.0f, %.0f passing" % [row[0], row[1], row[2].x, row[2].y, row[3].x, row[3].z, row[3].y])
 	print("BOOKS %s: %s" % [words[0], "ALL GOOD" if bad == 0 else "%d OUT OF LINE" % bad])
 	quit()
