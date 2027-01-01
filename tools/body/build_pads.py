@@ -301,8 +301,16 @@ def jersey(figure, how, title, sleeve=0.285):
     side, deep = np.abs(points[:, 0]) / 0.086, (points[:, 1] - middle[1] + 0.012) / 0.098
     outward = np.where(points[:, 2] > shoulder[2] - 0.080, (np.hypot(side, deep) - 1) * 0.086, 0.05)
     # Behind it goes straight across at the foot of the neck.
-    outward = np.maximum(outward, shoulder[2] + 0.050 + 0.5 * np.clip(points[:, 1] - middle[1] - 0.030, -0.12, 0.03) - points[:, 2])
-    outward = np.minimum(outward, np.where(points[:, 1] < 0, 0.75 * np.abs(points[:, 0]) + (1.560 - points[:, 2]) * 0.9 + 0.002, 1))
+    # It eases down to there instead of stepping down.
+    behind = shoulder[2] + 0.050 + 0.5 * np.clip(points[:, 1] - middle[1] - 0.030, -0.12, 0.03) - points[:, 2]
+    eases = 0.060
+    outward = np.maximum(outward, behind) + np.maximum(eases - np.abs(outward - behind), 0) ** 2 / (4 * eases)
+    # The point in front runs up to the side of the neck and no further out: beyond it the shoulder stays covered.
+    vee = 0.75 * np.abs(points[:, 0]) + (1.560 - points[:, 2]) * 0.9 + 0.002
+    beside = np.abs(points[:, 0]) - 0.090
+    eases = 0.020
+    vee = np.maximum(vee, beside) + np.maximum(eases - np.abs(vee - beside), 0) ** 2 / (4 * eases)
+    outward = np.minimum(outward, np.where(points[:, 1] < 0, vee, 1))
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, outward, at, along, on_arm, hard)
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, sleeve - along[:, 0], 0.1), flat, along, on_arm, hard)
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, 0.1, points[:, 2] - (waist - 0.036)), flat, along, on_arm, hard)

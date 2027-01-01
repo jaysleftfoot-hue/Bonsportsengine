@@ -8,7 +8,7 @@ const JOINTS := [
 	{"above": "upper_arm", "below": ["forearm", "twist"], "end": "hand", "bony": -1.0, "soft": 0.036, "up": 0.020, "thick": 0.040, "near": 0.085},
 	{"above": "thigh", "below": ["shin"], "end": "foot", "bony": 1.0, "soft": 0.040, "up": 0.024, "thick": 0.060, "near": 0.120},
 ]
-const PARTS: Array[String] = ["skin", "arm_sleeve", "leg_sleeve", "elbow_pad", "knee_pad", "pants"]
+const PARTS: Array[String] = ["skin", "arm_sleeve", "leg_sleeve", "elbow_pad", "knee_pad", "pants", "jersey", "shirt"]
 
 static var _done := {}
 
@@ -40,6 +40,8 @@ static func fix(part: MeshInstance3D) -> void:
 		if str(part.name).begins_with("pants") and binds.has("pelvis"):
 			for side: String in ["_L", "_R"]:
 				_seat(data, points, each, side, binds, starts)
+		if binds.has("chest") and binds.has("neck"):
+			_collar(data, points, each, binds, starts)
 		RenderingServer.mesh_surface_update_skin_region(part.mesh.get_rid(), surface, 0, data)
 
 
@@ -110,6 +112,50 @@ static func _turn(data: PackedByteArray, points: PackedVector3Array, each: int, 
 				given += part
 		data.encode_u16(at + bones * 2 + second * 2, lower - given)
 		data.encode_u16(at + bones * 2 + first * 2, total - lower)
+
+
+## A collar lies round the neck on the trunk. As modelled it hung on the collarbones, and a raised arm pulled one side of it up into a
+## step. Up to `NEAR` from the middle of the neck nearly all of it goes with the chest, from `FAR` on a shoulder has its own way again.
+const NEAR := 0.090
+const FAR := 0.170
+const STAYS := 0.88
+
+
+static func _collar(data: PackedByteArray, points: PackedVector3Array, each: int, binds: Dictionary, starts: Dictionary) -> void:
+	var bones := each / 4
+	var chest: int = binds["chest"]
+	var neck: Vector3 = starts["neck"]
+	for i in points.size():
+		if points[i].y < neck.y - 0.14:
+			continue
+		var far := Vector2(points[i].x - neck.x, points[i].z - neck.z).length()
+		var stays := STAYS * (1.0 - smoothstep(NEAR, FAR, far))
+		if stays <= 0.0:
+			continue
+		var at := i * each
+		var moved := 0
+		var to := -1
+		var least := -1
+		for k in bones:
+			var bone := data.decode_u16(at + k * 2)
+			var weight := data.decode_u16(at + bones * 2 + k * 2)
+			if bone == chest and weight > 0:
+				to = k
+			elif bone == binds.get("clavicle_L", -1) or bone == binds.get("clavicle_R", -1):
+				var part := int(weight * stays)
+				data.encode_u16(at + bones * 2 + k * 2, weight - part)
+				moved += part
+			elif least < 0 or weight < data.decode_u16(at + bones * 2 + least * 2):
+				least = k
+		if moved == 0:
+			continue
+		if to < 0:
+			# Somebody has to make room: whoever had the least to say there.
+			if least < 0:
+				continue
+			to = least
+			data.encode_u16(at + to * 2, chest)
+		data.encode_u16(at + bones * 2 + to * 2, mini(data.decode_u16(at + bones * 2 + to * 2) + moved, 65535))
 
 
 ## Hips. In front the cloth folds in the groin and the belly stays where it is; behind it stretches over the whole seat; at the side
