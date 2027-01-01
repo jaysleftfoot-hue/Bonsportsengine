@@ -95,7 +95,6 @@ var limp := false
 var stamina: BseStamina
 ## While he gets up: which part of it, and how far he is with that, from 0 to 1. -1 when he isn't.
 var rises := -1
-var _rise_share := 0.0
 var _rise_time := 0.0
 ## How fast he gets up; 1 is somebody ordinary.
 var springs := 1.0
@@ -1361,7 +1360,9 @@ func _not_past(from: int, to: int, way: Vector3, most: float) -> void:
 
 
 ## The ground under him. `rough` is how hard it holds what lies on it.
-func land(rough: float) -> void:
+func land(rough: float, h := 1.0 / 240) -> void:
+	if rises >= 0:
+		_stands_on_it(h)
 	for i in POINTS:
 		var deep := ground[i] - x[i].y
 		if deep <= 0.0:
@@ -1380,11 +1381,41 @@ func land(rough: float) -> void:
 
 # --- Getting up ---
 
-## Hips above the ground, how far the trunk leans, and where each hand and foot goes: on hands and knees, then on one knee.
-const RISES: Array[Dictionary] = [
-	{"time": 0.55, "hips": 0.53, "lean": 1.30, "feet": [Vector3(0.15, 0.09, -0.44), Vector3(-0.15, 0.09, -0.44)], "hands": true},
-	{"time": 0.50, "hips": 0.60, "lean": 0.75, "feet": [Vector3(0.15, 0.09, 0.26), Vector3(-0.14, 0.09, -0.42)], "hands": false},
-]
+## How well a shoe holds on the ground before it slides, and how far it may be from its place before he sets it down anew, in metres.
+const HOLDS_STILL := 1.1
+const SLIPS := 0.05
+## How near its place a foot is set down, and how far from it he takes a step, in metres.
+const SETS_DOWN := 0.10
+const STANDS_WRONG := 0.22
+
+
+## A foot that stands while he gets up doesn't move: the ground holds it as long as the push along it is less than his weight lets it hold.
+func _stands_on_it(h: float) -> void:
+	var on := 0
+	for i in 2:
+		if _rise_feet[i].is_finite():
+			on += 1
+	for i in 2:
+		if not _rise_feet[i].is_finite():
+			continue
+		var off := Vector3(_rise_feet[i].x - x[13 + i].x, 0, _rise_feet[i].z - x[13 + i].z)
+		x[13 + i] += off.limit_length(HOLDS_STILL * G * h * h / (SHARE[13 + i] * on))
+		if off.length() > SLIPS:
+			_rise_feet[i] = Vector3(x[13 + i].x, _rise_feet[i].y, x[13 + i].z)
+
+
+## Recorded ways of getting up. He joins the one that fits how he lies, and goes on from there.
+var ways_up := BseRise.from_file((BseRise as Script).resource_path.get_base_dir() + "/clips/rises.json")
+## Which of them, how far he is in it in frames, and how it is turned about the vertical.
+var _rise_way := 0
+var _rise_at := 0.0
+var _rise_turn := 0.0
+## Where his hips belong over the ground by now.
+var _rise_spot := Vector3.ZERO
+## Where a foot stands while he gets up, or INF for one that is on its way.
+var _rise_feet: Array[Vector3] = [Vector3.INF, Vector3.INF]
+## How long he can go without getting any further before he gives up for a while, in seconds.
+const RISE_TRIES := 1.6
 
 ## He starts to get up, if he lies still enough to. Whether he makes it depends on what is on top of him.
 func get_up() -> bool:
@@ -1393,37 +1424,42 @@ func get_up() -> bool:
 	# Only from the ground: with hips or chest still up on somebody he has to get off him first.
 	if hips().y > 0.50 * size or chest().y > 0.55 * size:
 		return false
+	var limbs := PackedVector3Array()
+	for bone: Vector2i in [Vector2i(9, 11), Vector2i(10, 12), Vector2i(11, 13), Vector2i(12, 14), Vector2i(3, 5), Vector2i(4, 6), Vector2i(5, 7), Vector2i(6, 8)]:
+		limbs.append((x[bone.y] - x[bone.x]).normalized())
+	var found := ways_up.joins(facing, limbs)
 	rises = 0
-	_rise_share = 0.0
+	_rise_way = int(found.x)
+	_rise_at = found.y
+	_rise_turn = found.z
 	_rise_time = 0.0
-	# He comes up towards where his head points, or his chest if he sits.
-	var to := facing.y if absf(facing.y.y) < 0.8 else facing.z
-	_yaw = atan2(to.x, to.z)
+	_rise_spot = hips()
+	_rise_feet = [Vector3.INF, Vector3.INF]
+	_yaw = _rise_turn
 	face = _yaw
 	_pose_up()
 	return true
 
 
+## The recorded pose for a body of his lengths, as low as whatever of it is lowest lets it be.
 func _pose_up() -> void:
-	var now := RISES[rises]
-	var tips := Basis(Vector3.RIGHT, now["lean"])
-	var hip := Vector3(0, float(now["hips"]) * size, 0)
-	for i: int in [0, 1, 2, 3, 4, 9, 10]:
-		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
-	# He looks where he goes, not at the ground.
-	_goal[2] = _goal[1] + Basis(Vector3.RIGHT, float(now["lean"]) - 0.55) * ((STAND[2] - STAND[1]) * size)
+	var tips := ways_up.trunk(_rise_way, _rise_at)
+	for i: int in [0, 1, 3, 4, 9, 10]:
+		_goal[i] = tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
+	_goal[2] = _goal[1] + ways_up.head(_rise_way, _rise_at) * (STAND[2] - STAND[1]).length() * size
 	for i in 2:
-		_leg(i, now["feet"][i] * size)
-		var side := 1.0 - 2.0 * i
-		var from := _goal[3 + i]
-		var to := Vector3(side * 0.24 * size, 0.045, from.z + 0.04) if now["hands"] else from + Vector3(-side * 0.02, -0.42, 0.22) * size
-		var arm := _bend(from, to, long[15 + i], long[17 + i], Vector3(side * 0.5, -0.1, -0.8))
-		_goal[5 + i] = arm[0]
-		_goal[7 + i] = arm[1]
-	var turn := Basis(Vector3.UP, _yaw)
+		_goal[11 + i] = _goal[9 + i] + ways_up.limb(_rise_way, _rise_at, i) * long[19 + i]
+		_goal[13 + i] = _goal[11 + i] + ways_up.limb(_rise_way, _rise_at, 2 + i) * long[21 + i]
+		_goal[5 + i] = _goal[3 + i] + ways_up.limb(_rise_way, _rise_at, 4 + i) * long[15 + i]
+		_goal[7 + i] = _goal[5 + i] + ways_up.limb(_rise_way, _rise_at, 6 + i) * long[17 + i]
+	var lowest := INF
+	for i in POINTS:
+		lowest = minf(lowest, _goal[i].y - ROUND[i] * size)
+	var turn := Basis(Vector3.UP, _rise_turn)
 	_goal_high = 0.0
 	_trunk_goal = turn * tips
 	for i in POINTS:
+		_goal[i].y -= lowest
 		_goal_high += _goal[i].y * SHARE[i]
 		_goal[i] = turn * _goal[i]
 		_goal_speed[i] = Vector3.ZERO
@@ -1442,7 +1478,12 @@ func _climb(h: float, grip: float) -> void:
 	for i in POINTS:
 		var by := _goal[i] - hip_goal
 		var to := root + (hung * by).lerp(by, right if i >= 5 else 0.0)
-		if i >= 11:
+		if i >= 13 and _rise_feet[i - 13].is_finite():
+			to = _rise_feet[i - 13]
+		elif i >= 11 and i < 13 and _rise_feet[i - 11].is_finite():
+			# The knee of a standing leg is where foot and hip leave it, on the side the recording has it.
+			to = _bend(x[i - 2], _rise_feet[i - 11], long[8 + i], long[10 + i], to - x[i - 2])[0]
+		elif i >= 11:
 			# A foot or a knee that has to go somewhere else is lifted there, not dragged.
 			to.y += minf(Vector2(to.x - x[i].x, to.z - x[i].z).length() * 0.45, 0.20)
 		var kick := (((to - x[i]) * 11.0 + speed + trunk_spin.cross(x[i] - middle) * (1.0 - right) - v[i]) * 0.25).limit_length(90.0 * h * _power)
@@ -1455,7 +1496,7 @@ func _climb(h: float, grip: float) -> void:
 	var props := 0
 	var mid := Vector3.ZERO
 	for i in POINTS:
-		if x[i].y < ground[i] + 0.03:
+		if x[i].y < ground[i] + (0.03 if i < 13 or not _rise_feet[i - 13].is_finite() else 0.08):
 			props += 1
 			mid += x[i]
 	var rise := 0.0
@@ -1468,7 +1509,8 @@ func _climb(h: float, grip: float) -> void:
 			if x[i].y < ground[i] + 0.03:
 				reach = maxf(reach, Vector2(x[i].x - mid.x, x[i].z - mid.z).length())
 		rise = clampf(G + 60.0 * (_goal_high - middle.y) - 11.0 * speed.y, 0.0, 1.3 * G * _power)
-		holds = (Vector3(-speed.x, 0, -speed.z) * 5.0).limit_length(grip * 0.6 * rise)
+		var drifts := Vector3(_rise_spot.x - root.x, 0, _rise_spot.z - root.z) * 4.0
+		holds = ((drifts - Vector3(speed.x, 0, speed.z)) * 7.0).limit_length(grip * 0.6 * rise)
 		var error := (_trunk_goal * facing.inverse()).get_rotation_quaternion()
 		if error.w < 0.0:
 			error = -error
@@ -1481,22 +1523,49 @@ func _climb(h: float, grip: float) -> void:
 		v[i] += moved[i] - sum + whirl.cross(x[i] - middle) + (holds + Vector3(0, rise - G, 0)) * h
 
 
-## Goes on to the next part of getting up when he is there, and gives up for a while when he can't.
+## Goes on in the recording as far as his body has come, and gives up for a while when he can't.
 func _get_on(step: float) -> void:
-	_rise_time += step
-	var there := absf(middle.y - _goal_high) < 0.10 * size and tilt < (0.45 if rises == 0 else 0.20) and spin.length() < 1.5
-	_rise_share = minf(_rise_time * springs / float(RISES[rises]["time"]), 1.0)
-	if there and _rise_share >= 1.0:
-		_rise_time = 0.0
-		rises += 1
-		if rises < RISES.size():
-			_pose_up()
-			return
+	# Whoever is held down or not there yet waits for his body: the recording never runs ahead of him.
+	var behind := maxf(absf(middle.y - _goal_high) / (0.16 * size), tilt / 0.60)
+	var goes := clampf(1.6 - behind, 0.0, 1.0) * springs
+	_rise_time = 0.0 if goes > 0.3 else _rise_time + step
+	var leg := long[19] + long[21]
+	_rise_spot += Basis(Vector3.UP, _rise_turn) * ways_up.goes(_rise_way, _rise_at) * leg * goes * step
+	_rise_at += goes * ways_up.rate * step
+	# A foot that stands stays where it is, and his hips go where the recorded ones are over it.
+	var root := hips()
+	var over := Vector3.ZERO
+	var on := 0
+	var hip_goal := (_goal[9] + _goal[10]) * 0.5
+	for i in 2:
+		if not ways_up.stands_on(_rise_way, _rise_at, i) or x[13 + i].distance_to(x[9 + i]) > leg * 1.01:
+			_rise_feet[i] = Vector3.INF
+			continue
+		# It is set down where it belongs. One that stands wrong steps there, as long as the other one stands.
+		var off_by := x[13 + i] - root - (_goal[13 + i] - hip_goal)
+		off_by.y = 0.0
+		if not _rise_feet[i].is_finite():
+			if x[13 + i].y < ground[13 + i] + 0.05 and off_by.length() < (SETS_DOWN if _rise_feet[1 - i].is_finite() else STANDS_WRONG):
+				_rise_feet[i] = Vector3(x[13 + i].x, ground[13 + i], x[13 + i].z)
+		elif off_by.length() > STANDS_WRONG and _rise_feet[1 - i].is_finite():
+			_rise_feet[i] = Vector3.INF
+			continue
+		if _rise_feet[i].is_finite():
+			over += _rise_feet[i] - (_goal[13 + i] - hip_goal)
+			on += 1
+	if on > 0:
+		over /= on
+		over.y = _rise_spot.y
+		_rise_spot = _rise_spot.move_toward(over, 1.2 * step)
+	# Where he has been pushed to is where he goes on.
+	var off := Vector3(root.x - _rise_spot.x, 0, root.z - _rise_spot.z)
+	_rise_spot += off - off.limit_length(0.12)
+	if _rise_at >= ways_up.lasts(_rise_way):
 		rises = -1
 		limp = false
 		knee_down = false
-		_lean = 0.6
-		_low = 0.62
+		_lean = acos(clampf(facing.y.y, -1.0, 1.0))
+		_low = clampf(hips().y / (STAND[9].y * size), 0.62, 1.0)
 		_stands_up = STANDS_UP
 		# He pushes up from the feet he has under him: neither is taken away before he is up.
 		for i in 2:
@@ -1510,9 +1579,11 @@ func _get_on(step: float) -> void:
 		want = Vector3.ZERO
 		_speed_before = speed
 		make_pose(step)
-	elif _rise_time > 2.5:
+	elif _rise_time > RISE_TRIES:
 		rises = -1
 		dazed = 0.6
+	else:
+		_pose_up()
 
 
 ## What the last tick took out of him, and what that leaves of him now.
@@ -1532,6 +1603,8 @@ const THROWS_BACK := 0.4
 ## A man who has no control over his body: no limb of his goes faster past the rest of him than this, and nothing throws him up faster, in
 ## m/s. Squeezed between two solid things a joint would otherwise shoot out.
 const FLAILS := 12.0
+## Nobody throws a leg about while he gets up.
+const FLAILS_RISING := 5.5
 const THROWN_UP := 3.0
 
 
@@ -1552,14 +1625,15 @@ func settle(h: float) -> void:
 
 
 func _flails() -> void:
+	var most := FLAILS if rises < 0 else FLAILS_RISING
 	var all := Vector3.ZERO
 	for i in POINTS:
 		all += v[i] * SHARE[i]
 	var too_high := maxf(all.y - THROWN_UP, 0.0)
 	for i in POINTS:
 		var own := v[i] - all
-		if own.length_squared() > FLAILS * FLAILS:
-			v[i] = all + own.limit_length(FLAILS)
+		if own.length_squared() > most * most:
+			v[i] = all + own.limit_length(most)
 		v[i].y -= too_high
 
 

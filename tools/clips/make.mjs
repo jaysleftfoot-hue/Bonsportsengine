@@ -7,14 +7,15 @@
 import fs from 'fs'
 import { read, sub, len } from './bvh.mjs'
 const [recipe, folder, out] = [JSON.parse(fs.readFileSync(process.argv[2])), process.argv[3], process.argv[4]]
-const R = 60, unit = a => { const l = len(a); return a.map(v => v / l) }, mix = (a, b, s) => a.map((v, k) => v + (b[k] - v) * s)
+const R = recipe.rate || 60, unit = a => { const l = len(a); return a.map(v => v / l) }, mix = (a, b, s) => a.map((v, k) => v + (b[k] - v) * s)
 const LIMBS = [[9, 11], [10, 12], [11, 13], [12, 14], [3, 5], [4, 6], [5, 7], [6, 8]]
 const near = (a, b) => { while (a - b > 180) a -= 360; while (a - b < -180) a += 360; return a }
 function one(src) {
   const { dt, frames } = read(`${folder}/${src.file}.bvh`)
   // A little smoothing: the cameras shake by some millimetres.
   const soft = frames.map((f, k) => f.map((p, j) => [0, 1, 2].map(c => { let s = 0, w = 0; for (let d = -3; d <= 3; d++) { const g = frames[Math.min(frames.length - 1, Math.max(0, k + d))]; const q = Math.exp(-d * d / 4); s += g[j][c] * q; w += q } return s / w })))
-  const z = src.zero; const v = sub(soft[z + 3][8], soft[z - 3][8]); const yaw = Math.atan2(v[0], v[2]) + (src.turn || 0) * Math.PI / 180
+  const z = src.zero; // Ahead is where the right hand goes at that moment, or where his hips look.
+  const v = src.ahead === 'hips' ? [-sub(soft[z][9], soft[z][10])[2], 0, sub(soft[z][9], soft[z][10])[0]] : sub(soft[z + 3][8], soft[z - 3][8]); const yaw = Math.atan2(v[0], v[2]) + (src.turn || 0) * Math.PI / 180
   const own = p => [p[0] * Math.cos(yaw) - p[2] * Math.sin(yaw), p[1], p[0] * Math.sin(yaw) + p[2] * Math.cos(yaw)]
   const get = t => { const k = z + t / dt, i = Math.max(0, Math.min(frames.length - 2, Math.floor(k))); return soft[i].map((p, j) => own(mix(p, soft[i + 1][j], Math.max(0, Math.min(1, k - i))))) }
   const leg = len(sub(soft[z][9], soft[z][11])) + len(sub(soft[z][11], soft[z][13]))
@@ -25,7 +26,7 @@ function one(src) {
     const ang = (l, r) => { const s = sub(q[l], q[r]); return Math.atan2(s[2], s[0]) * 180 / Math.PI }
     h0 = h0 === null ? ang(9, 10) : near(ang(9, 10), h0); s0 = near(ang(3, 4), h0)
     const sp = sub(hip(b), hip(a)).map(c => c * R / 2 / leg)
-    let down = 0; [13, 14].forEach((j, k) => { const s = Math.hypot(...sub(b[j], a[j])) * R / 2; if (s < 0.45 && q[j][1] < floor[k] + 0.07) down |= 1 << k })
+    let down = 0; [13, 14].forEach((j, k) => { const s = Math.hypot(...sub(b[j], a[j])) * R / 2; if (s < 0.45 * Math.max(1, 60 / R / 4) && q[j][1] < floor[k] + 0.07) down |= 1 << k })
     res.push({ up: unit(sub(sho(q), hip(q))), hips: h0, shoulders: s0, limbs: LIMBS.map(([x, y]) => unit(sub(q[y], q[x]))), speed: [sp[0], sp[2]], down })
   }
   return res
