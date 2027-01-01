@@ -413,12 +413,13 @@ func _waggles(dt: float, from_left: bool, tau: float, time: float) -> void:
 	var drops := sin(PI * clampf((_alive - _habit) / 1.5, 0.0, 1.0))
 	drops = drops * drops * 0.9 * share
 	var pose := mover.pose
-	var turn := Basis(Vector3.BACK, -x * (sin(round) * most + drops)) * Basis(Vector3.RIGHT, cos(round) * most * float(from["oval"]))
+	# The barrel goes round in front of him, not through his helmet.
+	var turn := Basis(Vector3.BACK, -x * (sin(round) * most + drops)) * Basis(Vector3.RIGHT, cos(round) * most * float(from["oval"]) + sqrt(drops) * 0.62)
 	BodyPose.write(pose, BodyPose.BAT, turn * BodyPose.read(pose, BodyPose.BAT))
 	var own: Vector3 = stance["hands"]
 	for i: int in [BodyPose.HAND_L, BodyPose.HAND_R]:
 		pose[i + 1] += (own.y + sin(round) * most * 0.09) * share
-		pose[i + 2] += (own.z + cos(round) * most * 0.07) * share
+		pose[i + 2] += (own.z + cos(round) * most * 0.07) * share + drops * 0.10
 
 
 ## Between pitches he looks round for a moment: at the bases, at the others.

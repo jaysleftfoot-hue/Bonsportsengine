@@ -18,7 +18,7 @@ const TICK := 0.002
 ## Not everybody throws the same way: what is different, by move and moment. The first is the usual way. How they stand at the plate
 ## and get ready to swing is in BattingStances; for the moves of a batter `style` is his family there.
 const STYLES := 24
-const AT_BAT := ["bat", "swing", "take", "bunt"]
+const AT_BAT := ["bat", "swing", "take", "bunt", "regrip"]
 const OWN_MOVES := {
 	"pitch": [
 		{},
@@ -119,6 +119,12 @@ const MOVES := {
 		[0.14, "", {"pelvis": Vector3(1.48, -0.03, 0), "trunk": Vector3(0.50, -0.03, -0.08), "head": Vector2(-0.45, 0.30), "hl": Vector3(0.24, 1.40, 0.41), "bat": Vector3(0.92, 0.32, 0.25), "el": Vector3(0.8, -0.7, -0.5), "er": Vector3(-0.3, -0.9, 0.4)}],
 		[0.26, "", {"pelvis": Vector3(1.50, -0.05, 0), "trunk": Vector3(0.68, -0.05, -0.04), "head": Vector2(-0.62, 0.10), "hl": Vector3(0.30, 1.56, 0.29), "bat": Vector3(0.62, 0.34, -0.70)}],
 		[0.62, "", {"hips": Vector3(0.07, -0.12, 0.02), "head": Vector2(-0.70, -0.05), "hl": Vector3(0.32, 1.55, 0.27), "bat": Vector3(0.50, 0.22, -0.83)}],
+	],
+	# After a swing that ends nothing the bat comes back in front of him, not through his shoulder.
+	"regrip": [
+		[-0.28, "bat", {"hips": Vector3(0.07, -0.12, 0.02), "pelvis": Vector3(1.50, -0.05, 0), "trunk": Vector3(0.68, -0.05, -0.04), "head": Vector2(-0.70, -0.05), "frr": Vector2(1.15, 0.75), "hl": Vector3(0.32, 1.55, 0.27), "bat": Vector3(0.50, 0.22, -0.83), "el": Vector3(0.8, -0.7, -0.5), "er": Vector3(-0.3, -0.9, 0.4)}],
+		[0.02, "", {"pelvis": Vector3(1.30, -0.02, 0), "trunk": Vector3(0.45, 0.0, 0.0), "head": Vector2(-0.40, 0.05), "hl": Vector3(0.26, 1.42, 0.38), "bat": Vector3(0.66, 0.72, -0.22)}],
+		[0.34, "", {"hips": Vector3(0.03, -0.10, 0.0), "pelvis": Vector3(0.70, 0.04, 0), "trunk": Vector3(0.10, 0.06, 0.0), "head": Vector2(0.10, 0.10), "frr": Vector2(0.50, 0.30), "hl": Vector3(0.06, 1.26, 0.42), "bat": Vector3(0.10, 0.98, 0.10)}],
 	],
 	# All of it is in BattingStances.
 	"take": [[1.30, "", {}]],

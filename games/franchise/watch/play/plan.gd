@@ -155,6 +155,8 @@ func throw_pitch(what: String) -> void:
 		men["B"].act(0.0, "take")
 	elif does in ["swing", "foul", "contact"]:
 		men["B"].act(0.0, "swing", {"meets": to if does != "swing" else Vector3.INF, "hard": 0.92 + rate(who["B"], "Power vs L" if lefty else "Power vs R") / 99.0 * 0.16})
+		if does != "contact":
+			men["B"].act(0.90, "regrip")
 	else:
 		men["B"].act(0.0, "bunt", {"meets": to})
 

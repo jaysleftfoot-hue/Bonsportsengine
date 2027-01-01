@@ -792,20 +792,31 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			else:
 				# His other fist goes on the handle right above the first one, wherever that puts the wrist.
 				var free := target
-				for go in 6:
+				var least := INF
+				var best := [target, both_off]
+				for go in 9:
 					var fist := low + bat * v[BodyPose.CHOKE]
 					target = free.lerp(fist - _grip_off, both)
 					_arm(i, high, target, hint, palm, fingers, bat, both)
+					var short := (fist - _fist(i)) * both
+					if short.length() < least:
+						least = short.length()
+						best = [target, both_off]
+					elif go > 3:
+						break
+					if least < 0.004:
+						break
 					_grip_off = _fist(i) - _at[_bone["hand" + side]]
 					# Where this arm doesn't reach the handle, both hands come nearer to it.
-					var short := (fist - _fist(i)) * both
-					if short.length() < 0.004:
-						break
 					if go > 0:
 						both_off -= short
 						_arm(1 - i, high, first_target + both_off, first_hint, first_palm, first_fingers, bat, 1.0)
 						low = _fist(1 - i)
-				target = free.lerp(low + bat * v[BodyPose.CHOKE] - _grip_off, both)
+				# Near the end of his reach the wrist may tip over on the way: he holds on as it was nearest.
+				target = best[0]
+				if both_off != best[1]:
+					_arm(1 - i, high, first_target + (best[1] as Vector3), first_hint, first_palm, first_fingers, bat, 1.0)
+					low = _fist(1 - i)
 		_arm(i, high, target, hint, palm, fingers, bat, 0.0 if not batting else (1.0 if turn == 0 else both))
 		if catches and glove > 0.3:
 			# The wrist doesn't turn as far as asked everywhere: the arm makes up for it, so that the pocket is where the ball is.
