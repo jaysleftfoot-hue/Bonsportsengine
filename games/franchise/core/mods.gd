@@ -574,7 +574,7 @@ static func _settle(w: World, man: Man, fixed: Dictionary, wanted: int) -> void:
 		if off == 0 or fixed.size() >= man.ratings.size():
 			return
 		for name: String in man.ratings:
-			if not fixed.has(name):
+			if not fixed.has(name) and name != "Discipline":
 				man.ratings[name] = clampi(man.ratings[name] + off, 25, 99)
 		w.judge(man)
 

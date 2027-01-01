@@ -251,6 +251,9 @@ func mend() -> void:
 		if not old.is_empty():
 			_unit_norm.clear()
 			measure()
+		for man: Man in everybody() + portal + recruits + prospects:
+			if not man.ratings.has("Discipline"):
+				Gridder.give_calm(man)
 	Coaches.mend(self)
 	Farm.open(self)
 	if college:
@@ -789,6 +792,8 @@ func more_prospects(from: int) -> void:
 			man.age = 18
 			man.year = 0
 			for name: String in man.ratings:
+				if name == "Discipline":
+					continue
 				man.ratings[name] = maxi(int(man.ratings[name]) - rng.randi_range(4, 10), 25)
 			judge(man)
 			man.ceiling = minf(man.ceiling + 1.5, 99)

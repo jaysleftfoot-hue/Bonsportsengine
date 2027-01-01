@@ -706,9 +706,12 @@ static func grow(w: World, man: Man) -> void:
 		if w.sport == Sport.FOOTBALL:
 			# Nobody learns to be fast, and a healthy body is a matter of luck.
 			more = w.rng.randfn(0, 1.0) if name in ["Injury", "Toughness"] else change * Gridder.REACH * (0.5 if name in Gridder.GIFTS else 1.15) + w.rng.randfn(0, 1.3)
+			if name == "Discipline":
+				# That comes with the years.
+				more = w.rng.randfn(1.2 if man.age <= 27 else 0.3, 1.5)
 		elif w.sport == Sport.BASKETBALL and change > 0:
 			more += change * (Coaches.practice(man.club, name) - 1.0)
-		if change < 0:
+		if change < 0 and not (w.sport == Sport.FOOTBALL and name == "Discipline"):
 			more = change * (0.25 if "IQ" in name or name in ["Vision", "Plate vision", "Plate discipline", "Batting clutch", "Pitching clutch", "BB/9", "Bunting", "Composure", "Play recognition", "Awareness", "Ball carrier vision", "Play action", "Short throw accuracy", "Medium throw accuracy", "Kick accuracy", "Toughness", "Discipline", "Control", "Passing", "Three-point", "Free throw", "Post moves"] else (1.5 if name in ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping", "Velocity", "Stamina", "Vertical", "Dunk", "Stealing", "Drag bunting", "Pop time"] else 1.0)) + w.rng.randfn(0, 1.0)
 		man.ratings[name] = clampi(roundi(man.ratings[name] + more), 25, 99)
 	w.judge(man)

@@ -70,9 +70,9 @@ static func _luck(man: Man, what: String) -> float:
 	return float(absi(hash("%d%s%s%s" % [man.id, man.first, man.last, what])) % 1000) / 1000.0
 
 
-## How well he keeps to his job, 0 to 1. It is a part of his character and no rating.
+## How well he keeps to his job, 0 to 1, from his Discipline.
 static func discipline_of(man: Man) -> float:
-	return clampf(0.5 + (float(man.ratings.get("Awareness", 70)) - 75.0) * 0.010 + (_luck(man, "calm") - 0.5) * 0.95, 0.02, 0.98)
+	return clampf(0.5 + (float(man.ratings.get("Discipline", 72)) - 72.0) / 54.0, 0.02, 0.98)
 
 
 static func experience_of(man: Man, in_college: bool) -> float:

@@ -8,7 +8,7 @@ extends RefCounted
 ## was; "after" it, and the yards come on top; "punt" on the way back. "on" are the endings it goes with. Pairs are [professional,
 ## college]: "often" a game for both teams together, and yards. "auto" gives a first down whatever the yards, "loss" costs the down.
 const FOULS := {
-	"false start": {"name": "False start", "side": "off", "when": "before", "often": [2.49, 2.45], "yards": [5, 5], "signal": "roll", "who": {"LT": 5, "LG": 3, "C": 1, "RG": 3, "RT": 5, "TE": 2.5, "WR": 1}},
+	"false start": {"name": "False start", "side": "off", "when": "before", "often": [2.49, 2.45], "yards": [5, 5], "signal": "roll", "who": {"LT": 4, "LG": 3, "C": 1.5, "RG": 3, "RT": 4, "TE": 2.5, "WR": 1.5}},
 	"delay": {"name": "Delay of game", "side": "off", "when": "before", "often": [0.62, 0.55], "yards": [5, 5], "signal": "delay", "who": {"QB": 1}},
 	"neutral zone": {"name": "Neutral zone infraction", "side": "def", "when": "before", "often": [0.46, 0.50], "yards": [5, 5], "signal": "hips", "who": {"LE": 3, "DT": 3, "RE": 3, "LOLB": 1, "ROLB": 1}},
 	"too many": {"name": "Too many men on the field", "side": "def", "when": "before", "often": [0.23, 0.20], "yards": [5, 5], "signal": "head", "who": {}},
@@ -16,7 +16,7 @@ const FOULS := {
 	"formation": {"name": "Illegal formation", "side": "off", "when": "during", "on": ["run", "caught", "missed", "sack", "stolen"], "often": [0.69, 0.45], "yards": [5, 5], "signal": "roll", "who": {"LT": 3, "RT": 3, "WR": 2, "TE": 1}},
 	"shift": {"name": "Illegal shift", "side": "off", "when": "during", "on": ["run", "caught", "missed", "sack", "stolen"], "often": [0.29, 0.25], "yards": [5, 5], "signal": "shift", "who": {"WR": 3, "TE": 2, "HB": 1}},
 	"motion": {"name": "Illegal motion", "side": "off", "when": "during", "on": ["run", "caught", "missed", "sack", "stolen"], "often": [0.09, 0.15], "yards": [5, 5], "signal": "motion", "who": {"WR": 3, "TE": 1, "HB": 1}},
-	"holding": {"name": "Holding", "side": "off", "when": "during", "on": ["run", "caught", "missed", "sack", "stolen"], "often": [2.60, 2.50], "yards": [10, 10], "signal": "wrist", "fight": "line", "who": {"LT": 5, "LG": 4, "C": 2.5, "RG": 4, "RT": 5, "TE": 2, "WR": 1}},
+	"holding": {"name": "Holding", "side": "off", "when": "during", "on": ["run", "caught", "missed", "sack", "stolen"], "often": [2.60, 2.50], "yards": [10, 10], "signal": "wrist", "fight": "line", "who": {"LT": 4.5, "LG": 4, "C": 3, "RG": 4, "RT": 4.5, "TE": 2.5, "WR": 1.5}},
 	"hands": {"name": "Illegal use of hands", "side": "off", "when": "during", "on": ["run", "caught", "missed", "sack"], "often": [0.18, 0.12], "yards": [10, 15], "signal": "hands", "fight": "line", "who": {"LT": 3, "LG": 2, "C": 1, "RG": 2, "RT": 3}},
 	"ineligible": {"name": "Ineligible man downfield", "side": "off", "when": "during", "on": ["caught", "missed"], "often": [0.44, 0.45], "yards": [5, 5], "signal": "one on head", "who": {"LT": 1, "LG": 2, "C": 2, "RG": 2, "RT": 1}},
 	"push off": {"name": "Offensive pass interference", "side": "off", "when": "during", "on": ["caught"], "often": [0.31, 0.32], "yards": [10, 15], "signal": "push", "who": {"WR": 5, "TE": 2}},
@@ -179,7 +179,7 @@ func _guilty(foul: Dictionary, by: int, end: Dictionary) -> Man:
 			if not there.is_empty() and not man in there or man in men:
 				continue
 			men.append(man)
-			shares.append(float(foul["who"][place]) * badness(man, game.w.college))
+			shares.append(float(foul["who"][place]) * pow(badness(man, game.w.college), 0.55))
 	return GridSim._pick(game.rng, men, shares) if not men.is_empty() else null
 
 

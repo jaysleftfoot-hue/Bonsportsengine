@@ -127,7 +127,7 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 		# All his ratings go down by the same, so he stays the player he was.
 		var less := man.overall - clampf(_pro(man.overall, WORTH[w.sport]), 40, 90)
 		for name: String in man.ratings:
-			if not name in Gridder.BODY:
+			if not name in Gridder.APART:
 				man.ratings[name] = clampi(roundi(man.ratings[name] - less * Gridder.REACH), 25, 99)
 		w.judge(man)
 	man.first = str(row.get("first", man.first)).left(20)
