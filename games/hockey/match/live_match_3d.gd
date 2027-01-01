@@ -623,24 +623,7 @@ func _build_hud() -> void:
 		button.text = "%dx" % speed
 		button.pressed.connect(func() -> void: _speed = speed)
 		row.add_child(button)
-	var view := Button.new()
-	view.text = "Ice level"
-	view.toggle_mode = true
-	var behind := Button.new()
-	behind.text = "End view"
-	behind.toggle_mode = true
-	behind.tooltip_text = "From high up behind one end, looking down the length of the ice"
-	behind.toggled.connect(func(on: bool) -> void:
-		_broadcast.behind = on
-		if on:
-			view.button_pressed = false)
-	row.add_child(behind)
-	view.tooltip_text = "From just inside the boards"
-	view.toggled.connect(func(on: bool) -> void:
-		_broadcast.ice_level = on
-		if on:
-			behind.button_pressed = false)
-	row.add_child(view)
+	CameraChoice.add_buttons(row, _broadcast)
 	_heads_button = Button.new()
 	_heads_button.tooltip_text = "What is written above the players: numbers, names, both or nothing. The N key does the same"
 	_heads_button.pressed.connect(_turn_heads)
