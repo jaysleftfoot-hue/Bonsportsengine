@@ -34,7 +34,7 @@ static func frame(on: Canvas) -> void:
 		to.draw_rect(Rect2(0, 704, 1280, 16), Color("07080b"))
 		to.draw_rect(Rect2(0, 689, 1280, 1), Color(1, 1, 1, 0.45))
 		var x := 24.0
-		for one: Array in [["Enter", "Select"], ["Esc", "Back"], ["1–5", "Menu"], ["Q", ""], ["E", "Page"]]:
+		for one: Array in [["Enter", "Select"], ["Esc", "Back"], ["1–%d" % app.sections.size(), "Menu"], ["Q", ""], ["E", "Page"]]:
 			x += look.key_cap(to, Vector2(x, 696), one[0], one[1]) - (12.0 if one[1] == "" else 0.0)
 		look.leaning(to, Rect2(436, 690, 700, 30), Color("0a0c10"), Color("0a0c10"), -0.5)
 		to.draw_line(Vector2(451, 690), Vector2(436, 720), Color(1, 1, 1, 0.5), 1.5, true)
@@ -49,8 +49,9 @@ static func frame(on: Canvas) -> void:
 	Ticker.make(on, Rect2(458, 691, 664, 28), words)
 	Press.make(on, Rect2(1172, 9, 34, 34), "All teams", app.choose_team, "round", "team")
 	Press.make(on, Rect2(1216, 9, 34, 34), "Save and leave", app.title, "round", "settings")
+	var step := minf(121.0, 640.0 / app.sections.size())
 	for i in app.sections.size():
-		var tab := Press.make(on, Rect2(292 + i * 121, 9, 131, 35), app.sections[i][0], func() -> void: app.enter(i), "section")
+		var tab := Press.make(on, Rect2(292 + i * step, 9, step + 10, 35), app.sections[i][0], func() -> void: app.enter(i), "section")
 		tab.lit = i == app.section
 	on.sheet(Rect2(0, 0, 90, 70)).paint(func(to: Canvas) -> void: look.badge(to, Rect2(21, 1, 54, 58), club))
 	Press.make(on, Rect2(18, 2, 60, 62), "All teams", app.choose_team, "bare").quiet_box = true
@@ -392,7 +393,7 @@ static func plan(on: Canvas) -> void:
 		on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "No game to plan for right now.", look.strong, 20, look.ink, HORIZONTAL_ALIGNMENT_CENTER))
 		return
 	var other: Club = game["away"] if game["home"] == club else game["home"]
-	var choices: Array = [["Offense leans on", ["Running", "By the book", "Passing"]], ["Passes go", ["Short", "Middle", "Deep"]], ["Pace", ["Slow", "Normal", "Hurry up"]], ["Defense watches", ["The run", "Both", "The pass"]], ["Coverage", ["Man", "Mixed", "Zone"]], ["Blitz", ["Rarely", "Sometimes", "Often"]], ["Show run, then fake it", ["Hardly", "Now and then", "Bait them"]]]
+	var choices: Array = [["Offense leans on", ["Running", "By the book", "Passing"]], ["Passes go", ["Short", "Middle", "Deep"]], ["Pace", ["Slow", "Normal", "Hurry up"]], ["Defense watches", ["The run", "Both", "The pass"]], ["Coverage", ["More man", "His way", "More zone"]], ["Blitz", ["Less", "His way", "More"]], ["Show run, then fake it", ["Hardly", "Now and then", "Bait them"]]]
 	var now := world.plan
 	while now.size() < choices.size():
 		now.append(1)
@@ -403,7 +404,7 @@ static func plan(on: Canvas) -> void:
 	var manner := GridMinds.manner_of(middle, world.college)
 	tips[-1] = ["%s in the middle: %s" % [middle.short(), BseRecall.MANNERS[manner]], BseRecall.ABOUT[manner], tips[-1][2]]
 	tips.push_front(["They run the %s" % their["style"], "%s playbook, runs %d%% of the time" % [their["name"], roundi(their["run"] * 100)], ""])
-	tips.push_front(["Their defense plays %s" % ["man coverage", "man and zone", "zone coverage"][habit.x], "Blitzes %s. Star plays that beat it in your playbook." % ["rarely", "sometimes", "often"][habit.y], ""])
+	tips.push_front(["Their defense plays %s" % ["man coverage", "man and zone", "zone coverage"][habit.x], "Blitzes %s. Your coordinator picks plays that beat it." % ["rarely", "sometimes", "often"][habit.y], ""])
 	on.paint(func(to: Canvas) -> void:
 		look.panel(to, Rect2(24, 104, 700, 572), "Game plan for %s" % other.full(), world.date_text(game["day"]))
 		for i in choices.size():

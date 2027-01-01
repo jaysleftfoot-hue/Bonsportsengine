@@ -4,6 +4,8 @@
 // to head, eight limbs as unit vectors (thigh L R, shin L R, upper arm L R, forearm L R), how fast the hips go over the ground in leg
 // lengths a second, how high they are in leg lengths, and which feet stand still on the ground: 1 left + 2 right. All of it turned so that he ends up facing ahead (z). Each way is also there
 // mirrored.
+// Falls are made the same way, with "face": "start" in the recipe: turned so that he faces ahead at the start, the ground is where his feet
+// stand in the first half second, and join is the moment his trunk or shoulder meets the ground.
 import fs from 'fs'
 import { read, sub, len } from './bvh.mjs'
 const [recipe, folder, out] = [JSON.parse(fs.readFileSync(process.argv[2])), process.argv[3], process.argv[4]]
@@ -16,9 +18,9 @@ for (const src of recipe.ways) {
   const { dt, frames } = read(`${folder}/${src.file}.bvh`)
   const soft = frames.map((f, k) => f.slice(0, 17).map((p, j) => [0, 1, 2].map(c => { let s = 0, w = 0; for (let d = -6; d <= 6; d++) { const g = frames[Math.min(frames.length - 1, Math.max(0, k + d))], q = Math.exp(-d * d / 14); s += g[j][c] * q; w += q } return s / w })))
   const at = t => soft[Math.min(soft.length - 1, Math.round(t / dt))]
-  const last = at(src.to), ahead = axes(sub(last[9], last[10]), sub(mid(last[3], last[4]), mid(last[9], last[10])))[2], yaw = Math.atan2(ahead[0], ahead[2])
+  const last = at(src.face === 'start' ? src.from : src.to), ahead = axes(sub(last[9], last[10]), sub(mid(last[3], last[4]), mid(last[9], last[10])))[2], yaw = Math.atan2(ahead[0], ahead[2])
   const own = p => [p[0] * Math.cos(yaw) - p[2] * Math.sin(yaw), p[1], p[0] * Math.sin(yaw) + p[2] * Math.cos(yaw)]
-  const leg = len(sub(last[9], last[11])) + len(sub(last[11], last[13])), floor = Math.min(...soft.slice(-120).flatMap(f => [f[13][1], f[14][1]]))
+  const leg = len(sub(last[9], last[11])) + len(sub(last[11], last[13])), floor = Math.min(...(src.face === 'start' ? soft.slice(Math.round(src.from / dt), Math.round((src.from + .5) / dt)) : soft.slice(-120)).flatMap(f => [f[13][1], f[14][1]]))
   const rows = []
   for (let t = src.from; t <= src.to + 1e-6; t += (src.pace || 1) / RATE) {
     const q = at(t).map(own), a = own(mid(at(t - .05)[9], at(t - .05)[10])), b = own(mid(at(t + .05)[9], at(t + .05)[10]))

@@ -54,17 +54,41 @@ static func plan(now: Dictionary, game: GridGame, wants: Man, dice: RandomNumber
 		men.append(_some(ours, [place, "C", "RG", "LG", "RT", "LT"], 1, men)[0])
 	men.append_array([tight, _some(ours, ["QB"], 1)[0], runner])
 	men.append_array(wide)
-	for place: String in ["LE", "DT", "DT", "RE", "MLB", "LOLB", "ROLB", "CB", "SS", "CB", "FS"]:
+	var formation := _formation(str(card.get("formation", "")))
+	var guard := defends(now, formation, DefenseBook.of(game.clubs[1 - int(now["side"])])["calls"])
+	for place: String in GridCalls.people(guard):
 		men.append(_some(theirs, [place] + {"LE": ["RE", "DT"], "RE": ["LE", "DT"], "DT": ["LE", "RE"], "MLB": ["LOLB", "ROLB"], "LOLB": ["ROLB", "MLB"], "ROLB": ["LOLB", "MLB"], "CB": ["FS", "SS"], "SS": ["FS", "CB"], "FS": ["SS", "CB"]}[place], 1, men)[0])
 	var kind: String = card["kind"]
-	var call := {"people": men, "kind": "run" if now["run"] else ("fake" if kind == "action" else "pass"), "formation": _formation(str(card.get("formation", "")))}
+	var call := {"people": men, "kind": "run" if now["run"] else ("fake" if kind == "action" else "pass"), "formation": formation, "defense": guard, "down": now["down"], "need": now["need"], "to_go": float(100 - int(now["spot"]))}
 	if now["run"]:
 		call["gap"] = {"inside": 0.9, "outside": 7.0}.get(kind, 3.6) * (1.0 if dice.randf() < 0.5 else -1.0)
 	else:
 		var number := men.find(wants) if wants else -1
 		call["first"] = number if number in [5, 7, 8, 9, 10] else [8, 9, 10, 5][dice.randi_range(0, 3)]
 		call["depth"] = DEPTHS[kind]
+	call["surface"] = ground(game.clubs[1], int(now["spot"]))
 	return call
+
+
+## What the defensive coordinator calls out of his own book, as the plan against this club wants it and the down asks for. The same play always gets the
+## same call, and the odds know nothing of it, so that a game comes out alike watched or not.
+static func defends(now: Dictionary, formation: String, book := {}) -> String:
+	var roll := absi(hash([now["clock"], now["spot"], now["down"], now["need"], now["side"], now["score"]])) % 10007 / 10007.0
+	var left := fposmod(float(now["clock"]), 1800.0)
+	var late: bool = left < 60.0 and int(now["behind"]) >= 0 and int(now["spot"]) < 65
+	return GridCalls.pick(roll, GridCalls.situation(now["down"], now["need"], 100 - int(now["spot"])), int(now["alone"]), int(now["comes"]), late, formation in ["spread", "doubles", "trips"], book)
+
+
+## What the home club plays on. About half of the real ones have grass; a club never changes it.
+static func field_of(home: Club) -> String:
+	return "grass" if absi((home.id + home.city).hash()) % 100 < 48 else "turf"
+
+
+## Its field as this play sees it, with the line of scrimmage at 0.
+static func ground(home: Club, spot_now: int) -> BseSurface:
+	var made := BseSurface.new(field_of(home), 0.0, absi(home.id.hash()) % 100000)
+	made.middle = Vector2((50 - spot_now) * 0.9144, 0.0)
+	return made
 
 
 static func _some(from: Dictionary, places: Array, many: int, but := []) -> Array:
@@ -92,6 +116,10 @@ static func sense(man: Man, place: String, form := 0.0, more := {}) -> Dictionar
 		return clampf(sum / names.size() + form, 20.0, 99.0)
 	# Speed is part of the body and has no good or bad days.
 	var made := {"Speed": float(man.ratings.get("Speed", 62)), "Acceleration": float(man.ratings.get("Acceleration", 66)), "Strength": float(man.ratings.get("Strength", 65)), "Offensive IQ": r.call(["Awareness"]), "Defensive IQ": r.call(["Awareness", "Play recognition"]), "Play recognition": r.call(["Play recognition"])}
+	# How fast he turns and cuts is a gift like his speed.
+	if man.ratings.has("Change of direction") or man.ratings.has("Agility"):
+		var agile := float(man.ratings.get("Agility", man.ratings.get("Change of direction", 66)))
+		made["Change of direction"] = float(man.ratings.get("Change of direction", agile)) * 0.7 + agile * 0.3
 	match place:
 		"QB":
 			made.merge({"Throw power": r.call(["Throw power"]), "Short accuracy": r.call(["Short throw accuracy", "Medium throw accuracy"]), "Deep accuracy": r.call(["Deep throw accuracy"]), "Reading defenses": r.call(["Awareness", "Throw under pressure"])})
@@ -102,7 +130,7 @@ static func sense(man: Man, place: String, form := 0.0, more := {}) -> Dictionar
 		"LT", "LG", "C", "RG", "RT":
 			made.merge({"Run block": r.call(["Run block", "Run block power", "Run block finesse"]), "Pass block": r.call(["Pass block", "Pass block power", "Pass block finesse"]), "Footwork": r.call(["Pass block finesse", "Run block finesse"]), "Hand use": r.call(["Pass block power", "Run block power"])})
 		_:
-			made.merge({"Power moves": r.call(["Power moves", "Finesse moves"]), "First step": made["Acceleration"], "Tackling": r.call(["Tackle", "Pursuit"]), "Hit power": r.call(["Hit power"]), "Shed blocks": r.call(["Block shedding"]), "Man coverage": r.call(["Man coverage", "Zone coverage"]), "Ball skills": r.call(["Catching", "Zone coverage"])})
+			made.merge({"Power moves": r.call(["Power moves"]), "Finesse moves": r.call(["Finesse moves"]), "First step": made["Acceleration"], "Tackling": r.call(["Tackle", "Pursuit"]), "Hit power": r.call(["Hit power"]), "Shed blocks": r.call(["Block shedding"]), "Man coverage": r.call(["Man coverage"]), "Zone coverage": r.call(["Zone coverage"]), "Ball skills": r.call(["Catching", "Zone coverage"])})
 	if place in ["LE", "DT", "RE", "LOLB", "MLB", "ROLB"]:
 		made.erase("Ball skills")
 	for name: String in more:

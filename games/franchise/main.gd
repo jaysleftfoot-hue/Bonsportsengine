@@ -97,11 +97,24 @@ func show_world(new_world: World) -> void:
 
 
 func begin(sport: String, college: bool, team: String, pack := "", rosters := {}) -> void:
+	var free: bool = get_meta("sandbox", false)
+	set_meta("sandbox", false)
 	show_world(World.make(sport, college, team, randi(), pack, rosters))
 	world.rng.randomize()
+	if free:
+		world.sandbox = true
+		sections = _sections()
+		go(0)
 	path = Keeper.new_path(world)
 	keep()
 	say("Welcome to %s. Your franchise saves itself." % world.user.city)
+
+
+## Another team is the user's from now on.
+func redress() -> void:
+	dress()
+	sections = _sections()
+	visit("Sandbox")
 
 
 func open_file(from: String) -> void:
@@ -312,7 +325,7 @@ func _sections() -> Array:
 	elif world.sport == Sport.BASKETBALL:
 		team.append_array([["Rotation", Basketball.rotation], ["Game plan", Basketball.plan]])
 	else:
-		team.append_array([["Depth chart", Football.depth], ["Playbook", BookPages.book], ["Game plan", Football.plan]])
+		team.append_array([["Depth chart", Football.depth], ["Playbook", BookPages.book], ["Defense", DefensePages.book], ["Game plan", Football.plan]])
 	team.append(["Coaches", StaffPage.page])
 	var moves: Array = []
 	var league: Array = []
@@ -339,6 +352,8 @@ func _sections() -> Array:
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
 			Office.box(on, world.last_game)]]]]
+	if world.sandbox:
+		made.append(["Sandbox", "star", [["Sandbox", SandboxPage.page]]])
 	if Farm.on(world):
 		made.insert(2, ["Farm", "farm", FarmPages.sections()])
 	return made
@@ -356,7 +371,7 @@ func visit(wanted: String) -> void:
 	elif wanted == "teams":
 		choose_team()
 	elif wanted == "books":
-		dive(BookPages.choose, "Change playbook")
+		dive(BookPages.hire.bind(1), "Offensive coordinators")
 	elif wanted == "ahead":
 		dive(Office.ahead, "Sim ahead")
 

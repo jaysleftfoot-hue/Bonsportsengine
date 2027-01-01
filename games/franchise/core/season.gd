@@ -1189,19 +1189,21 @@ static func _crowded(w: World, club: Club, man: Man, give: Array, get: Array) ->
 static func trade(w: World, other: Club, give: Array, get: Array) -> String:
 	if give.is_empty() or get.is_empty():
 		return "Pick at least one player on both sides."
-	if w.phase == "playoffs" or w.phase == "season" and w.cursor > w.games.size() * 0.72:
+	# In sandbox mode nobody has to agree, if the user wants it so.
+	var free := w.sandbox and w.any_trade
+	if not free and (w.phase == "playoffs" or w.phase == "season" and w.cursor > w.games.size() * 0.72):
 		return "The trade deadline has passed."
 	if Farm.on(w):
 		for man: Man in give + get:
-			if PayRules.says_no(w, man):
+			if not free and PayRules.says_no(w, man):
 				return "%s says no. With ten years in the big leagues and five with his club, he may." % man.full()
 			if man.asks > 0.0:
 				return "Settle arbitration with %s first." % man.full()
 	var pays := func(sum: float, man: Man) -> float: return sum + man.pay
 	var more: float = get.reduce(pays, 0.0) - give.reduce(pays, 0.0)
-	if more > 0 and w.user.payroll() + more > w.user.budget:
+	if not free and more > 0 and w.user.payroll() + more > w.user.budget:
 		return "That puts you $%.1f M over your budget." % (w.user.payroll() + more - w.user.budget)
-	if value(give) < value(get) * (1.04 - clampf(Coaches.gives(w.user, "trade"), 0.0, 0.04)):
+	if not free and value(give) < value(get) * (1.04 - clampf(Coaches.gives(w.user, "trade"), 0.0, 0.04)):
 		return "They said no. They want more for him."
 	if Farm.on(w):
 		for pair: Array in [[w.user, give, get, "Your"], [other, get, give, "Their"]]:
@@ -1212,7 +1214,7 @@ static func trade(w: World, other: Club, give: Array, get: Array) -> String:
 		if give.any(func(man: Man) -> bool: return man.loan != "") or get.any(func(man: Man) -> bool: return man.loan != ""):
 			return "A Rule 5 player can't be traded this season."
 	for man: Man in give:
-		if man.farm == 0 and _crowded(w, other, man, give, get):
+		if not free and man.farm == 0 and _crowded(w, other, man, give, get):
 			return "They said no. They have no room for %s, their players there are better." % man.full()
 	for pair: Array in [[give, w.user, other], [get, other, w.user]]:
 		for man: Man in pair[0]:

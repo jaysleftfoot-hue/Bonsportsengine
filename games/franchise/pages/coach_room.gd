@@ -7,7 +7,9 @@ extends RefCounted
 const ABOUT := {
 	"Roster": ["people", "Everybody on your team, with ratings, class year and development."],
 	"Depth chart": ["clipboard", "Set your starters at every position. You can change this at any time."],
-	"Playbook": ["book", "The plays you can call. Star the ones your team should run more often."],
+	"Playbook": ["book", "The plays your offensive coordinator brought. He calls them, and his book comes and goes with him."],
+	"Defense": ["shield", "The calls your defensive coordinator brought. He picks them, and his book comes and goes with him."],
+	"Sandbox": ["people", "Edit any player, contract, team or coach in the league."],
 	"Game plan": ["plays", "Decide how to attack the next opponent, next to what your scouts saw."],
 	"Coaches": ["people", "Spend your coach points on a web of skills, and see what your assistants bring."],
 	"My board": ["clipboard", "The recruits you are after. Spend your weekly points on them here."],
@@ -55,7 +57,7 @@ static func frame(on: Canvas) -> void:
 	var club := on.club
 	var app := on.app
 	var world := on.world
-	_foot(on, "ENTER  Select      ESC  Back      1-5  Sections      Q / E  Pages      SPACE  Play")
+	_foot(on, "ENTER  Select      ESC  Back      1-%d  Sections      Q / E  Pages      SPACE  Play" % on.app.sections.size())
 	on.paint(func(to: Canvas) -> void:
 		if world.trail:
 			look.say(to, Rect2(900, 684, 240, 23), "SCOUTING POINTS" if world.trail.before_season() else "RECRUITING POINTS", look.strong, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)

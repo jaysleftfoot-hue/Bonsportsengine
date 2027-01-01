@@ -10,7 +10,6 @@ const KIND_NAMES := {"inside": "Inside runs", "outside": "Outside runs", "option
 const NEEDS := {"inside": "power", "outside": "burst", "option": "legs", "quarterback": "legs", "quick": "short", "middle": "sense", "deep": "deep", "screen": "burst", "action": "run"}
 const NEED_NAMES := {"power": "Strength up front", "burst": "Fast backs", "legs": "A quarterback who can run", "short": "An accurate quarterback", "sense": "A quarterback who reads defenses", "deep": "A strong, deep arm", "run": "A good running game"}
 ## How many stars the user may give.
-const STARS := 20
 ## The share of runs an ordinary book calls.
 const ORDINARY := {false: 0.43, true: 0.50}
 
@@ -211,19 +210,9 @@ static func needs(one: Dictionary) -> Array:
 	return rows
 
 
-## The plays of a book by kind, with the user's stars coming up more often.
-static func decks(one: Dictionary, stars: Array) -> Dictionary:
-	var plain := _shuffle(one)
-	if stars.is_empty():
-		return plain
-	var made := {}
-	for kind: String in plain:
-		made[kind] = (plain[kind] as Array).duplicate()
-		var more: Array = made[kind].filter(func(card: Dictionary) -> bool: return card["play"] in stars)
-		for card: Dictionary in more:
-			made[kind].append(card)
-			made[kind].append(card)
-	return made
+## The plays of a book by kind.
+static func decks(one: Dictionary) -> Dictionary:
+	return _shuffle(one)
 
 
 ## The next play. shift moves the run share, on the scale of odds.
@@ -262,10 +251,19 @@ static func call_play(rng: RandomNumberGenerator, one: Dictionary, deck: Diction
 	return {}
 
 
-## How a club defends when nobody tells it: [coverage, blitz], 0 to 2 each. Always the same for the same club.
+## How a club defends when nobody tells it: [coverage, blitz], 0 to 2 each. It is its defensive coordinator's way.
 static func habits(club: Club) -> Vector2i:
-	var number := absi(hash(club.id + "defense"))
-	return Vector2i(number % 3, number / 3 % 3)
+	var his: Array = DefenseBook.of(club)["habit"]
+	return Vector2i(his[0], his[1])
+
+
+## The user's plan as his coordinators carry it out: in coverage and blitzing 1 is the coordinator's own way, and the user asks for less or more.
+static func plan_of(w: World) -> Array:
+	var made := w.plan.duplicate()
+	var habit := habits(w.user)
+	made[4] = clampi(habit.x + int(made[4]) - 1, 0, 2)
+	made[5] = clampi(habit.y + int(made[5]) - 1, 0, 2)
+	return made
 
 
 ## An AI club's whole plan against this opponent, in the order of World.plan.
@@ -275,20 +273,18 @@ static func plan_against(w: World, club: Club, other: Club) -> Array:
 	return [1, 1, 1, 0 if their > 0.09 else (2 if their < -0.09 else 1), habit.x, habit.y]
 
 
-## Another book for the user's club.
-static func change(w: World, id: String) -> String:
-	var club := w.user
-	if id == club.book:
-		return "That's the book you already use."
+## Another coordinator brings his own book, and the players have to learn it. Nobody can change a book in any other way.
+static func brings(w: World, club: Club, id: String) -> void:
+	if id == club.book or book(id).is_empty():
+		return
 	var to := book(id)
-	var known := would_you_know(w, to)
-	if w.old_book.is_empty() or w.old_book[0] != w.today:
-		w.old_book = [w.today, club.book, club.known]
+	var known := would_know(club.book, club.known, to)
+	if club == w.user:
+		known = would_you_know(w, to)
+		if w.old_book.is_empty() or w.old_book[0] != w.today:
+			w.old_book = [w.today, club.book, club.known]
 	club.known = known
 	club.book = id
-	w.stars = w.stars.filter(func(play: String) -> bool: return has(to, play))
-	w.tell("You change to the %s playbook, %s. Your players know %d percent of it." % [to["name"], to["style"], roundi(club.known)])
-	return "You now use %s." % to["name"]
 
 
 static func has(one: Dictionary, play: String) -> bool:
@@ -308,7 +304,7 @@ static func week(w: World) -> void:
 		club.known = minf(100.0, club.known + (100.0 - club.known) * 0.09 * clampf(clever / 72.0, 0.6, 1.4) * (1.0 + Coaches.gives(club, "know")))
 
 
-## Between two seasons players leave and forget, and a school that keeps losing tries something else. A pro club keeps its own.
+## Between two seasons players leave and forget, and a school that keeps losing looks for a coordinator with another book.
 static func summer(w: World) -> void:
 	for club in w.clubs:
 		club.known = maxf(40.0, club.known - (11.0 if w.college else 6.0))
@@ -324,7 +320,6 @@ static func summer(w: World) -> void:
 				top = good
 				best = one
 		if not best.is_empty():
-			club.known = would_know(club.book, club.known, best)
-			club.book = best["id"]
+			Coaches.new_offense(w, club, best["id"])
 			if club.group == w.user.group:
 				w.later.append("%s has a new offense: %s, %s." % [club.city, best["name"], best["style"]])

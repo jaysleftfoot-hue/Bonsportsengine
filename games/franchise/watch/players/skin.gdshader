@@ -209,4 +209,10 @@ void fragment() {
 	SPECULAR = 0.34 * open * is_front * (1.0 - 0.7 * max(cap, beard));
 	BACKLIGHT = BLOOD * (1.0 - clamp(max(beard, cap), 0.0, 1.0)) * open;
 	SSS_STRENGTH = 0.22 * (1.0 - clamp(max(beard, cap), 0.0, 1.0));
+	// At the edge of a triangle the places can lie outside of it, and a single dot would outshine the whole stadium.
+	ALBEDO = clamp(ALBEDO, vec3(0.0), vec3(1.0));
+	ROUGHNESS = clamp(ROUGHNESS, 0.04, 1.0);
+	SPECULAR = clamp(SPECULAR, 0.0, 1.0);
+	BACKLIGHT = clamp(BACKLIGHT, vec3(0.0), vec3(1.0));
+	SSS_STRENGTH = clamp(SSS_STRENGTH, 0.0, 1.0);
 }

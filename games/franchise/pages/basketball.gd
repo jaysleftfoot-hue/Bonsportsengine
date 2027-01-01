@@ -56,7 +56,7 @@ static func frame(on: Canvas) -> void:
 			var home_won: bool = game["home_score"] > game["away_score"]
 			look.say(to, Rect2(x, 690, 78, 30), "%s %d" % [game["away"].id, game["away_score"]], look.strong, 14, look.quiet if home_won else look.ink)
 			look.say(to, Rect2(x + 74, 690, 78, 30), "%s %d" % [game["home"].id, game["home_score"]], look.strong, 14, look.ink if home_won else look.quiet)
-		look.say(to, Rect2(930, 690, 326, 30), "1–5 Tabs    Q / E Page    Esc Back", look.label, 13, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+		look.say(to, Rect2(930, 690, 326, 30), "1–%d Tabs    Q / E Page    Esc Back" % app.sections.size(), look.label, 13, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
 	Press.make(on, Rect2(8, 1, 66, 50), "All teams", app.choose_team, "bare")
 	Press.make(on, Rect2(1172, 9, 34, 34), "All teams", app.choose_team, "round", "team")
 	Press.make(on, Rect2(1216, 9, 34, 34), "Save and leave", app.title, "round", "settings")

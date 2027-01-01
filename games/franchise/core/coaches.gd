@@ -92,6 +92,7 @@ static func mend(w: World) -> void:
 		if club.staff.is_empty():
 			for job in 3:
 				club.staff.append(_someone(w, club, job))
+	_first_books(w)
 	if w.coach_goals.is_empty():
 		_goals(w)
 		# In the middle of a season what has been won already counts.
@@ -190,10 +191,6 @@ static func hire(w: World, job: int, coach: Dictionary) -> String:
 			from = club
 	coach.erase("at")
 	coach.erase("was")
-	if from:
-		var seat := from.staff.find_custom(func(one: Dictionary) -> bool: return one["name"] == coach["name"])
-		if seat > 0:
-			_hire(w, from, seat)
 	var old: Dictionary = w.user.staff[job]
 	old["was"] = "Let go by you"
 	old["years"] = 0
@@ -201,14 +198,20 @@ static func hire(w: World, job: int, coach: Dictionary) -> String:
 	coach["years"] = 0
 	coach["seat"] = job
 	w.user.staff[job] = coach
+	if from:
+		var seat := from.staff.find_custom(func(one: Dictionary) -> bool: return one["name"] == coach["name"])
+		if seat > 0:
+			_hire(w, from, seat)
+	_takes_over(w, w.user, job)
 	measure(w)
-	w.tell("%s is your new %s." % [coach["name"], title(w, job).to_lower()])
+	w.tell("%s is your new %s%s." % [coach["name"], title(w, job).to_lower(), _with_book(w, coach, job)])
 	return ""
 
 
 ## New names every summer: most without a job, some who work for a school that is no more famous than the user's.
 static func _market(w: World) -> void:
 	w.coach_market = [[]]
+	var football := w.sport == Sport.FOOTBALL
 	var mean := 0.0
 	for other in w.clubs:
 		mean += other.level / w.clubs.size()
@@ -228,6 +231,10 @@ static func _market(w: World) -> void:
 			var one := tree(w).grown_coach(_name(w), clampi(roundi(29.0 + at * 0.6 + w.rng.randfn(0, 6)), 25, 64), at, job, w.rng)
 			one["was"] = ["Between jobs", "Was on TV last year", "High school coach" if w.college else "College coach", "Back from retirement" if one["age"] > 55 else "Played pro ball", "Ran a summer camp" if w.college else "Worked for the league"][w.rng.randi_range(0, 4)]
 			list.append(one)
+		if football:
+			for one: Dictionary in list:
+				if not one.has("book"):
+					one["book"] = _new_book(w, job, one, list)
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["xp"] > b["xp"])
 		w.coach_market.append(list)
 
@@ -401,5 +408,83 @@ static func summer(w: World) -> void:
 
 static func _hire(w: World, club: Club, job: int) -> void:
 	club.staff[job] = _someone(w, club, job, true)
+	if w.sport == Sport.FOOTBALL and job > 0:
+		club.staff[job].erase("book")
+		club.staff[job]["book"] = _new_book(w, job, club.staff[job], [])
+		_takes_over(w, club, job)
 	if club == w.user:
-		w.later.append("%s is your new %s (level %d)." % [club.staff[job]["name"], title(w, job).to_lower(), BseCoachTree.level(club.staff[job])])
+		w.later.append("%s is your new %s (level %d)%s." % [club.staff[job]["name"], title(w, job).to_lower(), BseCoachTree.level(club.staff[job]), _with_book(w, club.staff[job], job)])
+
+
+# Football: a coordinator calls the plays, out of a book that is his own. It comes and goes with him.
+
+## Every coordinator has a book from the first day on. The one for the offense knows the one his club plays with.
+static func _first_books(w: World) -> void:
+	if w.sport != Sport.FOOTBALL:
+		return
+	var used := {}
+	for club in w.clubs:
+		if Playbook.book(club.book).is_empty():
+			club.book = Playbook.first(club.id, w.college)
+		for job in range(1, club.staff.size()):
+			var coach: Dictionary = club.staff[job]
+			if job == 1 and (not coach.has("book") or Playbook.book(coach["book"]).is_empty()):
+				coach["book"] = club.book
+			elif job == 2 and not DefenseBook.has(str(coach.get("book", ""))):
+				# As long as there are some that nobody has.
+				var all := DefenseBook.ids()
+				var at := all.find(DefenseBook.first(club.id))
+				for step in all.size():
+					if not used.has(all[(at + step) % all.size()]):
+						at = (at + step) % all.size()
+						break
+				coach["book"] = all[at]
+				used[all[at]] = true
+		if club.staff.size() > 1:
+			club.book = club.staff[1]["book"]
+	for job in range(1, w.coach_market.size()):
+		for coach: Dictionary in w.coach_market[job]:
+			if not coach.has("book"):
+				coach["book"] = _new_book(w, job, coach, w.coach_market[job])
+
+
+## The book of somebody new: one that no club and nobody on the list has, as long as there is one. It follows from his name.
+static func _new_book(w: World, job: int, coach: Dictionary, list: Array) -> String:
+	var all: Array = Playbook.all(w.college).map(func(one: Dictionary) -> String: return one["id"]) if job == 1 else DefenseBook.ids()
+	var used := {}
+	for club in w.clubs:
+		if club.staff.size() > job and not is_same(club.staff[job], coach):
+			used[club.staff[job].get("book", "")] = true
+	var listed := {}
+	for other: Dictionary in list:
+		listed[other.get("book", "")] = true
+	var open := all.filter(func(id: String) -> bool: return not used.has(id) and not listed.has(id))
+	if open.is_empty():
+		open = all.filter(func(id: String) -> bool: return not listed.has(id))
+	if open.is_empty():
+		open = all
+	return open[posmod(hash(coach["name"]), open.size())]
+
+
+static func _takes_over(w: World, club: Club, job: int) -> void:
+	if w.sport == Sport.FOOTBALL and job == 1:
+		Playbook.brings(w, club, club.staff[1]["book"])
+
+
+static func _with_book(w: World, coach: Dictionary, job: int) -> String:
+	if w.sport != Sport.FOOTBALL or job == 0:
+		return ""
+	var one := book_of(coach, job)
+	return " and brings the %s playbook, %s" % [one["name"], one["style"]]
+
+
+## The playbook of a coordinator.
+static func book_of(coach: Dictionary, job: int) -> Dictionary:
+	return Playbook.book(coach["book"]) if job == 1 else DefenseBook.book(coach["book"])
+
+
+## A school that wants to play another offense finds somebody who teaches it.
+static func new_offense(w: World, club: Club, id: String) -> void:
+	club.staff[1] = _someone(w, club, 1, true)
+	club.staff[1]["book"] = id
+	_takes_over(w, club, 1)

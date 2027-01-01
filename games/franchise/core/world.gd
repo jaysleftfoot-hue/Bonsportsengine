@@ -137,6 +137,12 @@ var _schools: Array = []
 
 ## The mod this league comes from, or "". Its names stay with the franchise, so it goes on without the mod.
 var pack := ""
+## Sandbox mode, where everything can be changed (see Sandbox). Once it is on, it stays on.
+var sandbox := false:
+	set(on):
+		sandbox = sandbox or on
+## Only there: other teams take every trade.
+var any_trade := false
 var own_names := {}
 
 static var _names := {}

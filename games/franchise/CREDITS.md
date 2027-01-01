@@ -10,4 +10,7 @@ Recorded motion, the pitch and the throw in `watch/play/clips/pitch.json` (recor
 
 The fonts of the newspapers (`bse/presentation/press_fonts`): SIL Open Font License, names and license files in that folder.
 
+Recorded motion in the football players (running, getting up, throwing, spinning: CMU, with the line above; walking, side steps, backwards steps and standing: 100STYLE), cut, averaged and turned into directions of limbs:
+- "The 100STYLE Dataset" by Ian Mason, https://www.ianxmason.com/100style/, Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+
 Everything else, teams, badges, icons, portraits and backdrops, was made for this game. No real leagues, clubs, schools' marks or players.
