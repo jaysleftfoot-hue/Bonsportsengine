@@ -100,6 +100,9 @@ var _sag := 0.0
 ## How much the forearms are rolled and where the elbows are, so that neither flips from one side to the other.
 var _rolls := [0.0, 0.0]
 var _rolled := [0.0, 0.0]
+## How each hand is turned on its forearm now, and how it was a picture ago.
+var _wrists := [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _wrist_was := [Quaternion.IDENTITY, Quaternion.IDENTITY]
 var _asides: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _aside_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _last_going := Vector3.ZERO
@@ -223,7 +226,7 @@ func advance(delta: float) -> void:
 
 
 ## Everything that goes on from one picture to the next, to look at another pose in between and come back.
-const LASTING: Array[StringName] = [&"_bends", &"_batted", &"_eases", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean", &"_palms"]
+const LASTING: Array[StringName] = [&"_bends", &"_batted", &"_eases", &"_bent", &"runs", &"arms_run", &"look", &"glove", &"bat_off", &"phase", &"_fresh", &"_down", &"_spots", &"_spot_yaws", &"_gaps", &"_gap_yaws", &"_steps", &"_strides", &"_sag", &"_rolls", &"_wrists", &"_asides", &"_pushes", &"_thumb", &"_last_going", &"_lean", &"_palms"]
 
 
 func keep() -> Array:
@@ -245,6 +248,7 @@ func reset() -> void:
 	_last_going = global_transform.basis.orthonormalized() * going
 	_lean = Vector3.ZERO
 	_asides = [Vector3.ZERO, Vector3.ZERO]
+	_wrists = [Quaternion.IDENTITY, Quaternion.IDENTITY]
 	_thumb = [[], []]
 
 
@@ -448,7 +452,7 @@ func _stride(delta: float) -> void:
 	var long := on_ground * cycle / _legs
 	var front := long * 0.42
 	var back := long - front
-	var lift := lerpf(0.065, 0.52, hard) * lerpf(0.45, 1.0, maxf(way.z, 0.0))
+	var lift := lerpf(0.065, 0.29, hard) * lerpf(0.45, 1.0, maxf(way.z, 0.0))
 	var r := _run
 	for i in 2:
 		var u := fposmod(phase + i * 0.5, 1.0)
@@ -466,7 +470,7 @@ func _stride(delta: float) -> void:
 			# It leaves the ground with some of the speed it had there.
 			var left := cycle * (1.0 - on_ground) / _legs * 0.35
 			along = lerpf(-back, front, e) + sin(s * PI) * 0.06 - left * (s * (1.0 - s) * (1.0 - 2.0 * s))
-			high = lift * pow(sin(PI * pow(s, 0.72)), 1.3)
+			high = lift * pow(sin(PI * pow(s, lerpf(0.72, 0.58, hard))), 1.3)
 			heel = lerpf(lerpf(0.55, 0.85, hard), -0.12 * (1.0 - hard), smoothstep(0.35, 1.0, s)) + hard * 0.55 * sin(PI * minf(s * 1.3, 1.0))
 		var side: float = [1.0, -1.0][i]
 		var at := [BodyPose.FOOT_L, BodyPose.FOOT_R][i] as int
@@ -734,6 +738,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 	var first := (1 if bats_left else 0) if batting else (0 if glove_side == "L" else 1)
 	for i in 2:
 		_rolled[i] = _rolls[i]
+		_wrist_was[i] = _wrists[i]
 		_aside_was[i] = _asides[i]
 	var both_off := Vector3.ZERO
 	var first_target := Vector3.ZERO
@@ -992,6 +997,7 @@ var _palms: Array[Vector3] = [Vector3.INF, Vector3.INF] ## Where his hands were,
 var quick := 0.0 ## 1 in a throw: his hands go as fast as the throw needs.
 const WRIST_SIDE := 0.60 ## How far a wrist goes to the side, with a bat in it.
 const HAND_FAST := 5.6
+const HAND_TURNS := 13.0 ## Radians a second a free hand turns on its forearm.
 var _ground := 0.0 ## How high the ground is under him.
 
 
@@ -1091,7 +1097,7 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 		turns = float(_rolled[i]) + angle_difference(_rolled[i], turns)
 		if absf(turns) > PI + 0.6:
 			turns -= signf(turns) * TAU
-		turns = move_toward(_rolled[i], turns, 60.0 * _time)
+		turns = move_toward(_rolled[i], turns, (60.0 if holds > 0.5 or quick > 0.5 else 24.0) * _time)
 	else:
 		turns = wrapf(turns, -PI, PI)
 	_rolls[i] = turns
@@ -1106,7 +1112,15 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	var world_roll := Quaternion(resting * Basis(roll) * resting.inverse())
 	var half := Quaternion.IDENTITY.slerp(world_roll, 0.65)
 	_put(twist, Basis(half) * fore * (rl.inverse() * _rest[twist]))
-	_put(hand, resting * Basis(bent * roll))
+	var held := bent * roll
+	if _time > 0.0 and holds < 0.5 and quick < 0.5 and _wrist_was[i] != Quaternion.IDENTITY:
+		# A hand has weight: it takes a moment to turn, in a glove a little less because he sees the ball coming.
+		var gap := (_wrist_was[i] as Quaternion).angle_to(held)
+		var most := lerpf(HAND_TURNS, 22.0, glove if side == "_" + glove_side else 0.0) * _time
+		if gap > most:
+			held = (_wrist_was[i] as Quaternion).slerp(held, most / gap)
+	_wrists[i] = held
+	_put(hand, resting * Basis(held))
 
 
 static func _within(q: Quaternion, most: float) -> Quaternion:
