@@ -271,7 +271,7 @@ func _leans(delta: float) -> void:
 ## What of him gets the glove nearer to a ball that his arm alone doesn't reach: the part of the pose, how gladly he uses it, and
 ## as far as it goes.
 const REACHES := [
-	[BodyPose.HIPS + 1, 0.95, -0.56, 0.02], [BodyPose.PELVIS + 1, 0.9, -0.15, 0.75], [BodyPose.TRUNK + 1, 0.6, -0.15, 0.60], [BodyPose.PELVIS + 2, 0.35, -0.30, 0.30],
+	[BodyPose.HIPS + 1, 0.95, -0.60, 0.02], [BodyPose.PELVIS + 1, 0.9, -0.15, 1.12], [BodyPose.TRUNK + 1, 0.6, -0.15, 0.66], [BodyPose.PELVIS + 2, 0.35, -0.30, 0.30],
 	[BodyPose.TRUNK + 2, 0.7, -0.35, 0.35], [BodyPose.TRUNK, 1.0, -0.70, 0.70],
 ]
 
@@ -286,8 +286,11 @@ func _reaches(delta: float) -> void:
 		_unbent[i] = v[REACHES[i][0]]
 	var spot := global_transform.affine_inverse() * glove_at
 	var side := Vector3(0.19 if glove_side == "L" else -0.19, 0.20, 0)
-	var most: float = (_sizes["upper_arm_" + glove_side] + _sizes["forearm_" + glove_side]) * 0.93 + 0.10
+	var most: float = (_sizes["upper_arm_" + glove_side] + _sizes["forearm_" + glove_side]) * 0.93
 	var pitch := v[BodyPose.PELVIS + 1]
+	# The wrist stays over a ball on the ground and behind one in front of him.
+	var low := smoothstep(0.55, 0.25, spot.y)
+	spot += Vector3(0, 0.15 * low, -0.10 * (1.0 - low))
 	for go in 9:
 		var at := _shoulder(v, side)
 		var off := spot - at
@@ -328,7 +331,7 @@ func _bend(v: PackedFloat32Array, delta: float, wants: bool) -> void:
 			v[at] = _unbent[i]
 		if delta > 0.0 and not _fresh:
 			_bends[i] = move_toward(lerpf(_bends[i], to, 1.0 - exp(-22.0 * delta)), to, delta * 0.3)
-			_bends[i] = clampf(_bends[i], _bent[i] - delta * (3.0 if i == 0 else 6.5), _bent[i] + delta * (3.0 if i == 0 else 6.5))
+			_bends[i] = clampf(_bends[i], _bent[i] - delta * (2.6 if i == 0 else 4.2), _bent[i] + delta * (2.6 if i == 0 else 4.2))
 			_bent[i] = _bends[i]
 		elif _fresh:
 			_bends[i] = to
@@ -739,7 +742,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 			var spot := own * glove_at
 			var shoulder := _at[chest] + high * Vector3(x * 0.19, 0.20, 0)
 			# Below the belt the fingers point down, above it up.
-			var up := smoothstep(-0.75, -0.25, spot.y - shoulder.y) * 2.0 - 1.0
+			var up := smoothstep(-0.75, -0.25, spot.y - shoulder.y) * smoothstep(0.25, 0.55, spot.y) * 2.0 - 1.0
 			var aim := Vector3(x * 0.15, up, 0.25 * (1.0 - absf(up)) + 0.10)
 			var f := _frame(aim - from * aim.dot(from), from)
 			palm = palm.lerp(f.z, glove).normalized()
@@ -793,10 +796,10 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 		_arm(i, high, target, hint, palm, fingers, bat, 0.0 if not batting else (1.0 if turn == 0 else both))
 		if catches and glove > 0.3:
 			# The wrist doesn't turn as far as asked everywhere: the arm makes up for it, so that the pocket is where the ball is.
-			for go in 2:
+			for go in 4:
 				var turned := _turned[_bone["hand" + side]] * _hand_frame[i]
 				var pocket := _at[_bone["hand" + side]] + turned.y * 0.140 + turned.z * 0.050 - turned.x * x * 0.028
-				target += (own * glove_at - pocket).limit_length(0.15) * smoothstep(0.3, 1.0, glove)
+				target += (own * glove_at - pocket).limit_length(0.12) * smoothstep(0.3, 1.0, glove)
 				_arm(i, high, target, hint, palm, fingers, bat, 0.0)
 		if not batting:
 			# No hand goes faster than a hand can: what is left of the way it makes up in the next pictures.

@@ -5,6 +5,9 @@ uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic;
 // How much of the picture's colour is left, and what the iris is dyed.
 uniform float strength = 0.7;
 uniform vec3 dye = vec3(1.0);
+// How far the lid is down, and the colour of its skin.
+instance uniform float shut : hint_range(0.0, 1.0) = 0.0;
+instance uniform vec3 lid = vec3(0.4, 0.24, 0.16);
 
 void fragment() {
 	vec3 look = texture(picture, UV).rgb;
@@ -23,4 +26,16 @@ void fragment() {
 	vec3 mirrored = reflect(-VIEW, NORMAL);
 	float window = smoothstep(0.955, 0.975, dot(mirrored, normalize(vec3(-0.30, 0.42, 0.86)))) + 0.10 * smoothstep(0.93, 0.97, dot(mirrored, normalize(vec3(0.30, -0.25, 0.92))));
 	EMISSION = vec3(0.62, 0.66, 0.70) * window * mix(0.35, 1.0, iris);
+	if (shut > 0.0) {
+		vec2 middle = distance(UV, vec2(0.7055, 0.2950)) < distance(UV, vec2(0.2910, 0.7010)) ? vec2(0.7055, 0.2950) : vec2(0.2910, 0.7010);
+		float edge = mix(-0.30, 0.095, shut);
+		float down = UV.y - middle.y;
+		if (down < edge || shut > 0.95) {
+			// The lashes along its edge are dark.
+			ALBEDO = lid * mix(0.12, 0.62, smoothstep(0.005, 0.04, edge - down));
+			ROUGHNESS = 0.55;
+			SPECULAR = 0.35;
+			EMISSION = vec3(0.0);
+		}
+	}
 }

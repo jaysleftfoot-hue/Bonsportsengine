@@ -136,6 +136,10 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		var gone_on := place - _was - (pace + _went) * 0.5 * dt
 		if gone_on.length() > 0.02 and hops == _hops:
 			_slip -= gone_on
+		elif hops and not _hops and track.acts.any(func(one: Dictionary) -> bool: return BallMoves.TRAVEL.has(one["move"]) and absf(time - float(one["at"]) - PlayPlan.HOP) < 0.04):
+			# His body went the way he faced, his place the way of the ball. He evens it out while he goes on.
+			var does: Dictionary = track.acts.filter(func(one: Dictionary) -> bool: return BallMoves.TRAVEL.has(one["move"]) and absf(time - float(one["at"]) - PlayPlan.HOP) < 0.04)[0]
+			_slip -= (place - _was - Vector3(sin(yaw), 0, cos(yaw)) * (BallMoves.TRAVEL[does["move"]] as Vector3).z).limit_length(0.5) * Vector3(1, 0, 1)
 		var more := pace - _went
 		if more.length() > 0.7 + 12.0 * dt:
 			_slips -= more
@@ -189,12 +193,12 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	if not leg.is_empty() and fast > 0.25 and (move == "" or tau > 0.40):
 		strolls = strolls or leg["far"][-1] > 2.5 and time - float(leg["from"]) < 0.8
 	var takes: bool = act.has("glove") and tau > -0.40 and tau < 0.12
-	if takes and fast > 0.8:
+	if takes and fast > 0.8 and move != "dive":
 		# On the run he turns to the ball only as far as his legs still carry him where he goes.
 		var to_ball := atan2((act["glove"] as Vector3).x - place.x, (act["glove"] as Vector3).z - place.z)
 		var ahead := atan2(pace.x, pace.z)
 		wanted = ahead + clampf(angle_difference(ahead, to_ball), -0.8, 0.8)
-	elif strolls or move == "slide" or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
+	elif strolls or move in ["slide", "dive"] or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
 		if fast > 0.3:
 			wanted = atan2(pace.x, pace.z)
 	elif to_spot.length() > 0.6:
@@ -245,7 +249,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	_calm = move_toward(_calm, 1.0 if move == "" and fast < 0.4 else 0.0, dt * 2.5)
 	_lives(dt, batting, side)
 	# How much of him runs.
-	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "pitch"] else 0.0
+	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "dive", "pitch"] else 0.0
 	_runs = runs if snap else lerpf(_runs, runs, 1.0 - exp(-13.0 * dt))
 	mover.runs = _runs
 	mover.arms_run = _runs * (1.0 - share if move != "" else share)
@@ -258,7 +262,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var eyes := 0.9 if not batting or time < 0.4 else 0.4
 	if _glances(time) and move == "":
 		eyes = minf(eyes, 0.15)
-	if track.still(time) == "stand" and fast > 0.5 or role == "" or move in ["out", "strike", "cheer", "homer", "slide"]:
+	if track.still(time) == "stand" and fast > 0.5 or role == "" or move in ["out", "strike", "cheer", "homer", "slide", "dive"]:
 		eyes = 0.0
 	mover.look = eyes if snap else lerpf(mover.look, eyes, 1.0 - exp(-6.0 * dt))
 	mover.glove = 0.0
@@ -267,7 +271,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	if act.has("glove") and job == "field":
 		# For a low ball he starts to go down earlier and takes longer to come up.
 		var low := 1.0 if (act["glove"] as Vector3).y - place.y < 0.8 else 0.0
-		mover.glove = smoothstep(maxf(-0.30 - low * 0.14, BallMoves.starts(move) if move != "" else -0.32), -0.05, tau) * (1.0 - smoothstep(0.07, 0.32 + low * 0.14, tau))
+		mover.glove = smoothstep(maxf(-0.30 - low * 0.30, BallMoves.starts(drawn) if move != "" else -0.32), -0.06 - low * 0.05, tau) * (1.0 - smoothstep(0.07, 0.32 + low * 0.14, tau))
 		mover.glove_at = act["glove"]
 		if tau > 0.0:
 			# What he has caught goes on with him.
@@ -286,6 +290,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	figure.bats(bats_left)
 	mover.advance(dt)
 	_scrapes(fast, dt)
+	_blinks()
 
 
 var _dust: DirtCloud
@@ -300,7 +305,7 @@ func _scrapes(fast: float, dt: float) -> void:
 		_dust = DirtCloud.new()
 		add_child(_dust)
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
-	_dust.throws(Vector3(position.x, BallFlight.high(position), position.z) - ahead * (0.45 if mover.pose[BodyPose.PELVIS + 1] > 0.8 else -0.10), yaw, share, clampf(dt / maxf(get_process_delta_time(), 0.001), 0.0, 4.0))
+	_dust.throws(Vector3(position.x, BallFlight.high(position), position.z) - ahead * (0.45 if mover.pose[BodyPose.PELVIS + 1] > 0.8 else -0.10), yaw, share, clampf(dt / maxf(get_process_delta_time(), 0.001), 0.02, 4.0))
 
 
 const LEGS := [["shin_L", "foot_L", 0.052], ["shin_R", "foot_R", 0.052], ["thigh_L", "shin_L", 0.075], ["thigh_R", "shin_R", 0.075]]
@@ -328,6 +333,19 @@ func touched(by: BallActor) -> Array:
 	return made
 
 
+## Every few seconds his lids go down and up again.
+var _lids := 0.0
+
+
+func _blinks() -> void:
+	var turn := _alive / 3.4 + float(man.id % 17) * 0.13
+	var late := (fposmod(turn, 1.0) - float(absi(hash(int(turn) * 7 + man.id)) % 60) / 100.0) * 3.4
+	var shut := clampf(minf(late / 0.06, (0.20 - late) / 0.11), 0.0, 1.0)
+	if shut != _lids:
+		_lids = shut
+		figure.looks.head.set_instance_shader_parameter("shut", shut)
+
+
 ## Nobody stands like a statue: he breathes, his weight goes from one foot to the other, and a batter keeps his bat moving.
 func _lives(dt: float, batting: bool, from_left: bool) -> void:
 	_alive += dt
@@ -352,7 +370,7 @@ func _lives(dt: float, batting: bool, from_left: bool) -> void:
 		return
 	if batting:
 		var x := 1.0 if from_left else -1.0
-		var round := _alive * (5.2 + style * 0.45)
+		var round := _alive * (5.2 + (style % 4) * 0.45)
 		pose[BodyPose.BAT] += x * cos(round) * 0.085 * share
 		pose[BodyPose.BAT + 2] += sin(round) * 0.110 * share
 		for i: int in [BodyPose.HAND_L, BodyPose.HAND_R]:

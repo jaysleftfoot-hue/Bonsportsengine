@@ -199,6 +199,7 @@ func _wear_face() -> void:
 	_skin.set_shader_parameter("picture", load("%sskin_%s.jpg" % [FACES, picture]))
 	_skin.set_shader_parameter("tint", Vector3(target.r, target.g, target.b) / CHEEKS[picture])
 	_skin.set_shader_parameter("tone", TONES[tone - 1])
+	head.set_instance_shader_parameter("lid", Vector3(target.r, target.g, target.b))
 	_skin.set_shader_parameter("age", clampf((_player.age - 20) / 18.0, 0.0, 1.0))
 	# Blood shows less through darker skin.
 	_skin.set_shader_parameter("flush", float(looks["redness"]) / 100.0 * clampf(1.15 - tone * 0.09, 0.2, 1.0))

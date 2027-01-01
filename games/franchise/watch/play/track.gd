@@ -8,6 +8,8 @@ const STOP := 7.0
 const SLIDE := 3.6
 const SLIDE_IN := 3.4
 const GIVES := 0.40
+## A dive: the ground he covers from the last step until he has the ball.
+const DIVES := 1.5
 
 var home := Vector3.ZERO
 ## Ways he goes: { from, to (times), points, far (lengths), fast, at_first, stops, keeps (looks where he looked) }.
@@ -43,8 +45,8 @@ static func time_for(far: float, fast: float, stops := true, first := 0.0) -> fl
 
 
 ## The parts of a way that ends in a slide: how far he runs, how fast he is then, how long that takes, and how long the slide.
-static func _slide(far: float, fast: float, first: float) -> Array[float]:
-	var slides := minf(SLIDE, (far - GIVES) * 0.7)
+static func _slide(far: float, fast: float, first: float, over := SLIDE) -> Array[float]:
+	var slides := minf(over, (far - GIVES) * 0.7)
 	var runs := maxf(far - GIVES - slides, 0.0)
 	var top := minf(fast, sqrt(first * first + 2.0 * PUSH * runs))
 	return [runs, top, time_for(runs, fast, false, minf(first, fast)), 2.0 * slides / (top + SLIDE_IN), slides]
@@ -168,6 +170,31 @@ func slide(time: float, over: PackedVector3Array, fast: float, how := "") -> flo
 	leg["to"] = there
 	act(there, "slide", {"as": "slide" + how})
 	return there
+
+
+## Runs and dives so that he is there at that moment, as fast as it takes. False when he can't.
+func dive(time: float, to: Vector3, fast: float, ready: float) -> bool:
+	var far := place(time).distance_to(to)
+	var least := fast * 0.5
+	var most := fast * 1.12
+	var goes := most
+	var took := 0.0
+	for i in 12:
+		var row := _slide(far, goes, 0.0, DIVES)
+		took = row[2] + row[3]
+		if took > ready - time:
+			least = goes
+		else:
+			most = goes
+		goes = (least + most) * 0.5 if i > 0 or took <= ready - time else goes
+	if absf(took - (ready - time)) > 0.03 or far < DIVES * 0.8:
+		return false
+	var there := slide(time, PackedVector3Array([to]), goes)
+	acts.pop_back()
+	var leg: Dictionary = legs[-1]
+	leg["slides"] = _slide(leg["far"][-1], goes, leg["first"], DIVES)
+	leg["to"] = time + leg["slides"][2] + leg["slides"][3]
+	return there > 0.0
 
 
 ## Goes there without hurry, to be there at that time, or as soon as he can.

@@ -349,7 +349,13 @@ func _stage(made: Dictionary) -> void:
 
 
 func _replay(plan: PlayPlan, row: Dictionary) -> Dictionary:
-	if row.has("small") or plan.runner_from < INF:
+	if row.has("small"):
+		return {}
+	# A good piece of work with the glove is shown again from nearby.
+	var luck := float(absi(hash([plan.pitch.get("mph", 0.0), plan.first_at])) % 1000) / 1000.0
+	if plan.first_at < INF and not plan.gone and (plan.dived or not plan.close_call and plan.kind in ["out", "dp", "fly", "move"] and luck < 0.34):
+		return {"plan": plan, "step": plan.step, "count": row["count"], "replay": true, "rate": 0.5, "from": plan.first_at - 1.3, "to": plan.first_at + (1.9 if plan.dived else 1.1), "shots": [[-INF, "glove"]]}
+	if plan.runner_from < INF:
 		return {}
 	var big := plan.gone or plan.kind in ["dp", "3b"] or plan.close_call or plan.kind == "k" and _rng.randf() < 0.18
 	if not big:
@@ -602,7 +608,7 @@ func _show(dt: float, snap := false) -> void:
 		actor.show_at(plan.men[key], _clock, dt, ball, snap)
 		if key.begins_with("U"):
 			# He would stand in the picture from center field.
-			actor.visible = _shot != "center" or actor.position.z > -25.0
+			actor.visible = (_shot != "center" or actor.position.z > -25.0) and (_shot != "glove" or actor.position.distance_to(plan.first_spot) > 7.5)
 		elif _shot == "center" and actor.position.z < -25.0:
 			actor.visible = false
 		else:
@@ -717,12 +723,13 @@ func _film(plan: PlayPlan, ball: Vector3, dt: float, snap: bool) -> void:
 			var two := (there - from).normalized()
 			var up := absf(asin(one.y) - asin(two.y))
 			var across := absf(Vector2(one.x, one.z).angle_to(Vector2(two.x, two.z)))
-			var room := 8.0 / from.distance_to(to)
+			# The nearer the ball is to him, the nearer the picture.
+			var room := lerpf(4.0, 6.5, smoothstep(2.0, 16.0, ball.distance_to(there))) / from.distance_to(to)
 			var needs := maxf(up, across / 1.6) + room
 			if needs > deg_to_rad(33.0):
 				# Too far apart for one picture: it goes with the ball.
 				to = from + one.slerp(two, minf(deg_to_rad(13.0) / maxf(one.angle_to(two), 0.01), 1.0)) * from.distance_to(ball)
-			fov = clampf(rad_to_deg(needs), 6.5, 33.0)
+			fov = clampf(rad_to_deg(needs), 2.9, 33.0)
 			quick = 4.2
 			if _clock > plan.runner_from:
 				to = batter.position + Vector3(0, 1.0, 0)
@@ -740,6 +747,15 @@ func _film(plan: PlayPlan, ball: Vector3, dt: float, snap: bool) -> void:
 			from = Vector3(-side * 4.6, 0.95, -2.9)
 			to = Vector3(side * 0.35, 1.05, 0.0)
 			fov = 34.0
+		"glove":
+			# Low and beside the man who takes the ball.
+			var who: BallActor = _actors[plan.who[plan.first_by]]
+			var home := PlayPlan.flat(-plan.first_spot).normalized()
+			from = PlayPlan.flat(plan.first_spot) + home * 6.4 + Vector3(-home.z, 0, home.x) * (3.4 if plan.first_spot.x < 0.0 else -3.4) + Vector3(0, 1.5, 0)
+			from.y += BallFlight.high(from)
+			to = who.position + Vector3(0, 0.85 if plan.first_spot.y < 1.5 else 1.25, 0)
+			fov = 27.0
+			quick = 7.0
 		"close":
 			var middle := plan.spot
 			middle.y = 0.0
@@ -756,7 +772,7 @@ func _film(plan: PlayPlan, ball: Vector3, dt: float, snap: bool) -> void:
 	camera.fov = _wide
 	# Close pictures have a soft background, like a long lens.
 	var lens: CameraAttributesPractical = camera.attributes
-	lens.dof_blur_far_enabled = shot in ["batter", "pitcher", "bench", "hero", "first"]
+	lens.dof_blur_far_enabled = shot in ["batter", "pitcher", "bench", "hero", "first", "glove"]
 	lens.dof_blur_far_distance = from.distance_to(_target) + 3.5
 	lens.dof_blur_far_transition = 14.0
 
