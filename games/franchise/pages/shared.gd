@@ -244,6 +244,7 @@ static func player(on: Canvas, man: Man) -> void:
 				view[0] = i
 				on.queue_redraw()))
 		var plate := on.sheet(Rect2(24, 498, 330, 106))
+		Press.make(plate, Rect2(186, 66, 132, 32), "Batting stance", func() -> void: on.app.dive(func(next: Canvas) -> void: StancePage.show(next, man), "Batting stance"))
 		plate.paint(func(to: Canvas) -> void:
 			to.draw_rect(Rect2(0, 0, 330, 106), look.box_top)
 			look.say(to, Rect2(16, 8 - look.lift, 300, 22), man.first, look.label, 21, look.quiet)
@@ -361,7 +362,7 @@ static func _ratings(to: Canvas, room: Rect2, man: Man, secret: bool) -> void:
 static func _facts(world: World, man: Man) -> Array:
 	var facts: Array = []
 	if world.sport == Sport.BASEBALL:
-		facts.append_array([["Size", "%s, %d lb" % [man.tall(), man.weight]], ["Bats / throws", "%s / %s" % [man.bats, man.hand]]])
+		facts.append_array([["Size", "%s, %d lb" % [man.tall(), man.weight]], ["Bats / throws", "%s / %s" % [man.bats, man.hand]], ["Batting stance", BatStance.brief(man.stance)]])
 	facts.append(["Hometown", man.from()])
 	if man.club and world.college:
 		facts.append_array([["Class", man.class_text()], ["Sponsor money", money_text(man, true)], ["Morale", _mood(man.mood)]])

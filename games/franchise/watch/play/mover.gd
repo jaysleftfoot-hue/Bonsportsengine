@@ -1064,7 +1064,7 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	aside = aside.normalized()
 	_asides[i] = high.inverse() * aside
 	var elbow := _joint(shoulder, target, one, two, aside, 0.24)
-	for go in 3:
+	for go in 4 if holds > 0.0 else 3:
 		# The forearm goes round his belly, not through it: the elbow swings out, and a free hand comes along.
 		var out := _forearm_out(elbow, _end)
 		if out.length() < 0.002:
@@ -1072,6 +1072,13 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 		if go > 0 and holds <= 0.0:
 			target += out
 			to_hand = (target - shoulder).normalized()
+		elif holds > 0.0 and i == int(bats_left):
+			# The bottom hand on a bat comes off his chest, and the bat and the other hand go with it. An elbow pushed up instead
+			# would turn his upper arm further than it goes.
+			target += out * 1.15
+			to_hand = (target - shoulder).normalized()
+			elbow = _joint(shoulder, target, one, two, aside, 0.24)
+			continue
 		var wide := elbow + out * 1.4 - shoulder
 		wide -= to_hand * wide.dot(to_hand)
 		if wide.length() > 0.01:

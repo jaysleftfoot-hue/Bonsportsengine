@@ -188,6 +188,10 @@ func mend() -> void:
 		if not old.is_empty():
 			norms.clear()
 			measure()
+		for man in everybody() + portal:
+			BatStance.settle(man)
+		for row: Array in signed:
+			BatStance.settle(row[0])
 	if college:
 		_tiers()
 		if trail == null and phase in ["season", "playoffs", "awards"] and not recruits.is_empty():
@@ -305,6 +309,8 @@ func _man(place: String, level: float, club: Club) -> Man:
 	man.years = rng.randi_range(1, 5)
 	man.mood = clampi(roundi(rng.randfn(72, 14)), 15, 99)
 	man.pay = _worth(man)
+	if sport == Sport.BASEBALL:
+		BatStance.settle(man)
 	return man
 
 

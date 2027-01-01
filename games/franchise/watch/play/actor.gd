@@ -34,8 +34,10 @@ var _alive := 0.0
 var _calm := 0.0
 ## Which of the ways to stand at the plate and to pitch is his.
 var style := 0
-## His stance at the plate, out of BattingStances.
-var stance := {}
+## His stance at the plate, as its place in BattingStances.ALL, and the one he has with two strikes.
+var stance := 0
+var _short := 0
+var two_strikes := false
 
 
 static func make(from: Man, club: Team, which: String, as_role: String) -> BallActor:
@@ -44,7 +46,7 @@ static func make(from: Man, club: Team, which: String, as_role: String) -> BallA
 	made.role = as_role
 	made._alive = float(absi(from.id * 6151) % 4000) * 0.01
 	made.style = absi(from.id * 7919 / 13) % BallMoves.STYLES
-	made.stance = BattingStances.of(from.id)
+	made.take_stance(from.stance if BatStance.good(from.stance) else BatStance.of(from))
 	made.add_child(made.figure)
 	made._still = BodyPose.make({}).duplicate()
 	made._goal = made._still.duplicate()
@@ -53,6 +55,11 @@ static func make(from: Man, club: Team, which: String, as_role: String) -> BallA
 	made.set_meta("club", club)
 	made.set_meta("which", which)
 	return made
+
+
+func take_stance(word: String) -> void:
+	stance = BattingStances.of(word)
+	_short = BattingStances.of(BatStance.with_two_strikes(word))
 
 
 ## Once he is in the scene.
@@ -385,7 +392,9 @@ func _lives(dt: float, batting: bool, from_left: bool) -> void:
 
 ## Which way of his own a move or still is drawn.
 func _own(what: String) -> int:
-	return stance["family"] if what in BallMoves.AT_BAT else style
+	if what in BallMoves.AT_BAT:
+		return _short if two_strikes else stance
+	return style
 
 
 ## How much of his waggle shows, and the moment in _alive when a slow swing of the bat before the pitch began.
@@ -395,7 +404,7 @@ var _habit := -99.0
 
 ## He keeps his bat moving till he loads. It is turned about the grip on top of the pose, anew in every picture.
 func _waggles(dt: float, from_left: bool, tau: float, time: float) -> void:
-	var from: Dictionary = BattingStances.ALL[stance["family"]]
+	var from: Dictionary = BattingStances.ALL[_own("bat")]
 	var wants := _calm
 	if tau != INF:
 		wants = 1.0 - smoothstep(from["loads"].x, from["loads"].y, tau) if tau < 0.0 else 0.0
@@ -403,23 +412,23 @@ func _waggles(dt: float, from_left: bool, tau: float, time: float) -> void:
 	if _loose <= 0.0:
 		return
 	var share := smoothstep(0.0, 1.0, _loose)
-	var round := _alive * TAU / float(stance["cycle"])
-	var most := deg_to_rad(from["waggle"]) * float(stance["waggle"]) * share
+	var round := _alive * TAU / float(from["cycle"])
+	var most := deg_to_rad(from["waggle"]) * share
 	var x := -1.0 if from_left else 1.0
 	# Now and then, well before the pitch, he lets the barrel drop towards the pitcher once and brings it back.
 	var beat := floorf(_alive / 6.0) * 6.0
 	if time < -2.4 and _alive - beat < 0.1 and hash(int(beat) + man.id) % 5 < 2:
 		_habit = beat
 	var drops := sin(PI * clampf((_alive - _habit) / 1.5, 0.0, 1.0))
-	drops = drops * drops * 0.9 * share
+	# With his hands up by his ear there is less room for that.
+	drops = drops * drops * lerpf(0.65, 0.22, smoothstep(1.48, 1.62, (from["still"]["hl"] as Vector3).y)) * share
 	var pose := mover.pose
 	# The barrel goes round in front of him, not through his helmet.
-	var turn := Basis(Vector3.BACK, -x * (sin(round) * most + drops)) * Basis(Vector3.RIGHT, cos(round) * most * float(from["oval"]) + sqrt(drops) * 0.62)
+	var turn := Basis(Vector3.BACK, -x * (sin(round) * most + drops)) * Basis(Vector3.RIGHT, cos(round) * most * float(from["oval"]) + sqrt(drops) * 0.54)
 	BodyPose.write(pose, BodyPose.BAT, turn * BodyPose.read(pose, BodyPose.BAT))
-	var own: Vector3 = stance["hands"]
 	for i: int in [BodyPose.HAND_L, BodyPose.HAND_R]:
-		pose[i + 1] += (own.y + sin(round) * most * 0.09) * share
-		pose[i + 2] += (own.z + cos(round) * most * 0.07) * share + drops * 0.10
+		pose[i + 1] += sin(round) * most * 0.09 * share
+		pose[i + 2] += cos(round) * most * 0.07 * share + drops * 0.10
 
 
 ## Between pitches he looks round for a moment: at the bases, at the others.

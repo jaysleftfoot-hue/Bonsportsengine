@@ -97,7 +97,7 @@ func _load() -> void:
 	loading = 0.15
 	await get_tree().process_frame
 	for side in 2:
-		_teams.append(_team(sim.clubs[side], side))
+		_teams.append(team_of(sim.clubs[side], side))
 	var all: Array = []
 	for side in 2:
 		for row: Array in sim.orders[side]:
@@ -156,7 +156,7 @@ func _load() -> void:
 	ready_to_show = true
 
 
-func _team(club: Club, side: int) -> Team:
+static func team_of(club: Club, side: int) -> Team:
 	var made := Team.new()
 	made.id = club.id
 	made.school = club.city
@@ -496,6 +496,7 @@ func _begin(scene: Dictionary) -> void:
 		actor.wear("field" if fields else ("bat" if key == "B" else "run"))
 		if key == "B":
 			actor.bats_left = plan.left
+			actor.two_strikes = int((scene["count"] as Array)[1]) == 2
 	_loose.visible = false
 	_loose_of = null
 	_last_row = {}

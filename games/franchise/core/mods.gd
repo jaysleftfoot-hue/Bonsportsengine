@@ -270,7 +270,7 @@ static func form(edition: String) -> BseRosterForm:
 			made.ratings[name] = name
 	if sport == Sport.BASEBALL:
 		made.ratings_also = Ballplayer.ALSO
-	made.columns.assign(["team", "squad", "first_name", "last_name", "position", "number", "age", "height", "weight", "throws", "bats", "year", "redshirt", "overall", "potential", "salary", "contract_years", "hometown", "state"])
+	made.columns.assign(["team", "squad", "first_name", "last_name", "position", "number", "age", "height", "weight", "throws", "bats", "year", "redshirt", "overall", "potential", "salary", "contract_years", "hometown", "state"] + (["stance"] if sport == Sport.BASEBALL else []))
 	for key: String in (["age", "contract_years"] if college else ["year", "redshirt"]) + ([] if sport == "baseball" else ["bats"]) + ([] if sport == "baseball" and not college else ["squad"]):
 		made.columns.erase(key)
 	made.also = {"throws": ["throws", "hand", "handed", "shoots", "arm"] if sport != "baseball" else ["throws", "hand", "t"], "bats": ["bats", "b", "hits"], "year": ["year", "class", "yr", "grade"], "redshirt": ["redshirt", "rs"]}
@@ -283,6 +283,9 @@ static func form(edition: String) -> BseRosterForm:
 		made.choices["year"] = {"FR": ["freshman", "1", "rsfr", "frrs"], "SO": ["sophomore", "2", "rsso", "sors"], "JR": ["junior", "3", "rsjr", "jrrs"], "SR": ["senior", "4", "5", "rssr", "srrs", "gr", "graduate"]}
 		made.choices["redshirt"] = {"yes": ["y", "true", "1", "x", "rs"], "no": ["n", "false", "0"]}
 	made.words = ["hometown", "state"]
+	if sport == Sport.BASEBALL:
+		made.words.append("stance")
+		made.also["stance"] = ["stance", "battingstance"]
 	made.rating_limits = [25, 99]
 	return made
 
@@ -506,6 +509,8 @@ static func _player(w: World, club: Club, row: Dictionary, man: Man, paid: Dicti
 			man.age = 18 + man.year + int(man.redshirt)
 	if w.sport == Sport.BASEBALL:
 		Ballplayer.complete(w, man)
+		if BatStance.good(str(row.get("stance", ""))):
+			man.stance = row["stance"]
 	man.ratings.merge(given, true)
 	w.judge(man)
 	if row.has("overall"):
@@ -571,7 +576,7 @@ static func export(w: World, path: String) -> Error:
 
 static func _row(w: World, club: Club, man: Man, squad: String) -> Dictionary:
 	# Potential is the letter the scouts give him, so that the file gives nothing away.
-	return {"team": club.id, "squad": squad, "first_name": man.first, "last_name": man.last, "position": man.place, "number": man.number, "age": man.age, "height": man.height, "weight": man.weight, "throws": man.hand, "bats": man.bats, "year": Man.CLASSES[clampi(man.year, 0, 3)], "redshirt": "yes" if man.redshirt else "no", "overall": man.overall, "potential": man.potential, "salary": roundi(man.pay * (1000.0 if w.college else 1_000_000.0)), "contract_years": man.years, "hometown": man.town, "state": man.state, "ratings": man.ratings}
+	return {"team": club.id, "squad": squad, "first_name": man.first, "last_name": man.last, "position": man.place, "number": man.number, "age": man.age, "height": man.height, "weight": man.weight, "throws": man.hand, "bats": man.bats, "year": Man.CLASSES[clampi(man.year, 0, 3)], "redshirt": "yes" if man.redshirt else "no", "overall": man.overall, "potential": man.potential, "salary": roundi(man.pay * (1000.0 if w.college else 1_000_000.0)), "contract_years": man.years, "hometown": man.town, "state": man.state, "stance": man.stance, "ratings": man.ratings}
 
 
 ## An example player for every position of the first club.
