@@ -1239,6 +1239,7 @@ func _limits() -> void:
 		_hip_rolls(i)
 		_not_past(3 + i, 5 + i, -ahead_of, long[15 + i] * 0.85)
 		_not_past(3 + i, 5 + i, side * (2 * i - 1), long[15 + i] * 0.75)
+		_not_behind(i)
 
 
 ## How far a thigh rolls in its hip, outwards and inwards, in radians: about what a limber athlete can do.
@@ -1270,6 +1271,36 @@ func _hip_rolls(i: int) -> void:
 	x[11 + i] += by * light[11 + i]
 	x[9 + i] -= by * (0.5 * light[9 + i])
 	x[13 + i] -= by * (0.5 * light[13 + i])
+
+
+## No hand gets caught behind his own back: from inside his chest it comes out in front, and from behind him round his side. Outwards
+## from his middle and ahead of it, and how far it comes at a time, in metres.
+const BEHIND := Vector2(0.12, 0.03)
+const COMES_ROUND := 0.006
+const ELBOW_OUT := 0.19
+
+
+func _not_behind(i: int) -> void:
+	var outwards := facing.x * (1 - 2 * i)
+	# An elbow that is behind him is beside him too.
+	var elbow := x[5 + i] - x[1]
+	var behind := smoothstep(0.02, 0.12, -elbow.dot(facing.z) / size)
+	var narrow := ELBOW_OUT * size * behind - elbow.dot(outwards)
+	if behind > 0.0 and narrow > 0.0:
+		var out := outwards * (minf(narrow, COMES_ROUND * 2.0) / (light[5 + i] + light[1]))
+		x[5 + i] += out * light[5 + i]
+		x[1] -= out * light[1]
+	var from := x[7 + i] - x[1]
+	if from.dot(facing.y) > 0.35 * size or from.dot(facing.y) < -0.62 * size:
+		return
+	var over := BEHIND.x * size - from.dot(outwards)
+	var back := BEHIND.y * size - from.dot(facing.z)
+	if over <= 0.0 or back <= 0.0:
+		return
+	var way := facing.z if back < 0.13 * size else outwards
+	var by := way * (minf(back if back < 0.13 * size else over, COMES_ROUND) / (light[7 + i] + light[1]))
+	x[7 + i] += by * light[7 + i]
+	x[1] -= by * light[1]
 
 
 func _on_side(a: int, one: int, two: int, side: float) -> void:

@@ -422,8 +422,8 @@ func _closed() -> bool:
 	var two := ball.outside(man.x[8])
 	var far := minf(one, two)
 	var side := man.facing.x * (OvalBall.WIDE + 0.02)
-	man.hand_to[0] = ball.at + ball.speed * 0.02 + side
-	man.hand_to[1] = ball.at + ball.speed * 0.02 - side
+	man.hand_to[0] = _in_front(man, ball.at + ball.speed * 0.02 + side)
+	man.hand_to[1] = _in_front(man, ball.at + ball.speed * 0.02 - side)
 	if far > 0.03 and far < _closes_far and time < _closes_at + 0.08 and not man.limp:
 		_closes_far = far
 		return false
@@ -514,6 +514,7 @@ func _think() -> void:
 		man.hand_to[1] = Vector3.INF
 		if over >= 0.0:
 			_after_whistle(man)
+			_keeps_to_grass(man)
 			continue
 		if man.team == 2:
 			_officiate(man)
@@ -526,10 +527,42 @@ func _think() -> void:
 		else:
 			_defense(man, qb, hb)
 		_room(man)
+		_keeps_to_grass(man)
 	if over >= 0.0:
 		for i in range(crowd.holds.size() - 1, -1, -1):
 			if time > over + 0.5:
 				crowd.holds.remove_at(i)
+
+
+## Behind the sidelines stand his team, benches and a wall. Whoever runs out sees them coming: he brakes and turns along the line in time.
+func _keeps_to_grass(man: Man) -> void:
+	var side := signf(man.middle.z)
+	var out := man.speed.z * side
+	var room := GRASS - absf(man.middle.z)
+	if room > 14.0 or man.want.z * side <= 0.0 and out <= 0.0:
+		return
+	# So fast he may still go and stop in the room that is left.
+	var may := sqrt(2.0 * BRAKES * maxf(room - 0.25 * maxf(out, 0.0) * 0.3, 0.0))
+	if room <= 0.0:
+		man.want.z = -side * 1.5
+	elif maxf(out, man.want.z * side) > may:
+		var spare := maxf(out, man.want.z * side) - may
+		# He bends off along the line, which takes less room than stopping dead.
+		man.want.z = side * (may - minf(spare * 2.5, may + 4.0))
+		var along := signf(man.speed.x) if absf(man.speed.x) > 0.3 else float(_way())
+		man.want.x = along * maxf(absf(man.want.x), minf(spare * 1.5, 4.5))
+		man.face = atan2(man.want.x, man.speed.z)
+		# Stopping takes his weight back and down, his feet go out ahead of it.
+		var hard := smoothstep(0.0, 2.5, spare) * smoothstep(1.0, 4.0, out)
+		man.lean = lerpf(man.lean, SITS_BACK, hard)
+		man.low = lerpf(man.low, SITS_LOW, hard)
+
+
+## Where the men on the sidelines begin, with room for a shoulder, and how hard a man brakes before them, in m/s2.
+const GRASS := 28.9
+const BRAKES := 3.6
+const SITS_BACK := -0.22
+const SITS_LOW := 0.88
 
 
 ## Whoever runs looks where he runs: he goes round a man he would run into, and round one who lies there. Not round the one he
@@ -1267,8 +1300,21 @@ func _get_ball(man: Man) -> void:
 		var line := ball.speed.normalized().cross(Vector3.UP).normalized() * 0.09
 		if line.dot(man.facing.x) < 0.0:
 			line = -line
-		man.hand_to[0] = to + line
-		man.hand_to[1] = to - line
+		man.hand_to[0] = _in_front(man, to + line)
+		man.hand_to[1] = _in_front(man, to - line)
+
+
+## Hands meet a ball in front of him or beside him. One that is still behind his back he waits for: no arm goes through him to it.
+func _in_front(man: Man, spot: Vector3) -> Vector3:
+	var from := spot - man.chest()
+	var aside := absf(from.dot(man.facing.x)) / man.size
+	var up := from.dot(man.facing.y) / man.size
+	var least := lerpf(FRONT, -0.05, maxf(smoothstep(0.25, 0.50, aside), 0.7 * smoothstep(0.30, 0.55, up))) * man.size
+	return spot + man.facing.z * maxf(least - from.dot(man.facing.z), 0.0)
+
+
+## How far in front of the middle of his chest hands are at least, in metres for a man of 1.85 m.
+const FRONT := 0.24
 
 
 ## A runner looks for the way with the most room, and sees it as well as his vision allows.
