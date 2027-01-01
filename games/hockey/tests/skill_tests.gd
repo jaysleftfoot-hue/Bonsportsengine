@@ -2,7 +2,7 @@ extends "res://tests/test_base.gd"
 ## Checks the eight main ratings and their parts (Skills), and the traits (SubSkills): old players are split without changing how good
 ## they are, everything is saved, loaded and shown, and each part does in a game what it says.
 ## Run: godot --headless --path . --script res://tests/skill_tests.gd    Add `-- data`, `screens`, `league`, or `one`, `two`, `three`, `four` for
-## a quarter of the parts in games.
+## a quarter of the parts in games, or the names of single ones, such as `deking strength`.
 
 const GAMES := 2400
 ## What a whole team at 90 instead of its own must do for its games: [part, what must go up, by how much at least]. "goals" is the goal
@@ -32,8 +32,8 @@ func _initialize() -> void:
 		_test_screens()
 		_test_grades()
 	for part: String in DOES:
-		if parts.is_empty() or part in parts:
-			for about: Array in DOES[part]:
+		for about: Array in DOES[part]:
+			if parts.is_empty() or part in parts or about[0] in parts:
 				_test_effect(about)
 	if parts.is_empty() or "league" in parts:
 		_test_averages()
@@ -54,6 +54,7 @@ func _test_split() -> void:
 		parts.append_array(Skills.MAIN[main]["parts"])
 	parts.append("faceoffs")
 	parts.erase(Player.STAMINA)
+	parts.erase(Skills.DISCIPLINE)
 	var kept := Skills.PARTS.duplicate()
 	parts.sort()
 	kept.sort()

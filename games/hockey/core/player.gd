@@ -133,6 +133,8 @@ func is_goalie() -> bool:
 func rating(key: String) -> float:
 	if key == STAMINA:
 		return Stamina.of(self)
+	if key == Skills.DISCIPLINE:
+		return roundf(72.0 + 27.0 * tendency(key))
 	var value: Variant = ratings.get(key)
 	if value != null:
 		return float(value)
@@ -253,7 +255,7 @@ func overall() -> int:
 
 ## The ratings that are worth showing.
 func shown_ratings() -> Array[String]:
-	return GOALIE_RATINGS if is_goalie() else SKATER_RATINGS + [STAMINA] as Array[String]
+	return GOALIE_RATINGS if is_goalie() else SKATER_RATINGS + [STAMINA, Skills.DISCIPLINE] as Array[String]
 
 
 ## How far a tendency is from the middle, from -1 to 1. 0 for one that his position does not have.

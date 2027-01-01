@@ -161,9 +161,10 @@ static func potential(player: Player) -> Dictionary:
 static func group(player: Player, title: String) -> Variant:
 	var total := 0.0
 	var hidden := ProspectGrade.hides(player)
-	for key: String in Player.GROUPS[title]:
+	var keys: Array = (Player.GROUPS[title] as Array).filter(func(key: String) -> bool: return key != Player.DISCIPLINE)
+	for key: String in keys:
 		total += ProspectGrade.level(player, key) if hidden else player.rating(key)
-	var value := roundi(total / (Player.GROUPS[title] as Array).size())
+	var value := roundi(total / keys.size())
 	if not hidden:
 		return value
 	var at := clampi(roundi((PotentialGrade.LOWEST_OF_BEST + 1 - value) / float(PotentialGrade.STEP)), 0, PotentialGrade.GRADES.size() - 1)

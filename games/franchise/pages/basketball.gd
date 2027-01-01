@@ -477,10 +477,10 @@ static func player(on: Canvas, man: Man) -> void:
 				y += 28
 				for name: String in groups[group]:
 					var value: int = man.ratings.get(name, 60)
-					look.say(to, Rect2(x + 10, y, 142, 25), name, look.label, 14, look.ink)
-					Look.bar(to, Rect2(x + 156, y + 9, 66, 7), value / 99.0, Look.rating_color(value) if not secret else look.mark)
-					look.say(to, Rect2(x, y, 258, 25), Man.grade(value) if secret else str(value), look.head, 17, Look.GOOD if value >= 85 else (Look.BAD if value < 50 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
-					y += 25
+					look.say(to, Rect2(x + 10, y, 142, 23), name, look.label, 14, look.ink)
+					Look.bar(to, Rect2(x + 156, y + 8, 66, 7), value / 99.0, Look.rating_color(value) if not secret else look.mark)
+					look.say(to, Rect2(x, y, 258, 23), Man.grade(value) if secret else str(value), look.head, 17, Look.GOOD if value >= 85 else (Look.BAD if value < 50 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
+					y += 23
 				y += 7
 		# This season, and the seasons before.
 		var left := Rect2(376, 532, 470, 144)

@@ -37,6 +37,9 @@ const GIFTS: Array[String] = ["Speed", "Acceleration", "Agility", "Change of dir
 ## Nobody is great at everything: the ratings of a 97 are around 90, some of them 99 and some of them 80.
 const REACH := 0.72
 const BODY: Array[String] = ["Stamina", "Injury", "Toughness"]
+## What says nothing about how good he is. Discipline is how rarely he makes mistakes: flags, biting on fakes, leaving his job.
+## It is no part of the overall, so that two equally good players can be very different to have on a team.
+const APART: Array[String] = ["Stamina", "Injury", "Toughness", "Discipline"]
 ## What kind of player he is: [name, how often, what is better or worse than his level].
 const STYLES := {
 	"passer": [["Pocket passer", 3.0, {"Awareness": 5, "Short throw accuracy": 5, "Medium throw accuracy": 5, "Play action": 4, "Speed": -10, "Acceleration": -9, "Agility": -8, "Throw on the run": -6, "Break sack": -4}], ["Big arm", 2.2, {"Throw power": 10, "Deep throw accuracy": 8, "Short throw accuracy": -5, "Awareness": -4, "Speed": -4}], ["Scrambler", 2.4, {"Speed": 15, "Acceleration": 13, "Agility": 13, "Change of direction": 12, "Throw on the run": 9, "Break sack": 7, "Throw under pressure": -4, "Medium throw accuracy": -5, "Deep throw accuracy": -4, "Awareness": -3}], ["Improviser", 1.8, {"Throw on the run": 9, "Throw under pressure": 8, "Break sack": 6, "Speed": 4, "Agility": 5, "Play action": -5, "Medium throw accuracy": -3}]],
@@ -60,7 +63,7 @@ const BEFORE := {
 	"Block shedding": ["Shed blocks", "Run defense"], "Tackle": ["Tackling"], "Pursuit": ["Tackling", "Play recognition"], "Agility": ["Elusiveness", "Acceleration"], "Change of direction": ["Elusiveness", "Acceleration"],
 }
 ## Names these ratings go by in roster files.
-const ALSO := {"Awareness": ["awr", "iq"], "Play recognition": ["prc", "playrec"], "Speed": ["spd"], "Acceleration": ["acc"], "Agility": ["agi"], "Change of direction": ["cod"], "Strength": ["str"], "Jumping": ["jmp", "jump"], "Stamina": ["sta"], "Injury": ["inj"], "Toughness": ["tgh", "tou"],
+const ALSO := {"Discipline": ["dis", "disc"], "Awareness": ["awr", "iq"], "Play recognition": ["prc", "playrec"], "Speed": ["spd"], "Acceleration": ["acc"], "Agility": ["agi"], "Change of direction": ["cod"], "Strength": ["str"], "Jumping": ["jmp", "jump"], "Stamina": ["sta"], "Injury": ["inj"], "Toughness": ["tgh", "tou"],
 	"Throw power": ["thp"], "Short throw accuracy": ["sac", "tas", "shortaccuracy", "throwaccuracyshort"], "Medium throw accuracy": ["mac", "tam", "mediumaccuracy", "throwaccuracymid"], "Deep throw accuracy": ["dac", "tad", "deepaccuracy", "throwaccuracydeep"], "Throw on the run": ["run", "tor"], "Throw under pressure": ["tup"], "Play action": ["pac"], "Break sack": ["bsk"],
 	"Ball carrier vision": ["bcv", "vision"], "Break tackle": ["btk", "bkt"], "Trucking": ["trk"], "Stiff arm": ["sfa"], "Juke move": ["jkm", "juke"], "Spin move": ["spm", "spin"], "Carrying": ["car"], "Catching": ["cth"], "Catch in traffic": ["cit"], "Spectacular catch": ["spc"], "Short route running": ["srr"], "Medium route running": ["mrr"], "Deep route running": ["drr"], "Release": ["rls"],
 	"Pass block": ["pbk"], "Pass block power": ["pbp"], "Pass block finesse": ["pbf"], "Run block": ["rbk"], "Run block power": ["rbp"], "Run block finesse": ["rbf"], "Lead block": ["lbk"], "Impact block": ["ibl", "impactblocking"],
@@ -110,12 +113,16 @@ static func ratings(w: World, man: Man, level: float) -> void:
 		if name in BODY:
 			man.ratings[name] = clampf(w.rng.randfn(80, 8), 45, 99)
 			continue
+		if name == "Discipline":
+			man.ratings[name] = 72
+			continue
 		var gift := name in GIFTS
 		var value := (level if not gift else 69.0 + (level - 69.0) * 0.45) + shape(man.place, name) + float(kind_of[2].get(name, 0)) * much + w.rng.randfn(0, 4.5)
 		if gift and not name in ["Strength", "Throw power", "Kick power"]:
 			value += legs
 		man.ratings[name] = value
 	_settle(man, level + w.rng.randfn(0, 1.8), 3)
+	man.ratings["Discipline"] = calm(man, w.rng.randf())
 
 
 ## How good the ratings of a man with this overall are.
@@ -128,11 +135,21 @@ static func _settle(man: Man, wanted: float, tries: int) -> void:
 	for attempt in tries:
 		var off := wanted - _sum(man)
 		for name: String in man.ratings:
-			if not name in BODY:
+			if not name in APART:
 				man.ratings[name] = clampf(float(man.ratings[name]) + off * (0.5 if name in GIFTS else 1.15), 25, 99)
 	for name: String in man.ratings:
 		man.ratings[name] = roundi(man.ratings[name])
 	judge(man)
+
+
+## A Discipline for a man who has none yet. Clever players have a little more of it, but mostly it is his character, `luck` 0 to 1.
+static func calm(man: Man, luck: float) -> int:
+	return clampi(roundi(72.0 + (float(man.ratings.get("Awareness", 70)) - 75.0) * 0.54 + (luck - 0.5) * 51.0), 40, 99)
+
+
+## The same one each time, for players from before there was this rating.
+static func give_calm(man: Man) -> void:
+	man.ratings["Discipline"] = calm(man, float(absi(hash("%d%s%s%s" % [man.id, man.first, man.last, "calm"])) % 1000) / 1000.0)
 
 
 static func _sum(man: Man) -> float:
@@ -176,7 +193,10 @@ static func complete(w: World, man: Man) -> void:
 		if not name in names:
 			man.ratings.erase(name)
 	for name in names:
-		if not man.ratings.has(name):
+		if name == "Discipline":
+			if not man.ratings.has(name):
+				give_calm(man)
+		elif not man.ratings.has(name):
 			man.ratings[name] = clampi(roundi(w.rng.randfn(80.0 if name in BODY else _within(man.overall) + shape(man.place, name), 4)), 25, 99)
 
 
@@ -193,6 +213,8 @@ static func modern(from: Dictionary, place: String) -> Dictionary:
 		middle += float(from[name]) / from.size()
 	var made := {}
 	for name in Sport.rating_names(Sport.FOOTBALL, place):
+		if name == "Discipline":
+			continue
 		if name in ["Injury", "Toughness"]:
 			made[name] = 80.0
 			continue
@@ -215,4 +237,5 @@ static func renew(man: Man) -> void:
 		var luck := absi(hash("%s %s %d" % [name, man.full(), man.id]))
 		man.ratings[name] = 68.0 + luck % 26 if name in ["Injury", "Toughness"] else float(man.ratings[name]) + luck % 9 - 4
 	_settle(man, _within(before), 6)
+	give_calm(man)
 	man.overall = before

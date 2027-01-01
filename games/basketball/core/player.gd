@@ -4,11 +4,11 @@ extends RefCounted
 
 const POSITIONS: Array[String] = ["PG", "SG", "SF", "PF", "C"]
 const POSITION_NAMES := {"PG": "Point guard", "SG": "Shooting guard", "SF": "Small forward", "PF": "Power forward", "C": "Center"}
-const RATINGS: Array[String] = ["offensive_iq", "defensive_iq", "close_shot", "driving_layup", "driving_dunk", "standing_dunk", "post_control", "mid_range", "three_point", "free_throw", "pass_accuracy", "ball_handle", "speed_with_ball", "interior_defense", "perimeter_defense", "steal", "block", "offensive_rebound", "defensive_rebound", "speed", "agility", "strength", "vertical", "stamina", "durability"]
-const TITLES := {"offensive_iq": "Offensive IQ", "defensive_iq": "Defensive IQ", "close_shot": "Close Shot", "driving_layup": "Driving Layup", "driving_dunk": "Driving Dunk", "standing_dunk": "Standing Dunk", "post_control": "Post Control", "mid_range": "Mid-Range Shot", "three_point": "Three-Point Shot", "free_throw": "Free Throw", "pass_accuracy": "Pass Accuracy", "ball_handle": "Ball Handle", "speed_with_ball": "Speed With Ball", "interior_defense": "Interior Defense", "perimeter_defense": "Perimeter Defense", "steal": "Steal", "block": "Block", "offensive_rebound": "Offensive Rebound", "defensive_rebound": "Defensive Rebound", "speed": "Speed", "agility": "Agility", "strength": "Strength", "vertical": "Vertical", "stamina": "Stamina", "durability": "Durability"}
+const RATINGS: Array[String] = ["offensive_iq", "defensive_iq", "close_shot", "driving_layup", "driving_dunk", "standing_dunk", "post_control", "mid_range", "three_point", "free_throw", "pass_accuracy", "ball_handle", "speed_with_ball", "interior_defense", "perimeter_defense", "steal", "block", "offensive_rebound", "defensive_rebound", "speed", "agility", "strength", "vertical", "stamina", "durability", "discipline"]
+const TITLES := {"offensive_iq": "Offensive IQ", "defensive_iq": "Defensive IQ", "discipline": "Discipline", "close_shot": "Close Shot", "driving_layup": "Driving Layup", "driving_dunk": "Driving Dunk", "standing_dunk": "Standing Dunk", "post_control": "Post Control", "mid_range": "Mid-Range Shot", "three_point": "Three-Point Shot", "free_throw": "Free Throw", "pass_accuracy": "Pass Accuracy", "ball_handle": "Ball Handle", "speed_with_ball": "Speed With Ball", "interior_defense": "Interior Defense", "perimeter_defense": "Perimeter Defense", "steal": "Steal", "block": "Block", "offensive_rebound": "Offensive Rebound", "defensive_rebound": "Defensive Rebound", "speed": "Speed", "agility": "Agility", "strength": "Strength", "vertical": "Vertical", "stamina": "Stamina", "durability": "Durability"}
 ## The groups the ratings are shown in.
 const GROUPS := {
-	"Mental": ["offensive_iq", "defensive_iq"],
+	"Mental": ["offensive_iq", "defensive_iq", "discipline"],
 	"Finishing": ["close_shot", "driving_layup", "driving_dunk", "standing_dunk", "post_control"],
 	"Shooting": ["mid_range", "three_point", "free_throw"],
 	"Playmaking": ["pass_accuracy", "ball_handle", "speed_with_ball"],
@@ -16,6 +16,8 @@ const GROUPS := {
 	"Rebounding": ["offensive_rebound", "defensive_rebound"],
 	"Physicals": ["speed", "agility", "strength", "vertical", "stamina", "durability"],
 }
+## Shown with its group, but not in the average of it or in the overall: how seldom he makes mistakes, which are fouls and lost balls.
+const DISCIPLINE := "discipline"
 ## How much each rating counts in the overall at a position. The two mental ones count most everywhere.
 const WEIGHTS := {
 	"PG": {"offensive_iq": 18, "defensive_iq": 12, "ball_handle": 11, "pass_accuracy": 13, "speed_with_ball": 5, "three_point": 10, "perimeter_defense": 9, "speed": 4, "agility": 3, "mid_range": 4, "driving_layup": 4, "steal": 3, "free_throw": 2, "stamina": 2},
@@ -97,7 +99,15 @@ func short_name() -> String:
 
 
 func rating(key: String) -> int:
+	if key == DISCIPLINE and not ratings.has(key):
+		# From before there was this rating. It is the same one every time.
+		ratings[key] = calm(float(absi(hash("%d%s%s" % [id, first_name, last_name])) % 1000) / 1000.0)
 	return int(ratings.get(key, 50))
+
+
+## Mostly his character, `luck` from 0 to 1, and a little his head.
+func calm(luck: float) -> int:
+	return clampi(roundi(70.0 + ((float(ratings.get("offensive_iq", 60)) + float(ratings.get("defensive_iq", 60))) * 0.5 - 62.0) * 0.3 + (luck - 0.5) * 51.0), 30, 99)
 
 
 func overall() -> int:

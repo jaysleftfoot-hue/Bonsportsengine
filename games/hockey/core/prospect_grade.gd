@@ -8,7 +8,7 @@ const OVERALL := "overall"
 const LOWEST_OF_BEST := 61
 const STEP := 3
 ## What prospects are usually better or worse at than that.
-const USUAL := {"agility": 6, "faceoffs": -9, "durability": 29}
+const USUAL := {"agility": 6, "faceoffs": -9, "durability": 29, "discipline": 31}
 const GOALIE_USUAL := -1
 ## How far off a grade can be when nobody has scouted him, in points.
 const MISREAD := 5.0

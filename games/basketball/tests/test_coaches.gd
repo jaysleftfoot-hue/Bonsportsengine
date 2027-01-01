@@ -34,8 +34,15 @@ func _init() -> void:
 		_levels(league, "after year %d, yours is %d, %d of 3 goals" % [year + 1, BseCoachTree.level(league.user_team.staff[0]), goals])
 	_check(league.teams.all(func(one: Team) -> bool: return one.staff[0]["name"] == one.coach.name), "head coaches keep one name")
 	var copy := _copy(league)
-	_check(_state(copy) == _state(league) and copy.user_team.staff == league.user_team.staff, "a save keeps them all %s" % _difference(_state(copy), _state(league)))
+	_check(_state(copy) == _state(league) and _same_staff(copy.user_team, league.user_team), "a save keeps them all %s" % _difference(_state(copy), _state(league)))
 	_finish()
+
+
+## The last digit of a number may change in a save.
+func _same_staff(a: Team, b: Team) -> bool:
+	return range(3).all(func(i: int) -> bool: return a.staff[i].keys().all(func(key: String) -> bool:
+		var one: Variant = a.staff[i][key]
+		return is_equal_approx(one, b.staff[i][key]) if one is float else one == b.staff[i][key]))
 
 
 func _levels(league: League, when: String) -> void:

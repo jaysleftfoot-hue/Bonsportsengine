@@ -883,7 +883,7 @@ func _puck_loose(kept: float) -> void:
 
 func _lose_puck(us: Bench, them: Bench, carrier: Skater) -> void:
 	var roll := _rng.randf()
-	var given := 0.105 * exp(StyleEffects.GIVEAWAYS * carrier.habits[StyleEffects.RISK]) * HockeySense.giveaways(carrier) * (PuckBattle.fumbles(carrier) if _battles > 0.0 else 1.0)
+	var given := 0.105 * exp(StyleEffects.GIVEAWAYS * carrier.habits[StyleEffects.RISK] + StyleEffects.CARELESS * carrier.grit[StyleEffects.EDGE]) * HockeySense.giveaways(carrier) * (PuckBattle.fumbles(carrier) if _battles > 0.0 else 1.0)
 	if roll < given:
 		result.add(carrier.player, "give", 1)
 		if _recording:

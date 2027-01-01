@@ -5,6 +5,9 @@ extends RefCounted
 var id := ""
 var city := ""
 var name := ""
+## What a football team has shown in its last games, for who studies film of it (GridMinds), and how often it met whom.
+var shown := PackedFloat32Array()
+var met := {}
 var group := 0
 var division := ""
 var state := ""
@@ -51,6 +54,15 @@ var bonus := 0.0
 
 func full() -> String:
 	return "%s %s" % [city, name]
+
+
+## For the TV graphics, which every sport shares.
+func full_name() -> String:
+	return full()
+
+
+func record_text() -> String:
+	return record()
 
 
 func record() -> String:

@@ -335,7 +335,7 @@ static func player(on: Canvas, man: Man) -> void:
 			y += 54 + levels.size() * 26.0
 		elif not man.stats.is_empty():
 			var room := look.panel(to, Rect2(right.position, Vector2(right.size.x, 124)), "This season")
-			var stats := Sport.stat_columns(world.sport, man.place).slice(0, 5)
+			var stats := Sport.stat_columns(world.sport, man.place).slice(0, 6 if world.sport == Sport.FOOTBALL else 5)
 			for i in stats.size():
 				var spot := Rect2(room.position + Vector2(room.size.x / stats.size() * i, 0), Vector2(room.size.x / stats.size(), 38))
 				look.say(to, spot, show(man, stats[i][0]), look.head, 29 if ball else 23, look.ink, HORIZONTAL_ALIGNMENT_CENTER)
@@ -432,6 +432,8 @@ static func _facts(world: World, man: Man) -> Array:
 		facts.append_array([["Size", "%s, %d lb" % [man.tall(), man.weight]], ["Bats / throws", "%s / %s" % [man.bats, man.hand]]])
 	if world.sport == Sport.FOOTBALL:
 		facts.append(["Plays like", Gridder.style(man)])
+		if not hidden(world, man) and not man.place in ["K", "P"]:
+			facts.append(["His head", BseRecall.MANNERS[GridMinds.manner_of(man, world.college)]])
 	facts.append(["Hometown", man.from()])
 	if man.club and world.college:
 		facts.append_array([["Class", man.class_text()], ["Sponsor money", money_text(man, true)], ["Morale", _mood(man.mood)]])
@@ -548,7 +550,7 @@ static func leaders(on: Canvas) -> void:
 	var all := _space(on)
 	var ball := world.sport == Sport.BASEBALL
 	var hitters: Array = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"]
-	var kinds: Array = [["Average", "AVG", hitters], ["Homers", "HR", hitters], ["OPS", "OPS", hitters], ["ERA", "ERA", ["SP"]], ["Strikeouts", "K", ["SP"]], ["Saves", "SV", ["RP"]]] if ball else [["Passing yards", "YDS", ["QB"]], ["Passer rating", "RTG", ["QB"]], ["Rushing yards", "YDS", ["HB"]], ["Receiving yards", "YDS", ["WR", "TE"]], ["Sacks", "SACK", Sport.DEFENSE], ["Interceptions", "INT", ["CB", "FS", "SS"]]]
+	var kinds: Array = [["Average", "AVG", hitters], ["Homers", "HR", hitters], ["OPS", "OPS", hitters], ["ERA", "ERA", ["SP"]], ["Strikeouts", "K", ["SP"]], ["Saves", "SV", ["RP"]]] if ball else [["Passing yards", "YDS", ["QB"]], ["Passer rating", "RTG", ["QB"]], ["Rushing yards", "YDS", ["HB"]], ["Receiving yards", "YDS", ["WR", "TE"]], ["Sacks", "SACK", Sport.DEFENSE], ["Interceptions", "INT", ["CB", "FS", "SS"]], ["Flags", "PEN", Sport.PLACES[Sport.FOOTBALL].keys()]]
 	if world.sport == Sport.BASKETBALL:
 		kinds = [["Points", "PTS", Hoops.PLACES], ["Rebounds", "REB", Hoops.PLACES], ["Assists", "AST", Hoops.PLACES], ["Steals", "STL", Hoops.PLACES], ["Blocks", "BLK", Hoops.PLACES], ["Threes made", "3PM", Hoops.PLACES], ["Shooting %", "FG%", Hoops.PLACES]]
 	var at := [0]

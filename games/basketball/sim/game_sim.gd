@@ -12,7 +12,7 @@ const FOUL_LIMIT := 5
 const MINUTES: Array[float] = [32.5, 31.5, 30.0, 28.5, 26.5, 18.5, 14.5, 10.5, 5.5, 2.0, 0.5, 0.0, 0.0, 0.0, 0.0]
 
 ## What an average player on the floor has, so that average against average gives the usual numbers.
-const MID := {"three": 61.0, "middle": 60.0, "inside": 62.0, "iq": 64.0, "handle": 55.0, "pass": 57.0, "guard": 58.0, "post": 56.0, "steal": 58.0, "block": 50.0, "orb": 54.0, "drb": 60.0, "speed": 63.0}
+const MID := {"calm": 71.0, "three": 61.0, "middle": 60.0, "inside": 62.0, "iq": 64.0, "handle": 55.0, "pass": 57.0, "guard": 58.0, "post": 56.0, "steal": 58.0, "block": 50.0, "orb": 54.0, "drb": 60.0, "speed": 63.0}
 const MAKE_THREE := 0.318
 const MAKE_MIDDLE := 0.342
 const MAKE_RIM := 0.533
@@ -56,6 +56,7 @@ class Man:
 	var free := 0.7
 	var iq := 0.0
 	var defense_iq := 0.0
+	var calm := 0.0
 	var handle := 0.0
 	var passing := 0.0
 	var guard := 0.0
@@ -97,6 +98,7 @@ class Squad:
 	# The five on the floor together, compared with an average five.
 	var iq := 0.0
 	var defense_iq := 0.0
+	var calm := 0.0
 	var handle := 0.0
 	var passing := 0.0
 	var steal := 0.0
@@ -238,6 +240,7 @@ func _man(player: Player, index: int, side: int) -> Man:
 	man.free = clampf(0.705 + (player.rating("free_throw") - 65) * 0.0066, 0.3, 0.95)
 	man.iq = player.rating("offensive_iq") - float(MID["iq"])
 	man.defense_iq = player.rating("defensive_iq") - float(MID["iq"])
+	man.calm = player.rating(Player.DISCIPLINE) - float(MID["calm"])
 	man.handle = player.rating("ball_handle") * 0.7 + player.rating("speed_with_ball") * 0.3 - float(MID["handle"])
 	man.passing = player.rating("pass_accuracy") - float(MID["pass"])
 	man.guard = player.rating("perimeter_defense") - float(MID["guard"])
@@ -299,6 +302,7 @@ func _choose_fives(all_new: bool) -> void:
 		side.five.sort_custom(func(a: Man, b: Man) -> bool: return a.player.height < b.player.height)
 		side.iq = 0.0
 		side.defense_iq = 0.0
+		side.calm = 0.0
 		side.handle = 0.0
 		side.passing = 0.0
 		side.steal = 0.0
@@ -313,6 +317,7 @@ func _choose_fives(all_new: bool) -> void:
 				man.started = true
 			side.iq += man.iq * share
 			side.defense_iq += man.defense_iq * share
+			side.calm += man.calm * share
 			# The ball is mostly in the hands of those who handle it best.
 			side.handle += man.handle * share * (1.6 if man.kind == 0 else (1.0 if man.kind == 1 else 0.4))
 			side.passing += man.passing * share
@@ -372,7 +377,7 @@ func _possession(at: int) -> void:
 		_spend(seconds)
 		# Losing the ball.
 		var press := int(them.plan["defense"])
-		var lose: float = TURNOVER * exp(-0.0125 * us.handle - 0.0085 * us.iq + 0.0105 * them.steal + 0.006 * them.defense_iq) * [1.0, 0.93, 1.03, 1.2][press]
+		var lose: float = TURNOVER * exp(-0.0125 * us.handle - 0.0085 * us.iq + 0.0105 * them.steal + 0.006 * them.defense_iq - 0.003 * us.calm) * [1.0, 0.93, 1.03, 1.2][press]
 		if int(us.plan["pace"]) != 2:
 			lose *= 1.0 + (int(us.plan["pace"]) - 2) * 0.025
 		if second:
@@ -383,7 +388,7 @@ func _possession(at: int) -> void:
 		if last_shot and rng.randf() < 0.25:
 			return
 		# A foul away from the shot.
-		var rough: float = FOUL * exp(-0.012 * them.defense_iq + 0.004 * us.speed) * [1.0, 0.95, 0.86, 1.12][press]
+		var rough: float = FOUL * exp(-0.012 * them.defense_iq - 0.010 * them.calm + 0.004 * us.speed) * [1.0, 0.95, 0.86, 1.12][press]
 		if not second and not last_shot and rng.randf() < rough:
 			var fouler := _pick_defender(them)
 			_foul(them, fouler)
@@ -449,7 +454,7 @@ func _turnover(at: int) -> void:
 	var total := 0.0
 	var weights: Array[float] = []
 	for man in us.five:
-		var weight := (man.use * 0.6 + (0.7 if man.kind == 0 else 0.25)) * exp(-0.02 * man.handle - 0.012 * man.iq)
+		var weight := (man.use * 0.6 + (0.7 if man.kind == 0 else 0.25)) * exp(-0.02 * man.handle - 0.012 * man.iq - 0.008 * man.calm)
 		weights.append(weight)
 		total += weight
 	var loser := us.five[_draw(weights, total)]
@@ -540,7 +545,7 @@ func _shot(at: int, fast: bool, last_shot: bool) -> bool:
 			chance += [0.0, -0.022, -0.012, 0.03][press] + (0.09 if fast else 0.0)
 			foul = 0.228 * FINISH_FOUL[way]
 			block = 0.098 * FINISH_BLOCK[way] * (0.4 if fast else 1.0)
-	foul *= exp(-0.010 * them.defense_iq) * [1.0, 0.95, 0.85, 1.06][press]
+	foul *= exp(-0.010 * them.defense_iq - 0.013 * guard.calm) * [1.0, 0.95, 0.85, 1.06][press]
 	block *= exp(0.032 * them.block)
 	if rng.randf() < foul:
 		_foul(them, guard)
@@ -691,7 +696,7 @@ func _pick_defender(side: Squad) -> Man:
 	var total := 0.0
 	var weights: Array[float] = []
 	for man in side.five:
-		var weight := exp(-0.022 * man.defense_iq) * (1.25 if man.kind == 2 else 1.0)
+		var weight := exp(-0.022 * man.defense_iq - 0.020 * man.calm) * (1.25 if man.kind == 2 else 1.0)
 		weights.append(weight)
 		total += weight
 	return side.five[_draw(weights, total)]

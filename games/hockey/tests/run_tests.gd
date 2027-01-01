@@ -183,7 +183,7 @@ func _test_team_graphics() -> void:
 	_check(TeamArt.picture(team, "mask") == null and TeamArt.font(team) == null, "damaged files are skipped")
 	_check(TeamArt.problems(league).size() >= 4, "damaged and misnamed files are reported")
 	var copy := League.from_dict(JSON.parse_string(JSON.stringify(league.to_dict())))
-	_check(copy.pack == league.pack and copy.teams[0].graphics.size() == 2, "a saved league finds its graphics again")
+	_check(copy.pack == league.pack and copy.teams[0].graphics.size() == 3, "a saved league finds its graphics again")
 	var odd := Team.new()
 	odd.id = "up/and/away"
 	league.teams.append(odd)

@@ -70,6 +70,8 @@ static func swing(player: Player) -> float:
 
 ## How much more often a creative player gives the puck away.
 const GIVEAWAYS := 0.75
+## And one without discipline.
+const CARELESS := 0.35
 ## How much faster legs go on a hard forecheck.
 const TIRING := 0.12
 
@@ -100,7 +102,7 @@ static func misplay(them: GameSim.Bench) -> float:
 
 
 static func losses(us: GameSim.Bench, them: GameSim.Bench) -> float:
-	return 1.0 + 0.10 * us.habits[RISK] + 0.07 * them.habits[HIT] + 0.085 * them.grit[EDGE]
+	return 1.0 + 0.10 * us.habits[RISK] + 0.04 * us.grit[EDGE] + 0.07 * them.habits[HIT] + 0.085 * them.grit[EDGE]
 
 
 static func blocks(them: GameSim.Bench) -> float:

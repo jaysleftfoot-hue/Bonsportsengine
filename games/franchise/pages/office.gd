@@ -265,6 +265,9 @@ static func _grid_box(on: Canvas, card: Dictionary, clubs: Array, under: Rect2) 
 	on.paint(func(to: Canvas) -> void:
 		var room := look.panel(to, Rect2(under.position, Vector2(372, under.size.y)), "Team numbers")
 		var rows: Array = [["Total yards", func(t: Dictionary) -> int: return t["pass"] + t["run"]], ["Passing", func(t: Dictionary) -> int: return t["pass"]], ["Running", func(t: Dictionary) -> int: return t["run"]], ["First downs", func(t: Dictionary) -> int: return t["first"]], ["Plays", func(t: Dictionary) -> int: return t["plays"]], ["Lost the ball", func(t: Dictionary) -> int: return t["lost"]], ["Times sacked", func(t: Dictionary) -> int: return t["sacks"]]]
+		# Games from before there were flags don't have them.
+		if (card["total"][0] as Dictionary).has("flags"):
+			rows.append(["Penalties and yards", func(t: Dictionary) -> String: return "%d - %d" % [t["flags"], t["flag_yards"]]])
 		var tall := room.size.y / rows.size()
 		for i in rows.size():
 			var spot := Rect2(room.position + Vector2(0, i * tall), Vector2(room.size.x, tall - 4))
@@ -272,7 +275,19 @@ static func _grid_box(on: Canvas, card: Dictionary, clubs: Array, under: Rect2) 
 			look.say(to, spot, rows[i][0], look.label, 15, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
 			look.say(to, spot.grow_individual(-16, 0, -16, 0), str(rows[i][1].call(card["total"][0])), look.head, 22, look.ink)
 			look.say(to, spot.grow_individual(-16, 0, -16, 0), str(rows[i][1].call(card["total"][1])), look.head, 22, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
-		var middle := look.panel(to, Rect2(under.position + Vector2(382, 0), Vector2(452, under.size.y)), "Best players")
+		var costly: Array = card.get("flags", [])
+		var low := 0.0 if costly.is_empty() else 46.0 + costly.size() * 30.0
+		if low > 0.0:
+			var room_low := look.panel(to, Rect2(under.position + Vector2(382, under.size.y - low), Vector2(452, low)), "Costliest flags")
+			for i in costly.size():
+				var at := Rect2(room_low.position + Vector2(0, i * 30 - 4), Vector2(room_low.size.x, 27))
+				var by: Club = clubs[costly[i][1]]
+				to.draw_rect(at, look.stripe)
+				to.draw_rect(Rect2(at.position, Vector2(4, 27)), Look.light_enough(by.primary if by.primary.get_luminance() > 0.12 else by.secondary, 2.0))
+				look.say(to, Rect2(at.position + Vector2(14, 0), Vector2(256, 27)), ("OT  " if costly[i][0] == 4 else "Q%d  " % (costly[i][0] + 1)) + costly[i][2], look.strong, 14, look.ink)
+				look.say(to, at.grow_individual(-250, 0, -10, 0), costly[i][3], look.label, 13, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
+			low += 10.0
+		var middle := look.panel(to, Rect2(under.position + Vector2(382, 0), Vector2(452, under.size.y - low)), "Best players")
 		var kinds: Array = [["yds", func(d: Dictionary) -> String: return "%d of %d, %d yards, %d TD, %d picked" % [d.get("cmp", 0), d.get("att", 0), d.get("yds", 0), d.get("td", 0), d.get("int", 0)]], ["ryds", func(d: Dictionary) -> String: return "%d runs, %d yards, %d TD" % [d.get("car", 0), d.get("ryds", 0), d.get("rtd", 0)]], ["cyds", func(d: Dictionary) -> String: return "%d catches, %d yards, %d TD" % [d.get("rec", 0), d.get("cyds", 0), d.get("ctd", 0)]], ["tkl", func(d: Dictionary) -> String: return "%d tackles, %d sacks, %d picks" % [d.get("tkl", 0), d.get("sack", 0), d.get("dint", 0)]]]
 		var high := middle.size.y / 8.0
 		for side in 2:
@@ -286,7 +301,23 @@ static func _grid_box(on: Canvas, card: Dictionary, clubs: Array, under: Rect2) 
 				to.draw_rect(Rect2(spot.position, Vector2(4, spot.size.y)), Look.light_enough(clubs[side].primary if clubs[side].primary.get_luminance() > 0.12 else clubs[side].secondary, 2.0))
 				look.say(to, Rect2(spot.position + Vector2(14, 0), Vector2(180, spot.size.y)), "%s  %s" % [man.place, man.short()], look.strong, 15, look.ink)
 				look.say(to, spot.grow_individual(-190, 0, -10, 0), kinds[i][1].call(card["men"][man]), look.label, 14, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
-		var right := look.panel(to, Rect2(under.position + Vector2(844, 0), Vector2(under.size.x - 844, under.size.y)), "How they scored")
+		# Who had learned something by then, and whom it cost: the ones that mattered the most.
+		var heads: Dictionary = card.get("heads", {})
+		var minds: Array = heads.keys()
+		minds.sort_custom(func(a: Man, b: Man) -> bool: return heads[a][3] > heads[b][3])
+		minds = minds.slice(0, 3)
+		var below := 0.0 if minds.is_empty() else 46.0 + minds.size() * 42.0
+		if below > 0.0:
+			var spots := look.panel(to, Rect2(under.position + Vector2(844, under.size.y - below), Vector2(under.size.x - 844, below)), "What they remembered")
+			for i in minds.size():
+				var at := Rect2(spots.position + Vector2(0, i * 42 - 4), Vector2(spots.size.x, 40))
+				var of := 0 if minds[i] in clubs[0].men else 1
+				to.draw_rect(at, look.stripe)
+				to.draw_rect(Rect2(at.position, Vector2(4, 40)), Look.light_enough(clubs[of].primary if clubs[of].primary.get_luminance() > 0.12 else clubs[of].secondary, 2.0))
+				look.say(to, Rect2(at.position + Vector2(12, 1), Vector2(at.size.x - 16, 20)), "%s  %s" % [heads[minds[i]][5], minds[i].short()], look.strong, 14, look.ink)
+				look.say(to, Rect2(at.position + Vector2(12, 19), Vector2(at.size.x - 16, 20)), heads[minds[i]][2], look.label, 13, look.quiet)
+			below += 10.0
+		var right := look.panel(to, Rect2(under.position + Vector2(844, 0), Vector2(under.size.x - 844, under.size.y - below)), "How they scored")
 		var big: Array = card["big"]
 		var line := minf(38.0, right.size.y / maxf(big.size(), 1))
 		for i in big.size():
