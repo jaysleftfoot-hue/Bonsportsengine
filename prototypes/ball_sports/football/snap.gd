@@ -858,6 +858,16 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		_threw = time
 		aims = how["to"]
 		arrives = time + how["time"]
+		if how["short"]:
+			# Further than his arm reaches: everybody sees it come down sooner, and nobody runs to where he wished it.
+			var seen := OvalBall.new()
+			seen.throw_it(leaves, how["with"], 600)
+			var flew := 0.0
+			while (seen.at.y > 1.25 or seen.speed.y > 0.0) and flew < 5.0:
+				seen.fly(1.0 / 120)
+				flew += 1.0 / 120
+			aims = Vector3(seen.at.x, 1.25, seen.at.z)
+			arrives = time + flew
 		_note("throws to %s at %.0f mph, %.0f yards in the air" % [target.place, with.length() * 2.237, _flat(aims - leaves).length() / 0.9144])
 
 
@@ -1226,6 +1236,14 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 			var left := maxf(arrives - time, 0.05)
 			if _plays_ball(man, left):
 				_get_ball(man)
+			elif man.middle.x > aims.x and _is_last(man, target):
+				# Nobody is behind him and the ball isn't his: he stays over the top, between the catch and the end zone, and is already
+				# on his way back when the receiver turns upfield. Who knows the game less comes up too far.
+				var knows := man.rating("Defensive IQ") * 0.01
+				# The receiver goes on the way he runs now: that is where he will have to be, not where the ball is caught.
+				var leads := target.speed.z * lerpf(0.2, 1.0, smoothstep(0.35, 0.85, knows))
+				var over := aims + Vector3(lerpf(3.0, 8.0, smoothstep(0.35, 0.85, knows)), 0, leads)
+				_go(man, over, clampf(_flat(over - man.middle).length() / maxf(left, 0.25), 1.5, 99.0), aims)
 			elif man.middle.distance_to(aims) < left * man.top + 3.0:
 				_go(man, aims, 99.0)
 			else:
