@@ -715,7 +715,7 @@ func _keeps_to_grass(man: Man) -> void:
 		man.want.z = side * (may - minf(spare * 2.5, may + 4.0))
 		var along := signf(man.speed.x) if absf(man.speed.x) > 0.3 else float(_way())
 		man.want.x = along * maxf(absf(man.want.x), minf(spare * 1.5, 4.5))
-		man.face = atan2(man.want.x, man.speed.z)
+		man.face = atan2(man.want.x, man.want.z)
 		# Stopping takes his weight back and down, his feet go out ahead of it.
 		var hard := smoothstep(0.0, 2.5, spare) * smoothstep(1.0, 4.0, out)
 		man.lean = lerpf(man.lean, SITS_BACK, hard)

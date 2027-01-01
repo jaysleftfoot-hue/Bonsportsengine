@@ -82,6 +82,9 @@ var top := 8.5
 var cuts := 6.0
 ## How quickly he turns himself round, as a share of the ordinary.
 var turns_fast := 1.0
+## From the first speed on, in m/s, he can no longer go sideways with short steps; at the second his hips are at most this far off his way.
+const SIDEWAYS_TO := Vector2(4.4, 5.6)
+const SIDEWAYS_TO_OPEN := 0.85
 ## How hard he stops, in m/s2: short quick steps, not one leg rammed into the ground. Good athletes reach about 0.6 g.
 var brakes := 6.0
 ## The share of his lean he keeps at speed: somebody runs with his pads down, 1, or comes up as he gets fast, 0.
@@ -494,6 +497,12 @@ func make_pose(step: float) -> void:
 		var goes := atan2(speed.x, speed.z)
 		if absf(angle_difference(goes, _yaw)) < OPENS + 0.2 and absf(angle_difference(goes, turns_to)) > 1.9:
 			turns_to = goes + clampf(angle_difference(goes, turns_to), -OPENS, OPENS)
+	# Short steps sideways only carry him so fast. Faster than that he opens his hips into the run, and only his eyes stay where they were.
+	if speed.length() > SIDEWAYS_TO.x and whips == 0.0 and flies < 0.0 and want.dot(speed) > 0.0:
+		var goes := atan2(speed.x, speed.z)
+		var off := angle_difference(goes, turns_to)
+		if absf(off) > SIDEWAYS_TO_OPEN and absf(off) < 2.1:
+			turns_to = goes + signf(off) * lerpf(absf(off), SIDEWAYS_TO_OPEN, smoothstep(SIDEWAYS_TO.x, SIDEWAYS_TO.y, speed.length()))
 	var turned := clampf(angle_difference(_yaw, turns_to), -most, most)
 	# His feet don't turn away from under a chest that can't follow as fast.
 	var looks := facing.y + facing.z
