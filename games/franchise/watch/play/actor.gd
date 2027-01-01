@@ -232,7 +232,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	if not leg.is_empty() and fast > 0.25 and (move == "" or tau > 0.40):
 		strolls = strolls or leg["far"][-1] > 2.5 and time - float(leg["from"]) < 0.8
 	var takes: bool = act.has("glove") and tau > -0.40 and tau < 0.12
-	if takes and fast > 0.8 and move != "dive":
+	if takes and fast > 0.8 and not move in ["dive", "stretch"]:
 		# On the run he turns to the ball only as far as his legs still carry him where he goes.
 		var to_ball := atan2((act["glove"] as Vector3).x - place.x, (act["glove"] as Vector3).z - place.z)
 		var ahead := atan2(pace.x, pace.z)
@@ -303,6 +303,14 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		_waggles(dt, side, tau if move in ["swing", "take"] else INF, time)
 	# How much of him runs.
 	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "dive", "pitch"] else 0.0
+	mover.on_bag = 0.0
+	if move == "stretch":
+		# He may be there in the last moment, but then he stands on the bag.
+		runs *= 1.0 - smoothstep(-0.34, -0.12, tau)
+		if tau > -0.42 and tau < 0.34:
+			mover.bag_foot = 0 if side else 1
+			mover.bag_at = PlayPlan.on_bag(position)
+			mover.on_bag = smoothstep(-0.42, -0.12, tau)
 	_runs = runs if snap else lerpf(_runs, runs, 1.0 - exp(-13.0 * dt))
 	mover.runs = _runs
 	mover.arms_run = _runs * (1.0 - share if move != "" else share) * (1.0 - together)

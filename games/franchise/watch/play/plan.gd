@@ -270,6 +270,29 @@ func _leave(time: float) -> void:
 
 ## From first base into the field. A runner touches the other side of the bag.
 const INNER := Vector3(-0.7071, 0, -0.7071)
+
+
+## How high the bag is under this place: nothing away from one.
+static func bag_high(at: Vector3) -> float:
+	for k in [1, 2, 3]:
+		var x := absf(at.x - BASES[k].x)
+		var z := absf(at.z - BASES[k].z)
+		if x + z < 0.50:
+			# Its sides run along the lines, so across the axes of the world.
+			return 0.067 * (1.0 - smoothstep(0.21, 0.30, maxf(absf(at.x - BASES[k].x + at.z - BASES[k].z), absf(at.x - BASES[k].x - at.z + BASES[k].z)) * 0.7071))
+	return 0.0
+
+
+## Where a foot by this place touches the nearest bag: on its edge.
+static func on_bag(near: Vector3) -> Vector3:
+	var bag := BASES[1]
+	for k in [2, 3]:
+		if near.distance_squared_to(BASES[k]) < near.distance_squared_to(bag):
+			bag = BASES[k]
+	var off := near - bag
+	var x := clampf((off.x + off.z) * 0.7071, -0.17, 0.17)
+	var z := clampf((off.x - off.z) * 0.7071, -0.17, 0.17)
+	return bag + Vector3(x + z, 0, x - z) * 0.7071
 ## How far the middles of two men stay from each other, how near a runner comes to one who has the bag, and who never minds: the catcher and the umpire behind him, and who bats.
 const APART := 0.95
 const RUNS_BY := 0.85
@@ -288,7 +311,33 @@ func keep_apart() -> void:
 				if _part(keys[a], keys[b]):
 					moved = true
 		if not moved:
-			return
+			break
+	for key: String in keys:
+		if key in SPOTS:
+			_makes_room(men[key])
+
+
+## From his middle to a ball he catches before him.
+const ARM_ROOM := 0.47
+
+
+## A throw that comes to his belt or chest is caught before him: who was pushed too near to it steps back.
+func _makes_room(track: ManTrack) -> void:
+	for act in track.acts:
+		if act["move"] != "catch" or not act.has("glove"):
+			continue
+		var glove: Vector3 = act["glove"]
+		var time: float = act["at"]
+		var stands := track.place(time)
+		var off := flat(glove - stands)
+		var comes := flat(act["from"]).normalized()
+		if glove.y - stands.y < 0.4 or glove.y - stands.y > 1.5 or off.length() > ARM_ROOM - 0.02:
+			continue
+		# So far back along the way of the ball that it is an arm away.
+		var along := off.dot(comes)
+		var aside := (off - comes * along).length()
+		var back := sqrt(maxf(ARM_ROOM * ARM_ROOM - aside * aside, 0.0)) - along
+		track.asides.append([time - 0.60, time - 0.08, time + 0.45, time + 1.05, comes * -back])
 
 
 func _part(a: String, b: String) -> bool:
@@ -370,6 +419,9 @@ func _busy(key: String, time: float) -> int:
 		# His foot belongs on the bag: who slides in goes beside him.
 		return 6
 	for act in track.acts:
+		if act["move"] == "stretch" and absf(time - float(act["at"])) < 0.9:
+			# His foot is on the bag as well: the runner goes by outside.
+			return 6
 		if time > float(act["at"]) - 0.9 and time < float(act["at"]) + 0.5:
 			return 4 if key in SPOTS else 5
 	if key == "C" and time < 0.6 or key == "B" and time < 0.6:
@@ -388,7 +440,7 @@ func _take(key: String, base: int, from: Vector3, move: String) -> Vector3:
 	var reach := way * 0.62 + Vector3(0, 1.36, 0)
 	if move == "stretch":
 		# At first the inner side of the bag is his and the outer one the runner's.
-		at = bag + way * 0.03 + (INNER * 0.13 if base == 1 else Vector3.ZERO)
+		at = bag + way * 0.03 + (INNER * 0.07 if base == 1 else Vector3.ZERO)
 		reach = way * (1.02 + 0.10 * _luck(key)) + Vector3(0, 1.10 + 0.32 * fposmod(_luck(key) * 7.0, 1.0), 0)
 	elif move == "turn":
 		# He throws on to first from beside the way of the runner.
@@ -1040,6 +1092,8 @@ func _caught(path: Dictionary, want: String, on: Array, outs: int, time: float, 
 		men["R1"].slide(minf(time + 0.15, there - 0.2), PackedVector3Array([BASES[1] + (back - BASES[1]).normalized() * SHORT]), 5.6, "_head")
 		# He dives for the outer corner of the bag: on the inner one stands the man with the ball.
 		_beside("R1", there, INNER * -0.32)
+		# With the ball he comes off the bag into the field, out of the way of the one who dives.
+		men["1B"].go(there + 0.38, PackedVector3Array([BASES[1] + INNER * 1.35]), 3.4)
 		_call(1, there + 0.25, true)
 		moment = there
 		spot = BASES[1]
