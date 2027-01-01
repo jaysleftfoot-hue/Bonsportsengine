@@ -380,11 +380,11 @@ func _take(key: String, base: int, from: Vector3, move: String) -> Vector3:
 	var reach := way * 0.62 + Vector3(0, 1.36, 0)
 	if move == "stretch":
 		# At first the inner side of the bag is his and the outer one the runner's.
-		at = bag + way * 0.08 + (INNER * 0.13 if base == 1 else Vector3.ZERO)
+		at = bag + way * 0.03 + (INNER * 0.13 if base == 1 else Vector3.ZERO)
 		reach = way * (1.02 + 0.10 * _luck(key)) + Vector3(0, 1.10 + 0.32 * fposmod(_luck(key) * 7.0, 1.0), 0)
 	elif move == "turn":
 		# He throws on to first from beside the way of the runner.
-		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.36
+		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.29
 	elif move == "tag":
 		var along := (bag - BASES[base - 1]).normalized()
 		var side := Vector3(-along.z, 0, along.x)
