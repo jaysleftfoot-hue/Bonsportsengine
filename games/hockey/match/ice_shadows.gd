@@ -11,15 +11,15 @@ const LIES := 0.006
 const LAMPS: Array[Vector2] = [Vector2(0.72, 0.52), Vector2(-0.72, 0.52), Vector2(0.72, -0.52), Vector2(-0.72, -0.52)]
 const EACH := 7
 ## How long and wide a skate's patch is, in metres, and how dark. It is gone once the skate is this high.
-const SKATE := Vector2(0.62, 0.40)
-const SKATE_DARK := 0.66
+const SKATE := Vector2(0.72, 0.48)
+const SKATE_DARK := 0.8
 const SKATE_HIGH := 0.45
-const BODY := 1.25
-const BODY_DARK := 0.36
+const BODY := 1.4
+const BODY_DARK := 0.52
 ## How far a lamp throws a shadow for each metre he is tall, how wide it is and how dark.
 const THROWS := 0.62
 const THROWN_WIDE := 0.62
-const THROWN_DARK := 0.20
+const THROWN_DARK := 0.30
 
 var _figures: Array[SkaterFigure] = []
 var _bones: Array[PackedInt32Array] = []

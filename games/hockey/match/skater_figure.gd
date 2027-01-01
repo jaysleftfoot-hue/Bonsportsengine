@@ -1435,11 +1435,11 @@ func _dress(model: Node3D, team: Team, is_home: bool) -> Dictionary:
 	_jersey.set_shader_parameter("base_color", main)
 	_jersey.set_shader_parameter("stripe_color", stripe)
 	_jersey.set_shader_parameter("edge_color", accent)
-	_jersey.set_shader_parameter("print_color", accent)
+	_jersey.set_shader_parameter("print_color", _number_for(accent, main))
 	_jersey.set_shader_parameter("crest", _prints.crest_for(team))
 	_jersey.set_shader_parameter("style", Team.JERSEYS.find(team.jersey))
 	_jersey.set_shader_parameter("grain", Rink.grain())
-	_jersey.set_shader_parameter("outline_color", _outline_for(accent, main, stripe))
+	_jersey.set_shader_parameter("outline_color", _outline_for(_number_for(accent, main), main, stripe))
 	TeamArt.paint_jersey(_jersey, team, is_home)
 	var mask := ShaderMaterial.new()
 	mask.shader = MASK_SHADER
@@ -1506,6 +1506,16 @@ func _dress(model: Node3D, team: Team, is_home: bool) -> Dictionary:
 	for surface in body.mesh.get_surface_count():
 		body.set_surface_override_material(surface, materials[body.mesh.surface_get_material(surface).resource_name])
 	return materials
+
+
+## The number in the team's colour, but on a light shirt so much darker that it can be read from the stands.
+const READS_FROM := 0.5
+func _number_for(color: Color, jersey: Color) -> Color:
+	for i in 7:
+		if jersey.get_luminance() < 0.5 or jersey.get_luminance() - color.get_luminance() >= READS_FROM:
+			break
+		color = color.darkened(0.12)
+	return color
 
 
 ## Number outlines use the stripe colour unless it would vanish against the number or the jersey.
