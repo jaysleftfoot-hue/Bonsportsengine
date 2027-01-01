@@ -12,6 +12,8 @@ const INSIDE := 0.55
 ## With a safety behind him he runs at the hip, without one a little over the top, in metres.
 const TRAILS := -0.10
 const ON_TOP := 0.65
+## So much room a deep defender keeps to who comes at him, in metres, and more the faster that one runs.
+const GIVES := 2.6
 ## Ticks that are remembered.
 const KEEPS := 30
 
@@ -139,7 +141,7 @@ func plays(snap: Snap, man: Man, qb: Man, hb: Man, read: float) -> void:
 ## Whether he has seen by now that it is a pass: the quarterback goes back with the ball and nobody came out to block.
 func is_pass(snap: Snap, qb: Man, read: float) -> bool:
 	if snap._faked >= 0.0:
-		return snap.time > snap._faked + read + 0.25
+		return snap.time > snap._faked + read * 0.7
 	return qb.middle.x < snap._stood[qb.id].x - 0.7 and snap.time > 0.25 + read * 0.6 and snap._fires < 0.0 or snap.time > 1.25 + read * 0.3
 
 
@@ -234,28 +236,36 @@ func _zones(snap: Snap, man: Man, job: String, qb: Man, passes: bool, read: floa
 	var late := maxf(0.34 - 0.22 * skill, 0.08)
 	var best: Man
 	var most := -99.0
+	# A corner outside only goes as deep as those in front of him make him; the middle of the field is never left open.
+	var outside := deep and (job.begins_with("third") or job.begins_with("outside quarter"))
 	var far_back := spot.x
+	var deep_for := 7.5
 	var low := 99.0
 	var high := -99.0
+	var deepest := 0
 	for id: int in [5, 7, 8, 9, 10]:
 		var other := snap.crowd.men[id]
 		if other.limp:
 			continue
 		var seen: Array = _sees(other, late)
 		var at: Vector3 = seen[0] + (seen[1] as Vector3) * 0.45
-		if at.x < (5.0 if deep else -0.5):
+		if at.x < (3.0 if deep else -0.5):
 			continue
 		var off := absf(at.z - spot.z)
 		if off > wide + 1.5:
 			continue
 		var worth := at.x * (0.9 if deep else -0.15) - off * (0.25 if deep else 0.7) - (0.0 if deep else absf(at.x - spot.x) * 0.45)
 		if deep:
-			far_back = maxf(far_back, minf((seen[0] as Vector3).x + 3.2 + maxf((seen[1] as Vector3).x, 0.0) * 0.55, most_deep))
+			deep_for = maxf(deep_for, minf((seen[0] as Vector3).x + GIVES + maxf((seen[1] as Vector3).x, 0.0) * 0.40, most_deep))
 			low = minf(low, at.z)
 			high = maxf(high, at.z)
+			# Whoever has turned off in front of him goes deep no more.
+			deepest += int(not _has_turned(snap, other, late))
 		if worth > most:
 			most = worth
 			best = other
+	if deep:
+		far_back = deep_for if outside and best else maxf(far_back, deep_for)
 	if call["plays"] == "match" and deep and best and not _taken(best.id, man.id) and best.middle.x > 6.5 and absf(best.middle.z - man.middle.z) < 7.0:
 		_takes[man.id] = best.id
 	if _takes.has(man.id):
@@ -273,6 +283,10 @@ func _zones(snap: Snap, man: Man, job: String, qb: Man, passes: bool, read: floa
 		var target := _eyes(snap, man, knows)
 		if target.is_finite() and absf(target.z - spot.z) < wide + 3.0:
 			to.z = lerpf(to.z, target.z, 0.4 * knows)
+		if best and deepest == 0 and passes and (not target.is_finite() or snap.target == best):
+			# His man has turned in front of him and nobody else comes deep: he plants his foot and drives on him.
+			mans(snap, man, best, qb)
+			return
 		var fast := 0.0
 		if best:
 			fast = maxf((_sees(best, late)[1] as Vector3).x, 0.0)
@@ -287,7 +301,7 @@ func _zones(snap: Snap, man: Man, job: String, qb: Man, passes: bool, read: floa
 		var seen: Array = _sees(best, late)
 		var at: Vector3 = seen[0] + (seen[1] as Vector3) * 0.25
 		var ball_way := _flat(qb.middle - at).normalized()
-		to = spot.lerp(at + ball_way * 0.5 + Vector3(0.9, 0, 0), 0.45 + 0.5 * skill)
+		to = spot.lerp(at + ball_way * 0.5 + Vector3(0.9, 0, 0), 0.60 + 0.40 * skill)
 		to = spot + (to - spot).limit_length(wide + 2.0)
 	elif snap.time > 2.0:
 		# Nobody there: he looks for work instead of guarding grass.
@@ -301,8 +315,20 @@ func _zones(snap: Snap, man: Man, job: String, qb: Man, passes: bool, read: floa
 	if target.is_finite() and _flat(target - man.middle).length() < 11.0:
 		to = to.lerp(_flat(target), 0.55 * knows)
 	var gap := _flat(to - man.middle).length()
+	if best and passes and _has_turned(snap, best, late) and gap > 0.8:
+		# The receiver has turned into his zone: he closes as fast as he can, with his eyes on him.
+		snap._go(man, to, 99.0, best.middle if gap < 3.0 else null)
+		return
 	# Far to go he turns and runs, and the last metres he squares up to the passer.
 	snap._go(man, to, clampf(gap * 2.5, 0.0, 6.5 if gap > 3.5 else 5.0), null if gap > 6.0 else qb.middle)
+
+
+## Whether he can see by now that the receiver has made his turn and doesn't go deep.
+func _has_turned(snap: Snap, other: Man, late: float) -> bool:
+	if not snap._broke.has(other.id) or snap.time < snap._broke[other.id] + late:
+		return false
+	var goes := _flat(_sees(other, late)[1])
+	return goes.x < 3.0 or goes.x < goes.length() * 0.78
 
 
 func _taken(id: int, by: int) -> bool:

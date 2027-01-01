@@ -305,6 +305,8 @@ var foot_to: Array[Vector3] = [Vector3.INF, Vector3.INF]
 ## He is off his feet: by a fall, or because he lets himself drop with all his weight on somebody he has hold of.
 func goes_down(now: float) -> void:
 	limp = true
+	_falls.x = -1.0
+	_lying = false
 	swept = Vector3.ZERO
 	flies = -1.0
 	down_at = now
@@ -1393,6 +1395,8 @@ func act(h: float, grip: float) -> void:
 ## second each second.
 const FEELS_TIP := Vector2(0.25, 0.60)
 const CATCHES_BY := 60.0
+## As fast as a man turns round on his feet, in radians a second.
+const WHIRLS := 6.0
 ## How much of his speed a foot that stays behind loses in every part of a step.
 const DRAGS := 0.30
 ## How much of that speed turns him over; the rest his heels take up, sliding. An estimate.
@@ -1404,13 +1408,18 @@ const TURNS_OVER := 0.6
 func _keeps_balance(h: float) -> Vector3:
 	if dazed > 0.0 or flies >= 0.0 or hand_down or tied[0] or tied[1] or swept != Vector3.ZERO:
 		return Vector3.ZERO
+	# Nobody whirls round faster than his feet bring him: what is over that he takes back, or it would throw him over as soon as he leans.
+	var whirls := trunk_spin.y
+	var too_fast := 0.0
+	if whips == 0.0 and left_alone > 0.1 and absf(whirls) > WHIRLS:
+		too_fast = -signf(whirls) * minf((absf(whirls) - WHIRLS) * 20.0, CATCHES_BY) * h
 	var over := facing.y.cross(_trunk_goal.y)
 	var off := facing.y.angle_to(_trunk_goal.y)
 	var much := smoothstep(FEELS_TIP.x, FEELS_TIP.y, off) * smoothstep(0.1, 0.35, left_alone)
 	if much <= 0.0 or over.length_squared() < 0.000001:
-		return Vector3.ZERO
+		return Vector3(0, too_fast, 0)
 	var way := over.normalized()
-	return way * clampf(off * 90.0 - trunk_spin.dot(way) * 14.0, 0.0, CATCHES_BY) * much * h
+	return Vector3(0, too_fast, 0) + way * clampf(off * 90.0 - trunk_spin.dot(way) * 14.0, 0.0, CATCHES_BY) * much * h
 
 
 ## Hips and back turn the trunk to where he wants it, as hard as muscles can. His legs take up the other end of that.
@@ -1595,7 +1604,51 @@ func _step_to(spot: Vector2, h: float) -> void:
 var clamps := -1
 
 
+## Recorded falls. In the air his limbs go the way of the one that fits him best, and on the ground they lie as somebody lies who is about
+## to get up. Where he falls and how hard is up to physics.
+var ways_down := BseRise.from_file((BseRise as Script).resource_path.get_base_dir() + "/clips/falls.json")
+## Which recording (x) at which frame (y), or -1, and whether he lies already.
+var _falls := Vector2(-1, 0)
+var _lying := false
+## Below this his hips are on the ground, in metres for a man of 1.93 m.
+const LIES := 0.30
+
+
+## Where elbows, hands, knees and feet want to be while he goes down, in the order of his points 5 to 8 and 11 to 14.
+func _falls_to(h: float) -> PackedVector3Array:
+	var lies := hips().y < LIES * size and chest().y < LIES * 1.5 * size
+	if _falls.x < 0.0 or (lies and not _lying):
+		var limbs := PackedVector3Array()
+		for pair: Vector2i in [Vector2i(9, 11), Vector2i(10, 12), Vector2i(11, 13), Vector2i(12, 14), Vector2i(3, 5), Vector2i(4, 6), Vector2i(5, 7), Vector2i(6, 8)]:
+			limbs.append((x[pair.y] - x[pair.x]).normalized())
+		_lying = lies
+		var found := (ways_up if lies else ways_down).joins(facing, limbs)
+		_falls = Vector2(found.x, found.y)
+	var way := ways_up if _lying else ways_down
+	var clip := int(_falls.x)
+	if not _lying:
+		_falls.y = minf(_falls.y + way.rate * h, way.lasts(clip))
+	var own := facing * way.trunk(clip, _falls.y).inverse()
+	var to := PackedVector3Array()
+	to.resize(8)
+	for i in 2:
+		to[i] = x[3 + i] + own * way.limb(clip, _falls.y, 4 + i) * long[15 + i]
+		to[2 + i] = to[i] + own * way.limb(clip, _falls.y, 6 + i) * long[17 + i]
+		var thigh := own * way.limb(clip, _falls.y, i)
+		var shin := own * way.limb(clip, _falls.y, 2 + i)
+		if _lying:
+			# Until he gets up his legs lie as they come to rest: nearly long, one of them drawn up more than the other.
+			var out := 0.16 if i == 0 else -0.16
+			var drawn := lerpf(0.10, 0.75, fposmod(down_at * 7.31 + i * 0.5, 1.0))
+			thigh = facing * Vector3(out, -1.0, drawn * 0.8).normalized()
+			shin = facing * Vector3(out * 0.5, -1.0, -drawn * 0.7).normalized()
+		to[4 + i] = x[9 + i] + thigh * long[19 + i]
+		to[6 + i] = to[4 + i] + shin * long[21 + i]
+	return to
+
+
 func _brace(h: float) -> void:
+	var goes_to := _falls_to(h)
 	var clamped := PackedVector3Array()
 	if clamps >= 0 and hand_to[clamps].is_finite():
 		clamped = _bend(x[3 + clamps], hand_to[clamps], long[15 + clamps], long[17 + clamps], facing * _elbow_goes(clamps, facing))
@@ -1610,16 +1663,14 @@ func _brace(h: float) -> void:
 			# Chin to the chest, so that he comes down on his shoulders and not on his head.
 			kick = (x[1] + facing * (Vector3(0, 0.20, 0.17) * size) - x[2]) * 9.0 * over_head
 		elif i >= 5 and i <= 8:
-			var side := 1.0 if i % 2 else -1.0
-			var to := chest() + facing * (Vector3(side * (0.30 if i < 7 else 0.16), -0.16, 0.10 if i < 7 else 0.36) * size)
-			kick = (to - x[i]) * 5.0
+			kick = (goes_to[i - 5] - x[i]) * 5.0
 		elif i >= 11:
 			var side := 1.0 if i % 2 else -1.0
-			var to := hips() + facing * ((Vector3(side * 0.16, -0.40, 0.24) if i < 13 else Vector3(side * 0.16, -0.72, -0.10)) * size)
+			var to := goes_to[i - 7]
 			if over_head > 0.0:
 				# Knees to the chest: rolled up like that nobody stands on his head.
 				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
-			kick = (to - x[i]) * lerpf(3.0, 8.0, over_head)
+			kick = (to - x[i]) * lerpf(4.0, 8.0, over_head)
 		kick = ((kick + own - v[i]) * lerpf(0.06, 0.12, over_head)).limit_length(60.0 * h)
 		if clamped and i >= 5 and i <= 8 and (i - 5) % 2 == clamps:
 			kick = (((clamped[(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
