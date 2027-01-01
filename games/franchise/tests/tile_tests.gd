@@ -1,5 +1,5 @@
 extends SceneTree
-## Clicks every cover of the first page and walks over them with the arrow keys. -- (no words)
+## Every game opens with a main menu of its own, and the way to the other games is the gallery. -- (no words)
 
 var bad := 0
 
@@ -9,40 +9,19 @@ func _initialize() -> void:
 	var app: Control = load("res://main.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
-	for i in MainMenu.GAMES.size():
-		var one: Array = MainMenu.GAMES[i]
-		_check(ResourceLoader.exists("res://art/covers/%s.webp" % one[0]), "%s has a cover" % one[1])
-		if not (one[5] as Array).is_empty():
-			continue
-		app.only = ""
+	_check(app.only != "", "without a word it is a game too, never a page with all of them")
+	var seen := {}
+	for one: Array in app.EDITIONS:
+		var edition := "%s_%s" % [one[0], "college" if one[1] else "pro"]
+		app.only = edition
 		app.title()
 		await process_frame
 		await process_frame
-		var spot := root.get_final_transform() * (MainMenu._spot(i) + MainMenu.COVER / 2.0)
-		for down: bool in [true, false]:
-			var click := InputEventMouseButton.new()
-			click.position = spot
-			click.global_position = spot
-			click.button_index = MOUSE_BUTTON_LEFT
-			click.pressed = down
-			root.push_input(click)
-			await process_frame
-		_check(app.only == one[0], "a click on %s opens its own menu" % one[1])
-	app.only = ""
-	app.title()
-	await process_frame
-	await process_frame
-	for step: Array in [["", 0], ["ui_right", 1], ["ui_right", 2], ["ui_down", 6], ["ui_left", 5], ["ui_up", 1]]:
-		if step[0] != "":
-			for down: bool in [true, false]:
-				var key := InputEventAction.new()
-				key.action = step[0]
-				key.pressed = down
-				root.push_input(key)
-				await process_frame
-		var on := root.gui_get_focus_owner()
-		var want := MainMenu._spot(step[1]) + MainMenu.COVER / 2.0
-		_check(on != null and on.get_global_rect().get_center().distance_to(want) < 4.0, "%s goes to %s" % [step[0] if step[0] != "" else "at first the light", MainMenu.GAMES[step[1]][1]])
+		var names: Array = app.find_children("*", "Press", true, false).filter(func(press: Press) -> bool: return not press.is_queued_for_deletion()).map(func(press: Press) -> String: return press.text if press.text != "" else press.tooltip_text)
+		_check(names.size() >= 4, "%s has its own menu with %d choices" % [edition, names.size()])
+		seen[app.look.get_script().resource_path] = true
+	_check(seen.size() == app.EDITIONS.size(), "%d games, %d looks" % [app.EDITIONS.size(), seen.size()])
+	_check(FileAccess.file_exists((app.gallery() as String).path_join("gallery.gd")), "the gallery is found")
 	print("ALL PASSED" if bad == 0 else "%d FAILED" % bad)
 	quit(mini(bad, 1))
 

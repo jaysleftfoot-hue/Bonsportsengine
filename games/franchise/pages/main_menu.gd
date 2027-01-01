@@ -1,24 +1,11 @@
 class_name MainMenu
 extends RefCounted
-## The first screen of each game, in the style of that game's own menus, and the page with all seven games.
-## College football has its own in CoachRoom.start. Hockey and college basketball are programs of their own: the page starts them.
-
-## Every game: [edition, name, what it is, picture, colors, folders its program may be in (only for programs of their own)].
-const GAMES: Array = [
-	["hockey", "Pro hockey", "32 teams, farm clubs and the BonsterCup", "../hockey/star", ["17406e", "e8eef5"], ["../hockey", "../bon-hockey-test", "../bon-hockey"]],
-	["baseball_pro", "Pro baseball", "30 clubs, 162 games, farm teams", "../baseball/star_1", ["1b3a6b", "f2a922"], []],
-	["football_pro", "Pro football", "32 teams, 17 games, a salary cap", "../football/star_1", ["8f1f22", "e8e8e8"], []],
-	["basketball_pro", "Pro basketball", "30 teams, 82 games, the Bon Cup", "../basketball/star_04", ["4b2a7c", "ffb52e"], []],
-	["baseball_college", "College baseball", "304 schools and the road to Bonmaha", "../baseball/star_0", ["1c3f94", "ffffff"], []],
-	["football_college", "College football", "158 schools, recruiting, the portal and bowls", "../football/star_0", ["1f5a34", "f0c040"], []],
-	["basketball_college", "College basketball", "Recruiting, rivals and Bon May Madness", "../basketball/star_00", ["a8481c", "f4efe4"], ["../basketball", "../bonsports-college-basketball"]],
-]
+## The first screen of each game, in the style of that game's own menus. College football has its own in CoachRoom.start.
+## The page with all seven games is the gallery of the launcher.
 
 
 static func page(on: Canvas) -> void:
 	match on.app.only:
-		"":
-			_all(on)
 		"football_college":
 			CoachRoom.start(on)
 		"football_pro":
@@ -45,9 +32,8 @@ static func _rows(on: Canvas, saves: Array) -> Array:
 	made.append(["New " + called, "Pick a school" if college else "Pick a team", "team", func() -> void: app.dive(func(next: Canvas) -> void: Office.choose(next, edition.get_slice("_", 0), college), "New " + called)])
 	made.append(["Load", "%d saved" % saves.size(), "calendar", func() -> void: app.dive(func(next: Canvas) -> void: Office.files(next), "Saved franchises")])
 	made.append(["Mods and rosters", "Your own names and logos", "settings", func() -> void: app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters")])
-	made.append(["All games", "Seven of them", "trophy", func() -> void:
-		app.only = ""
-		app.title()])
+	if app.gallery() != "":
+		made.append(["Game gallery", "All seven games", "trophy", func() -> void: app.to_gallery()])
 	made.append(["Quit", "", "portal", func() -> void: app.quit()])
 	return made
 
@@ -248,100 +234,3 @@ static func _dynasty(on: Canvas) -> void:
 		Motion.deal(press, i, Vector2(-40, 0))
 		if i == 0:
 			_first(press)
-
-
-# All games
-
-const COVER := Vector2(227, 283)
-
-
-## The covers of all seven: the pro games on top, the college games below. The last place tells about the chosen one.
-static func _all(on: Canvas) -> void:
-	var look := on.look
-	var app := on.app
-	var saves := Office._saves(on)
-	on.paint(func(to: Canvas) -> void:
-		to.draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.025, 0.035, 0.80))
-		look.say(to, Rect2(40, 28, 240, 60), "BON", look.head_tilted, 66, Color.WHITE)
-		look.say(to, Rect2(40, 90, 240, 60), "SPORTS", look.head_tilted, 66, Color.WHITE)
-		look.say(to, Rect2(42, 168, 240, 30), "Pick a game", look.body, 20, look.quiet)
-		look.say(to, Rect2(290, 640, 950, 30), "Arrows  Move     Enter  Play", look.label, 16, look.quiet))
-	Press.make(on, Rect2(40, 226, 226, 46), "Saved franchises (%d)" % saves.size(), func() -> void: app.dive(func(next: Canvas) -> void: Office.files(next), "Saved franchises"), "plain")
-	Press.make(on, Rect2(40, 282, 226, 46), "Mods and rosters", func() -> void: app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters"), "plain")
-	Press.make(on, Rect2(40, 338, 226, 46), "Quit", func() -> void: app.quit(), "plain")
-	var chosen := [GAMES[0]]
-	var about := on.sheet(Rect2(_spot(GAMES.size()), COVER))
-	about.paint(func(to: Canvas) -> void:
-		var one: Array = chosen[0]
-		var mine := saves.filter(func(save: Dictionary) -> bool: return "%s_%s" % [save["sport"], "college" if save["college"] else "pro"] == one[0])
-		look.say(to, Rect2(8, 6, COVER.x - 8, 40), (one[1] as String).to_upper(), look.head, 27, Color.WHITE)
-		to.draw_rect(Rect2(8, 48, 60, 4), Look.light_enough(Color(one[4][0]), 3.0))
-		to.draw_multiline_string(look.body, Vector2(8, 82), one[2], HORIZONTAL_ALIGNMENT_LEFT, COVER.x - 8, 18, 4, look.quiet)
-		if not mine.is_empty():
-			look.say(to, Rect2(8, 190, COVER.x - 8, 24), "YOUR LAST ONE", look.label, 16, look.quiet)
-			to.draw_multiline_string(look.strong, Vector2(8, 234), _record(mine), HORIZONTAL_ALIGNMENT_LEFT, COVER.x - 8, 18, 2, Color.WHITE))
-	for i in GAMES.size():
-		var press := _tile(on, GAMES[i], Rect2(_spot(i), COVER), i, func() -> void:
-			chosen[0] = GAMES[i]
-			about.queue_redraw())
-		if i == 0:
-			_first(press)
-
-
-static func _spot(i: int) -> Vector2:
-	return Vector2(290 + (i % 4) * (COVER.x + 14), 36 + i / 4 * (COVER.y + 14))
-
-
-## One game as its cover. Under the mouse or the arrow keys it comes nearer and lights up. A click opens its main menu.
-static func _tile(on: Canvas, one: Array, place: Rect2, i: int, chooses: Callable) -> Press:
-	var edition: String = one[0]
-	var size := place.size
-	var whole := on.sheet(place)
-	whole.pivot_offset = size / 2.0
-	var picture: Texture2D = load("res://art/covers/%s.webp" % edition)
-	whole.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var hot := [false]
-	whole.paint(func(to: Canvas) -> void:
-		if hot[0]:
-			to.draw_rect(Rect2(Vector2(-5, -5), size + Vector2(10, 10)), Color.WHITE)
-		else:
-			to.draw_rect(Rect2(Vector2(3, 5), size), Color(0, 0, 0, 0.45))
-		to.draw_texture_rect(picture, Rect2(Vector2.ZERO, size), false))
-	var folder := program(one)
-	var does := func() -> void: _start(on.app, one, folder)
-	if (one[5] as Array).is_empty():
-		does = func() -> void:
-			on.app.only = edition
-			on.app.title()
-	var press := Press.make(whole, Rect2(Vector2.ZERO, size), one[1], does, "bare")
-	press.quiet_box = true
-	press.focus_entered.connect(func() -> void:
-		hot[0] = true
-		chooses.call()
-		Motion.lift(whole, true, 1.04)
-		whole.queue_redraw())
-	press.focus_exited.connect(func() -> void:
-		hot[0] = false
-		Motion.lift(whole, false)
-		whole.queue_redraw())
-	press.mouse_entered.connect(press.grab_focus)
-	Motion.deal(whole, i)
-	return press
-
-
-## Where the program of a game is on this computer: next to this one. Empty if it isn't there.
-static func program(one: Array) -> String:
-	for folder: String in one[5]:
-		var whole := ProjectSettings.globalize_path("res://").path_join(folder).simplify_path()
-		if FileAccess.file_exists(whole.path_join("project.godot")):
-			return whole
-	return ""
-
-
-static func _start(app: Control, one: Array, folder: String) -> void:
-	if folder == "":
-		app.say("%s isn't next to this game. Put its folder beside this one." % one[1])
-	elif OS.create_process(OS.get_executable_path(), ["--path", folder]) < 0:
-		app.say("%s could not be started." % one[1])
-	else:
-		app.say("%s is starting..." % one[1])

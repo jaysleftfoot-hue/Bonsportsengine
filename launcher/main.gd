@@ -328,6 +328,7 @@ func _start(game: String, title: String, more: Array, words := []) -> void:
 	if more.is_empty() and not words.is_empty():
 		args.append("--")
 		args.append_array(PackedStringArray(words))
+		args.append("gallery")
 	if not more.is_empty():
 		args.append(STAGE)
 		args.append("--")

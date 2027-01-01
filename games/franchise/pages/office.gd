@@ -16,7 +16,7 @@ static func _title_font(on: Canvas) -> Font:
 # Starting
 
 static func title(on: Canvas) -> void:
-	on.app.wear(on.app.only if on.app.only != "" else "baseball_pro")
+	on.app.wear(on.app.only)
 	on.look = on.app.look
 	MainMenu.page(on)
 
@@ -27,7 +27,7 @@ static func _edition(one: Array) -> String:
 
 ## The saved franchises, of one game when only that one was opened.
 static func _saves(on: Canvas) -> Array:
-	return Keeper.list().filter(func(save: Dictionary) -> bool: return on.app.only == "" or _edition([save["sport"], save["college"]]) == on.app.only)
+	return Keeper.list().filter(func(save: Dictionary) -> bool: return _edition([save["sport"], save["college"]]) == on.app.only)
 
 
 ## Which team to run.
