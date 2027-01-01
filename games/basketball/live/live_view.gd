@@ -232,6 +232,11 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 	var turn := two.spin * passed
 	if turn.length() > 0.0001:
 		_ball_turn = (Basis(turn.normalized(), minf(turn.length(), 1.2)) * _ball_turn).orthonormalized()
+	if passed > 0.0:
+		_ball_off = _ball_off.move_toward(Vector3.ZERO, passed * 1.6)
+	for figure: LiveFigure in _everybody():
+		figure.ball_aside = _ball_off
+		figure.ball_speed = two.pace
 	for id: int in figures:
 		var figure: LiveFigure = figures[id]
 		if two.men.has(id):
@@ -254,8 +259,6 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 			if stands:
 				figure.skeleton.advance(figure.waited)
 			figure.waited = 0.0
-	if passed > 0.0:
-		_ball_off = _ball_off.move_toward(Vector3.ZERO, passed * 1.6)
 
 
 ## Just before it is drawn, with everybody's hands where they are: a ball in somebody's hands is where his palms are.

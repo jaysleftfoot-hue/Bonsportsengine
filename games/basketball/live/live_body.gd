@@ -52,6 +52,20 @@ const JOINS_HARD := 60.0
 const JOINS_MOST := 0.10
 ## How fast an arm that got past what its joints allow comes back, in radians per second.
 const STOPS := 4.0
+## How hard a wrist comes back from what its joints don't allow, and an elbow goes round, per second and per second.
+## From the bones of a hand, a finger and a forearm (at the wrist and at the elbow) to the skin, in metres.
+const SKIN_PALM := 0.011
+const SKIN_FINGER := 0.0085
+const SKIN_ARM := Vector2(0.026, 0.040)
+## How much room a free hand leaves a ball that comes past, and how hard it gets out of its way.
+const LETS_BY := 0.055
+const LETS_HARD := 70.0
+## And how hard it goes back from where a ball pushed it.
+const SHOVED_HARD := 60.0
+## How fast a hand goes round a ball, in radians per second.
+const ROUND_BALL := 15.0
+const GIVES_HARD := 50.0
+const POLES_HARD := 250.0
 ## The forearm rolls no faster than this, in radians a second. A nearly straight elbow has no side of its own that could be trusted.
 const ROLLS_FASTEST := 12.0
 ## How far the toes of a foot on the floor point in or out from his hips before it turns with them, in radians.
@@ -114,6 +128,15 @@ var _joins: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
 # How far each foot is turned on its ball because the hip over it has come round.
 var _swivel: Array[float] = [0.0, 0.0]
 var _harder := 1.0
+# Where each palm was beside the ball in the last picture.
+var _shoved: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
+var _beside_ball: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _lets: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
+# How far from where the engine has it the ball is drawn, once the hands are where they are.
+var _off_now := Vector3.ZERO
+# What the joints keep a hand on the ball from, and where its elbow is, both seen from the chest.
+var _gives: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
+var _poles: Array[BseTurn] = [BseTurn.new(), BseTurn.new()]
 var _folded: Array[Vector3] = [Vector3.RIGHT, Vector3.RIGHT]
 var _blades: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
 var _slides: Array[BseEase] = [BseEase.new(), BseEase.new()]
@@ -220,13 +243,17 @@ func _process_modification_with_delta(_delta: float) -> void:
 	for i in 2:
 		_reach(skeleton, i, out, into, size)
 	_onto_ball(skeleton, out, into)
+	_off_now = _find_off()
 	_out_of_ball()
 	var holds := figure.pose.has_ball and figure.sits <= 0.5
-	var ball := into * (figure.ball_at + ball_off()) if holds else Vector3.ZERO
+	var by := not holds and _near_ball()
+	var ball := into * (figure.ball_at + (ball_off() if holds else figure.ball_aside))
 	for i in 2:
 		var on := figure.hand_ball[i] * figure.hand_share[i]
 		var touches := holds and on > 0.05
-		_fingers.fold(skeleton, i, touches, ball, Ball.RADIUS / size, _time, 0 if touches else (LiveGesture.HOOKED if (figure.pose.hooks_left if i == 0 else figure.pose.hooks_right) else (figure.shown[i][3] if figure.shown[i] else 0)))
+		_fingers.fold(skeleton, i, touches, ball, Ball.RADIUS / size, _time, 0 if touches else (LiveGesture.HOOKED if (figure.pose.hooks_left if i == 0 else figure.pose.hooks_right) else (figure.shown[i][3] if figure.shown[i] else 0)), not touches and (by or holds))
+		if holds or by or not _shoved[i].at.is_zero_approx():
+			_keep_off(skeleton, i, out, ball, size, touches)
 		clear[i] = _fingers.clear[i] * size if touches else 1.0
 		var deep := 0.008 - clear[i]
 		if deep > 0.0:
@@ -469,7 +496,7 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 		var from_up := 2.0 * from.dot(up)
 		var from_on := 2.0 * from.dot(on)
 		var one := up.length_squared()
-		for turn in 5:
+		for turn in 9:
 			tip = (least + enough) * 0.5
 			var ahead_by := BALL_AHEAD if tip > 0.0 else -HEEL_BEHIND
 			var high := BodyShape.ANKLE * cos(tip) + ahead_by * sin(tip)
@@ -738,7 +765,9 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		round = lerpf(round, _round[i], share)
 	else:
 		_round[i] = round
-	# Nothing moves in jumps: not the wrist, the elbow or the hand.
+	var S := [(wrist - there_was)]
+	var w0 := wrist
+	S = [wrist.distance_to(goal - turned * grip)]
 	var chest_in := held.inverse()
 	var from := chest_in * (start - trunk.origin)
 	# A hand on the ball stays with it, a free one takes its time.
@@ -760,20 +789,27 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	var front := _front[i] * (1.0 - on) * (1.0 - figure.falls) * (0.0 if figure.shown[i] else 1.0)
 	wrist = _in_front(_round_him(chest_in * (wrist - trunk.origin), from), from, front)
 	wrist = _in_front(_round_him(_wrists[i].step(wrist, _time, push, fades), from), from, front)
+	S.append((trunk.origin + held * wrist).distance_to(w0))
 	wrist = _slides[i].step(wrist, _time, push, fades * 1.5)
+	S.append((trunk.origin + held * wrist).distance_to(w0))
 	wrist = trunk.origin + held * wrist + into.basis * solid.aside[i]
-	wrist += into.basis * _aside_ball[i]
+	wrist += into.basis * (_aside_ball[i] + _let_by(i, on))
 	if figure.falls > 0.0:
 		# His hand lies on the floor and never goes into it, and nor do his fingers.
 		var least := (into * Vector3(0, figure.high, 0)).y + (0.046 + maxf(-points[i].y, 0.0) * 0.150) / size
 		wrist.y = lerpf(wrist.y, maxf(wrist.y, least), figure.falls)
 	wrist = trunk.origin + held * _ends[i].step(chest_in * (wrist - trunk.origin), _time, HARDEST * _harder)
+	S.append(wrist.distance_to(w0))
 	round = clampf(_elbows[i].step(Vector3(round, 0, 0), _time, ELBOW_PUSH, FADES).x, -2.6, 2.6)
 	var arm := can.stopped(BseLimb.solve(start, wrist, a, b, BseArm.round_way(held, wrist - start, round, side), FOLDS), start, wrist, a, b, held, side)
-	arm = _no_faster(i, arm, start, held, a, b)
+	S.append(arm[1].distance_to(w0))
+	arm = _no_faster(i, arm, wrist, start, held, a, b)
+	S.append(arm[1].distance_to(w0))
 	_bend(skeleton, i, out, arm, start, held, a, b, turned, limit, _time)
 	missed[i] = palms[i] - out * goal if share > 0.0 else Vector3.ZERO
-	if figure.pose.has_ball or not _joins[i].at.is_zero_approx():
+	S.append(missed[i].length())
+	if _time > 0.0: stages[i] = S
+	if figure.pose.has_ball or _near_ball() or not _joins[i].at.is_zero_approx() or not _shoved[i].at.is_zero_approx():
 		_drawn[i] = {"arm": arm, "start": start, "held": held, "a": a, "b": b, "round": round, "limit": limit}
 
 
@@ -836,7 +872,7 @@ static func _round_him(wrist: Vector3, shoulder: Vector3) -> Vector3:
 
 
 ## An arm swings round in his shoulder and elbow no faster than a real one, also when he turns away from what he reaches for.
-func _no_faster(i: int, arm: Array[Vector3], start: Vector3, chest: Basis, a: float, b: float) -> Array[Vector3]:
+func _no_faster(i: int, arm: Array[Vector3], wrist: Vector3, start: Vector3, chest: Basis, a: float, b: float) -> Array[Vector3]:
 	var back := chest.inverse()
 	var ways: Array[Vector3] = [back * (arm[0] - start).normalized(), back * (arm[1] - arm[0]).normalized()]
 	# With a hand on the ball it is quicker, or the ball would leave without it: close to his chest a short way is a wide swing.
@@ -860,7 +896,7 @@ func _no_faster(i: int, arm: Array[Vector3], start: Vector3, chest: Basis, a: fl
 		if eased.distance_squared_to(ways[part]) > 0.000004:
 			late = true
 		ways[part] = eased
-	if not late:
+	if not late and figure.hand_ball[i] <= 0.0:
 		return arm
 	var elbow := start + chest * ways[0] * a
 	# The axis the elbow folds round. A nearly straight arm keeps the one it had.
@@ -889,7 +925,21 @@ func _no_faster(i: int, arm: Array[Vector3], start: Vector3, chest: Basis, a: fl
 	elbow = start + chest * _turns[i * 2].at * a
 	eased_arm[0] = elbow
 	eased_arm[1] = elbow + chest * _turns[i * 2 + 1].at * b
-	return eased_arm
+	# A hand that has the ball gets to it. Its wrist took its time already, so only the elbow may come late, and what a joint
+	# keeps from it comes and goes without a jolt too.
+	var on := figure.hand_ball[i] * smoothstep(0.0, 1.0, figure.hand_share[i])
+	var gives := _gives[i].step(back * (arm[1] - wrist), _time, GIVES_HARD)
+	var sides := _poles[i].step((back * (arm[0] - start)).slide((back * (wrist - start)).normalized()).normalized(), _time, POLES_HARD)
+	if on <= 0.0:
+		return eased_arm
+	var to := eased_arm[1].lerp(wrist + chest * gives, on)
+	var pole := (eased_arm[0] - start).normalized().slerp(chest * sides, on)
+	var there := BseLimb.solve(start, to, a, b, pole, FOLDS)
+	_turns[i * 2].at = back * (there[0] - start).normalized()
+	_turns[i * 2 + 1].at = back * (there[1] - there[0]).normalized()
+	_swung[i * 2] = _turns[i * 2].at
+	_swung[i * 2 + 1] = _turns[i * 2 + 1].at
+	return there
 
 
 ## A palm that couldn't get to its side of the ball goes round it, not into it.
@@ -913,7 +963,7 @@ func _onto_ball(skeleton: Skeleton3D, out: Transform3D, into: Transform3D) -> vo
 	var holds := figure.pose.has_ball and not figure.pose.dribbles and figure.sits <= 0.5
 	var has := [figure.hand_ball[0] * figure.hand_share[0], figure.hand_ball[1] * figure.hand_share[1]]
 	holds = holds and has[0] > 0.0 and has[1] > 0.0
-	var off := ball_off() / minf(has[0] + has[1], 1.0) - ahead if holds else Vector3.ZERO
+	var off := _find_off() / minf(has[0] + has[1], 1.0) - ahead if holds else Vector3.ZERO
 	for i in 2:
 		# This too takes its time, and the hand that is close has the ball meanwhile.
 		var goes := _joins[i].step(((off - missed[i]) * has[i]).limit_length(JOINS_MOST) if holds else Vector3.ZERO, _time, JOINS_HARD * _harder)
@@ -942,8 +992,101 @@ func _onto_ball(skeleton: Skeleton3D, out: Transform3D, into: Transform3D) -> vo
 		missed[i] += palms[i] - before
 
 
-## How far from where it should be the ball is drawn: with his palms, and more with the one that got closer to it.
 func ball_off() -> Vector3:
+	return _off_now
+
+
+func _near_ball() -> bool:
+	return figure.place.distance_squared_to(Vector2(figure.ball_at.x, figure.ball_at.z)) < 2.2 and figure.sits <= 0.5
+
+
+## A free hand in the way of a ball gets out of it before it is there.
+func _let_by(i: int, on: float) -> Vector3:
+	var wants := Vector3.ZERO
+	var pace := figure.ball_speed
+	if _near_ball() and on < 0.5 and not figure.pose.has_ball and pace.length_squared() > 1.0:
+		var gap := palms[i] - _lets[i].at - (figure.ball_at + figure.ball_aside)
+		var soon := clampf(gap.dot(pace) / pace.length_squared(), 0.0, 0.25)
+		gap -= pace * soon
+		var room := Ball.RADIUS + lerpf(LETS_BY, 0.0, figure.meets)
+		if gap.length() < room and gap.length() > 0.005:
+			wants = gap.normalized() * (room - gap.length()) * (1.0 - smoothstep(0.12, 0.25, soon))
+	return _lets[i].step(wants, _time, LETS_HARD)
+
+
+## Whatever the arm wanted, no part of a hand or a forearm is in the ball. A hand stays on the side of it where it was, and on its way
+## to another one it goes round it.
+func _keep_off(skeleton: Skeleton3D, i: int, out: Transform3D, ball: Vector3, size: float, touches: bool) -> void:
+	var hand := skeleton.get_bone_global_pose(_arm[i]["end"])
+	var near_it := 0.16 / (size * size)
+	if not _drawn[i] or (hand.origin.distance_squared_to(ball) > near_it and skeleton.get_bone_global_pose(_arm[i]["lower"]).origin.distance_squared_to(ball) > near_it):
+		_beside_ball[i] = Vector3.ZERO
+		if _drawn[i] and not _shoved[i].at.is_zero_approx():
+			_move_hand(skeleton, i, out, out.basis.orthonormalized().inverse() * _shoved[i].step(Vector3.ZERO, _time, SHOVED_HARD), ball, Ball.RADIUS / size, touches)
+		return
+	var back := out.affine_inverse()
+	var turned := out.basis.orthonormalized()
+	# Where the ball pushed it from it comes back to in its own time.
+	var raw := palms[i]
+	var left := _shoved[i].step(Vector3.ZERO, _time, SHOVED_HARD)
+	if not left.is_zero_approx():
+		_move_hand(skeleton, i, out, turned.inverse() * left, ball, Ball.RADIUS / size, touches)
+	var middle := back * palms[i] - ball
+	var round := Ball.RADIUS / size
+	# Seen from the ball, in the world's axes, so that it doesn't matter how he turns.
+	var was_at := turned.inverse() * _beside_ball[i]
+	var side := middle.normalized()
+	if _beside_ball[i] != Vector3.ZERO and Geometry3D.get_closest_point_to_segment(Vector3.ZERO, was_at, middle).length() < round * 0.97:
+		var from := was_at.normalized()
+		var angle := from.angle_to(side)
+		var most := ROUND_BALL * _time
+		if angle > most and angle < 3.1:
+			side = from.slerp(side, most / angle).normalized()
+		elif angle >= 3.1:
+			side = from
+		_move_hand(skeleton, i, out, side * maxf(middle.length(), round) - middle, ball, round, touches)
+	for turn in 4:
+		var most := 0.0
+		for part: Array in _fingers.segments(skeleton, i):
+			most = maxf(most, _way_off(ball, part[0], part[1], round + (SKIN_FINGER if part[2] else SKIN_PALM) / size, side))
+		hand = skeleton.get_bone_global_pose(_arm[i]["end"])
+		var elbow := skeleton.get_bone_global_pose(_arm[i]["lower"]).origin
+		var at := Geometry3D.get_closest_point_to_segment(ball, elbow, hand.origin)
+		var share := clampf(at.distance_to(elbow) / maxf(elbow.distance_to(hand.origin), 0.01), 0.0, 1.0)
+		most = maxf(most, _way_off(ball, elbow, hand.origin, round + lerpf(SKIN_ARM.y, SKIN_ARM.x, share) / size, side) / maxf(share, 0.35))
+		if most < 0.0012:
+			break
+		_move_hand(skeleton, i, out, side * (most + 0.0006), ball, round, touches)
+	_beside_ball[i] = turned * (back * palms[i] - ball)
+	# Pushed further, it goes on from there.
+	var gone := palms[i] - raw
+	if gone.distance_squared_to(left) > 0.000009:
+		_shoved[i].at = gone
+
+
+## How far a line has to go one way until a ball is no longer in it.
+static func _way_off(ball: Vector3, from: Vector3, to: Vector3, room: float, way: Vector3) -> float:
+	var gap := Geometry3D.get_closest_point_to_segment(ball, from, to) - ball
+	var deep := room * room - gap.length_squared()
+	return sqrt(gap.dot(way) * gap.dot(way) + deep) - gap.dot(way) if deep > 0.0 else 0.0
+
+
+## The last bit of a hand's way: the arm goes with it, the hand stays as it is turned and its fingers make room.
+func _move_hand(skeleton: Skeleton3D, i: int, out: Transform3D, by: Vector3, ball: Vector3, round: float, touches: bool) -> void:
+	var was := _drawn[i]
+	var start: Vector3 = was["start"]
+	var had: Array[Vector3] = was["arm"]
+	var before := palms[i]
+	var hand := skeleton.get_bone_global_pose(_arm[i]["end"]).basis.orthonormalized()
+	var arm := BseLimb.solve(start, had[1] + by, was["a"], was["b"], had[0] - start, FOLDS)
+	_bend(skeleton, i, out, arm, start, was["held"], was["a"], was["b"], hand, was["limit"], 0.0)
+	was["arm"] = arm
+	missed[i] += palms[i] - before
+	_fingers.fold(skeleton, i, touches, ball, round, 0.0001, 0, not touches)
+
+
+## How far from where it should be the ball is drawn: with his palms, and more with the one that got closer to it.
+func _find_off() -> Vector3:
 	var off := Vector3.ZERO
 	var held := 0.0
 	var most := 0.0
@@ -1117,3 +1260,5 @@ func _wish(i: int, forward: Vector3, outward: Vector3, into: Transform3D, hand: 
 	if act == LiveMan.Do.CONTEST or one.pose.up:
 		return [(forward - Vector3.UP * 0.25).normalized(), goal]
 	return [((ball - goal).normalized() * 0.8 + forward * 0.3 - outward * 0.2).normalized(), goal]
+
+var stages: Array = [[], []]

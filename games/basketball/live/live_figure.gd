@@ -50,6 +50,9 @@ var _beside_him: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _hand_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _hand_off: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var ball_at := Vector3.ZERO
+## How far from there it is drawn, as long as he isn't the one who has it, and how fast it goes.
+var ball_aside := Vector3.ZERO
+var ball_speed := Vector3.ZERO
 var lean := Vector2.ZERO
 var bend := 0.0
 var toes := 0.0

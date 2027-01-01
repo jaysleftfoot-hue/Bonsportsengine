@@ -79,13 +79,14 @@ func _init(skeleton: Skeleton3D) -> void:
 		_fingers.append(set)
 
 
+## near: he doesn't hold it, but it is there, and fingers make room for it.
 ## Folds the fingers of a hand round a ball in the skeleton's space, or lets them hang easy. time 0 does it at once.
-func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float, time: float, hooks := 0) -> void:
+func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float, time: float, hooks := 0, near := false) -> void:
 	clear[i] = 1.0
 	var middle := Vector3.ZERO
 	var over := 0.0
 	var scale := 1.0
-	if holds:
+	if holds or near:
 		var hand := skeleton.get_bone_global_pose(_hand[i])
 		scale = hand.basis.get_scale().x
 		middle = hand.affine_inverse() * ball
@@ -106,7 +107,7 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 			LiveGesture.THREE_UP:
 				easy = THUMB_CLOSED if is_thumb else (CLOSED if int(finger["at"]) == 4 else FLAT)
 		var still: Array = finger["still"]
-		if holds or hooks > 0:
+		if holds or near or hooks > 0:
 			still.clear()
 		elif not still.is_empty():
 			# A free finger that has come to rest stays as it is.
@@ -122,12 +123,12 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 		var way: Vector3 = to_side * (finger["way"] as Vector3)
 		var folds: Vector3 = to_side * (finger["folds"] as Vector3)
 		var sum := 0.0
-		var rests := not holds and absf(spread - float(TOGETHER[finger["at"]])) < 0.002
+		var rests := not holds and not near and absf(spread - float(TOGETHER[finger["at"]])) < 0.002
 		var turns: Array[Quaternion] = []
 		for part in 3:
 			var long: float = finger["long"][part]
 			var wanted := easy[part]
-			if holds:
+			if holds or near:
 				var to := middle - from
 				var x := to.dot(way)
 				var y := to.dot(folds)
@@ -135,7 +136,7 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 				if reach > 0.001:
 					# Too far away to touch, he closes his hand a little and no more. The rest of the finger has to fit over the ball
 					# too, even if it stays straight.
-					wanted = 0.75
+					wanted = 0.75 if holds else easy[part]
 					var far := 0.0
 					for next in range(part, 3):
 						far += finger["long"][next]
@@ -143,7 +144,7 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 						var need := (far * far + to.length_squared() - off * off) / (2.0 * far)
 						wanted = minf(wanted, atan2(y, x) - acos(clampf(need / reach, -1.0, 1.0)) - sum)
 				wanted = clampf(wanted, least[part], most[part])
-			if holds and wanted < after[part]:
+			if (holds or near) and wanted < after[part]:
 				# The ball is solid: it pushes a finger open at once. Closing takes its time.
 				after[part] = wanted
 				now[part] = minf(now[part], wanted)
@@ -155,7 +156,7 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 			if part == 0:
 				turned = to_side * turned
 			skeleton.set_bone_pose_rotation(finger["bones"][part], turned)
-			if holds:
+			if holds or near:
 				from += (way * cos(sum) + folds * sin(sum)) * long
 				var gap := from.distance_to(middle) * scale - round
 				if gap < clear[i]:
@@ -167,3 +168,19 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 				turns.append(turned)
 		if rests and hooks == 0:
 			finger["still"] = turns
+
+
+## The bones of a hand as lines in the skeleton's space: [from, to, whether it is a finger].
+func segments(skeleton: Skeleton3D, i: int) -> Array:
+	var found: Array = []
+	var wrist := skeleton.get_bone_global_pose(_hand[i])
+	for finger: Dictionary in _fingers[i]:
+		var at := wrist
+		var was := wrist.origin
+		for part in 3:
+			at = at * skeleton.get_bone_pose(finger["bones"][part])
+			if part > 0 or not finger["is_thumb"]:
+				found.append([was, at.origin, part > 0])
+			was = at.origin
+		found.append([was, was + at.basis.orthonormalized().y * 0.016, true])
+	return found
