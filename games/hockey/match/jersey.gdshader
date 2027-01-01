@@ -93,7 +93,7 @@ void fragment() {
 	float emblem = 0.0;
 	if (on_body) {
 		ink = depth > 0.0
-			? print_at(back_print, vec2(side, height), vec2(0.185, 1.485), vec2(-0.185, 1.045), vec2(0.0), vec2(1.0))
+			? print_at(back_print, vec2(side, height), vec2(0.198, 1.487), vec2(-0.198, 1.022), vec2(0.0), vec2(1.0))
 			: (has_logo || !show_front ? vec2(0.0) : print_at(crest, vec2(side, height), vec2(-0.135, 1.43), vec2(0.135, 1.16), vec2(0.0), vec2(1.0)));
 		vec2 logo_uv = vec2(side + 0.145, 1.44 - height) / 0.29;
 		if (has_logo && show_front && depth < 0.0 && max(abs(logo_uv.x - 0.5), abs(logo_uv.y - 0.5)) < 0.5) {

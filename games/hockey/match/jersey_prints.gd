@@ -4,6 +4,7 @@ extends Node
 
 const BACK_SIZE := Vector2i(512, 608)
 const CREST_SIZE := Vector2i(512, 512)
+const NUMBER_TALL := 1.18
 const LETTER_SIZE := Vector2i(128, 144)
 
 var _backs := {}
@@ -15,8 +16,11 @@ func back_for(player: Player, team: Team) -> Texture2D:
 	if not _backs.has(player.id):
 		var viewport := _new_viewport(BACK_SIZE)
 		var font := TeamArt.font(team)
-		add_text(viewport, player.last_name.to_upper(), Rect2(0, 0, BACK_SIZE.x, 120), 84, Color.WHITE, 0, font)
-		add_text(viewport, str(player.number), Rect2(16, 100, BACK_SIZE.x - 32, 500), 410, Color.WHITE, 44, font)
+		add_text(viewport, player.last_name.to_upper(), Rect2(0, 0, BACK_SIZE.x, 104), 84, Color.WHITE, 0, font)
+		# Tall and narrow as on real shirts, and big enough to read from the stands.
+		var number := add_text(viewport, str(player.number), Rect2(10, 90, BACK_SIZE.x - 20, 500), 430, Color.WHITE, 48, font)
+		number.pivot_offset = number.size * 0.5
+		number.scale.y = NUMBER_TALL
 		_backs[player.id] = keep_small(viewport)
 	return _backs[player.id]
 

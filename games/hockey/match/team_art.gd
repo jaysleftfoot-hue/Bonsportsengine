@@ -146,7 +146,7 @@ static func paint_mask(material: ShaderMaterial, team: Team) -> void:
 
 static func ice_picture(team: Team) -> Texture2D:
 	var ice := picture(team, "ice")
-	return ice if ice else logo(team)
+	return ice if ice else EventIce.season(team)
 
 
 ## Makes the folder people put pictures in, with one folder per team, instructions and templates. Returns its real path.

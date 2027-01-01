@@ -75,6 +75,42 @@ static func middle(on_tv: Dictionary, home: Team) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
+## What is painted at centre ice all season: the home team's logo or crest, big, with its city over it and its name under it.
+static func season(home: Team) -> Texture2D:
+	var key := "season/%s/%s/%s" % [home.id, home.primary.to_html(false), home.full_name()]
+	if _made.has(key):
+		return _made[key]
+	if UiKit.head_font == null:
+		UiKit._make_fonts()
+	var dark := Palette.deep_color(home.primary, home.secondary)
+	var bright := home.secondary if Palette.contrast(home.secondary, Color.WHITE) >= 2.0 else home.primary
+	var art := _arc(home.city.to_upper(), 172.0, 32.0, false, "#" + dark.to_html(false)) + _arc(home.name.to_upper(), 172.0, 32.0, true, "#" + dark.to_html(false))
+	for side: int in [-1, 1]:
+		art += "<circle cx='%d' cy='200' r='7' fill='#%s'/>" % [200 + side * 172, bright.to_html(false)]
+	var image := Image.new()
+	if image.load_svg_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='1536' height='1536' viewBox='0 0 400 400'>%s</svg>" % art) != OK:
+		return null
+	var logo := TeamArt.logo(home)
+	if logo == null:
+		logo = Icons.crest(home.primary, home.secondary, 1024, home.name.left(1).to_upper(), absi(hash(home.id)))
+	var badge := logo.get_image()
+	if badge:
+		badge = badge.duplicate()
+		if badge.is_compressed():
+			badge.decompress()
+		badge.convert(Image.FORMAT_RGBA8)
+		var size := Vector2(badge.get_size())
+		size *= 284.0 / 400.0 * image.get_width() / maxf(size.x, size.y)
+		badge.resize(int(size.x), int(size.y), Image.INTERPOLATE_LANCZOS)
+		image.blend_rect(badge, Rect2i(Vector2i.ZERO, badge.get_size()), Vector2i((Vector2(image.get_size()) - size) / 2.0))
+	image.fix_alpha_edges()
+	image.generate_mipmaps()
+	_made[key] = ImageTexture.create_from_image(image)
+	# It fills the whole circle, unlike a picture people put in themselves. See Rink.set_picture().
+	_made[key].set_meta("feet", 29.0)
+	return _made[key]
+
+
 static func _own(network: Dictionary, name: String) -> Texture2D:
 	for folder: String in network.get("pictures", []):
 		for type: String in TeamArt.TYPES:
