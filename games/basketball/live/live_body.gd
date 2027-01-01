@@ -45,6 +45,8 @@ const MEETS := 84.0
 const HARDEST := 86.0
 ## Only a hand that is late for the ball it should be on hurries, this much harder.
 const HURRIES := 1.45
+## The arms of a passer stop this much harder than they swing: they are nearly straight by then.
+const THROWN := 1.2
 ## The same for the upper arm and the forearm as they turn, in radians.
 const TURNS_HARD: Array[float] = [90.0, 120.0]
 ## How hard a hand changes the way it goes round a ball, in the same.
@@ -186,6 +188,8 @@ var solid: LiveSolid
 var _time := 0.016
 ## How late each hand is for the ball, 0 to 1.
 var _late: Array[float] = [0.0, 0.0]
+## How much each hand goes first and its elbow after it, 0 to 1.
+var _leads: Array[float] = [0.0, 0.0]
 var _head_turn := 0.0
 var _sunk := 0.0
 var _shoulder := 1.4
@@ -251,6 +255,7 @@ func cut() -> void:
 		_pointed[i] = Vector3.ZERO
 		missed[i] = Vector3.ZERO
 		_late[i] = 0.0
+		_leads[i] = 0.0
 		_aside_ball[i] = Vector3.ZERO
 		solid.aside[i] = Vector3.ZERO
 	for i in _turns.size():
@@ -844,6 +849,10 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	if share > 0.0:
 		push = lerpf(push, MEETS, figure.meets * (1.0 - on))
 		fades = lerpf(fades, 30.0, figure.meets * (1.0 - on))
+	if _threw():
+		# The arms of a passer stop where they pointed when it left.
+		push = lerpf(push, MEETS, 1.0 - on)
+		fades = lerpf(fades, 30.0, 1.0 - on)
 	if figure.pose.hooks_left if i == 0 else figure.pose.hooks_right:
 		# The rim doesn't move, so a hand on it doesn't come late.
 		push = 500.0
@@ -953,11 +962,11 @@ func _no_faster(i: int, arm: Array[Vector3], wrist: Vector3, start: Vector3, che
 		_swung[i * 2 + part] = ways[part]
 		# And none of it starts or stops dead, whatever a joint or the floor says.
 		var follows := _turns[i * 2 + part]
-		var eased := follows.step(ways[part], _time, TURNS_HARD[part] * _harder * lerpf(1.0, 1.7 if figure.pose.act == LiveMan.Do.SHOOT or figure.pose.has_ball else 1.0, maxf(figure.hand_ball[i], figure.meets)))
+		var eased := follows.step(ways[part], _time, TURNS_HARD[part] * _harder * (THROWN if _threw() else lerpf(1.0, 1.7 if figure.pose.act == LiveMan.Do.SHOOT or figure.pose.has_ball else 1.0, maxf(figure.hand_ball[i], figure.meets))))
 		if eased.distance_squared_to(ways[part]) > 0.000004:
 			late = true
 		ways[part] = eased
-	if not late and figure.hand_ball[i] <= 0.0:
+	if not late and figure.hand_ball[i] <= 0.0 and _leads[i] <= 0.0:
 		return arm
 	var elbow := start + chest * ways[0] * a
 	# The axis the elbow folds round. A nearly straight arm keeps the one it had.
@@ -988,7 +997,9 @@ func _no_faster(i: int, arm: Array[Vector3], wrist: Vector3, start: Vector3, che
 	eased_arm[1] = elbow + chest * _turns[i * 2 + 1].at * b
 	# A hand that has the ball gets to it. Its wrist took its time already, so only the elbow may come late, and what a joint
 	# keeps from it comes and goes without a jolt too.
-	var on := figure.hand_ball[i] * smoothstep(0.0, 1.0, figure.hand_share[i])
+	# The hand of a passer goes on to where it pointed after the ball, whatever his elbow does meanwhile.
+	_leads[i] = maxf(figure.hand_ball[i], move_toward(_leads[i], 1.0 if _threw() else 0.0, _time * 6.0))
+	var on := _leads[i] * smoothstep(0.0, 1.0, figure.hand_share[i])
 	var gives := _gives[i].step(back * (arm[1] - wrist), _time, GIVES_HARD)
 	var sides := _poles[i].step((back * (arm[0] - start)).slide((back * (wrist - start)).normalized()).normalized(), _time, POLES_HARD)
 	if on <= 0.0:
@@ -1053,6 +1064,11 @@ func _onto_ball(skeleton: Skeleton3D, out: Transform3D, into: Transform3D) -> vo
 		missed[i] += palms[i] - before
 
 
+## Whether he just let go of a pass.
+func _threw() -> bool:
+	return figure.pose.act == LiveMan.Do.PASS and not figure.pose.has_ball
+
+
 ## Whatever all of that came to, an arm doesn't speed up or brake harder than an arm can.
 func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	if not _drawn[i]:
@@ -1064,7 +1080,7 @@ func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	var had: Array[Vector3] = was["arm"]
 	var at := held.inverse() * (had[1] - middle)
 	_lasts[i].ends = held.inverse() * ((was["ends"] as Vector3) - middle)
-	var goes := _lasts[i].step(at, _time, HARDEST * _harder * lerpf(1.0, HURRIES, _late[i]), held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
+	var goes := _lasts[i].step(at, _time, HARDEST * _harder * (THROWN if _threw() else lerpf(1.0, HURRIES, _late[i])), held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
 	var start: Vector3 = was["start"]
 	var wrist := middle + held * goes
 	var hand := skeleton.get_bone_global_pose(_arm[i]["end"]).basis.orthonormalized()
