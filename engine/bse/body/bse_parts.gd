@@ -33,6 +33,9 @@ var _deep: Array[float] = [-1.0, -1.0, -1.0, -1.0, -1.0]
 var _out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var skeleton: Skeleton3D
 var _took := 0.0
+var _when := -1
+## Whoever stands close now. What is left of a touch an arm stops at, see `stops`.
+var near: Array[BseParts] = []
 var _bones := {}
 ## How early he makes room, in metres between the two.
 var skin := SKIN
@@ -76,6 +79,7 @@ func _init(of: Skeleton3D, body := BODY) -> void:
 ## time is how long ago he was measured last. With it he sees somebody coming, and not only when they touch.
 func measure(time := 0.0) -> void:
 	_took = time
+	_when = Engine.get_process_frames()
 	var out := skeleton.global_transform
 	var size := out.basis.get_scale().y
 	for i in _used.size():
@@ -144,6 +148,34 @@ static func meet(one: BseParts, two: BseParts) -> void:
 				one._felt(mine, deep, out)
 			else:
 				two._felt(his, deep, -out)
+
+
+## How far a forearm with its hand, from elbow to knuckles, has to go to be out of everybody who stands close. A hand that gets to a body
+## stops there: what a body does by making room comes too late for a quick one. `time` is how long a picture takes, `thick` half an arm.
+func stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, thick: float, time: float) -> Vector3:
+	var goes := Vector3.ZERO
+	for other in near:
+		# Who was worked out before him in this picture is where he is, the others will have moved on.
+		var on := 0.0 if other._when == Engine.get_process_frames() else time
+		for name: String in other.parts:
+			if name.begins_with("foot") or name.begins_with("calf"):
+				continue
+			var part: Array = other.parts[name]
+			var by: Vector3 = (part[5] as Vector3) * on
+			var room: float = part[4] + 0.30
+			if (wrist + goes).distance_squared_to((part[3] as Vector3) + by) > room * room:
+				continue
+			for turn in 2:
+				var from := elbow if turn == 0 else wrist + goes
+				var to := (wrist if turn == 0 else knuckles) + goes
+				var ends := Geometry3D.get_closest_points_between_segments(from, to, (part[0] as Vector3) + by, (part[1] as Vector3) + by)
+				var gap := ends[0] - ends[1]
+				var deep: float = (part[2] as float) + thick - gap.length()
+				if deep > 0.0 and gap.length_squared() > 0.000001:
+					# Near the elbow the wrist has further to go for the same way out.
+					var share := 1.0 if turn == 1 else clampf(ends[0].distance_to(from) / maxf(from.distance_to(to), 0.01), 0.4, 1.0)
+					goes += gap.normalized() * deep / share
+	return goes.limit_length(0.20)
 
 
 ## Something round next to him: his legs make room for it.

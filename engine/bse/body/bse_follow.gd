@@ -51,3 +51,9 @@ func step(target: Vector3, time: float, most: float, middle := Vector3.ZERO, rea
 		speed -= off * minf(speed.dot(off), 0.0)
 	_was = target
 	return at
+
+
+## Something solid is in the way: it goes no further than here, and no more against `out`.
+func stop_at(here: Vector3, out: Vector3) -> void:
+	at = here
+	speed -= out * minf(speed.dot(out), 0.0)

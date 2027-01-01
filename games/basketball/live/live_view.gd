@@ -194,6 +194,7 @@ func _meet() -> void:
 	for figure: LiveFigure in _everybody():
 		if figure.pose and figure.sits <= 0.0 and not figure.body.solid.parts.is_empty():
 			on.append(figure)
+			figure.body.solid.near.clear()
 	for figure in on:
 		if figure.pose.has_ball and figure.pose.dribbles:
 			figure.body.solid.meet_ball(_ball_wanted, BallFlight.R)
@@ -201,6 +202,8 @@ func _meet() -> void:
 		for k in range(i + 1, on.size()):
 			if on[i].place.distance_squared_to(on[k].place) < 1.7:
 				LiveSolid.meet(on[i].body.solid, on[k].body.solid)
+				on[i].body.solid.near.append(on[k].body.solid)
+				on[k].body.solid.near.append(on[i].body.solid)
 				_mind_feet(on[i], on[k])
 				_mind_feet(on[k], on[i])
 

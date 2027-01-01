@@ -192,7 +192,7 @@ func set_up(skeleton: Skeleton3D, _rest: Dictionary) -> void:
 	solid.skin = 0.085
 	solid.ahead = 0.11
 	solid.sooner = 0.24
-	solid.most = [0.34, 0.34, 0.23, 0.23, 0.16]
+	solid.most = [0.34, 0.34, 0.30, 0.30, 0.16]
 	_chest_rest = skeleton.get_bone_global_rest(_bone["chest"]).basis.orthonormalized().inverse()
 	for side: String in ["_L", "_R"]:
 		var rest := func(name: String) -> Transform3D: return skeleton.get_bone_global_rest(skeleton.find_bone(name + side))
@@ -1027,11 +1027,19 @@ func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	var had: Array[Vector3] = was["arm"]
 	var at := held.inverse() * (had[1] - middle)
 	var goes := _lasts[i].step(at, _time, HARDEST * _harder, held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
-	if goes.distance_squared_to(at) < 0.0000005:
-		return
 	var start: Vector3 = was["start"]
 	var wrist := middle + held * goes
 	var hand := skeleton.get_bone_global_pose(_arm[i]["end"]).basis.orthonormalized()
+	if not solid.near.is_empty():
+		var hits := solid.stops(out * (had[0] + (wrist - had[1]) * 0.5), out * wrist, out * (wrist + hand * (_arm[i]["fingers"] as Vector3) * 0.09), 0.030, _time)
+		if hits != Vector3.ZERO:
+			# Somebody is there: it stops at him, and doesn't bounce.
+			hits = out.basis.inverse() * hits
+			wrist += hits
+			goes += held.inverse() * hits
+			_lasts[i].stop_at(goes, held.inverse() * hits.normalized())
+	if goes.distance_squared_to(at) < 0.0000005:
+		return
 	var before := palms[i]
 	var arm := BseLimb.solve(start, wrist, was["a"], was["b"], (wrist - start).cross(had[2]), FOLDS)
 	_bend(skeleton, i, out, arm, start, held, was["a"], was["b"], hand, was["limit"], 0.0)
@@ -1064,6 +1072,8 @@ func _out_of_hands(skeleton: Skeleton3D, out: Transform3D, into: Transform3D, of
 	for i in 2:
 		for part: Array in _fingers.segments(skeleton, i):
 			parts.append([part[0], part[1], round + (SKIN_FINGER if part[2] else SKIN_PALM) / size])
+		var wrist := skeleton.get_bone_global_pose(_arm[i]["end"]).origin
+		parts.append([wrist.lerp(skeleton.get_bone_global_pose(_arm[i]["lower"]).origin, 0.7), wrist, round + lerpf(SKIN_ARM.x, SKIN_ARM.y, 0.5) / size])
 	for turn in 5:
 		var most := 0.0
 		for part: Array in parts:
@@ -1103,20 +1113,21 @@ func _let_by(i: int, on: float) -> Vector3:
 ## Whatever the arm wanted, no part of a hand or a forearm is in the ball. A hand stays on the side of it where it was, and on its way
 ## to another one it goes round it.
 func _keep_off(skeleton: Skeleton3D, i: int, out: Transform3D, ball: Vector3, size: float, touches: bool) -> void:
-	var hand := skeleton.get_bone_global_pose(_arm[i]["end"])
-	var near_it := 0.16 / (size * size)
-	if not _drawn[i] or (hand.origin.distance_squared_to(ball) > near_it and skeleton.get_bone_global_pose(_arm[i]["lower"]).origin.distance_squared_to(ball) > near_it):
+	if not _drawn[i]:
 		_beside_ball[i] = Vector3.ZERO
-		if _drawn[i] and not _shoved[i].at.is_zero_approx():
-			_move_hand(skeleton, i, out, out.basis.orthonormalized().inverse() * _shoved[i].step(Vector3.ZERO, _time, SHOVED_HARD), ball, Ball.RADIUS / size, touches)
 		return
-	var back := out.affine_inverse()
 	var turned := out.basis.orthonormalized()
 	# Where the ball pushed it from it comes back to in its own time.
 	var raw := palms[i]
 	var left := _shoved[i].step(Vector3.ZERO, _time, SHOVED_HARD)
 	if not left.is_zero_approx():
 		_move_hand(skeleton, i, out, turned.inverse() * left, ball, Ball.RADIUS / size, touches)
+	var hand := skeleton.get_bone_global_pose(_arm[i]["end"])
+	var near_it := 0.16 / (size * size)
+	if (hand.origin.distance_squared_to(ball) > near_it and skeleton.get_bone_global_pose(_arm[i]["lower"]).origin.distance_squared_to(ball) > near_it):
+		_beside_ball[i] = Vector3.ZERO
+		return
+	var back := out.affine_inverse()
 	var middle := back * palms[i] - ball
 	var round := Ball.RADIUS / size
 	# Seen from the ball, in the world's axes, so that it doesn't matter how he turns.
