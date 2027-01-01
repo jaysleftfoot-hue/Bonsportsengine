@@ -15,3 +15,5 @@ games/*/override.cfg.local
 games/*/mods/*
 !games/*/mods/.gdignore
 !games/*/mods/README.txt
+# The assets each game needs are linked from the one assets folder by tools/link.sh.
+games/*/assets/

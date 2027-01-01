@@ -29,7 +29,7 @@ import body
 import rig as rigging
 from shapes import blob, merge, smoothstep, vec
 
-OUTPUT = os.path.join(HERE, "..", "..", "assets", "players")
+OUTPUT = os.path.join(HERE, "..", "..", "assets", "shared", "body")
 SHADE_RAYS, SHADE_DISTANCE = 24, 0.30
 COLORS = {"skin": (0.32, 0.17, 0.10), "jersey": (0.80, 0.80, 0.78), "jersey_vee": (0.8, 0.8, 0.78), "shorts": (0.80, 0.80, 0.78), "sock": (0.85, 0.85, 0.85), "shoe": (0.85, 0.85, 0.86), "sole": (0.6, 0.6, 0.6), "lace": (0.9, 0.9, 0.9)}
 

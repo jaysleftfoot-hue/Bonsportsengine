@@ -3,7 +3,7 @@ extends TextureRect
 ## The arena behind every page: dark, out of focus and tinted with the team's color. The pictures in
 ## ui/backdrops are made from the game's own 3D arenas by tools/make_backdrops.gd.
 
-const FOLDER := "res://ui/backdrops/"
+const FOLDER := "res://assets/hockey/pro/backdrops/"
 const SHADER := "shader_type canvas_item;
 uniform vec4 base : source_color;
 uniform vec4 tint : source_color;

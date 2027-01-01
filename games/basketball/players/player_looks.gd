@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## Pictures and gear are shared by everyone. A head is made for each player from one model, see HeadShapes.
 
-const HEADS_MODEL := preload("res://assets/players/heads.glb")
-const FACES := "res://assets/players/faces/"
+const HEADS_MODEL := preload("res://assets/shared/body/heads.glb")
+const FACES := "res://assets/shared/players/faces/"
 const SKIN_SHADER := preload("res://players/skin.gdshader")
 const HAIR_SHADER := preload("res://players/hair.gdshader")
 const FUZZ_SHADER := preload("res://players/fuzz.gdshader")

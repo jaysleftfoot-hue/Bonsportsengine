@@ -1,8 +1,8 @@
 class_name GoalHorn
 extends RefCounted
-## Every home team has its own goal horn, out of res://sounds/goal. They are cut by tools/cut_horns.js.
+## Every home team has its own goal horn, out of res://assets/hockey/pro/sounds/goal. They are cut by tools/cut_horns.js.
 
-const FOLDER := "res://sounds/goal/"
+const FOLDER := "res://assets/hockey/pro/sounds/goal/"
 ## All the horns. A team that is not in OF gets one of these by its id, always the same one.
 const ALL: Array[String] = ["harbour", "cruise", "foundry", "gulf", "express", "lighthouse", "queen", "privateer", "ironclad", "trucks", "air", "freight", "commuter",
 		"motor", "lake", "juggernaut", "prairie", "summit", "falcon", "aurora", "foothills", "voyageur", "mile_high", "norse", "surge", "rig", "desert", "gold_rush",

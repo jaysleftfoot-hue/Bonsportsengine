@@ -13,8 +13,8 @@ var kind := Kind.STATS
 var data := {}
 ## For the ribbon: [text, background, ink] one after another.
 var strip: Array = []
-var _bold: Font = load("res://ui/fonts/BarlowCondensed-Bold.ttf")
-var _digits: Font = load("res://ui/fonts/FjallaOne-Regular.ttf")
+var _bold: Font = load("res://assets/shared/fonts/BarlowCondensed-Bold.ttf")
+var _digits: Font = load("res://assets/shared/fonts/FjallaOne-Regular.ttf")
 
 
 func _draw() -> void:

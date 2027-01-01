@@ -160,7 +160,7 @@ func _test_heads() -> void:
 func _guard(name: String) -> TriangleMesh:
 	if name != "visor":
 		return (PlayerLooks._part("gear_" + name)["mesh"] as Mesh).generate_triangle_mesh()
-	var body: Node = load("res://assets/players/skater.glb").instantiate()
+	var body: Node = load("res://assets/hockey/pro/players/skater.glb").instantiate()
 	var visor := ArrayMesh.new()
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		for surface in part.mesh.get_surface_count():

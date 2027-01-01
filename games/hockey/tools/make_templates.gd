@@ -25,7 +25,7 @@ class Drawing extends Control:
 
 func _initialize() -> void:
 	var jersey := Drawing.new()
-	_flatten(jersey, "res://assets/players/skater.glb", "jersey", _jersey_spot, 150.0)
+	_flatten(jersey, "res://assets/hockey/pro/players/skater.glb", "jersey", _jersey_spot, 150.0)
 	for x: float in [0.0, 1024.0]:
 		jersey.boxes.append([Rect2(x, 0, 1024, 1248), LINE])
 		jersey.boxes.append([Rect2(x, 1248, 1024, 800), LINE])
@@ -43,7 +43,7 @@ func _initialize() -> void:
 	]
 	await _save(jersey, Vector2i(2048, 2048), "jersey_template")
 	var mask := Drawing.new()
-	_flatten(mask, "res://assets/players/goalie.glb", "mask", _mask_spot, 500.0)
+	_flatten(mask, "res://assets/hockey/pro/players/goalie.glb", "mask", _mask_spot, 500.0)
 	mask.notes = [
 		[Vector2(768, 60), "FRONT", 512, 44, LINE], [Vector2(256, 60), "GOALIE'S RIGHT SIDE", 512, 36, LINE],
 		[Vector2(1280, 60), "GOALIE'S LEFT SIDE", 512, 36, LINE], [Vector2(0, 60), "BACK", 256, 36, LINE], [Vector2(1792, 60), "BACK", 256, 36, LINE],
@@ -97,5 +97,5 @@ func _save(sheet: Drawing, size: Vector2i, name: String) -> void:
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	viewport.get_texture().get_image().save_png("res://match/templates/%s.png" % name)
+	viewport.get_texture().get_image().save_png("res://assets/hockey/pro/templates/%s.png" % name)
 	viewport.queue_free()

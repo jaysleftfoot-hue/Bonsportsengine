@@ -17,7 +17,7 @@ func _initialize() -> void:
 func _go() -> void:
 	var quiet := "quiet" in OS.get_cmdline_user_args()
 	for model: String in MODELS:
-		var scene: Node = (load("res://assets/players/%s.glb" % model) as PackedScene).instantiate()
+		var scene: Node = (load("res://assets/hockey/pro/players/%s.glb" % model) as PackedScene).instantiate()
 		var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
 		var loops: Array = []
 		for name in player.get_animation_list():

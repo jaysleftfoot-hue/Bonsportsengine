@@ -1,4 +1,4 @@
-"""Builds the players' head and hairstyles into assets/players/heads.glb. Run by build_players.py.
+"""Builds the players' head and hairstyles into assets/hockey/pro/players/heads.glb. Run by build_players.py.
 
 There is one head, the middle of all faces. Every face, feature and expression is a "blend shape" of it: how far each point
 moves. match/head_shapes.gd adds them up in a player's own amounts. Besides the picture's texture points the skin holds:

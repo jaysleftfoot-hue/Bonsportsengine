@@ -22,10 +22,10 @@ static func make(kind: String, side: String, color: int) -> MeshInstance3D:
 		look.shader = load("res://watch/field/leather.gdshader")
 		for i in 4:
 			look.set_shader_parameter(["leather", "palm", "lace", "edge"][i], Color(COLORS[key][i]))
-		look.set_shader_parameter("grain", load("res://watch/assets/players/materials/leather.png"))
+		look.set_shader_parameter("grain", load("res://assets/shared/players/materials/leather.png"))
 		_looks[key] = look
 	var made := MeshInstance3D.new()
-	made.mesh = load("res://watch/assets/gloves/%s.res" % kind)
+	made.mesh = load("res://assets/baseball/shared/gloves/%s.res" % kind)
 	made.material_override = _looks[key]
 	if side == "R":
 		made.scale.x = -1.0

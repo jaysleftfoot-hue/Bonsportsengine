@@ -2,7 +2,7 @@ class_name Commissioner
 extends BallFigure
 ## Commissioner Bon, who announces the picks of every draft, in a suit and tie. Modelled by eye after the man himself.
 
-const SUIT := preload("res://stage/suit.res")
+const SUIT := preload("res://assets/shared/wear/suit.res")
 const SUIT_SHADER := preload("res://stage/suit.gdshader")
 const CLOTH := Color(0.040, 0.050, 0.085)
 const LOOKS := {

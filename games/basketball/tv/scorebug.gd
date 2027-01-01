@@ -6,7 +6,7 @@ extends Control
 ## Side 0 is the home team and 1 the away team, which always comes first.
 
 const FOLDER := "res://tv/"
-const FONT_FOLDER := "res://ui/fonts/"
+const FONT_FOLDER := "res://assets/shared/fonts/"
 ## How far graphics stay from the edge of the picture.
 const EDGE := 18.0
 ## The bonus and the shot clock look the same on every network.

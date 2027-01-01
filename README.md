@@ -14,6 +14,7 @@ The shared engine of **Bon Sports: Pro Hockey Manager** and **Bon Sports: Colleg
 
 | Folder | What it is |
 |---|---|
+| `assets` | Every picture, model, sound and font, in one place: `assets/<sport>/<pro, college or shared>`, and `assets/shared` for what several sports use. `tools/assets.txt` says which game gets which part |
 | `engine/bse` | The shared engine. The only copy |
 | `games/hockey`, `games/basketball` | Both games, with small hooks marked `BSE` |
 | `games/franchise` | Baseball and football, pro and college. Simmed only |

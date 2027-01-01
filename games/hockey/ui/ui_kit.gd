@@ -20,7 +20,7 @@ static var SLANT := 0.24
 const QUICK := 0.13
 ## The fonts by what they are for: the game's own file in FONT_FOLDER, and the name a player's own file
 ## has in the "fonts" folder next to his theme.json. Without either, the font Godot brings is used.
-const FONT_FOLDER := "res://ui/fonts/"
+const FONT_FOLDER := "res://assets/shared/fonts/"
 ## How big the figures' face is set against the size asked for: it is taller than the names' face.
 static var FIGURE_SCALE := 0.84
 ## The dark edge round a light figure that sits on a colour or a picture: the panels' own dark blue, not

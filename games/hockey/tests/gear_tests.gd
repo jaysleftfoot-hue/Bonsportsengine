@@ -3,7 +3,7 @@ extends "res://tests/test_base.gd"
 ## it stays out of the ice. Run from the project folder with:
 ##   godot --headless --path . --script res://tests/gear_tests.gd
 
-const GOALIE := preload("res://assets/players/goalie.glb")
+const GOALIE := preload("res://assets/hockey/pro/players/goalie.glb")
 const PADS: Array[String] = ["pads_flat", "pads_single", "pads_double", "pads_classic"]
 ## Heights on the model, in metres.
 const KNEE := 0.60

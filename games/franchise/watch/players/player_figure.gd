@@ -3,11 +3,11 @@ extends Node3D
 ## One basketball player in 3D: a body in his school's uniform with his own build, face, hair and gear. Made the same way as the
 ## skaters of BonHockey. wear() dresses it as anybody, and play() moves it.
 
-const MODEL := preload("res://watch/assets/players/player.glb")
+const MODEL := preload("res://assets/shared/body/player.glb")
 const LIMB_SHADER := preload("res://watch/players/limb.gdshader")
 const UNIFORM_SHADER := preload("res://watch/players/uniform.gdshader")
 const SHOE_SHADER := preload("res://watch/players/shoe.gdshader")
-const MATERIALS := "res://watch/assets/players/materials/"
+const MATERIALS := "res://assets/shared/players/materials/"
 const LOOPS: Array[String] = ["stand", "ready", "defend", "slide", "hold", "dribble", "run", "drive", "cheer", "photo_hips", "photo_carry", "photo_chest", "photo_offer", "photo_folded"]
 const MOVED: Array[String] = ["pelvis", "ball"]
 const WHITE := Color("eeeeec")

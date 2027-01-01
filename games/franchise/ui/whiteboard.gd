@@ -5,7 +5,7 @@ extends Control
 
 const INK := Color("17181a")
 var _clubs: Array[Club] = []
-var _pen: Font = load("res://fonts/CaveatBrush-Regular.ttf")
+var _pen: Font = load("res://assets/shared/fonts/CaveatBrush-Regular.ttf")
 
 
 ## Puts a board into a parent and gives its picture.

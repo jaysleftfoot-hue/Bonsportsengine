@@ -13,11 +13,11 @@ func dress() -> void:
 	narrow = true
 	capitals = 0.70
 	overall_wide = 78.0
-	head = load("res://fonts/BarlowCondensed-Bold.ttf")
-	head_tilted = load("res://fonts/BarlowCondensed-BoldItalic.ttf")
-	label = load("res://fonts/BarlowCondensed-SemiBold.ttf")
-	body = load("res://fonts/Barlow-Medium.ttf")
-	strong = load("res://fonts/Barlow-Bold.ttf")
+	head = load("res://assets/shared/fonts/BarlowCondensed-Bold.ttf")
+	head_tilted = load("res://assets/shared/fonts/BarlowCondensed-BoldItalic.ttf")
+	label = load("res://assets/shared/fonts/BarlowCondensed-SemiBold.ttf")
+	body = load("res://assets/shared/fonts/Barlow-Medium.ttf")
+	strong = load("res://assets/shared/fonts/Barlow-Bold.ttf")
 	title = _wide(800, 112, 0.0, "SairaItalic")
 	ink = Color("f4f7fb")
 	quiet = Color("a9b8cc")

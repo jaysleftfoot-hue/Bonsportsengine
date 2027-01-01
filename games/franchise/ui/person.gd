@@ -10,13 +10,16 @@ const SHADER := preload("res://ui/person.gdshader")
 const COACHES := 14
 const GREY := 5
 
+## Where the pictures of each sport are. Baseball and football use the same ones for pro and college.
+const FOLDERS := {"baseball": "baseball/shared", "football": "football/shared", "basketball": "basketball/pro/faces", "coaches": "shared/coaches"}
+
 static var _pictures := {}
 
 
 static func picture(name: String) -> Texture2D:
-	var key := Look.worn().sport + "/" + name
+	var key := ("coaches" if name.begins_with("coach_") else Look.worn().sport as String) + "/" + name
 	if not _pictures.has(key):
-		var path := "res://art/%s.webp" % key
+		var path := "res://assets/%s/%s.webp" % [FOLDERS[key.get_slice("/", 0)], name]
 		_pictures[key] = load(path) if ResourceLoader.exists(path) else null
 	return _pictures[key]
 
@@ -49,7 +52,7 @@ static func coach(parent: Node, one: Dictionary, club: Club, place: Rect2) -> Pe
 		number = COACHES - GREY + number % GREY
 	else:
 		number = number % (COACHES - GREY)
-	return make(parent, "../coaches/coach_%02d" % number, club, place)
+	return make(parent, "coach_%02d" % number, club, place)
 
 
 ## The skin tones, from 1 to 10, that go with the baseball portraits. Light ones aren't listed.

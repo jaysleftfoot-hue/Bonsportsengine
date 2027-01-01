@@ -3,7 +3,7 @@ extends TextureRect
 ## The coach's office at night behind every page: dark, nearly in one color, with the light of the game tape flickering on the
 ## walls. Pages about a team or a conference color it their own way. The picture was made in the game's engine with tools/render_office.gd.
 
-const FOLDER := "res://ui/backdrops/"
+const FOLDER := "res://assets/basketball/college/backdrops/"
 const NIGHT := Color("2b4f9c")
 const SHADER := "shader_type canvas_item;
 uniform vec4 base : source_color;

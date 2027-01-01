@@ -1,5 +1,5 @@
 extends "res://tests/test_base.gd"
-## Checks the player skeletons and what the models say about themselves (assets/players/rig.json), that mixes of clips keep
+## Checks the player skeletons and what the models say about themselves (assets/hockey/pro/players/rig.json), that mixes of clips keep
 ## the stick on the ice and in both hands, and that a blow on a body shows the way physics says. Run from the project folder:
 ##   godot --headless --path . --script res://tests/rig_tests.gd
 ## Add `-- data`, `build`, `mixes` or `impact` for one part. tests/rig_scan.gd checks the clips themselves.
@@ -37,7 +37,7 @@ func _test_data() -> void:
 	print("What the models say about themselves")
 	for model in MODELS:
 		var rig := RigData.of(model)
-		var scene: Node = (load("res://assets/players/%s.glb" % model) as PackedScene).instantiate()
+		var scene: Node = (load("res://assets/hockey/pro/players/%s.glb" % model) as PackedScene).instantiate()
 		var skeleton: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
 		var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
 		var off := 0.0
@@ -198,7 +198,7 @@ func _test_builds() -> void:
 
 func _test_mixes() -> void:
 	print("Mixed clips")
-	var scene: Node = (load("res://assets/players/skater.glb") as PackedScene).instantiate()
+	var scene: Node = (load("res://assets/hockey/pro/players/skater.glb") as PackedScene).instantiate()
 	root.add_child(scene)
 	var skeleton: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]

@@ -34,7 +34,7 @@ import rig_data
 import skate
 from shapes import merge, smoothstep, unit, vec
 
-OUTPUT = os.path.join(HERE, "..", "..", "assets", "players")
+OUTPUT = os.path.join(HERE, "..", "..", "assets", "hockey", "pro", "players")
 SHADE_RAYS = 20
 SHADE_DISTANCE = 0.35
 # Kept crisp instead of smoothly shaded.

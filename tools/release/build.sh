@@ -13,7 +13,7 @@ mkdir -p "$out/stage" "$out/files"; out="$(cd "$out" && pwd)"; s="$out/stage"
 win() { cygpath -w "$1"; }
 mix() { cygpath -m "$1"; }
 # What only the makers need stays out. So do the settings that give a working copy its own saves.
-set -- launcher games engine/bse ':(exclude)engine/bse/tests' ':(exclude)launcher/tests'
+set -- launcher games assets engine/bse tools/assets.txt ':(exclude)engine/bse/tests' ':(exclude)launcher/tests'
 for g in hockey basketball franchise; do
 	for x in tests tools bse_sport/tests voice override.cfg x node_3d.tscn PORTING.md RIG_NOTES.md ROADMAP.md make_clubs.js Play.cmd .gitignore .gitattributes .editorconfig; do
 		[ -z "$(git ls-tree "$from" "games/$g/$x")" ] || set -- "$@" ":(exclude)games/$g/$x"
@@ -21,6 +21,10 @@ for g in hockey basketball franchise; do
 done
 git archive "$from" -- "$@" | tar -x -C "$s"
 for g in launcher games/hockey games/basketball games/franchise; do cp -r "$s/engine/bse" "$s/$g/bse"; done
+grep -v '^#' "$s/tools/assets.txt" | tr -d '\r' | while read -r g part; do mkdir -p "$s/games/$g/assets/$part"; cp -r "$s/assets/$part/." "$s/games/$g/assets/$part/"; done
+# Only the gallery shows the covers.
+for c in "$s"/games/*/assets/*/*/cover; do rm -r "${c:?}"; done
+mkdir "$s/show"; ( cd "$s" && for c in assets/*/*/cover; do mkdir -p "show/$c"; cp "$c"/*.webp "show/$c/"; done )
 # The hockey test copies always kept their saves here, so everybody's saves are still there.
 printf '[application]\n\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Godot/app_userdata/BonHockey Test"\n' > "$s/games/hockey/override.cfg"
 mkdir "$s/runtime" "$s/app"; cp "$godot" "$s/runtime/BonSports.exe"
@@ -60,7 +64,7 @@ R
 pack() { f="$(win "$out/files")\\$1"; d="$2"; shift 2; ( cd "$d" && /c/Windows/System32/tar.exe -a -cf "$f" --exclude '.godot/editor' --exclude '.godot/shader_cache' "$@" ) & }
 pack app.zip "$s/app" "BON SPORTS.exe" "READ ME.txt"
 pack runtime.zip "$s" runtime
-pack launcher.zip "$s" launcher
+pack launcher.zip "$s" launcher -C "$(mix "$s/show")" assets
 for g in hockey basketball franchise; do pack $g.zip "$s" games/$g; done
 wait
 node - "$version" "$notes" "$(mix "$out/files")" <<'N'

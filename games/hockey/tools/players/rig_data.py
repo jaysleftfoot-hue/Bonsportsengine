@@ -1,4 +1,4 @@
-"""Writes what the game needs to know about a skeleton into assets/players/rig.json: named places on it, the size and weight
+"""Writes what the game needs to know about a skeleton into assets/hockey/pro/players/rig.json: named places on it, the size and weight
 of every part of the body, how far each joint goes, and the clips. match/rig_data.gd reads it.
 
 Everything is in metres and in the game's own directions (x to the player's left, y up, z out of his back), either in a bone's

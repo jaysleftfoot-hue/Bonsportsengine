@@ -163,7 +163,7 @@ static func prepare_folder(league: League) -> String:
 			list += "  %s = %s\r\n" % [team.id, team.full_name()]
 		help.store_string(list)
 	for template in TEMPLATES:
-		(load("res://match/templates/%s.png" % template) as Texture2D).get_image().save_png(root.path_join(template + ".png"))
+		(load("res://assets/hockey/pro/templates/%s.png" % template) as Texture2D).get_image().save_png(root.path_join(template + ".png"))
 	return ProjectSettings.globalize_path(root)
 
 

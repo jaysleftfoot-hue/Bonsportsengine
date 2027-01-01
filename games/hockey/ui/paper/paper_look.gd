@@ -2,7 +2,7 @@ class_name PaperLook
 extends RefCounted
 ## The newspaper's type, colors and small parts: a sheet of paper with black ink, apart from the game's own dark screens.
 
-const FOLDER := "res://ui/paper/fonts/"
+const FOLDER := "res://assets/shared/fonts/"
 const PAPER := Color("efe7d3")
 const PAPER_DARK := Color("e2d8bf")
 const INK := Color("1d1a16")

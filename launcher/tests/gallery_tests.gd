@@ -20,7 +20,7 @@ func _run() -> void:
 	for one: Dictionary in main._games:
 		var files := 0
 		for i in 2:
-			files += int(main._picture("%s_%d" % [one["cover"], i + 1]) != null)
+			files += int(main._picture(one["cover"], "picture_%d" % (i + 1)) != null)
 		_say(main._picture(one["cover"]) != null and files == 2 and str(one["about"]).length() > 40, "%s has a cover, two pictures and a text" % one["title"])
 	# The middle and both ends.
 	for i in 9:

@@ -20,9 +20,9 @@ func dress() -> void:
 	lift = 2.0
 	capitals = 0.64
 	grown = 1.09
-	head = load("res://fonts/Rajdhani-Bold.ttf")
+	head = load("res://assets/shared/fonts/Rajdhani-Bold.ttf")
 	head_tilted = head
-	label = load("res://fonts/Rajdhani-SemiBold.ttf")
+	label = load("res://assets/shared/fonts/Rajdhani-SemiBold.ttf")
 	body = label
 	strong = head
 	ink = Color("f6f9ff")

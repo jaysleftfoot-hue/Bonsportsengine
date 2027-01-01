@@ -10,8 +10,8 @@ const PRESSED := Color(0.15, 0.39, 0.65)
 const CARD := "bse_sport/sport.cfg"
 const STAGE := "res://bse_sport/stage.tscn"
 const KEPT := "user://settings.cfg"
-## The covers of all games, one picture for each, and two pictures from the game itself: <cover>_1 and <cover>_2.
-const COVERS := "franchise/art/covers"
+## The covers of all games: assets/<sport>/<level>/cover holds the cover and two pictures from the game itself.
+const COVERS := "../assets/%s/%s/cover/%s.webp"
 const GOLD := Color(1.0, 0.80, 0.10)
 const SIZES: Array[String] = ["1280x720", "1920x1080", "2560x1440"]
 
@@ -178,7 +178,7 @@ func _game() -> void:
 		frame.add_theme_stylebox_override("panel", line)
 		sheet.add_child(frame)
 		_at(frame, Rect2(618 + i * 276, 437, 262, 149))
-		var texture := _picture("%s_%d" % [one["cover"], i + 1])
+		var texture := _picture(one["cover"], "picture_%d" % (i + 1))
 		if texture:
 			var picture := TextureRect.new()
 			picture.texture = texture
@@ -593,9 +593,11 @@ func _font(weight: int, width: int) -> FontVariation:
 	return made
 
 
-func _picture(name_of: String) -> Texture2D:
-	var file := _folder("").path_join(COVERS).path_join("%s.webp" % name_of)
-	if name_of == "" or not FileAccess.file_exists(file):
+## `of` is the game as its sport.cfg names it, such as football_college or hockey.
+func _picture(of: String, which := "cover") -> Texture2D:
+	var level := "college" if of.ends_with("_college") else "pro"
+	var file := ProjectSettings.globalize_path("res://").path_join(COVERS % [of.get_slice("_", 0), level, which]).simplify_path()
+	if of == "" or not FileAccess.file_exists(file):
 		return null
 	var image := Image.load_from_file(file)
 	image.generate_mipmaps()
