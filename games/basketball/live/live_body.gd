@@ -369,8 +369,10 @@ func _lie_down(skeleton: Skeleton3D, into: Transform3D) -> void:
 	var bone: int = _bone["pelvis"]
 	skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone).lerp(goal, much))
 	var bends := [["pelvis", now[LiveFall.PITCH]], ["spine", now[LiveFall.PITCH] + now[LiveFall.BACK] * 0.5], ["chest", now[LiveFall.PITCH] + now[LiveFall.BACK]], ["neck", now[LiveFall.PITCH] + now[LiveFall.BACK] + now[LiveFall.NECK] * 0.5], ["head", now[LiveFall.PITCH] + now[LiveFall.BACK] + now[LiveFall.NECK]]]
+	# On his side the back bends up from the floor, and the head stays nearly upright.
+	var rolls := {"pelvis": 1.0, "spine": 0.92, "chest": 0.80, "neck": 0.55, "head": 0.35}
 	for part: Array in bends:
-		var turn := Basis(Vector3.UP, one.wrench * 0.5 + (_head_turn * 0.5 if part[0] in ["neck", "head"] else 0.0))
+		var turn := Basis(Vector3.UP, one.wrench * 0.5 + (_head_turn * 0.5 if part[0] in ["neck", "head"] else 0.0)) * Basis(Vector3.BACK, now[LiveFall.ROLL] * rolls[part[0]])
 		var to := (turn * Basis(Vector3.RIGHT, part[1]) * skeleton.get_bone_global_rest(_bone[part[0]]).basis.orthonormalized()).get_rotation_quaternion()
 		var was := skeleton.get_bone_global_pose(_bone[part[0]]).basis.orthonormalized().get_rotation_quaternion()
 		_aim(skeleton, _bone[part[0]], Basis(was.slerp(to, much)))
@@ -452,6 +454,14 @@ func _leg(skeleton: Skeleton3D, i: int, into: Transform3D, size: float) -> void:
 			var eased := soft + room * (1.0 - exp((soft - gap.length()) / room))
 			goal = start + gap.normalized() * lerpf(gap.length(), eased, clampf(foot.lift * 25.0, float(figure.aloft), 1.0))
 	var found := BseLimb.solve(start, goal, a, b, pole, FOLDS, 0.997 if figure.aloft else LEG_LONG)
+	if figure.falls > 0.5:
+		# A knee lies on the floor and never in it: the leg turns up round the line from hip to heel.
+		var knee_least := (into * Vector3(0, figure.high, 0)).y + 0.060
+		for turn in 8:
+			if found[0].y >= knee_least:
+				break
+			pole = (pole + Vector3.UP * 0.18).normalized()
+			found = BseLimb.solve(start, goal, a, b, pole, FOLDS, LEG_LONG)
 	_aim(skeleton, parts["upper"], BseLimb.frame((found[0] - start).normalized(), found[2]) * (parts["upper_basis"] as Basis))
 	_aim(skeleton, parts["lower"], BseLimb.frame((found[1] - found[0]).normalized(), found[2]) * (parts["lower_basis"] as Basis))
 	# The foot is flat on the floor or points its toes down.
@@ -635,7 +645,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 				var points_to: Vector3 = figure.shown[i][2]
 				fingers = outward * points_to.x + Vector3.UP * points_to.y + forward * points_to.z
 			if figure.falls > 0.0:
-				fingers = fingers.lerp(along * 0.5 + outward * 0.4 + forward * (0.7 if not figure.pose.on_back else -0.1), figure.falls)
+				fingers = fingers.lerp(along * 1.0 + outward * 0.3 + forward * (0.7 if not figure.pose.on_back else -0.2), figure.falls)
 			fingers = (fingers - normal * fingers.dot(normal)).normalized()
 			hand = BseArm.pair(fingers, normal) * BseArm.pair(parts["fingers"], parts["normal"]).inverse()
 			if turn > 0:
@@ -685,6 +695,10 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 	wrist = _slides[i].step(wrist, _time, push, fades * 2.0)
 	wrist = trunk.origin + held * wrist + into.basis * solid.aside[i]
 	wrist += into.basis * _aside_ball[i]
+	if figure.falls > 0.0:
+		# His hand lies on the floor and never goes into it, and nor do his fingers.
+		var least := (into * Vector3(0, figure.high, 0)).y + (0.046 + maxf(-points[i].y, 0.0) * 0.150) / size
+		wrist.y = lerpf(wrist.y, maxf(wrist.y, least), figure.falls)
 	round = clampf(_elbows[i].step(Vector3(round, 0, 0), _time, ELBOW_PUSH, FADES).x, -2.6, 2.6)
 	var arm := can.stopped(BseLimb.solve(start, wrist, a, b, BseArm.round_way(held, wrist - start, round, side), FOLDS), start, wrist, a, b, held, side)
 	arm = _no_faster(i, arm, start, held, a, b)

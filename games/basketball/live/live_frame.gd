@@ -35,6 +35,7 @@ class Pose:
 	## Off his feet: see LiveMan.
 	var fall := 0.0
 	var on_back := true
+	var fall_side := 0
 	var fall_hard := 0.0
 	## The dribble: which move, the hand it started in, how far it is (see LiveDribble), how far he folds over and how good he is.
 	var trick := LiveDribble.Move.POUND
@@ -149,6 +150,7 @@ static func take(game: LiveGame) -> LiveFrame:
 		pose.knock = man.knock
 		pose.fall = man.fall
 		pose.on_back = man.on_back
+		pose.fall_side = man.fall_side
 		pose.fall_hard = man.fall_hard
 		pose.main_hand = man.ball_hand
 		if game.holder == man:
