@@ -499,6 +499,8 @@ func spaced(area: Rect2, text: String, type: String, font_size: int, color: Colo
 	var wide := -gap
 	for letter in text:
 		wide += width_of(letter, type, font_size) + gap
+	if sport.keeps_words_in:
+		area = area.grow_individual(-7, 0, -11, 0)
 	if sport.keeps_words_in and wide > area.size.x and text.length() > 1:
 		var letters := wide - gap * (text.length() - 1)
 		if letters > area.size.x:
