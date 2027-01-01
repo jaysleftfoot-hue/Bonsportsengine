@@ -43,6 +43,8 @@ const WRIST_PUSH_BALL := 80.0
 const MEETS := 84.0
 ## No hand speeds up or brakes harder than this, whatever pushes it.
 const HARDEST := 86.0
+## Only a hand that is late for the ball it should be on hurries, this much harder.
+const HURRIES := 1.45
 ## The same for the upper arm and the forearm as they turn, in radians.
 const TURNS_HARD: Array[float] = [90.0, 120.0]
 ## How hard a hand changes the way it goes round a ball, in the same.
@@ -182,6 +184,8 @@ var _found_at := Transform3D.IDENTITY
 ## Where he is solid, and how far he is pushed aside by others.
 var solid: LiveSolid
 var _time := 0.016
+## How late each hand is for the ball, 0 to 1.
+var _late: Array[float] = [0.0, 0.0]
 var _head_turn := 0.0
 var _sunk := 0.0
 var _shoulder := 1.4
@@ -246,6 +250,7 @@ func cut() -> void:
 		_drawn[i] = {}
 		_pointed[i] = Vector3.ZERO
 		missed[i] = Vector3.ZERO
+		_late[i] = 0.0
 		_aside_ball[i] = Vector3.ZERO
 		solid.aside[i] = Vector3.ZERO
 	for i in _turns.size():
@@ -267,6 +272,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if _time > LONG:
 		# Nobody saw where his arms went in so long a picture: they are where they belong.
 		cut()
+	for i in 2:
+		if _time > 0.0:
+			_late[i] = move_toward(_late[i], figure.hand_ball[i] * smoothstep(0.07, 0.17, missed[i].length()), _time * 15.0)
 	# The engine often asks twice in one picture. Nothing has changed by then, so he stands as he was worked out.
 	if _time <= 0.0 and _found_in == Engine.get_process_frames() and _found_at == out and not _found.is_empty():
 		for bone in _found.size():
@@ -1056,7 +1064,7 @@ func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	var had: Array[Vector3] = was["arm"]
 	var at := held.inverse() * (had[1] - middle)
 	_lasts[i].ends = held.inverse() * ((was["ends"] as Vector3) - middle)
-	var goes := _lasts[i].step(at, _time, HARDEST * _harder * lerpf(1.0, 1.35, figure.hand_ball[i]), held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
+	var goes := _lasts[i].step(at, _time, HARDEST * _harder * lerpf(1.0, HURRIES, _late[i]), held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
 	var start: Vector3 = was["start"]
 	var wrist := middle + held * goes
 	var hand := skeleton.get_bone_global_pose(_arm[i]["end"]).basis.orthonormalized()
