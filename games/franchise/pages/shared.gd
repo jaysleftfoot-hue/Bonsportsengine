@@ -432,6 +432,8 @@ static func _facts(world: World, man: Man) -> Array:
 		facts.append_array([["Size", "%s, %d lb" % [man.tall(), man.weight]], ["Bats / throws", "%s / %s" % [man.bats, man.hand]]])
 	if world.sport == Sport.FOOTBALL:
 		facts.append(["Plays like", Gridder.style(man)])
+		if not hidden(world, man) and not man.place in ["K", "P"]:
+			facts.append(["His head", BseRecall.MANNERS[GridMinds.manner_of(man, world.college)]])
 	facts.append(["Hometown", man.from()])
 	if man.club and world.college:
 		facts.append_array([["Class", man.class_text()], ["Sponsor money", money_text(man, true)], ["Morale", _mood(man.mood)]])

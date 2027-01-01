@@ -388,17 +388,22 @@ static func plan(on: Canvas) -> void:
 		on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "No game to plan for right now.", look.strong, 20, look.ink, HORIZONTAL_ALIGNMENT_CENTER))
 		return
 	var other: Club = game["away"] if game["home"] == club else game["home"]
-	var choices: Array = [["Offense leans on", ["Running", "By the book", "Passing"]], ["Passes go", ["Short", "Middle", "Deep"]], ["Pace", ["Slow", "Normal", "Hurry up"]], ["Defense watches", ["The run", "Both", "The pass"]], ["Coverage", ["Man", "Mixed", "Zone"]], ["Blitz", ["Rarely", "Sometimes", "Often"]]]
+	var choices: Array = [["Offense leans on", ["Running", "By the book", "Passing"]], ["Passes go", ["Short", "Middle", "Deep"]], ["Pace", ["Slow", "Normal", "Hurry up"]], ["Defense watches", ["The run", "Both", "The pass"]], ["Coverage", ["Man", "Mixed", "Zone"]], ["Blitz", ["Rarely", "Sometimes", "Often"]], ["Show run, then fake it", ["Hardly", "Now and then", "Bait them"]]]
 	var now := world.plan
+	while now.size() < choices.size():
+		now.append(1)
 	var tips: Array = _reads(other)
 	var their := Playbook.of(other)
 	var habit := Playbook.habits(other)
+	var middle: Man = other.fit("MLB")[0]
+	var manner := GridMinds.manner_of(middle, world.college)
+	tips[-1] = ["%s in the middle: %s" % [middle.short(), BseRecall.MANNERS[manner]], BseRecall.ABOUT[manner], tips[-1][2]]
 	tips.push_front(["They run the %s" % their["style"], "%s playbook, runs %d%% of the time" % [their["name"], roundi(their["run"] * 100)], ""])
 	tips.push_front(["Their defense plays %s" % ["man coverage", "man and zone", "zone coverage"][habit.x], "Blitzes %s. Star plays that beat it in your playbook." % ["rarely", "sometimes", "often"][habit.y], ""])
 	on.paint(func(to: Canvas) -> void:
 		look.panel(to, Rect2(24, 104, 700, 572), "Game plan for %s" % other.full(), world.date_text(game["day"]))
 		for i in choices.size():
-			look.say(to, Rect2(44, 160 + i * 84, 190, 48), choices[i][0], look.strong, 17, look.ink)
+			look.say(to, Rect2(44, 158 + i * 73, 200, 48), choices[i][0], look.strong, 17, look.ink)
 		var room := look.panel(to, Rect2(736, 104, 520, 572), "What your scouts saw")
 		to.draw_rect(Rect2(room.position, Vector2(room.size.x, 110)), Look.dark_enough(other.primary, 4.5))
 		Emblem.draw(to, other, Rect2(room.position + Vector2(12, 8), Vector2(94, 94)))
@@ -415,7 +420,7 @@ static func plan(on: Canvas) -> void:
 			look.say(to, Rect2(room.end.x - 70, y, 56, 48), str(tips[i][2]), look.head, 25, Look.GOOD if tips[i][2] < 70 else (Look.BAD if tips[i][2] >= 82 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
 		look.say(to, Rect2(room.position + Vector2(0, room.size.y - 20), Vector2(room.size.x, 22)), "Green is a soft spot to attack, red is where they hurt you.", look.label, 14, look.quiet))
 	for i in choices.size():
-		on.tabs(Rect2(250, 162 + i * 84, 454, 44), choices[i][1], now[i], func(pick: int) -> void: now[i] = pick)
+		on.tabs(Rect2(250, 160 + i * 73, 454, 44), choices[i][1], now[i], func(pick: int) -> void: now[i] = pick)
 
 
 static func _reads(club: Club) -> Array:
