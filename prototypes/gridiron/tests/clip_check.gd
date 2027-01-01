@@ -525,7 +525,7 @@ func _muscle(down: float, spot: Vector2) -> float:
 func _hold() -> String:
 	if snap._in_snap or not snap.snapped: return "on the ground, snap"
 	if snap.ball.holder == null: return "in flight" if not snap.ball.touched_ground else "loose"
-	var how: String = ["tucked", "two hands", "throwing"][snap.ball.how]
+	var how: String = ["tucked", "two hands", "throwing", "held out"][snap.ball.how]
 	if snap.ball._settles > 0.0: how = "being taken (to %s)" % how
 	if snap.ball.holder.limp: how += ", down"
 	if snap.over >= 0.0 and snap.time > snap.over + PLAY_ENDS or snap.time > 9.0: how = "late: " + how
@@ -620,6 +620,10 @@ func _ball() -> void:
 			var grip := _grip(it.sk, side, inverse)
 			checks["fist: most any finger is bent while its tip is off the ball, degrees (-90)" + mark] = grip[0] - 90.0
 			checks["thumb on the same side as the fingers, degrees short of 60" + mark] = 60.0 - grip[1]
+		if snap.ball.how == 1:
+			# Both hands belong beside it, across from each other, not at its two ends.
+			var line := ((body as Man).x[7] - (body as Man).x[8]).normalized()
+			checks["hands on its ends, degrees past 45"] = rad_to_deg(asin(minf(absf(line.dot(snap.ball.axis())), 1.0))) - 45.0
 		if snap.ball.how == 0:
 			checks["ribs or upper arm"] = trunk
 			checks["forearm"] = get.call("forearm" + s)

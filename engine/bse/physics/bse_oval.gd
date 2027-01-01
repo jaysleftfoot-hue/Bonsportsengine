@@ -219,6 +219,9 @@ var _off := Vector3.ZERO
 
 
 var _turned := Quaternion.IDENTITY
+## Under his arm: which of its ends is ahead, and how far it is rolled about its long axis.
+var _nose := 1.0
+var _roll := 0.0
 
 
 func taken_by(man: BseAthlete, way: int) -> void:
@@ -241,7 +244,19 @@ func regrip(way: int) -> void:
 	how = way
 	_off = Vector3.ZERO
 	_settles = 0.0
+	if way == 1:
+		_takes_sides(holder)
+		return
 	_led = way == 0
+	_nose = 1.0
+	_roll = 0.0
+	if way == 0:
+		# Its other end will do as well, and it isn't rolled over on the way.
+		var nose := tucked(holder, arm)[1]
+		_nose = -1.0 if nose.dot(turn.y) < 0.0 else 1.0
+		nose *= _nose
+		var plain := nose.cross(Vector3(0.1, 0.9, 0.4)).normalized()
+		_roll = plain.signed_angle_to((Basis(Quaternion(turn.y, nose)) * turn).x.slide(nose).normalized(), nose)
 	carried(0.0)
 	_off = before - at
 	_settles = 1.0
@@ -273,17 +288,9 @@ func carried(h := 1.0 / 240) -> void:
 	var right := man.x[8]
 	match how:
 		1:
-			var between := man.x[7] - right
-			var wide := between.length()
-			if wide > APART:
-				# Two hands on one ball stay on it.
-				var pulls := between / wide * minf((wide - APART) * 0.5, GRIPS)
-				man.x[7] -= pulls
-				man.x[8] += pulls
-				right = man.x[8]
-			at = (man.x[7] + right) * 0.5
-			var across := (man.x[7] - right).normalized()
-			_point(man.facing.y.lerp(man.facing.z, 0.3).slide(across).normalized())
+			_between(man, h)
+		3:
+			_offers(man, h)
 		2:
 			if grips.is_finite():
 				# On the palm, with room between hand and ball, not in the middle of his fist.
@@ -297,7 +304,7 @@ func carried(h := 1.0 / 240) -> void:
 			_hugs(man)
 			var nest := tucked(man, arm)
 			at = nest[0]
-			_point(nest[1])
+			_point(nest[1] * _nose)
 			var lags := man.x[7 + arm] - nest[3]
 			var far := lags.length()
 			if far > SLACK * 4.0:
@@ -325,7 +332,7 @@ func carried(h := 1.0 / 240) -> void:
 				break
 		if _led or _settles > 0.0:
 			_steadies(man)
-	if how == 1 or how == 2 and man.limp:
+	if how == 1 or how == 3 or how == 2 and man.limp:
 		# Between two hands, or in one as he falls, it is as solid: it lies against his chest and on the turf, and his hands stay on it.
 		var was := at
 		for round in 3:
@@ -337,11 +344,17 @@ func carried(h := 1.0 / 240) -> void:
 			if how == 1:
 				_draws(man, 7, gives)
 			_draws(man, 8, gives)
+		if how == 1:
+			# Forearms lie beside it, never in it.
+			for i in 2:
+				_wards(man, 5 + i, 7 + i, 0.0, 0.72, man.thick[6 + i] * DRAWN, SLIMMER / DRAWN, false)
 	else:
 		_wards_off(man)
 	for i in BseAthlete.POINTS:
 		man.x[i] -= _drawn
 	at -= _drawn
+	if how == 1:
+		_stays(man)
 	speed = man.v[7 + arm] if how == 0 else man.v[8]
 
 
@@ -378,8 +391,132 @@ static func tucked(man: BseAthlete, under := 1) -> Array[Vector3]:
 ## How far his palm may be from its place on the ball, and how fast it comes back, in metres a step.
 const SLACK := 0.06
 const GRIPS := 0.02
-## The furthest two hands on it are from each other.
-const APART := 0.27
+## From the middle of a palm point to the skin of the ball when the hand lies on it, and how fast two hands turn the ball, in radians a second.
+const ON_SKIN := 0.022
+const TWO_TURN := 9.0
+## The nearer hand is never further from its place on the ball than this, in metres.
+const FURTHEST := 0.06
+## Which side of the ball his left hand is on, as the ball sees it. His right hand is opposite.
+var _side := Vector3.RIGHT
+
+
+## Two hands close on a ball they just caught: each goes to its own side of it, across from the other, and the ball waits for them where it
+## is. From then on it only goes and turns as they do.
+func _takes_sides(man: BseAthlete) -> void:
+	var across := ((man.x[7] - man.x[8]).normalized() * turn) * Vector3(1, 0, 1)
+	for way: Vector3 in [man.facing.x, man.facing.z]:
+		if across.length() > 0.35:
+			break
+		across = (way * turn) * Vector3(1, 0, 1)
+	_side = across.normalized()
+	_stays(man)
+
+
+## Where it is before his chest, until the next step.
+var _own := Transform3D.IDENTITY
+
+
+func _stays(man: BseAthlete) -> void:
+	_own = Transform3D(man.facing.transposed() * turn, man.facing.transposed() * (at - man.chest()))
+
+
+## Between two hands: where the left one (0) or the right one (1) belongs.
+func place_of(hand: int) -> Vector3:
+	return at + turn * _side * ((WIDE + ON_SKIN) * (1.0 - 2.0 * hand))
+
+
+## Held out to another man in his right hand alone: which way he holds it out, which way its long axis should lie, and where on the ball his
+## palm is, as the ball sees it.
+## Held out in one hand: the palm beside its rear end, the fingers spread ahead along its outer side, the thumb over the top of it.
+## How far its nose lies from where the fingers go, how far the palm is behind its middle and how far up in the fingers it lies.
+static var OUT_NOSE := deg_to_rad(25.0)
+static var OUT_REAR := 0.075
+static var OUT_RAISED := 0.0
+## Which way the thumb of that hand goes, in his own space: to his left, up and ahead.
+static var OUT_THUMB := Vector3(0.25, 1.00, 0.0)
+
+
+func offers() -> void:
+	if how == 3:
+		return
+	grips = (at - holder.x[8]).normalized()
+	fingers = holder.x[6].direction_to(holder.x[8])
+	points = turn.y
+	_nose = 1.0
+	_out_grip(holder, 1.0)
+	# Both its ends are alike: the nearer one goes where the nose belongs.
+	if points.dot(turn.y) < 0.0:
+		_nose = -1.0
+	points = turn.y * _nose
+	regrip_as_is(3)
+
+
+## Another way of holding it that starts from just how it lies.
+func regrip_as_is(way: int) -> void:
+	var before := at
+	how = way
+	_off = Vector3.ZERO
+	at = holder.x[8] + from_hand()
+	_off = before - at
+	_settles = 1.0
+	at = before
+
+
+func _out_grip(man: BseAthlete, into: float) -> void:
+	var along := man.x[6].direction_to(man.x[8])
+	var thumb := (man.facing * OUT_THUMB).slide(along).normalized()
+	fingers = along
+	grips = grips.lerp(thumb.cross(along), into).normalized()
+	points = (along * cos(OUT_NOSE) - thumb * sin(OUT_NOSE)).normalized()
+	tailwards = OUT_REAR
+	raised = OUT_RAISED
+
+
+func _offers(man: BseAthlete, h: float) -> void:
+	_out_grip(man, 1.0)
+	var nose := points * _nose
+	var angle := turn.y.angle_to(nose)
+	if angle > 0.001:
+		turn = (Basis(turn.y.cross(nose).normalized(), minf(angle, TWO_TURN * h)) * turn).orthonormalized()
+	# The hand is where it lies on the ball now, not where it will be once it has turned.
+	points = turn.y * _nose
+	at = man.x[8] + from_hand()
+	turning = Vector3.ZERO
+
+
+func _between(man: BseAthlete, h: float) -> void:
+	# It goes and turns along with his chest, and with the hands that are on it already.
+	at = man.chest() + man.facing * _own.origin
+	turn = (man.facing * _own.basis).orthonormalized()
+	var out := turn * _side * (WIDE + ON_SKIN)
+	var one := man.x[7] - (at + out)
+	var two := man.x[8] - (at - out)
+	var on := Vector2(1.0 - smoothstep(0.03, 0.12, one.length()), 1.0 - smoothstep(0.03, 0.12, two.length()))
+	# Whatever happens to him, it is in at least one of them.
+	if one.length() < two.length():
+		on.x = maxf(on.x, 0.5)
+	else:
+		on.y = maxf(on.y, 0.5)
+	if on.x + on.y > 0.0:
+		at += ((one * on.x + two * on.y) / maxf(on.x + on.y, 1.0)).limit_length(GRIPS)
+	# His hands turn it until it stands between them, by the nearer way: both its ends are alike.
+	var across := man.x[7] - man.x[8]
+	if h > 0.0 and across.length() > 0.08:
+		across = across.normalized()
+		var up := man.facing.y.lerp(man.facing.z, 0.3).slide(across).normalized()
+		if up.dot(turn.y) < 0.0:
+			up = -up
+		var goal := Basis(across, up, across.cross(up)) * Basis(_side, Vector3.UP, _side.cross(Vector3.UP)).transposed()
+		var from := turn.get_rotation_quaternion()
+		var to := goal.get_rotation_quaternion()
+		turn = Basis(from.slerp(to, minf(TWO_TURN * h * minf(on.x, on.y) / maxf(from.angle_to(to), 0.001), 1.0))).orthonormalized()
+		out = turn * _side * (WIDE + ON_SKIN)
+	var near := one if one.length() < two.length() else two
+	if near.length() > FURTHEST:
+		at += near.limit_length(near.length() - FURTHEST)
+	_draws(man, 7, (at + out - man.x[7]).limit_length(GRIPS))
+	_draws(man, 8, (at - out - man.x[8]).limit_length(GRIPS))
+	turning = Vector3.ZERO
 
 
 ## His hand holds on to it: when somebody pulls at his arm it stays on the ball.
@@ -495,7 +632,7 @@ func _lies_along(man: BseAthlete) -> void:
 const EASES := 0.003
 
 
-func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: float, slims := 1.0) -> void:
+func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: float, slims := 1.0, hand := true) -> void:
 	for q in 5:
 		var share := lerpf(from, to, q / 4.0)
 		var spot := man.x[one].lerp(man.x[two], share)
@@ -504,6 +641,10 @@ func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: 
 			var own := (spot - at) * turn
 			var way := (turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))).normalized()
 			var all := share * share + (1.0 - share) * (1.0 - share)
+			if not hand:
+				# The hand stays where it is on the ball; only the elbow goes out.
+				_draws(man, one, way * deep)
+				continue
 			_draws(man, two, way * (deep * share / all))
 			if one > 4:
 				_draws(man, one, way * (deep * (1.0 - share) / all))
@@ -539,7 +680,8 @@ func _seat(man: BseAthlete) -> void:
 func from_hand() -> Vector3:
 	var nose := points.normalized()
 	var up := fingers.slide(nose).slide(grips.slide(nose).normalized()) if fingers.is_finite() else Vector3.ZERO
-	return grips.slide(nose).normalized() * PALM + nose * tailwards + up.normalized() * raised
+	var out := PALM if how != 3 else PALM - WIDE + WIDE * sqrt(maxf(1.0 - tailwards * tailwards / (LONG * LONG), 0.1))
+	return grips.slide(nose).normalized() * out + nose * tailwards + up.normalized() * raised
 
 
 ## The way out of that palm: square to the skin of the ball where it lies, which slopes towards the tail.
@@ -555,6 +697,8 @@ func _point(way: Vector3) -> void:
 	if laces.is_finite() and laces.slide(y).length() > 0.1:
 		# The laces are on its own -x.
 		x = -laces.slide(y).normalized()
+	elif how == 0:
+		x = x.rotated(y, _roll)
 	turn = Basis(x, y, x.cross(y))
 	if _settles > 0.0:
 		turn = Basis(turn.get_rotation_quaternion().slerp(_turned, _settles))
