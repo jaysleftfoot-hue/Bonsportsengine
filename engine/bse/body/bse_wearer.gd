@@ -426,6 +426,9 @@ func _wraps(i: int) -> void:
 ## How far a hand keeps back from where its palm would lie, because a knuckle or the thumb would be in what it holds, in metres.
 var _back: Array[float] = [0.0, 0.0]
 const BACK_MOST := 0.06
+## Less than this deep a finger only lies on it, and how far the hand sinks onto it at a time, in metres.
+const TOUCHED := 0.002
+const SINKS := 0.005
 
 
 ## Hands are solid: fingers open as far as they go, and if that is not enough the whole hand gives way.
@@ -434,7 +437,8 @@ func _keeps_out(i: int) -> void:
 	var deep := -0.02
 	for name: String in ["index_1", "middle_1", "pinky_1", "index_2", "middle_2", "ring_2", "pinky_2", "index_3", "pinky_3", "thumb_1", "thumb_2", "thumb_3"]:
 		deep = maxf(deep, FINGER - holds[i].call(world * skeleton.get_bone_global_pose(_bone[name + SIDES[i]]).origin))
-	_back[i] = clampf(_back[i] + deep * 0.6, 0.0, BACK_MOST)
+	# A finger that just lies on it is no reason to stay away: the hand sinks onto it until the palm is there, and the fingers open for it.
+	_back[i] = clampf(_back[i] + (deep * 0.6 if deep > TOUCHED else maxf(-SINKS, deep * 0.6 - SINKS)), 0.0, BACK_MOST)
 
 
 ## How far the whole hand still has to go to what it holds.
