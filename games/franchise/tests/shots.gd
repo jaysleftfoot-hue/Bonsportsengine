@@ -127,10 +127,13 @@ func _initialize() -> void:
 		pages.append_array(["menu 1", "menu 2", "menu 3"])
 	# The papers' boards: "boards" as the page wanted.
 	if "boards" in wanted:
-		for at: int in [1, 2, 0]:
+		for at: int in [1, 2, 3, 0]:
 			app.set_meta("paper", at)
-			app.visit("News")
+			app.visit("Newspaper")
 			await snap("%s_paper_%d" % [edition, at])
+			for page: Node in app.find_children("*", "ScrollContainer", true, false) if at == 0 else []:
+				page.scroll_vertical = 99999
+				await snap("%s_paper_0_below" % edition)
 	for page: String in pages:
 		if wanted.is_empty() or page.to_lower().replace(" ", "_") in wanted:
 			if page == "recruit":

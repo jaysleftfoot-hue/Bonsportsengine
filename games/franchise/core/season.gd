@@ -1043,6 +1043,10 @@ static func _signing_day(w: World) -> void:
 		club.refresh()
 	Coaches.signed(w)
 	w.phase = "signing"
+	w.find_leavers(w.lied_to)
+	var mine := w.unhappy()
+	if not mine.is_empty():
+		w.tell("%s. You have time for %s." % ["%s wants to leave" % mine[0].full() if mine.size() == 1 else "%d of your players want to leave" % mine.size(), BsePress.count(w.talks_left, "talk")])
 
 
 static func _enter(w: World, man: Man, from: String) -> void:

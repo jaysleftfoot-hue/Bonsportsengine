@@ -3,6 +3,8 @@ extends RefCounted
 ## One made-up league in the middle of its season. Everything comes from the seed, so the same league always looks the same.
 ## Games are played by BallSim, GridSim and HoopSim, the calendar and the summer are in Season.
 
+## Talks with players who want to leave: a football team has more than three times as many players.
+const TALKS := {"football": 5, "baseball": 3}
 const FACES := 26
 const MONTHS: Array[String] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 const DAYS: Array[String] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -29,6 +31,16 @@ var prospects: Array[Man] = []
 ## High school recruits.
 var recruits: Array[Man] = []
 var portal: Array[Man] = []
+## Between signing day and the portal: who wants to leave his school, in which year that was found, how many talks the
+## user has left to change minds, and the ids of those who have already said no.
+var leavers: Array[Man] = []
+var leavers_year := 0
+var talks_left := 0
+var said_no: Array = []
+## The user's own rules for this save: how easily players leave (1 is normal, 0 never), and the most who may leave one school
+## in a summer (0 is no limit).
+var transfers := 1.0
+var transfer_most := 0
 var rng := RandomNumberGenerator.new()
 var luck := 0
 var year := 2027
@@ -790,8 +802,11 @@ func open_trail() -> void:
 
 
 ## After signing day: who wants to leave. Those who sit, those who are unhappy, and those who were lied to.
-func open_portal(wronged: Array) -> void:
-	portal.clear()
+func find_leavers(wronged: Array) -> void:
+	leavers.clear()
+	leavers_year = year
+	talks_left = TALKS.get(sport, 3)
+	said_no.clear()
 	var new := {}
 	for row: Array in signed:
 		new[row[0]] = true
@@ -800,15 +815,74 @@ func open_portal(wronged: Array) -> void:
 		for man in club.men:
 			if new.has(man):
 				continue
-			var better := club.at(man.place).filter(func(other: Man) -> bool: return other.overall > man.overall).size()
-			var sits := better >= _starters(man.place)
-			var chance := (0.008 + (0.05 if sits and man.year >= 1 and man.overall > club.overall - 9 else 0.0) + maxf(52.0 - man.mood, 0.0) * 0.004) * clampf(1.0 - Coaches.gives(club, "mood"), 0.3, 1.5)
-			if man.id in wronged:
-				chance = 0.6
-			if rng.randf() < chance:
+			var sits := trail_depth(man) >= _starters(man.place)
+			if rng.randf() < leave_chance(man, man.id in wronged):
 				man.note = "You broke your word" if man.id in wronged else ("Wants to play more" if sits and rng.randf() < 0.75 else _pick(["Coach left", "Wants a bigger stage", "Closer to home", "More sponsor money"]))
 				here.append(man)
-		portal.append_array(here)
+		if transfer_most > 0 and here.size() > transfer_most:
+			# Who was lied to goes first, and luck picks the others.
+			var order := {}
+			for man in here:
+				order[man] = rng.randf() - float(man.id in wronged)
+			here.sort_custom(func(a: Man, b: Man) -> bool: return order[a] < order[b])
+			here.resize(transfer_most)
+		leavers.append_array(here)
+
+
+## How likely somebody is to leave his school this summer.
+func leave_chance(man: Man, wronged := false) -> float:
+	var sits := trail_depth(man) >= _starters(man.place)
+	var chance := (0.008 + (0.05 if sits and man.year >= 1 and man.overall > man.club.overall - 9 else 0.0) + maxf(52.0 - man.mood, 0.0) * 0.004) * clampf(1.0 - Coaches.gives(man.club, "mood"), 0.3, 1.5)
+	return minf((0.6 if wronged else chance) * transfers, 0.9)
+
+
+## The user's own players who want to leave, the best first.
+func unhappy() -> Array[Man]:
+	var mine := leavers.filter(func(man: Man) -> bool: return man.club == user)
+	mine.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
+	return mine
+
+
+## How likely a talk changes his mind. Happy players listen, and so do those who would start now that others have left.
+## Nobody trusts a coach who broke his word.
+func would_stay(man: Man) -> float:
+	var plays := trail_depth(man) < _starters(man.place)
+	var chance := 0.42 + clampf((man.mood - 60) * 0.008, -0.2, 0.2) + Coaches.gives(man.club, "mood")
+	if man.note == "You broke your word":
+		chance -= 0.3
+	elif man.note == "Wants to play more":
+		chance += 0.25 if plays else -0.12
+	else:
+		chance += 0.08 if plays else 0.0
+	return clampf(chance, 0.08, 0.9)
+
+
+## The user talks to one of them. Returns what came of it.
+func talk(man: Man) -> String:
+	if phase != "signing" or not man in leavers:
+		return "%s isn't thinking about leaving." % man.full()
+	if man.id in said_no:
+		return "%s has already given you his answer." % man.full()
+	if talks_left <= 0:
+		return "You have no time for more talks."
+	talks_left -= 1
+	if rng.randf() < would_stay(man):
+		leavers.erase(man)
+		man.note = ""
+		man.mood = maxi(man.mood, 66)
+		tell("%s changes his mind and stays." % man.full())
+		return "%s is staying!" % man.full()
+	said_no.append(man.id)
+	return "%s has made up his mind. He is leaving." % man.full()
+
+
+## The portal takes everybody who still wants to leave.
+func open_portal(wronged: Array) -> void:
+	if leavers_year != year:
+		find_leavers(wronged)
+	portal.assign(leavers.filter(func(man: Man) -> bool: return man.club != null and man in man.club.men))
+	leavers.clear()
+	talks_left = 0
 	var quiet := func(man: Man) -> float: return 12.0 if man.place in RecruitDesk.QUIET else 0.0
 	portal.sort_custom(func(a: Man, b: Man) -> bool: return _hype(a) - quiet.call(a) > _hype(b) - quiet.call(b))
 	for i in portal.size():
@@ -894,11 +968,23 @@ func leaders(stat: String, places: Array, many := 10, low_is_good := false) -> A
 		for man in club.men:
 			if not man.place in places:
 				continue
+			# The two lists asked for most need no more than one count, and most pitchers have too few innings.
+			var plain: String = "hr" if stat == "HR" else ({"QB": "yds", "HB": "ryds"}.get(man.place, "") if stat == "YDS" else "")
+			if plain != "" and not low_is_good:
+				if int(man.raw.get(plain, 0)) > 0:
+					found.append([float(man.raw[plain]), man])
+				continue
+			if low_is_good and int(man.raw.get("outs", 0)) < club.results.size() * 2.4:
+				continue
+			if stat == "ERA" and low_is_good:
+				if int(man.raw.get("outs", 0)) > 0:
+					found.append([snappedf(int(man.raw.get("er", 0)) * 27.0 / int(man.raw["outs"]), 0.01), man])
+				continue
 			var numbers := man.stats
 			if numbers.has(stat):
 				if sport == Sport.BASKETBALL and not _counts(man, stat, club.results.size()):
 					continue
-				if low_is_good and int(man.raw.get("outs", 0)) < club.results.size() * 2.4 or stat in ["AVG", "OPS"] and int(man.raw.get("pa", 0)) < club.results.size() * 2.8 or stat == "RTG" and int(man.raw.get("att", 0)) < club.results.size() * 12:
+				if stat in ["AVG", "OPS"] and int(man.raw.get("pa", 0)) < club.results.size() * 2.8 or stat == "RTG" and int(man.raw.get("att", 0)) < club.results.size() * 12:
 					continue
 				if not low_is_good and float(numbers[stat]) <= 0:
 					continue

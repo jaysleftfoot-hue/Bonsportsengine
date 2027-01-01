@@ -1,0 +1,71 @@
+{
+	"about": "The newspaper of every game. Change names, mottos, colors, type and words as you like. Plans: broadsheet, tabloid, campus, letter, poster, evening. Gaps such as {us} are filled by the game.",
+	"papers": {
+		"football_pro": {"name": "The Monday Blitz", "motto": "All the hits from Sunday", "plan": "tabloid", "paper": "f1f0ec", "ink": "141414", "spot": "b3161b", "mast": "Anton", "mast_size": 64, "head": "Anton", "head_size": 62, "caps": true, "bars": true, "photo": 1.0},
+		"football_college": {"name": "The Saturday Scroll", "motto": "Written in the student section", "plan": "campus", "paper": "f3efe2", "ink": "1d1b18", "spot": "team", "mast": "Graduate", "mast_size": 50, "head": "Rokkitt", "head_weight": 800, "head_size": 52, "bars": true, "photo": 0.75},
+		"baseball_pro": {"name": "The Daily Doubleheader", "motto": "Two games for the price of one", "plan": "broadsheet", "paper": "ebe0c4", "ink": "241d14", "spot": "6e2a1c", "mast": "AbrilFatface", "mast_size": 66, "head": "PlayfairDisplay", "head_weight": 800, "head_size": 50, "photo": 0.0},
+		"baseball_college": {"name": "The Sunflower Seed", "motto": "A dugout weekly. Please do not spit on it", "plan": "letter", "paper": "f5f1dc", "ink": "232420", "spot": "team", "mast": "Lobster", "mast_size": 64, "head": "Bevan", "head_size": 38, "photo": 0.6},
+		"basketball_pro": {"name": "Shot Clock", "motto": "Read it in 24 seconds", "plan": "poster", "paper": "f6f5f2", "ink": "15151a", "spot": "d8541a", "mast": "BowlbyOne", "mast_size": 50, "head": "Anton", "head_size": 54, "caps": true, "bars": true, "photo": 1.0}
+	},
+	"headlines": {
+		"football": {
+			"win": ["{us} handles {them}, {score}", "{us} gets it done against {them}", "Sunday best: {us} {score}", "{us} moves the chains and {them} goes home", "{star} leads {us} past {them}", "Ground and air: {us} beats {them}"],
+			"win_close": ["{us} hangs on, {score}", "Too close: {us} slips past {them}", "{us} survives {them} by {margin}", "One score, one win for {us}", "{us} sweats it out against {them}"],
+			"win_rout": ["{us} flattens {them}, {score}", "No contest: {us} {score}", "{us} runs away from {them}", "{them} never stood a chance", "{us} empties the playbook and the bench"],
+			"win_back": ["{us} climbs out of {a_hole}-point hole", "Down {hole}, {us} still wins", "{us} comes all the way back against {them}"],
+			"win_extra": ["{us} wins it in overtime", "Extra time, extra win: {us} {score}", "Free football, and {us} keeps it"],
+			"loss": ["{us} falls to {them}, {score}", "{them} has the answers, {us} does not", "{us} comes up short against {them}", "Long film session ahead for {us}", "{theirstar} beats {us}"],
+			"loss_close": ["So close: {us} loses by {margin}", "{them} escapes {us}, {score}", "One play short for {us}", "{us} lets it slip against {them}"],
+			"loss_rout": ["{them} buries {us}, {score}", "{us} would like that one back", "Nothing works for {us} in {score} loss", "A long day for {us}"],
+			"loss_back": ["{us} gives away {a_hole}-point lead", "{them} steals it back from {us}"],
+			"loss_extra": ["{us} loses in overtime", "Overtime heartbreak for {us}"]
+		},
+		"baseball": {
+			"win": ["{us} beats {them}, {score}", "{star} carries {us} past {them}", "{us} takes one from {them}", "{us} gets the bats going against {them}", "A good day at the yard: {us} {score}"],
+			"win_close": ["{us} squeezes past {them}, {score}", "One run is plenty for {us}", "{us} sneaks by {them}", "Nail-biter goes to {us}"],
+			"win_rout": ["{us} pounds {them}, {score}", "Batting practice: {us} {score}", "{us} wears out the scoreboard", "{us} keeps circling the bases"],
+			"win_blank": ["{us} blanks {them}, {score}", "{them} leaves with nothing", "Zeros across: {us} shuts out {them}"],
+			"win_back": ["{us} rallies past {them}", "Down {hole}, {us} comes back to win"],
+			"win_extra": ["{us} wins it in {innings}", "Worth the wait: {us} wins in {innings} innings"],
+			"loss": ["{them} gets {us}, {score}", "{us} drops one to {them}", "{us} leaves too many on base", "{theirstar} beats {us}"],
+			"loss_close": ["{us} falls one run short", "{them} edges {us}, {score}", "One swing short for {us}"],
+			"loss_rout": ["{them} pounds {us}, {score}", "{us} runs out of pitching", "Turn the page: {us} loses {score}"],
+			"loss_blank": ["{us} cannot buy a run", "{them} blanks {us}, {score}", "Bats stay in the rack for {us}"],
+			"loss_back": ["{us} lets {a_hole}-run lead get away", "{them} storms back on {us}"],
+			"loss_extra": ["{us} loses in {innings}", "Long night, no win for {us}"]
+		},
+		"basketball": {
+			"win": ["{us} handles {them}, {score}", "{star} takes over, {us} wins", "{us} outruns {them}", "{us} has too much for {them}", "Good looks all night for {us}"],
+			"win_close": ["{us} edges {them}, {score}", "Last shot falls short, {us} wins", "{us} holds its nerve against {them}", "{us} by a whisker"],
+			"win_rout": ["{us} runs {them} off the floor", "Over by halftime: {us} {score}", "{us} cruises past {them}", "{star} sits the fourth, {us} still rolls"],
+			"win_back": ["{us} erases {hole} points and wins", "Down {hole}? No problem for {us}"],
+			"win_extra": ["{us} needs overtime, and gets it", "{us} outlasts {them} in overtime"],
+			"loss": ["{them} beats {us}, {score}", "{us} goes cold against {them}", "{theirstar} is too much for {us}", "{us} has no answer for {them}"],
+			"loss_close": ["{us} comes up {margin} short", "{them} slips past {us}, {score}", "Rim out, lights out for {us}"],
+			"loss_rout": ["{them} runs {us} off the floor", "{us} gets embarrassed, {score}", "Nobody home: {us} loses big"],
+			"loss_back": ["{us} blows {a_hole}-point lead", "{them} roars back on {us}"],
+			"loss_extra": ["{us} runs out of gas in overtime", "Overtime goes to {them}"]
+		}
+	},
+	"campus": {
+		"win": ["Ring the bell: {us} beats {them}", "Nobody is studying tonight: {us} {score}", "{us} gives campus a party"],
+		"win_rout": ["Homework done early: {us} {score}", "{us} takes {them} to school"],
+		"win_close": ["Save your fingernails: {us} {score}"],
+		"loss": ["Quiet walk back to the dorms after {score} loss", "{them} spoils the weekend in {us}"],
+		"loss_rout": ["We would rather talk about finals: {them} wins big"],
+		"loss_close": ["So close you could hear campus groan"]
+	},
+	"phases": {
+		"opening": {"headlines": ["Here we go: {us} opens against {them}", "Everybody is 0-0, and {us} likes its chances", "{us} is ready for a new season"], "text": "The {year} season begins with {us} {at} {them} on {date}. Nobody has lost yet, which makes this the best day of the year for some clubs."},
+		"watching": {"headlines": ["{us} watches the rest on television", "Lockers cleaned out: {us} is done", "Season over in {us}"], "text": "The season is over for {us}, which finished {record}. Others are still playing for the title, and that is the worst part."},
+		"awards": {"headlines": ["{champion} is the champion", "The title goes to {champion}", "{champion} stands alone"], "text": "The {year} season is over and the {champion_name} finished it on top. Now the trophies are handed out and everybody else starts making plans."},
+		"arbitration": {"headlines": ["Players and clubs meet over money", "Hearing season opens", "Who earned a raise?"], "text": "Young players and their clubs now name their numbers. When they cannot agree, a hearing decides, and only one of the two can be right."},
+		"contracts": {"headlines": ["{us} has contracts to sort out", "Who stays and who goes?", "Pens out: it is contract time"], "text": "Deals are running out all over the league. {us} has to decide who is worth keeping before the market opens to everybody."},
+		"market": {"headlines": ["The market is open", "Free agents go shopping", "Money talks: free agency begins"], "text": "Every player without a contract can now sign with anybody. The best names go early, and the bargains come to those who wait."},
+		"rule5": {"headlines": ["Left off the list, up for grabs", "Clubs pick through the unprotected"], "text": "Players left off the 40-man lists can be taken by another club today. Whoever takes one has to keep him with the big club all year."},
+		"draft": {"headlines": ["Draft day is here", "{us} is on the clock soon", "The future gets a jersey today"], "text": "The next stars of the league find out where they will live. Our big board and mock draft are on the pages behind this one."},
+		"signing": {"headlines": ["Signing day: the letters are in", "New faces on the way to {us}", "The class is in the books"], "text": "High school players all over the country have made up their minds. {us} now knows who is coming, and who chose somebody else."},
+		"portal": {"headlines": ["The transfer portal is open", "Bags packed: players look for new schools", "{us} checks the portal"], "text": "Players who want a new school can now be recruited again. A good week here can fill the hole that a graduate left behind."},
+		"camp": {"headlines": ["{us} gets back to work", "Camp opens with new faces", "Fresh legs, old drills"], "text": "The rosters are almost set and the work starts again. Coaches say everybody is in the best shape of his life, as they do every year."}
+	}
+}

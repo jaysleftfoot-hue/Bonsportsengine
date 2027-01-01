@@ -22,7 +22,7 @@ const ABOUT := {
 	"Leaders": ["bars", "The players with the best numbers this season."],
 	"Draft class": ["medal", "Your players who could turn pro. Export the class for the pro game."],
 	"Awards": ["medal", "Who is ahead for the big trophies, and who won them before."],
-	"News": ["news", "The news, the big board and a mock draft."],
+	"Newspaper": ["news", "The front page, the big board and a mock draft."],
 	"History": ["book", "Past seasons, champions and your own record."],
 	"Rosters and mods": ["people", "Import and export rosters, logos and more."],
 	"Schedule": ["calendar", "Your whole season, week by week."],

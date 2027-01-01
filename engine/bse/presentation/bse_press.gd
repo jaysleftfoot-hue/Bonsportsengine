@@ -89,3 +89,46 @@ static func why(pick: Dictionary, job: String) -> String:
 	if not pick["first"]:
 		return say(key, ["They like him more than most", "Fits what they do", "The name we keep hearing"])
 	return say(key, ["Best on the board", "Talent comes first", "The plain choice here"])
+
+
+# Words for stories
+
+const NUMBERS: Array[String] = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+
+
+## One to nine as words, the rest as digits.
+static func number(value: int) -> String:
+	return NUMBERS[value] if value >= 0 and value < 10 else str(value)
+
+
+## "an 11", "a 12". For a gap in front of a noun.
+static func an(value: int) -> String:
+	var word := number(value)
+	return ("an " if value in [8, 11, 18] or value / 10 == 8 else "a ") + word
+
+
+## "a touchdown", "two touchdowns". `one` is the article.
+static func count(value: int, word: String, one := "one") -> String:
+	return "%s %s" % [one, word] if value == 1 else "%s %ss" % [number(value), word]
+
+
+static func ordinal(value: int) -> String:
+	var words: Array[String] = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"]
+	if value > 0 and value < 10:
+		return words[value]
+	return "%d%s" % [value, "th" if value % 100 in [11, 12, 13] else {1: "st", 2: "nd", 3: "rd"}.get(value % 10, "th")]
+
+
+## "A", "A and B", "A, B and C".
+static func list(items: Array) -> String:
+	return ", ".join(items.slice(0, -1)) + " and " + str(items[-1]) if items.size() > 1 else (str(items[0]) if items.size() == 1 else "")
+
+
+## A phrase for this key with its gaps filled. Phrases that need something nobody knows are left out.
+static func write(key: String, phrases: Array, facts: Dictionary) -> String:
+	var fitting := phrases.filter(func(one: String) -> bool:
+		for gap: String in one.split("{").slice(1):
+			if str(facts.get(gap.get_slice("}", 0), "")) == "":
+				return false
+		return true)
+	return say(key, fitting).format(facts) if not fitting.is_empty() else ""
