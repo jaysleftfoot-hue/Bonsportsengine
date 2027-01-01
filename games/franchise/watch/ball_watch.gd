@@ -20,6 +20,7 @@ var ready_to_show := false
 var loading := 0.0
 var park: Ballpark
 var camera := Camera3D.new()
+var sound: BallSound
 
 var _actors := {}
 var _umpires: Array[BallActor] = []
@@ -83,8 +84,17 @@ func _ready() -> void:
 	over_it.layer = 5
 	add_child(over_it)
 	over_it.add_child(bug)
+	sound = BallSound.make(world.college, _stake())
+	add_child(sound)
 	bug.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_load()
+
+
+## How full the park is and how much is at stake, 0 to 1: how well both have done, and whether it is for the title.
+func _stake() -> float:
+	var home: Club = game["home"]
+	var away: Club = game["away"]
+	return clampf((home.share() * 0.7 + away.share() * 0.3 - 0.3) * 1.1 + (0.45 if world.phase == "playoffs" else 0.0) + (0.0 if world.college else 0.1), 0.0, 1.0)
 
 
 func _load() -> void:
@@ -414,6 +424,7 @@ func _words(step: Dictionary, plan: PlayPlan) -> Array:
 func _process(delta: float) -> void:
 	if sim == null or _ball == null:
 		return
+	sound.still(paused, delta, speed)
 	_collect()
 	if not _asked and _made.size() < 2 and not sim.over:
 		_ask()
@@ -428,6 +439,8 @@ func _process(delta: float) -> void:
 		dt = 0.0
 	var started := Time.get_ticks_usec()
 	_show(dt)
+	sound.run(_clock, speed, camera)
+	sound.feet(_running(), _clock, speed, camera)
 	spent = Time.get_ticks_usec() - started
 
 
@@ -460,6 +473,7 @@ func _next() -> void:
 func _begin(scene: Dictionary) -> void:
 	_now = scene
 	_clock = scene["from"]
+	sound.begin(scene)
 	_shot = ""
 	if scene.has("break"):
 		bug.interlude(scene["step"], _line, _hits, _errors)
@@ -501,6 +515,17 @@ func _begin(scene: Dictionary) -> void:
 	_last_row = {}
 	_ball_since = 9.0
 	_show(0.0, true)
+
+
+## Those whose feet are heard: who runs the bases, and whoever goes for the ball.
+func _running() -> Dictionary:
+	var made := {}
+	if _now.has("plan"):
+		var plan: PlayPlan = _now["plan"]
+		for key: String in ["B", "R1", "R2", "R3", plan.first_by]:
+			if plan.men.has(key):
+				made[key] = _actors[plan.who[key]]
+	return made
 
 
 ## What a scene leaves behind: the score, the count, the numbers of the day.
