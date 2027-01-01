@@ -68,6 +68,7 @@ func _ready() -> void:
 	for one: Array in _waiting:
 		for k in one[0].size():
 			one[0][k].wearer.lay(one[2][k], false, 0.0)
+			one[0][k].hang(0.03, Vector3.ZERO)
 	for k in 2:
 		await get_tree().process_frame
 	for one: Array in _waiting:
@@ -136,33 +137,101 @@ func draw(share: float, delta: float) -> void:
 
 
 ## What he looks at and what his hands are for.
+## Where the palm lies on a tucked ball, and which way its fingers go: towards its nose, outwards or inwards, and down or up.
+const TOUCHES_IT := 0.11
+static var PALM := Vector3(0.71, 0.82, -0.12)
+static var TIPS := Vector3(0.03, 0.51, -0.30)
+
+
 func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at: Vector3) -> void:
 	var has := snap.ball.holder == body
 	var free := snap.ball.holder == null
 	var front := body.facing.z
+	var snaps: bool = body.place == "C" and free and (not snap.snapped or snap._in_snap)
 	wearer.eyes = ball_at if not has and (body.team == 1 or free) else Vector3.INF
+	var passes := has and snap.ball.how == 2
+	if passes:
+		# Side on to the field, but he looks downfield to his man.
+		wearer.eyes = snap.target.x[2] if snap.target else p[2] + Vector3(15.0, -1.0, 0)
 	for i in 2:
+		wearer.hangs[i] = body.hangs[i]
 		wearer.palms[i] = Vector3.ZERO
-		wearer.shut[i] = 0.45
-		if body.limp:
+		wearer.spots[i] = Vector3.INF
+		wearer.holds[i] = Callable()
+		wearer.shuns[i] = _outside.bind(ball_at) if snap.ball.holder and p[5 + i].distance_squared_to(ball_at) < 0.25 else Callable()
+		wearer.rounds[i] = has and snap.ball.how == 0 and i == snap.ball.arm
+		# Hands hang half open, each man's a little differently, and only close on something.
+		var own := body.id * 0.618 - floorf(body.id * 0.618)
+		wearer.shut[i] = {"ready": 0.14, "wait": 0.22, "loose": 0.28, "hips": 0.25, "set": 0.25}.get(body.pose, 0.42) + own * 0.08
+		if body.pose == "ready":
+			# Who has to run closes his hands loosely.
+			wearer.shut[i] = lerpf(wearer.shut[i], 0.42, smoothstep(2.5, 4.5, body.speed.length()))
+		if not has and (not free or snaps) and snap.ball.outside(p[7 + i] - ball_at + snap.ball.at) < (0.15 if snaps else TOUCHES_IT):
+			# Whoever's hand comes against a held ball, it lies on it: he who just gave it away, or who reaches for it.
+			var beside := (p[7 + i] - ball_at).normalized()
+			wearer.spots[i] = ball_at + snap.ball.edge(beside)
+			wearer.holds[i] = _outside.bind(ball_at)
+			wearer.palms[i] = -beside
+			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized()
+			wearer.shut[i] = 0.2
+			continue
+		if body.limp and not has:
 			wearer.shut[i] = 0.3
 			continue
-		if body.pose == "three" and i == 1:
+		if has and (i == (snap.ball.arm if snap.ball.how == 0 else 1) or (snap.ball.outside(p[7 + i] - ball_at + snap.ball.at) < 0.07 if snap.ball.how == 0 else p[7].distance_to(ball_at) < 0.42)):
+			# The palm lies on the skin of the ball, on the side where his hand is.
+			wearer.spots[i] = ball_at + snap.ball.edge((p[7 + i] - ball_at).normalized())
+			wearer.holds[i] = _outside.bind(ball_at)
+		if has and i == snap.ball.arm and snap.ball.how == 0:
+			# The palm lies against the front of the ball from below and outside, and the fingers go over its nose.
+			var nose := snap.ball.axis()
+			if nose.dot(p[7 + i] - p[5 + i]) < 0.0:
+				nose = -nose
+			var turns := 1.0 if i == 1 else -1.0
+			var inside := -BseOval.tucked(body, i)[2].slide(nose).normalized()
+			var out := (nose * PALM.x - inside * PALM.y - nose.cross(inside) * turns * PALM.z).normalized()
+			# On its way there the hand stays on the side of the ball where his arm is.
+			var is_at := p[7 + i] - ball_at
+			var away := smoothstep(0.05, 0.14, is_at.distance_to(snap.ball.edge(out) + out * 0.025)) * smoothstep(0.05, 0.09, is_at.length())
+			out = out.lerp(is_at.normalized(), away).normalized()
+			wearer.spots[i] = ball_at + snap.ball.edge(out)
+			wearer.palms[i] = -out
+			wearer.tips[i] = nose * TIPS.x + inside * TIPS.y + nose.cross(inside) * turns * TIPS.z
+			wearer.shut[i] = 0.35
+			continue
+		if passes and wearer.spots[i].is_finite():
+			# Palms on the ball, fingers up and round its front.
+			var nose := snap.ball.points.normalized()
+			wearer.palms[i] = ball_at - p[7 + i]
+			wearer.tips[i] = (Vector3.UP * 0.55 - body.facing.x * 0.80 - nose * 0.15) if i == 0 else (nose * 0.45 + snap.ball.laces * 0.9)
+			if i == 1 and snap.ball.fingers.is_finite():
+				wearer.palms[i] = snap.ball.palm_way()
+				wearer.tips[i] = snap.ball.fingers
+				wearer.spots[i] = ball_at + snap.ball.edge(-wearer.palms[i]) - snap.ball.fingers.slide(wearer.palms[i]).normalized() * snap.ball.raised
+			wearer.shut[i] = 0.16 if i == 0 else 0.20
+			continue
+		if body.pose == "four" or body.pose == "three" and i == (body as Man).hand:
 			wearer.palms[i] = -front
 			wearer.tips[i] = Vector3.DOWN + front * 0.3
 			wearer.shut[i] = 0.2
 		elif body.pose == "block":
 			wearer.palms[i] = front
-			wearer.tips[i] = Vector3.UP + front * 0.4
+			# Thumbs up, so the fingers go up and out: that is how a wrist can push.
+			wearer.tips[i] = Vector3.UP * 0.6 + body.facing.x * (0.55 if i == 0 else -0.55) + (p[7 + i] - p[5 + i]).normalized() * 0.55
 			wearer.shut[i] = 0.25
-		elif has and i == 1:
+		elif has and wearer.spots[i].is_finite():
 			wearer.palms[i] = ball_at - p[7 + i]
-			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized()
-			wearer.shut[i] = 0.5
+			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized() if snap.ball.how == 0 else Vector3.UP + front * 0.6
+			wearer.shut[i] = 0.35
 		elif free and p[7 + i].distance_to(ball_at) < 0.9:
 			wearer.palms[i] = ball_at - p[7 + i]
 			wearer.tips[i] = Vector3.UP + (p[7 + i] - p[5 + i]).normalized() * 0.7
 			wearer.shut[i] = 0.25
+
+
+## How far a point is outside the ball as it is drawn now.
+func _outside(spot: Vector3, ball_at: Vector3) -> float:
+	return snap.ball.outside(spot - ball_at + snap.ball.at)
 
 
 ## What he does, for his gear.

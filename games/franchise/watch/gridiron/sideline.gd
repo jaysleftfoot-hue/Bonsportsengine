@@ -7,7 +7,7 @@ extends Node3D
 const KINDS := 5
 const EACH := 6
 ## Metres from the middle of the field: behind the white border.
-const OFF := 29.6
+const OFF := 30.6
 
 
 ## Freezes the men in `posed` (already laid over their bodies, standing on the origin and looking along +z) and puts them on one side.

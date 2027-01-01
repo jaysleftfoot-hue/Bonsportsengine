@@ -1,0 +1,2 @@
+{"credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+ "gaits": [{"name": "jog", "files": ["16_35"]}, {"name": "run", "files": ["35_17", "35_20", "35_26"]}, {"name": "fast", "files": ["16_45"]}, {"name": "track", "files": ["09_01", "09_02", "09_03", "09_05", "09_06", "09_08", "09_09", "09_11"]}]}

@@ -159,6 +159,10 @@ void fragment() {
 	bool front = is_shorts ? UV.x > 0.0 : depth < 0.012;
 	// The seam down the side of the jersey is where front and back meet.
 	float side = is_shorts ? abs(UV.x) : abs(depth - 0.012) * 1.25;
+	if (football && is_shorts && fwidth(UV.x) > 4.0 * (length(dFdx(VERTEX)) + length(dFdy(VERTEX)))) {
+		// On the inside of the leg the numbering jumps, and the stripe would be squeezed in there.
+		side = 1.0;
+	}
 	vec3 look = pattern(at, side, front);
 	vec3 color = base * (1.0 - look.z * (dot(base, vec3(0.33)) > 0.25 ? 1.0 : -4.0));
 	if (design == 6) {
@@ -225,17 +229,24 @@ void fragment() {
 		}
 		ink = own.a > ink.a ? own : ink;
 		if (football) {
-			ink = print_at(number, at, vec2(0.0, 1.290), vec2(0.355, 0.310), 1.0);
+			ink = print_at(number, at, vec2(0.0, 1.412), vec2(0.294, 0.196), 1.0);
 		}
 		float made = print_at(maker, at, vec2(-0.082, 1.442), vec2(0.034), 1.0).a;
 		ink = made > ink.a && !baseball ? vec4(maker_ink, made) : ink;
 	} else {
-		ink = football ? print_at(last_name, at, vec2(0.0, 1.476), vec2(0.350, 0.050), -1.0) : print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
-		vec4 own = football ? print_at(number, at, vec2(0.0, 1.280), vec2(0.390, 0.341), -1.0) : print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
+		ink = football ? print_at(last_name, at, vec2(0.0, 1.505), vec2(0.340, 0.048), -1.0) : print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
+		vec4 own = football ? print_at(number, at, vec2(0.0, 1.352), vec2(0.366, 0.244), -1.0) : print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
 		ink = own.a > ink.a ? own : ink;
 	}
 	if (tailored && !is_shorts) {
 		ink *= step(1.0 - UV2.y, 0.03);
+	}
+	if (football && !is_shorts) {
+		// The small number on top of each shoulder, read from the side.
+		float along = 1.0 - UV2.y;
+		float upper = step(1.585 - 0.42 * along, at.y);
+		vec4 small = print_at(number, vec2((depth - 0.026) * sign(UV.x), -along), vec2(0.0, -0.122), vec2(0.100, 0.112), 1.0);
+		ink = mix(ink, small, small.a * upper * step(0.03, along));
 	}
 	if (is_shorts && baseball && !tailored && at.y < 0.850) {
 		// The legs of the trousers are drawn with the skin.
@@ -278,8 +289,8 @@ void fragment() {
 	vec2 real = cover(meshed, VERTEX, vec3(at.x, at.y, depth));
 	NORMAL = normalize(mix(meshed, NORMAL, 0.8 * ink.a));
 	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * (baseball && !is_shorts ? mix(0.55, 1.0, smoothstep(0.42, 0.80, COLOR.r)) : 1.0) * mix(0.96, 1.03, crease) * (tailored ? 0.90 + min(hangs * 26.0, 0.12) : 1.0) * (inside ? (baseball ? (is_shorts ? 0.85 : mix(0.45, 0.92, smoothstep(0.025, 0.060, edge))) : (football ? 0.75 : 0.45)) : 1.0);
-	ROUGHNESS = mix(0.72, 0.50, ink.a);
-	SPECULAR = 0.35;
-	RIM = 0.25;
+	ROUGHNESS = football ? mix(0.86, 0.68, ink.a) : mix(0.72, 0.50, ink.a);
+	SPECULAR = football ? 0.22 : 0.35;
+	RIM = football ? 0.12 : 0.25;
 	RIM_TINT = 0.7;
 }

@@ -32,8 +32,19 @@ Tests: `launcher/tests/athlete_tests.gd` (`physics_tests.gd` for balls).
 | Jolt Physics (inside Godot 4.8) | MIT, notice needed | Fast: 22 ragdolls in a heap took 2.5 to 3.3 ms. But Godot gives scripts no way to step it by hand, so a watched and a fast-forwarded game couldn't be the same, and its docs promise no repeatable result. It can't decide plays. Fine for things that only have to look good. |
 | Rapier (godot-rapier-physics) | Apache-2.0 and MIT, notices needed | Replaces Jolt for the whole project, and its authors call the 3D part unfinished. Not used. |
 | Blender Rigify | GPL-2.0-or-later (the tool; what is exported from it is the maker's own, by Blender's general rule) | It makes controls for hand animation. These players are moved by code on their own skeleton, so it gains nothing measurable. Not used. |
-| CMU motion capture | Free for commercial use; the recordings themselves may not be sold; credit asked for | Already used for basketball. It also has throws, pitches, swings and getting up (`140_01` to `04`), but no skating, tackling or blocking. The license page didn't open for us on this date; the terms are from a copy. |
-| 100STYLE | CC BY 4.0, credit needed | Ways of walking and running. A candidate, not used yet. |
+| CMU motion capture | Free for commercial use; the recordings themselves may not be sold; credit asked for | Already used for basketball, and since 2026-12-31 for the football throw: `prototypes/ball_sports/football/throw_motion.gd` holds the angles measured from five throws (33_01, 143_22, 79_91), with the pitch 124_01 for a hard one. It also has pitches, swings and getting up (`140_01` to `04`), but no skating, tackling or blocking. The license page didn't open for us on this date; the terms are from a copy. |
+| 100STYLE, Ian Mason, https://zenodo.org/record/8127870 | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Credit: "The 100STYLE Dataset - Ian Mason", changed by us (averaged into single strides) | Used: how hands hang, toes and arms while running, and steps backward and sideways, in `engine/bse/physics/clips/ways.json`. |
 | Quaternius animation library | CC0 | No sports moves. Not used. |
 | Mixamo | Adobe's terms, no raw files may be passed on | Not used: mods and shared project files would pass them on. |
 | Bandai Namco, LAFAN1, AMASS, SFU | Not for commercial use | Must not be used. |
+
+## Recorded motion as the baseline (2026-12-31)
+
+Physics still decides everything; recordings only say which pose a body aims for. Muscles carry it there, and contact, balance,
+ratings and tiredness change it. Nothing is replayed.
+
+- Running ahead: strides from the CMU recordings (`run.json`). Their credit: "The data used in this project was obtained from
+  mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+- Backward, sideways, hands, toes and the arms of a full run: 100STYLE (`ways.json`, made by `tools/clips/ways.mjs`).
+- Somebody who runs lower than the recorded people bends his knee more, so the passing foot is as high as theirs.
+- Hands follow the forearm with limits on how far and how fast a wrist may bend and roll.

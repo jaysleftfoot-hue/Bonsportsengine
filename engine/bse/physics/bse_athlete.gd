@@ -24,6 +24,8 @@ const ROUND: Array[float] = [0.10, 0.12, 0.13, 0.09, 0.09, 0.05, 0.05, 0.045, 0.
 ## Bones: from, to. The first ones are the trunk, which doesn't bend.
 const BONES: Array[int] = [0, 1, 0, 3, 0, 4, 0, 9, 0, 10, 1, 3, 1, 4, 1, 9, 1, 10, 3, 4, 9, 10, 3, 9, 4, 10, 3, 10, 4, 9,
 	3, 5, 4, 6, 5, 7, 6, 8, 9, 11, 10, 12, 11, 13, 12, 14, 1, 2]
+## How many of them are the trunk's.
+const TRUNK := 15
 ## Solid parts: from, to, and how thick. Spine, shoulders, hips, head, arms, legs.
 const PARTS: Array[int] = [0, 1, 3, 4, 9, 10, 2, 2, 3, 5, 4, 6, 5, 7, 6, 8, 9, 11, 10, 12, 11, 13, 12, 14]
 const THICK: Array[float] = [0.125, 0.10, 0.105, 0.12, 0.052, 0.052, 0.042, 0.042, 0.078, 0.078, 0.052, 0.052]
@@ -42,6 +44,7 @@ var wide := 1.0
 
 var x := PackedVector3Array()
 var prev := PackedVector3Array()
+var _before: PackedVector3Array
 var v := PackedVector3Array()
 var mass := PackedFloat32Array()
 var light := PackedFloat32Array()
@@ -66,6 +69,12 @@ var hand_speed := Vector3.ZERO
 var drives := false
 ## How fast hips and shoulders turn when they turn for a swing or a throw, in radians a second; 0 for an ordinary turn.
 var whips := 0.0
+## How far his shoulders are turned to the left of his hips, in radians: hips lead and shoulders follow in a throw or a swing.
+var coils := 0.0
+var _coiled := 0.0
+## How far a back twists between hips and shoulders, in radians (about 45 degrees), and how fast, in radians a second.
+const COILS_MOST := 0.78
+const COILS_BY := 9.0
 
 # --- What he is able to do ---
 var top := 8.5
@@ -103,6 +112,8 @@ var on_feet := true
 var load := 0.0
 ## Seconds until he has gathered himself after a hit that came harder than he could answer.
 var dazed := 0.0
+## How long he has hung in the air with his trunk near level, in seconds.
+var _hangs := 0.0
 ## Legs that somebody has his arms round: they hardly step.
 var tied: Array[bool] = [false, false]
 ## How far and how fast he tips over a foot that somebody holds: he can't put it under himself any more.
@@ -132,6 +143,7 @@ var _feet := Vector2.ZERO
 var _goal_high := 1.0
 var _trunk_goal := Basis.IDENTITY
 ## Which way he leans, in his own space.
+var _leant := Vector3.ZERO
 var _leans_to := Vector3(0, 0, 1)
 var _yaw := 0.0
 var _into := Vector2.ZERO
@@ -190,6 +202,7 @@ func stand_at(spot: Vector3, yaw: float) -> void:
 		v[i] = Vector3.ZERO
 	look()
 	_feet = Vector2.ZERO
+	_leant = Vector3.ZERO
 	# Both feet go straight to their places.
 	_shift = [1.0, 1.0]
 	make_pose(1.0 / 60.0)
@@ -268,40 +281,195 @@ func dive(way: Vector3) -> void:
 	whips = 0.0
 
 
+## A spot on the ground for a foot of somebody who stands, such as the step of a throw. INF leaves the foot to him.
+var foot_to: Array[Vector3] = [Vector3.INF, Vector3.INF]
+
+
 ## He is off his feet: by a fall, or because he lets himself drop with all his weight on somebody he has hold of.
 func goes_down(now: float) -> void:
 	limp = true
 	flies = -1.0
 	down_at = now
 	hand_to = [Vector3.INF, Vector3.INF]
+	foot_to = [Vector3.INF, Vector3.INF]
 	whips = 0.0
+	coils = 0.0
+	elbows = Vector3.INF
+	elbow_ways = [Vector3.INF, Vector3.INF]
+	tilts = Vector3.ZERO
+	_tilted = Vector3.ZERO
 	grips = false
 
 
 # --- Poses: from the middle of the hips on the ground, turned with where he looks ---
 
+## Where his trunk leans besides his usual lean: a level direction in the world, as long as the angle in radians. A throw goes back with it
+## and then over the front leg. ZERO for most of them.
+var tilts := Vector3.ZERO
+var _tilted := Vector3.ZERO
+## What share of his lean a man gives up while he turns round; an estimate.
+const COMES_UP := 0.65
+## Above this speed, in m/s, nobody turns his back to where he runs, and so far he opens his hips instead, in radians; estimates.
+const SPINS_BELOW := 3.5
+const OPENS := 0.7
+## How far his feet may turn ahead of his chest, in radians, and how fast he can take his chest from one lean to another, in radians a second.
+const FEET_LEAD := 1.0
+const LEANS_BY := 3.0
+## How fast a trunk tips over like that, in radians a second; an estimate.
+const TILTS_BY := 4.5
+
+
+# --- A recorded movement as the baseline ---
+
+## What he moves like now, or null for the poses made here; which moment of it; which way it goes, as a turn round the upright.
+var clip: BseClip
+var clip_at := 0.0
+var clip_way := 0.0
+## How much of it, from 0 to 1, and whether his legs follow it too. Feet that stand stay where they came down, whatever the clip's do.
+var clip_share := 0.0
+var clip_legs := false
+## A body that heavy is a little behind what its muscles do, in seconds.
+const CLIP_AHEAD := 0.035
+
+
+## Called every step while it lasts.
+func plays(what: BseClip, at: float, way: float, share: float, legs: bool) -> void:
+	clip = what
+	clip_at = at
+	clip_way = way
+	clip_share = clampf(share, 0.0, 1.0)
+	clip_legs = legs
+	var turned := clip.turns(at + CLIP_AHEAD)
+	face = way - (turned.x + turned.y) * 0.5
+	coils = (turned.x - turned.y) * clip_share
+	whips = 12.0
+	if legs:
+		want = Basis(Vector3.UP, way) * clip.speed(at + CLIP_AHEAD) * (long[19] + long[21]) * clip_share
+
+
+func clip_ends() -> void:
+	if clip:
+		clip = null
+		clip_share = 0.0
+		clip_legs = false
+		coils = 0.0
+		whips = 0.0
+
+
+## Puts an arm where the clip has it. `share` of 0 leaves the hand where it was sent before.
+func clip_arm(i: int, share: float, ahead_by := CLIP_AHEAD) -> void:
+	var space := Basis(Vector3.UP, clip_way)
+	var upper := space * clip.limb(clip_at + ahead_by, 2, i)
+	var hand := x[3 + i] + upper * long[15 + i] + space * clip.limb(clip_at + ahead_by, 3, i) * long[17 + i]
+	var usual := facing * _elbow_goes(i, facing)
+	hand_to[i] = hand if share >= 1.0 or not hand_to[i].is_finite() else hand_to[i].lerp(hand, share)
+	elbow_ways[i] = upper if share >= 1.0 else usual.normalized().slerp(upper, share)
+
+
+## Where a foot is below his hip in the clip, in his own space.
+func _clip_foot(i: int, turn: Basis) -> Vector3:
+	var space := turn.inverse() * Basis(Vector3.UP, clip_way)
+	var t := clip_at + CLIP_AHEAD
+	return space * (clip.limb(t, 0, i) * long[19 + i] + clip.limb(t, 1, i) * long[21 + i])
+
+
+## How high his hips are over the leg that carries him in the clip.
+func _clip_high(turn: Basis) -> float:
+	var high := 0.0
+	var some := clip.stands_on(clip_at, 0) or clip.stands_on(clip_at, 1)
+	for i in 2:
+		if not some or clip.stands_on(clip_at, i):
+			high = maxf(high, 0.09 - _clip_foot(i, turn).y)
+	return high
+
+
+func _clip_leg(i: int, turn: Basis) -> void:
+	var under := Vector3(hips().x, 0, hips().z)
+	var foot := _goal[9 + i] + _clip_foot(i, turn)
+	foot.y = maxf(foot.y, 0.09)
+	_shift[i] = -1.0
+	_late[i] = Vector3.ZERO
+	if clip.stands_on(clip_at, i) or clip.stands_on(clip_at + CLIP_AHEAD, i):
+		if not plant[i].is_finite() and x[13 + i].y < 0.13:
+			plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
+		if plant[i].is_finite():
+			foot = turn.inverse() * (plant[i] - under)
+	else:
+		plant[i] = Vector3.INF
+		foot = (turn.inverse() * (x[13 + i] - under)).lerp(foot, maxf(clip_share, 0.25))
+	# The knee bends the way it does in the clip, seen from the line between hip and ankle. That line is another one here when the foot
+	# stands somewhere else, so the way goes over with it.
+	var line := _clip_foot(i, turn).normalized()
+	var thigh := turn.inverse() * Basis(Vector3.UP, clip_way) * clip.limb(clip_at + CLIP_AHEAD, 0, i)
+	var here := (foot - _goal[9 + i]).normalized()
+	var out := Quaternion(line, here) * thigh.slide(line) if line.dot(here) > -0.9 else thigh.slide(here)
+	out = _rolls_within((_goal[9] - _goal[10]).normalized(), here, out, i)
+	var knee := _bend(_goal[9 + i], foot, long[19 + i], long[21 + i], out)
+	_goal[11 + i] = knee[0]
+	_goal[13 + i] = knee[1]
+
+
+## How long he still comes up from his knee, in seconds at most, and how high his hips are when that is done.
+var _stands_up := 0.0
+const STANDS_UP := 1.2
+const STANDS_UP_TO := 0.80
+
+
 func make_pose(step: float) -> void:
 	if limp:
+		_stands_up = 0.0
+		_leant = facing.y
+		clip_ends()
+		_twist = Vector4.ZERO
+		_coil(step)
 		return
+	# Off one knee he first comes all the way up, and then he turns and goes.
+	if _stands_up > 0.0:
+		_stands_up = 0.0 if hips().y > STANDS_UP_TO * size and spin.length() < 2.0 else maxf(_stands_up - step, 0.0)
+		if _stands_up <= 0.0:
+			foot_to = [Vector3.INF, Vector3.INF]
+		want = Vector3.ZERO
 	# He turns round first, as fast as feet can.
 	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
 	if whips > 0.0:
 		most = whips * step
 	# Out of a run hips and shoulders turn with the path: whoever turns them ahead of it has his feet beside him and goes over.
-	var turns_to := face
+	var turns_to := face if _stands_up <= 0.0 else _yaw
 	if speed.length() > 3.0 and want.length() > 2.0 and whips == 0.0 and absf(angle_difference(face, atan2(want.x, want.z))) < 0.5:
 		var goes := atan2(speed.x, speed.z)
 		turns_to = goes + clampf(angle_difference(goes, face), -LEADS, LEADS)
 		# Whoever came sideways or backwards and already looks where he wants to go doesn't turn away from it first.
 		if absf(angle_difference(_yaw, face)) < absf(angle_difference(turns_to, face)):
 			turns_to = _yaw
-	_yaw = wrapf(_yaw + clampf(angle_difference(_yaw, turns_to), -most, most), -PI, PI)
+	# At a run nobody spins round and goes on backwards: until he is slow enough he only opens his hips that way.
+	if speed.length() > SPINS_BELOW and whips == 0.0 and flies < 0.0 and want.dot(speed) > 0.0:
+		var goes := atan2(speed.x, speed.z)
+		if absf(angle_difference(goes, _yaw)) < OPENS + 0.2 and absf(angle_difference(goes, turns_to)) > 1.9:
+			turns_to = goes + clampf(angle_difference(goes, turns_to), -OPENS, OPENS)
+	var turned := clampf(angle_difference(_yaw, turns_to), -most, most)
+	# His feet don't turn away from under a chest that can't follow as fast.
+	var looks := facing.y + facing.z
+	if whips == 0.0 and Vector2(looks.x, looks.z).length() > 0.3:
+		var ahead_by := angle_difference(atan2(looks.x, looks.z), _yaw)
+		if turned > 0.0:
+			turned = clampf(FEET_LEAD - ahead_by, 0.0, turned)
+		else:
+			turned = -clampf(FEET_LEAD + ahead_by, 0.0, -turned)
+	_yaw = wrapf(_yaw + turned, -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
 	var pace := way.length()
-	_lean = move_toward(_lean, lean, (2.6 if flies < 0.0 else 6.0) * step)
+	# Hips and shoulders turn against each other with every stride, and the chest sways over the foot that carries him.
+	_twist = Vector4.ZERO
+	if _strides > 0.0:
+		_twist = _gait.trunk(phase + TWISTS_EARLY) * Vector4(SWAYS, SWAYS, 1, 1) * _strides * lerpf(TWISTS.x, TWISTS.y, smoothstep(3.0, 8.0, pace))
+	_coil(step)
+	# Whoever turns round comes up first and goes down again on the other side.
+	var comes_up := 1.0 - COMES_UP * smoothstep(0.7, 1.8, absf(angle_difference(_yaw, turns_to))) * float(flies < 0.0 and not drives)
+	_lean = move_toward(_lean, lean * comes_up, (2.6 if flies < 0.0 else 6.0) * step)
 	_low = move_toward(_low, low, 0.9 * step)
-	var leans := _lean + clampf(pace * 0.012, 0.0, 0.1)
+	# The faster he already is, the more upright he runs. What leans him into a start comes with the push, below.
+	var leans := _lean * (1.0 - UPRIGHT * smoothstep(0.5, 0.95, pace / maxf(top, 1.0)) * float(not drives))
 	# Into a start, a stop or a cut, as far as that takes.
 	var own_wish := turn.inverse() * wishes
 	if drives:
@@ -315,40 +483,105 @@ func make_pose(step: float) -> void:
 	_leans_to = _leans_to.lerp(toward, 1.0 - exp(-LEANS_OVER * step))
 	leans *= minf(_leans_to.length(), 1.0)
 	toward = _leans_to.normalized() if _leans_to.length() > 0.05 else Vector3(0, 0, 1)
-	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55) * Basis(Vector3.UP.cross(toward).normalized(), leans)
+	# Whoever stops keeps his chest over his knees and sits down into it: only his feet go ahead of him.
+	var stops := maxf(-_into.y, 0.0)
+	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55 if _into.y > 0.0 else stops * BOWS) * Basis(Vector3.UP.cross(toward).normalized(), leans)
+	tips = tips * Basis(Vector3.BACK, -_twist.x) * Basis(Vector3.RIGHT, _twist.y)
+	if tilts != Vector3.ZERO or _tilted != Vector3.ZERO:
+		_tilted = _tilted.move_toward(tilts, TILTS_BY * step)
+		if _tilted.length() > 0.001:
+			tips = Basis(Vector3.UP.cross(turn.inverse() * _tilted).normalized(), _tilted.length()) * tips
+	if clip:
+		var ups := (turn.inverse() * Basis(Vector3.UP, clip_way) * clip.up(clip_at + CLIP_AHEAD)).normalized()
+		tips = Basis(tips.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, ups), clip_share))
+	# A chest is heavy: it goes from one lean to the other no faster than his back can take it there.
+	var leant := turn * tips.y
+	if _leant != Vector3.ZERO and whips == 0.0 and flies < 0.0 and not clip and tilts == Vector3.ZERO:
+		var apart := _leant.angle_to(leant)
+		if apart > LEANS_BY * step:
+			var slower := _leant.slerp(leant, LEANS_BY * step / apart).normalized()
+			tips = turn.inverse() * (Basis(Quaternion(leant, slower)) * (turn * tips))
+			leant = slower
+	_leant = leant
 	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
-	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.30, 0.17))
+	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.26 + stops * 0.04, 0.15 + stops * 0.04))
+	# A long step takes him down: his hips are never higher than both legs reach the ground.
+	var most_high := high
+	for i in 2:
+		if foot_to[i].is_finite():
+			var far := Vector2(foot_to[i].x - hips().x, foot_to[i].z - hips().z).length()
+			var leg := (long[19 + i] + long[21 + i]) * 0.97
+			most_high = minf(most_high, 0.09 + sqrt(maxf(leg * leg - far * far, 0.60 * leg * leg)))
+	# Not at once: whoever only pulls up his legs is in the air.
+	_sinks = move_toward(_sinks, high - most_high, SINKS_BY * step)
+	high -= _sinks
+	if clip_legs:
+		high = lerpf(high, _clip_high(turn), clip_share)
 	var hip := Vector3(0, high, 0)
 	for i: int in [0, 1, 2, 3, 4, 9, 10]:
-		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
+		var half := 0.0 if i == 2 else _coiled * (0.5 if i in [1, 3, 4] else -0.5) - (_twist.z + _twist.w) * 0.5 * WHOLE
+		_goal[i] = hip + tips * ((STAND[i] - Vector3(0, 1.06, 0)).rotated(Vector3.UP, half) * size)
 	# He keeps his eyes ahead as far as a neck goes back.
 	_goal[2] = _goal[1] + Basis(Vector3.RIGHT, maxf(leans * 0.45, leans - 0.70)) * ((STAND[2] - STAND[1]) * size)
 	# Legs: one foot stands still on the ground while the body goes over it, the other swings.
 	var rate := clampf(1.15 + pace * 0.115, 1.15, 2.25)
-	var stands := clampf(0.62 - pace * 0.043, 0.24, 0.62)
+	# 250 ms on the ground at a jog, an eighth at 7 m/s, a tenth in a sprint.
+	var stands := clampf(0.62 - pace * 0.052, 0.21, 0.62)
 	var moves := smoothstep(0.25, 1.0, pace)
+	# Out of a start the steps are quick and short: his feet are behind him to push, and one that stayed down as long as usual would end
+	# up a whole leg behind.
+	var starts := smoothstep(0.10, 0.35, _into.y) * smoothstep(1.0, 3.0, pace) * float(not drives)
+	rate = lerpf(rate, maxf(rate, STARTS_RATE), starts)
+	var behind := maxf(-_feet.y, 0.0)
+	if not drives and behind > 0.0 and pace > 1.0:
+		var longest := maxf(LEAVES_AT * size - behind, 0.20 * size) * 2.0
+		stands = minf(stands, maxf(longest * rate / pace, 0.14))
 	# Whoever stops or cuts hard chops his steps: low, quick, and a foot on the ground nearly all the time.
 	var chops := 0.0
+	_chops = 0.0
 	if pace > 1.0 and not drives:
 		var against := -(_into.x * way.x + _into.y * way.z) / pace
 		var across := absf(_into.x * way.z - _into.y * way.x) / pace
-		chops = smoothstep(0.10, 0.40, maxf(against, across * 1.5))
+		# A bend or a little less speed is still running: people do that in full stride.
+		chops = smoothstep(CHOPS[0], CHOPS[1], maxf(against, across))
+		_chops = chops
 		rate = lerpf(rate, 2.9, chops)
 		stands = lerpf(stands, clampf(1.10 * size * rate / maxf(pace, 0.1), 0.56, 0.66), chops)
 	if drives:
 		rate = 2.6
 		stands = 0.55
 		moves = 1.0
-	var stands_still := pace < 0.5 and not drives
+	var stands_still := (pace < 0.5 or pace < 2.0 and foot_to[0].is_finite()) and not drives
 	if stands_still:
 		moves = 0.0
 	phase = fposmod(phase + rate * step, 1.0)
+	var like_real := 0.0
+	var heads := way.z / pace if pace > 0.1 else 1.0
+	var goes := strides if heads > 0.62 else back_strides if heads < -0.62 else side_strides
+	var fits := smoothstep(0.62, 0.85, absf(heads)) if goes != side_strides else smoothstep(0.38, 0.62, sqrt(maxf(1.0 - heads * heads, 0.0))) * smoothstep(0.62, 0.45, absf(heads))
+	if not (clip or drives or stands_still) and pace > 1.0:
+		like_real = (smoothstep(1.5, 3.0, pace) if goes == strides else smoothstep(1.0, 2.0, pace)) * fits * (1.0 - chops)
+	if goes != _gait:
+		# From one way of going to another the recorded part first goes away, so that no leg jumps.
+		like_real = 0.0
+		if _strides < 0.05:
+			_gait = goes
+	_gait.mirror = _gait == side_strides and way.x < 0.0
+	_strides = move_toward(_strides, like_real, 5.0 * step)
+	# Arms swing on when the steps get short.
+	_swings = move_toward(_swings, smoothstep(1.5, 3.0, pace) * float(not (clip or drives or stands_still)), 4.0 * step)
+	var further := 1.0
+	if _strides > 0.0:
+		var legs := long[19] + long[21]
+		_gait.pick(pace / legs)
+		further = clampf(pace / 5.0, 1.0, SWINGS_MORE)
 	for i in 2:
 		var at := fposmod(phase + i * 0.5, 1.0)
 		var half := (pace if pace > 0.6 or not drives else 0.6) * stands / rate * 0.5
 		half = minf(half, 0.55 * size)
 		var along := 0.0
 		var lift := 0.0
+		var ahead := 0.0
 		if at < stands:
 			along = lerpf(half, -half, at / stands)
 		else:
@@ -357,13 +590,42 @@ func make_pose(step: float) -> void:
 			# Before it lands a foot is pulled back already, so that it meets the ground about as fast as the ground goes by under him.
 			along += PULLS_BACK * 2.0 * half * (1.0 - stands) / stands * k * k * (1.0 - k) * clampf(pace / 3.0, 0.0, 1.0)
 			# He picks it up at once and sets it down from above: a foot that goes forwards low scrapes over the ground.
-			lift = pow(sin(k * PI), PICKS_UP) * maxf((0.05 + 0.030 * pace) * (0.5 if drives else 1.0 - 0.6 * chops), CLEARS)
+			lift = pow(sin(k * PI), PICKS_UP) * maxf((0.05 + 0.030 * pace) * (0.5 if drives else 1.0 - 0.35 * chops), CLEARS)
+			if _strides > 0.0:
+				# The way a real foot goes: the heel up behind him first, then under him, then out with the shin. From where this one
+				# left the ground to where it is going to land.
+				var thigh_part := long[19 + i] / (long[19 + i] + long[21 + i])
+				var legs := long[19 + i] + long[21 + i]
+				var off := _gait.swing(0.0, i, thigh_part)
+				var on := _gait.swing(1.0, i, thigh_part)
+				var high_at := _gait.swing(k, i, thigh_part).y - lerpf(off.y, on.y, k)
+				k = minf(k + COMES_EARLY * rate / (1.0 - stands) * _strides, 1.0)
+				var now := _gait.swing(k, i, thigh_part)
+				ahead = DRIVES_AHEAD * sin(k * PI) * _strides * float(_gait == strides)
+				# Along the way he goes: the recorded ones went straight ahead, straight back or straight to the side.
+				var line := Vector3(0, 0, 1) if _gait == strides else Vector3(0, 0, -1) if _gait == back_strides else Vector3(signf(way.x), 0, 0)
+				var real := -half + (now - off).dot(line) / maxf((on - off).dot(line), 0.2) * 2.0 * half
+				var up := maxf(high_at * legs * further, pow(sin(k * PI), PICKS_UP) * CLEARS)
+				along = lerpf(along, real, _strides)
+				lift = lerpf(lift, up, _strides)
 		var dir := way / pace if pace > 0.2 else Vector3(0, 0, 1)
 		var apart := (0.10 if pace > 4.0 else 0.17) + (0.05 if low < 0.85 else 0.0)
+		if _gait == side_strides:
+			# Sideways the feet stay apart: the one that follows comes up to the other and never crosses it.
+			apart = lerpf(apart, SHUFFLES, _strides)
 		var foot := Vector3((1.0 - 2.0 * i) * apart * size, 0.09, 0) + (dir * along + Vector3(0, lift, 0)) * moves
 		foot += foot_set(i)
-		foot += Vector3(_feet.x, 0, _feet.y)
+		foot += Vector3(_feet.x, 0, _feet.y * (1.0 - ahead if _feet.y < 0.0 else 1.0))
+		if stands_still and foot_to[i].is_finite():
+			foot = turn.inverse() * (foot_to[i] - Vector3(hips().x, 0, hips().z))
+			foot.y = 0.09
+		if clip_legs:
+			_clip_leg(i, turn)
+			continue
 		_leg(i, _stood(i, foot, turn, step, stands_still, at < stands, clampf((at - stands) / (1.0 - stands), 0.0, 1.0)))
+		if _strides > 0.0 and at >= stands and _shift[i] < 0.0:
+			_folds(i, clampf((at - stands + COMES_EARLY * rate) / (1.0 - stands), 0.0, 1.0), dir)
+		_ankle(i, clampf((at - stands) / (1.0 - stands), 0.0, 1.0))
 	_arms(turn, pace, tips)
 	_hips_then = hips()
 	_goal_high = 0.0
@@ -382,6 +644,67 @@ func make_pose(step: float) -> void:
 			_goal_speed[13 + i] = Vector3(-speed.x, _goal_speed[13 + i].y, -speed.z)
 
 
+## How real runners move their legs and arms, and how much of that there is in what he does now: nothing when he stands, backs up, goes
+## sideways, chops his steps or plays a clip.
+var strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/run.json")
+var back_strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "back")
+var side_strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "side")
+## The recordings that know what hands and feet do in a run.
+var run_ends := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "ahead")
+var _gait := strides
+var _strides := 0.0
+var _swings := 0.0
+## How far to the side each foot is from his middle when he shuffles, in metres for a man of 1.93 m: from the recording.
+const SHUFFLES := 0.30
+## For the picture: how far the toes of each foot hang against the shin while it is in the air, in radians from how he stands, or INF.
+var hangs: Array[float] = [INF, INF]
+## How he stands: the line from the ankle to the ball of the foot goes down by so much. And how hard he pushes off over his toes: from film
+## of sprinters, whose foot is stretched by 25 to 30 degrees when it leaves the ground; the recorded joggers do less.
+const STANDS_AT := 0.47
+const STRETCHES := 0.38
+
+
+## A foot is stretched when it leaves the ground, then the toes come up so that it clears the ground.
+func _ankle(i: int, share: float) -> void:
+	if _strides <= 0.0 or share <= 0.0:
+		hangs[i] = INF
+		return
+	var from := run_ends if _gait == strides else _gait
+	if _gait == strides:
+		from.pick(speed.length() / (long[19] + long[21]))
+	var real := from.foot(lerpf(from.stand(), 1.0, share) + 0.5 * i, 0, i) - STANDS_AT
+	hangs[i] = lerpf(0.30, real + STRETCHES * (1.0 - smoothstep(0.0, 0.45, share)), _strides)
+## Recorded runners did 5 m/s. Somebody faster swings further, up to this many times as far.
+const SWINGS_MORE := 1.35
+## The share of his lean he gives up towards top speed, how long before its time a leg starts to come through (muscles need that long to
+## bring it), and how much less than the other foot it stays behind him while he speeds up: the knee drives ahead.
+const UPRIGHT := 0.5
+## Strides a second out of a start, and how far behind his hips a foot leaves the ground at the latest, in metres for a man of 1.93 m.
+const STARTS_RATE := 2.3
+const LEAVES_AT := 0.62
+const COMES_EARLY := 0.035
+const DRIVES_AHEAD := 0.7
+## The middle of the swing of an upper arm (how far behind him), how much wider these players swing than the recorded joggers,
+## and how much of the lean of his trunk goes into his arms. Estimates from sprinters on film.
+const ARMS_MIDDLE := -0.40
+const ARMS_MORE := 1.35
+const ARMS_LEAN := 0.35
+## From how hard a stop or a cut on, in g, he chops his steps, and from where on fully.
+const CHOPS: Array[float] = [0.20, 0.50]
+## How much of the arms of somebody in a rush a man has who runs hard.
+const RUSHES := 0.65
+
+
+## Whether an arm swings as it likes now: a sport says no for one that carries something.
+func arm_swings(_i: int) -> bool:
+	return pose == "run" or pose == "ready"
+
+
+## How much he swings them at this speed: somebody who waits for what comes has his hands ready, and uses them to run when he has to run.
+func swings_by(pace: float) -> float:
+	return smoothstep(2.5, 4.5, pace) if pose == "ready" else 1.0
+
+
 ## How much of the ground's speed a foot has when it lands, from 0 to 1.
 const PULLS_BACK := 1.0
 
@@ -392,23 +715,42 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 	if _shift[i] >= 0.0:
 		_shift[i] += step / (SHIFT if still else CATCH_UP)
 		_late[i] = Vector3.ZERO
+		if _shift[i] > LANDS and x[13 + i].y < TOUCHES and x[13 + i].y < _foot_was[i]:
+			# It is down: the step is over where it landed.
+			_shift[i] = -1.0
+			plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
+			_late[i] = turn.inverse() * (plant[i] - under) - foot
+			_late[i].y = 0.0
+			_foot_was[i] = x[13 + i].y
+			var lands := turn.inverse() * (plant[i] - under)
+			lands.y = foot.y if still else 0.09
+			return lands
+		_foot_was[i] = x[13 + i].y
 		if _shift[i] >= 1.0:
 			_shift[i] = -1.0
 			if still:
 				plant[i] = under + turn * foot
 			return foot
-		return (turn.inverse() * (_shift_from[i] - under)).lerp(foot, smoothstep(0.0, 1.0, _shift[i])) + Vector3(0, pow(sin(_shift[i] * PI), PICKS_UP) * 0.09, 0)
+		return (turn.inverse() * (_shift_from[i] - under)).lerp(foot, smoothstep(0.0, 1.0, minf(_shift[i] * 1.15, 1.0))) + Vector3(0, pow(sin(_shift[i] * PI), PICKS_UP) * 0.09, 0)
 	if still:
 		_late[i] = Vector3.ZERO
 		if not plant[i].is_finite():
 			plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
 		var stays := turn.inverse() * (plant[i] - under)
 		stays.y = foot.y
-		if stays.distance_to(foot) > 0.12 * size and _shift[1 - i] < 0.0:
+		# Somebody who has just stopped with his weight beside his feet steps under it; whoever stands well leaves them where they are.
+		var beside := Vector2(middle.x - (x[13].x + x[14].x) * 0.5, middle.z - (x[13].z + x[14].z) * 0.5).length()
+		var near_enough := 0.12 if foot_to[i].is_finite() or beside < 0.10 * size else 0.05
+		if stays.distance_to(foot) > near_enough * size and _shift[1 - i] < 0.0:
 			_shift[i] = 0.0
 			_shift_from[i] = plant[i]
 			plant[i] = Vector3.INF
 		return stays
+	if not down and swung > LANDS and (plant[i].is_finite() or x[13 + i].y < TOUCHES and x[13 + i].y < _foot_was[i]):
+		# It came down a little before its time. It stands where it landed; nobody drags it on along the ground.
+		down = true
+		foot.y = minf(foot.y, 0.09)
+	_foot_was[i] = x[13 + i].y
 	if not down:
 		plant[i] = Vector3.INF
 		return foot + _late[i] * (1.0 - smoothstep(0.0, 0.7, swung))
@@ -418,7 +760,7 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 		plant[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
 	var off := turn.inverse() * (plant[i] - under) - foot
 	off.y = 0.0
-	if off.length() > FAR_OFF * size or x[9 + i].distance_to(plant[i]) > (long[19 + i] + long[21 + i]) * 1.02:
+	if off.length() > FAR_OFF * size * (1.0 - 0.4 * _chops) or x[9 + i].distance_to(plant[i]) > (long[19 + i] + long[21 + i]) * 1.02:
 		# Too far for his leg: he takes a quick step, or slips when the other foot isn't down either.
 		# Never with the other one in the air: nothing would carry him.
 		if plant[1 - i].is_finite() or _shift[1 - i] < 0.0 and x[14 - i].y < OTHER_LOW:
@@ -442,6 +784,35 @@ func _leg(side: int, foot: Vector3) -> void:
 	_goal[13 + side] = knee[1]
 
 
+## A leg in the air bends as a real one does: the knee folds first and the heel comes up under him, then the thigh drives ahead and the
+## shin swings out. Near the ground the foot goes where the step needs it.
+func _folds(i: int, share: float, dir: Vector3) -> void:
+	var much := _strides * smoothstep(-0.02, 0.07, share) * (1.0 - smoothstep(0.72, 0.95, share))
+	if much <= 0.0:
+		return
+	var at := lerpf(_gait.stand(), 1.0, share) + 0.5 * i
+	# Who runs ahead turns his hips where he goes, the others look ahead and go elsewhere.
+	var out := Basis(Vector3.UP, atan2(dir.x, dir.z)) if _gait == strides else Basis.IDENTITY
+	var thigh := out * _gait.limb(at, 0, i)
+	var shin := out * _gait.limb(at, 1, i)
+	var knee := _goal[9 + i] + _goal[9 + i].direction_to(_goal[11 + i]).slerp(thigh, much) * long[19 + i]
+	var foot := knee + _goal[11 + i].direction_to(_goal[13 + i]).slerp(shin, much) * long[21 + i]
+	foot.y = maxf(foot.y, minf(_goal[13 + i].y, 0.09 + CLEARS))
+	# Whoever runs lower than the recorded ones bends his knee more, so that his foot still goes by the other leg as high as theirs.
+	var legs := long[19 + i] + long[21 + i]
+	var higher := (_gait.high(at) * legs + _gait.limb(at, 0, i).y * long[19 + i] + _gait.limb(at, 1, i).y * long[21 + i] + 0.09 - foot.y) * much
+	if higher > 0.01:
+		foot.y += minf(higher, 0.20)
+		knee = _bend(_goal[9 + i], foot, long[19 + i], long[21 + i], knee - _goal[9 + i])[0]
+	_goal[11 + i] = knee
+	_goal[13 + i] = foot
+
+
+var _sinks := 0.0
+## How much he chops his steps now, from 0 to 1: a foot that stays behind comes along sooner then.
+var _chops := 0.0
+## How fast he goes down into a long step, in m/s; an estimate, well under what a fall gives.
+const SINKS_BY := 0.7
 ## How fast a lean changes its direction, as a share a second; an estimate.
 const LEANS_OVER := 7.0
 ## How far his shoulders turn ahead of the way he runs, in radians.
@@ -451,11 +822,17 @@ const SHIFT := 0.24
 ## The same for a quick step of somebody whose foot got too far from under him, and how far that is.
 const CATCH_UP := 0.15
 const FAR_OFF := 0.40
+## How far he bows forward while he stops, in radians for each g.
+const BOWS := 0.70
 ## How much of a planted foot's own way his leg takes out in one short step.
 const STOPS := 0.7
 ## How high the lowest step is, and how soon a foot is up there: under 1 is sooner.
 const CLEARS := 0.11
 const PICKS_UP := 0.6
+## From which share of its swing on a foot that comes down stays there, and how low an ankle is then, in metres.
+const LANDS := 0.60
+const TOUCHES := 0.125
+var _foot_was: Array[float] = [0.09, 0.09]
 const OTHER_LOW := 0.13
 
 
@@ -468,21 +845,57 @@ static func _bend(from: Vector3, to: Vector3, one: float, two: float, out: Vecto
 	return [from + way * share + aside * sqrt(maxf(one * one - share * share, 0.0)), from + way * far]
 
 
+## Which way his elbows go in his own space, x to the outside, or INF for as they usually do.
+var elbows := Vector3.INF
+## Which way from his shoulder each elbow is, in the world, or INF: for a throw the elbow's own way matters as much as the hand's.
+var elbow_ways: Array[Vector3] = [Vector3.INF, Vector3.INF]
+
+
 func _arms(turn: Basis, pace: float, tips: Basis) -> void:
 	for i in 2:
 		var side := 1.0 - 2.0 * i
 		var from := _goal[3 + i]
 		var to: Vector3
+		var out := _elbow_goes(i, turn)
 		if hand_to[i].is_finite():
 			to = turn.inverse() * (hand_to[i] - Vector3(hips().x, 0, hips().z))
 		else:
 			to = hand_rests(i, side, from, tips, pace)
+			if _swings > 0.0 and arm_swings(i):
+				strides.pick(pace / (long[19] + long[21]))
+				var upper := strides.limb(phase, 2, i)
+				var fore := strides.limb(phase, 3, i)
+				# Joggers keep their elbows bent. Whoever runs hard throws his hand back past his hip, his elbow opens, and shuts as the hand
+				# comes up to his chest: that is in the recording of somebody in a rush.
+				var hard := RUSHES * smoothstep(3.5, 6.5, pace)
+				if hard > 0.0:
+					run_ends.pick(pace / (long[19] + long[21]))
+					upper = upper.slerp(run_ends.limb(phase, 2, i), hard).normalized()
+					fore = fore.slerp(run_ends.limb(phase, 3, i), hard).normalized()
+				# The recorded runners are upright. Whoever leans still swings his elbows from behind him to beside him, so the arms lean
+				# with him only in part, and the swing grows round its own middle.
+				upper.z = ARMS_MIDDLE + (upper.z - ARMS_MIDDLE) * ARMS_MORE * clampf(pace / 5.0, 1.0, SWINGS_MORE)
+				var part := Basis(Quaternion.IDENTITY.slerp(tips.get_rotation_quaternion(), ARMS_LEAN))
+				upper = part * upper.normalized()
+				var real := upper * long[15 + i] + part * fore * long[17 + i]
+				# Backwards and sideways he swings less, his hands stay ready in front.
+				var much := _swings * (1.0 if _gait == strides else 0.45) * swings_by(pace)
+				to = to.lerp(from + real, much)
+				out = out.lerp(upper, much)
 		# No hand goes behind his own back.
 		var reach := to - from
 		reach.z = maxf(reach.z, -0.30)
-		var arm := _bend(from, from + reach, long[15 + i], long[17 + i], Vector3(side * 0.6, -0.8, -0.45))
+		var arm := _bend(from, from + reach, long[15 + i], long[17 + i], out)
 		_goal[5 + i] = arm[0]
 		_goal[7 + i] = arm[1]
+
+
+## Which way an elbow goes, seen in `space`.
+func _elbow_goes(i: int, space: Basis) -> Vector3:
+	if elbow_ways[i].is_finite():
+		return space.inverse() * elbow_ways[i]
+	var out := elbows if elbows.is_finite() else Vector3(0.6, -0.8, -0.45)
+	return Vector3((1.0 - 2.0 * i) * out.x, out.y, out.z)
 
 
 ## Where a hand is when it has nothing to do, in his own space: a sport adds its stances here. `from` is his shoulder.
@@ -531,7 +944,7 @@ func act(h: float, grip: float) -> void:
 			var from := x[3 + i]
 			var way := facing.inverse() * (hand_to[i] + root - _hips_then - from)
 			way.z = maxf(way.z, -0.30)
-			arms.append_array(_bend(from, from + facing * way, long[15 + i], long[17 + i], facing * Vector3((1.0 - 2.0 * i) * 0.6, -0.8, -0.45)))
+			arms.append_array(_bend(from, from + facing * way, long[15 + i], long[17 + i], facing * _elbow_goes(i, facing)))
 		else:
 			arms.append_array([Vector3.INF, Vector3.INF])
 	for i in POINTS:
@@ -541,6 +954,13 @@ func act(h: float, grip: float) -> void:
 			var placed := arms[((i - 5) % 2) * 2 + (i - 5) / 2]
 			if placed.is_finite():
 				to = placed
+		elif i >= 11 and on_feet and flies < 0.0:
+			# How high a foot is counts from the ground, not from his hips: while he sinks or rises his legs bend, and his feet stay down.
+			to.y += (hip_goal.y - root.y) * (1.0 if i >= 13 else 0.5)
+			if i >= 13 and plant[i - 13].is_finite() and not clip_legs:
+				# The ground stays where it is while his hips go on.
+				to.x = plant[i - 13].x
+				to.z = plant[i - 13].z
 		var kick := ((to - x[i]) * 16.0 + _goal_speed[i] + speed + (Vector3.ZERO if on_feet and i >= 11 else trunk_spin.cross(x[i] - middle)) - v[i]) * (0.35 if i < 13 or not plant[i - 13].is_finite() else STOPS)
 		if kick.length_squared() > most_kick * most_kick:
 			kick = kick.normalized() * most_kick
@@ -558,7 +978,9 @@ func act(h: float, grip: float) -> void:
 	var ground_turn := Vector3.ZERO
 	if on_feet:
 		# How hard the ground carries him, never pulling and never more than three times his weight.
-		var rise := clampf(G + 130.0 * (_goal_high - middle.y) - 20.0 * speed.y, 0.0, 3.0 * G)
+		# In a long step it is his hips that have to be at the right height, or a raised arm would lift his feet off the ground.
+		var too_low := hip_goal.y - root.y if foot_to[0].is_finite() or clip_legs else _goal_high - middle.y
+		var rise := clampf(G + 130.0 * too_low - 20.0 * speed.y, 0.0, 3.0 * G)
 		var carry := rise * weight
 		var flat := Vector3(speed.x, 0, speed.z)
 		var wish := want
@@ -595,10 +1017,30 @@ func act(h: float, grip: float) -> void:
 				if plant[i].is_finite():
 					var passed := _late[i].rotated(Vector3.UP, _yaw) * 0.5
 					feet -= Vector2(passed.x, passed.z)
+			var wide_base := base * _sure * (0.35 if dazed > 0.0 or caught else 1.0)
+			if clip_legs:
+				var left := Vector2(x[13].x - middle.x, x[13].z - middle.z)
+				var right := Vector2(x[14].x - middle.x, x[14].z - middle.z)
+				if plant[0].is_finite() != plant[1].is_finite():
+					feet = left if plant[0].is_finite() else right
+				else:
+					feet = (left + right) * 0.5
+					wide_base = maxf(wide_base, left.distance_to(right) * 0.5)
+			elif foot_to[0].is_finite() and foot_to[1].is_finite():
+				# In a long step only the foot on the ground carries him; with both down he can shift his weight all the way between them.
+				var one := Vector2(x[13].x - middle.x, x[13].z - middle.z)
+				var two := Vector2(x[14].x - middle.x, x[14].z - middle.z)
+				if _shift[0] >= 0.0 and _shift[1] < 0.0:
+					feet = two
+				elif _shift[1] >= 0.0 and _shift[0] < 0.0:
+					feet = one
+				else:
+					feet = (one + two) * 0.5
+					wide_base = maxf(wide_base, one.distance_to(two) * 0.5)
 			var under_him := Vector2(-change.x, -change.z) * (from_feet / rise)
 			var propped := hand_down and minf(x[7].y, x[8].y) < 0.30
 			_step_to(Vector2.ZERO if propped else under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
-			var place_at := feet + (under_him - feet).limit_length(base * _sure * (0.35 if dazed > 0.0 or caught else 1.0))
+			var place_at := feet + (under_him - feet).limit_length(wide_base)
 			if propped:
 				# His hand on the ground carries what his feet don't.
 				place_at = under_him
@@ -659,22 +1101,38 @@ func _step_to(spot: Vector2, h: float) -> void:
 
 
 ## Going down: he only pulls his limbs in a little, so that he is neither a plank nor a rag.
+## The arm that clamps something to him, 0 left and 1 right, or -1. It keeps its strength when he goes down.
+var clamps := -1
+
+
 func _brace(h: float) -> void:
+	var clamped := PackedVector3Array()
+	if clamps >= 0 and hand_to[clamps].is_finite():
+		clamped = _bend(x[3 + clamps], hand_to[clamps], long[15 + clamps], long[17 + clamps], facing * _elbow_goes(clamps, facing))
+	var over_head := smoothstep(0.0, 0.5, -facing.y.y)
 	var sum := Vector3.ZERO
 	var moved := PackedVector3Array()
 	moved.resize(POINTS)
 	for i in POINTS:
 		var own := speed + spin.cross(x[i] - middle)
 		var kick := Vector3.ZERO
-		if i >= 5 and i <= 8:
+		if over_head > 0.0 and i == 2:
+			# Chin to the chest, so that he comes down on his shoulders and not on his head.
+			kick = (x[1] + facing * (Vector3(0, 0.20, 0.17) * size) - x[2]) * 9.0 * over_head
+		elif i >= 5 and i <= 8:
 			var side := 1.0 if i % 2 else -1.0
 			var to := chest() + facing * (Vector3(side * (0.30 if i < 7 else 0.16), -0.16, 0.10 if i < 7 else 0.36) * size)
 			kick = (to - x[i]) * 5.0
 		elif i >= 11:
 			var side := 1.0 if i % 2 else -1.0
 			var to := hips() + facing * ((Vector3(side * 0.16, -0.40, 0.24) if i < 13 else Vector3(side * 0.16, -0.72, -0.10)) * size)
-			kick = (to - x[i]) * 3.0
-		kick = ((kick + own - v[i]) * 0.06).limit_length(60.0 * h)
+			if over_head > 0.0:
+				# Knees to the chest: rolled up like that nobody stands on his head.
+				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
+			kick = (to - x[i]) * lerpf(3.0, 8.0, over_head)
+		kick = ((kick + own - v[i]) * lerpf(0.06, 0.12, over_head)).limit_length(60.0 * h)
+		if clamped and i >= 5 and i <= 8 and (i - 5) % 2 == clamps:
+			kick = (((clamped[(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
 		moved[i] = kick
 		sum += kick * SHARE[i]
 	var twist := Vector3.ZERO
@@ -691,6 +1149,29 @@ func move(h: float) -> void:
 		x[i] += v[i] * h
 
 
+## His back twists: the trunk keeps being one solid piece, but of another shape.
+## What the stride does with his trunk now, as in BseGait._trunks. It is a little ahead of the legs, because a trunk is slow to follow, and
+## more than in the recording, at a jog (x) and in a sprint (y): those runners only went as fast as 5 m/s.
+var _twist := Vector4.ZERO
+const TWISTS_EARLY := 0.06
+const TWISTS := Vector2(2.0, 3.0)
+const SWAYS := 0.6
+## How much of it turns the whole trunk one way. The rest is shoulders against hips, which needs nothing from his feet.
+const WHOLE := 0.2
+
+
+func _coil(step: float) -> void:
+	var to := clampf(coils + _twist.z - _twist.w, -COILS_MOST, COILS_MOST)
+	if to == _coiled:
+		return
+	_coiled = move_toward(_coiled, to, COILS_BY * step)
+	for k in TRUNK:
+		var ends: Array[Vector3] = [STAND[BONES[k * 2]], STAND[BONES[k * 2 + 1]]]
+		for e in 2:
+			ends[e] = ends[e].rotated(Vector3.UP, _coiled * (0.5 if BONES[k * 2 + e] in [1, 3, 4] else -0.5))
+		long[k] = (ends[0] - ends[1]).length() * size
+
+
 ## Bones keep their length, and joints only bend the way they do.
 func hold() -> void:
 	for k in long.size():
@@ -705,6 +1186,22 @@ func hold() -> void:
 
 ## The limits of the joints: neck, knees, hips, shoulders and elbows.
 func limit() -> void:
+	if not limp or rises >= 0:
+		_limits()
+		return
+	# Somebody lying in a heap can be bent far past a limit in one go. That puts his joints right, but it is no spring
+	# that throws him: a limit takes away the movement into it and gives nothing back.
+	_before = x.duplicate()
+	_limits()
+	for i in POINTS:
+		var by := x[i] - _before[i]
+		var far := by.length()
+		if far < 0.00001:
+			continue
+		prev[i] += by * maxf(1.0 - (_before[i] - prev[i]).length() / far, 0.0)
+
+
+func _limits() -> void:
 	# The neck: the head stays away from both shoulders and the lower back.
 	var straight := facing * (STAND[2] - STAND[1]).normalized()
 	var bent := x[2] - x[1]
@@ -739,8 +1236,98 @@ func limit() -> void:
 		_not_past(9 + i, 11 + i, -ahead_of, long[19 + i] * 0.5)
 		_not_past(9 + i, 11 + i, side * (1 - 2 * i), long[19 + i] * 0.77)
 		_not_past(9 + i, 11 + i, side * (2 * i - 1), long[19 + i] * 0.45)
+		_hip_rolls(i)
 		_not_past(3 + i, 5 + i, -ahead_of, long[15 + i] * 0.85)
 		_not_past(3 + i, 5 + i, side * (2 * i - 1), long[15 + i] * 0.75)
+		_not_behind(i)
+		_not_inside(5 + i)
+		_not_inside(7 + i)
+
+
+## How far a thigh rolls in its hip, outwards and inwards, in radians: about what a limber athlete can do.
+const ROLLS_OUT := 0.90
+const ROLLS_IN := 0.70
+## How far a knee that went past that comes back at a time, in metres.
+const ROLLS_BACK := 0.012
+
+
+## The way a knee bends, brought back to what the hip allows. `side` goes to his left along the hips, `line` from hip to ankle.
+func _rolls_within(side: Vector3, line: Vector3, out: Vector3, i: int) -> Vector3:
+	var plain := line.cross(side)
+	if plain.length() < 0.35 or out.length_squared() < 0.000001:
+		return out
+	var outwards := 1.0 - 2.0 * i
+	var rolled := plain.signed_angle_to(out, -line) * outwards
+	var most := clampf(rolled, -ROLLS_IN, ROLLS_OUT)
+	return out if most == rolled else plain.normalized().rotated(-line, most * outwards) * out.length()
+
+
+func _hip_rolls(i: int) -> void:
+	var line := (x[13 + i] - x[9 + i]).normalized()
+	var out := (x[11 + i] - x[9 + i]).slide(line)
+	# A straight leg has no side it bends to.
+	if out.length() < 0.06 * size:
+		return
+	var may := _rolls_within((x[9] - x[10]).normalized(), line, out, i)
+	if may == out:
+		return
+	var turns := may - out
+	if limp:
+		# Of a man who falls it comes back at the pace of a leg, not from one side to the other in an instant.
+		turns = turns.limit_length(ROLLS_BACK * size)
+	var by := turns / (light[11 + i] + (light[9 + i] + light[13 + i]) * 0.25)
+	x[11 + i] += by * light[11 + i]
+	x[9 + i] -= by * (0.5 * light[9 + i])
+	x[13 + i] -= by * (0.5 * light[13 + i])
+
+
+## No hand gets caught behind his own back: from inside his chest it comes out in front, and from behind him round his side. Outwards
+## from his middle and ahead of it, and how far it comes at a time, in metres.
+const BEHIND := Vector2(0.12, 0.03)
+const COMES_ROUND := 0.006
+const ELBOW_OUT := 0.19
+
+
+func _not_behind(i: int) -> void:
+	var outwards := facing.x * (1 - 2 * i)
+	# An elbow that is behind him is beside him too.
+	var elbow := x[5 + i] - x[1]
+	var behind := smoothstep(0.02, 0.12, -elbow.dot(facing.z) / size)
+	var narrow := ELBOW_OUT * size * behind - elbow.dot(outwards)
+	if behind > 0.0 and narrow > 0.0:
+		var out := outwards * (minf(narrow, COMES_ROUND * 2.0) / (light[5 + i] + light[1]))
+		x[5 + i] += out * light[5 + i]
+		x[1] -= out * light[1]
+	var from := x[7 + i] - x[1]
+	if from.dot(facing.y) > 0.35 * size or from.dot(facing.y) < -0.62 * size:
+		return
+	var over := BEHIND.x * size - from.dot(outwards)
+	var back := BEHIND.y * size - from.dot(facing.z)
+	if over <= 0.0 or back <= 0.0:
+		return
+	var way := facing.z if back < 0.13 * size else outwards
+	var by := way * (minf(back if back < 0.13 * size else over, COMES_ROUND) / (light[7 + i] + light[1]))
+	x[7 + i] += by * light[7 + i]
+	x[1] -= by * light[1]
+
+
+## His own arms don't go into his own trunk: how near the line from his back to his breast an elbow or a palm comes, and how far it
+## is moved out of there at a time, in metres.
+const OFF_TRUNK := 0.165
+const COMES_OUT := 0.015
+
+
+func _not_inside(a: int) -> void:
+	var line := x[1] - x[0]
+	var share := clampf((x[a] - x[0]).dot(line) / maxf(line.length_squared(), 0.0001), 0.0, 1.0)
+	var off := x[a] - (x[0] + line * share)
+	var far := off.length()
+	if far >= OFF_TRUNK * size or far < 0.001:
+		return
+	var by := off * (minf(OFF_TRUNK * size - far, COMES_OUT) / (far * (light[a] + (light[0] + light[1]) * 0.25)))
+	x[a] += by * light[a]
+	x[0] -= by * (0.5 * light[0])
+	x[1] -= by * (0.5 * light[1])
 
 
 func _on_side(a: int, one: int, two: int, side: float) -> void:
@@ -802,6 +1389,9 @@ const RISES: Array[Dictionary] = [
 ## He starts to get up, if he lies still enough to. Whether he makes it depends on what is on top of him.
 func get_up() -> bool:
 	if not limp or rises >= 0 or dazed > 0.0 or speed.length() > 1.2 or spin.length() > 2.5:
+		return false
+	# Only from the ground: with hips or chest still up on somebody he has to get off him first.
+	if hips().y > 0.50 * size or chest().y > 0.55 * size:
 		return false
 	rises = 0
 	_rise_share = 0.0
@@ -907,6 +1497,14 @@ func _get_on(step: float) -> void:
 		knee_down = false
 		_lean = 0.6
 		_low = 0.62
+		_stands_up = STANDS_UP
+		# He pushes up from the feet he has under him: neither is taken away before he is up.
+		for i in 2:
+			foot_to[i] = Vector3(x[13 + i].x, 0.09, x[13 + i].z)
+			# Where he stood before he fell is forgotten.
+			plant[i] = foot_to[i]
+			_shift[i] = -1.0
+			_late[i] = Vector3.ZERO
 		_into = Vector2.ZERO
 		_feet = Vector2.ZERO
 		want = Vector3.ZERO
@@ -929,13 +1527,44 @@ func breathe(step: float) -> void:
 	_sure = stamina.control()
 
 
+## How fast something that lies on the ground may come off it by itself, in m/s.
+const THROWS_BACK := 0.4
+## A man who has no control over his body: no limb of his goes faster past the rest of him than this, and nothing throws him up faster, in
+## m/s. Squeezed between two solid things a joint would otherwise shoot out.
+const FLAILS := 12.0
+const THROWN_UP := 3.0
+
+
 func settle(h: float) -> void:
+	var lies := limp and rises < 0
 	for i in POINTS:
+		var was := v[i].y
 		v[i] = (x[i] - prev[i]) / h
+		# Turf gives way and doesn't throw anybody back up: a joint that pushes a part of him into it doesn't make him jump.
+		if lies and x[i].y < ground[i] + 0.005 and v[i].y > THROWS_BACK:
+			v[i].y = maxf(minf(v[i].y, was), THROWS_BACK)
 		# The ground is solid too, however hard somebody lies on him.
 		if x[i].y < ground[i]:
 			x[i].y = ground[i]
 			v[i].y = maxf(v[i].y, 0.0)
+	if limp or rises > 0.0:
+		_flails()
+
+
+func _flails() -> void:
+	var all := Vector3.ZERO
+	for i in POINTS:
+		all += v[i] * SHARE[i]
+	var too_high := maxf(all.y - THROWN_UP, 0.0)
+	for i in POINTS:
+		var own := v[i] - all
+		if own.length_squared() > FLAILS * FLAILS:
+			v[i] = all + own.limit_length(FLAILS)
+		v[i].y -= too_high
+
+
+## How long somebody can hang near level in the air before he is falling, in seconds.
+const HANGS := 0.08
 
 
 ## Whether he has lost his feet. Called once a tick.
@@ -961,6 +1590,12 @@ func check_fall(now: float, step: float) -> void:
 			v[i] += tips_to * (tips.y * (x[i].y - middle.y))
 		goes_down(now)
 		tips = Vector2.ZERO
+		return
+	# A trunk near level and no foot on the ground: nothing carries him, whatever pose he is after.
+	_hangs = _hangs + step if facing.y.y < 0.42 and not on_feet and not hand_down else 0.0
+	if _hangs > HANGS:
+		_hangs = 0.0
+		goes_down(now)
 		return
 	var up := facing.y.dot(_trunk_goal.y)
 	if up < cos(0.95) or hips().y < 0.45 * _low * size:

@@ -96,7 +96,7 @@ func _posts() -> void:
 func _sidelines() -> void:
 	var foot := FootballPlan.FOOT
 	for way: float in [-1.0, 1.0]:
-		var z := way * 104.0 * foot
+		var z := way * 110.0 * foot
 		for k in 7:
 			var x := (k - 3) * 6.2
 			_box(Vector3(x, 0.46, z), Vector3(5.4, 0.06, 0.42), Basis.IDENTITY, Color(0.62, 0.63, 0.65))

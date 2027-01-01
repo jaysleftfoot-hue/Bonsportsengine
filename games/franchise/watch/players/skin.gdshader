@@ -25,6 +25,8 @@ uniform float freckles : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 scar = vec4(0.0);
 // Makes the unevenness of the skin the player's own.
 uniform vec2 luck = vec2(0.0);
+// Football: under the tight shirt the neck gives way, so that nothing of it comes through the collar when he turns his head.
+uniform float collared = 0.0;
 
 varying float behind;
 varying float deep;
@@ -34,6 +36,12 @@ void vertex() {
 	chart = CUSTOM0.xy;
 	deep = -VERTEX.z;
 	behind = smoothstep(-0.015, -0.035, VERTEX.z);
+	if (collared > 0.0) {
+		// The edge that tools/body/build_pads.py cuts: round the neck, and down to a point in front.
+		float ahead = 0.055 * cos(chart.x / 0.078) - 0.015;
+		float vee = 1.580 + 1.05 * abs(UV2.x) + 1.6 * max(0.030 - ahead, 0.0);
+		VERTEX -= NORMAL * 0.014 * smoothstep(0.018, 0.040, min(1.676, vee) - 1.0 + UV2.y);
+	}
 }
 
 float blot(vec2 spot, vec2 middle, vec2 size) {
