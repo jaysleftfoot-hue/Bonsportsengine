@@ -857,7 +857,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		# His hand lies on the floor and never goes into it, and nor do his fingers.
 		var least := (into * Vector3(0, figure.high, 0)).y + (0.046 + maxf(-points[i].y, 0.0) * 0.150) / size
 		wrist.y = lerpf(wrist.y, maxf(wrist.y, least), figure.falls)
-	wrist = trunk.origin + held * _ends[i].step(chest_in * (wrist - trunk.origin), _time, 2.0 * HARDEST * _harder, from, a + b)
+	wrist = trunk.origin + held * _ends[i].step(chest_in * (wrist - trunk.origin), _time, 2.0 * HARDEST * _harder * lerpf(1.0, 1.35, figure.hand_ball[i]), from, a + b)
 	round = clampf(_elbows[i].step(Vector3(round, 0, 0), _time, ELBOW_PUSH, FADES).x, -2.6, 2.6)
 	var arm := can.stopped(BseLimb.solve(start, wrist, a, b, BseArm.round_way(held, wrist - start, round, side), FOLDS), start, wrist, a, b, held, side)
 	arm = _no_faster(i, arm, wrist, start, held, a, b)
@@ -945,7 +945,7 @@ func _no_faster(i: int, arm: Array[Vector3], wrist: Vector3, start: Vector3, che
 		_swung[i * 2 + part] = ways[part]
 		# And none of it starts or stops dead, whatever a joint or the floor says.
 		var follows := _turns[i * 2 + part]
-		var eased := follows.step(ways[part], _time, TURNS_HARD[part] * _harder * lerpf(1.0, 1.7 if figure.pose.act == LiveMan.Do.SHOOT else 1.0, maxf(figure.hand_ball[i], figure.meets)))
+		var eased := follows.step(ways[part], _time, TURNS_HARD[part] * _harder * lerpf(1.0, 1.7 if figure.pose.act == LiveMan.Do.SHOOT or figure.pose.has_ball else 1.0, maxf(figure.hand_ball[i], figure.meets)))
 		if eased.distance_squared_to(ways[part]) > 0.000004:
 			late = true
 		ways[part] = eased
@@ -1056,7 +1056,7 @@ func _no_jolt(skeleton: Skeleton3D, i: int, out: Transform3D) -> void:
 	var had: Array[Vector3] = was["arm"]
 	var at := held.inverse() * (had[1] - middle)
 	_lasts[i].ends = held.inverse() * ((was["ends"] as Vector3) - middle)
-	var goes := _lasts[i].step(at, _time, HARDEST * _harder, held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
+	var goes := _lasts[i].step(at, _time, HARDEST * _harder * lerpf(1.0, 1.35, figure.hand_ball[i]), held.inverse() * ((was["start"] as Vector3) - middle), float(was["a"]) + float(was["b"]), BseLimb.nearest(was["a"], was["b"], FOLDS))
 	var start: Vector3 = was["start"]
 	var wrist := middle + held * goes
 	var hand := skeleton.get_bone_global_pose(_arm[i]["end"]).basis.orthonormalized()
