@@ -19,19 +19,22 @@ static func make(which: String, people: Array, at: int, kind: String, team: Team
 	board.low = true
 	board.say = say
 	board.panel = panel
-	board.press = func(parent: Node, place: Rect2, words: String, does: Callable, main: bool) -> BaseButton:
-		var button := UiKit.main_button(parent, words, does) if main else UiKit.button(parent, words, does)
-		button.add_theme_font_size_override("font_size", 15 if place.size.y < 34 else 17)
-		button.clip_text = true
-		button.custom_minimum_size = Vector2.ZERO
-		button.position = place.position
-		button.size = place.size
-		return button
+	board.press = press
 	board.icon = func(on: CanvasItem, name: String, place: Rect2, color: Color) -> void:
 		on.draw_texture_rect(Icons.of(name if Icons.PATHS.has(name) else "coach", 48), place, false, color)
 	board.face = func(parent: Node, coach: Dictionary, place: Rect2) -> void: CoachView.make(parent, coach, team, place)
 	board.ground = _ice
 	return board
+
+
+static func press(parent: Node, place: Rect2, words: String, does: Callable, main: bool) -> BaseButton:
+	var button := UiKit.main_button(parent, words, does) if main else UiKit.button(parent, words, does)
+	button.add_theme_font_size_override("font_size", 15 if place.size.y < 34 else 17)
+	button.clip_text = true
+	button.custom_minimum_size = Vector2.ZERO
+	button.position = place.position
+	button.size = place.size
+	return button
 
 
 static func say(on: CanvasItem, place: Rect2, words: String, how: String, letters: int, color: Color, side: int) -> void:

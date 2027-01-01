@@ -560,6 +560,12 @@ Until a team has drafted him, nobody has the numbers of a young player. His over
 
 The main menu shows **Continue** for the league saved last, with its team, record and date, and **Load** for all of them. Every league keeps its own file in `user://saves`, so a new league never writes over an old one. `user://saves/cards` holds a small card for each with what the menu shows. Cards can be deleted, and are made again from the save. Backups from before an import are in the list too, and playing one makes a new save.
 
+## Sandbox mode
+
+A new league can be made with sandbox mode. It lets you change everything: players with their looks, ratings, contracts and stats, what is normally hidden about them (potential, scouting errors, character, tendencies and special traits), teams, coaches, scouts and the rules. **Quick move** sends players between two teams, or to and from the free agents, one or many at once, and takes moves back. All of it is on the **Sandbox** screen next to Home, which only such leagues have. Sandbox mode can't be turned on or off later. Players in the other leagues can't be changed there.
+
+What can be changed is in `core/sandbox.gd` and moving players is in `core/sandbox_moves.gd`. The page comes from the engine, and `ui/tabs/sandbox_tab.gd` gives it the look of this game.
+
 ## The trade bar
 
 The bar on the Trades screen shows what the other team gets against what it wants, and the line is where it says yes. Both come from `Trades.answer()`, which is also what **Propose trade** asks, so they can't disagree. It goes by what every scout in the league thinks a player can become, never by the truth. The five small bars beside a piece are its value to that team in wide steps. Up to Pro the bar is exact to 5 or 10%, and the team says why it wants more. On All-Star the steps are 25% and on Hall of Fame 50%, with the reason only after you propose, so you have to know the players yourself.
@@ -614,6 +620,7 @@ To run the checks: `godot --headless --path . --script res://tests/run_tests.gd`
 - `period_tests.gd`: the "Sim period" button stops at the horn and changes nothing about the result
 - `player_tests.gd`: looks, gear and tendencies are made, saved, imported and exported correctly, appearance has nothing to do with ability, equally good players play differently, and every kind of goalie is worth the same at the same overall
 - `staff_tests.gd`: the skill trees, assistants and both kinds of scouts. Add `-- years` to see how coaches grow, `-- scouts` for the scouts, or `-- worth 12000 offense` to measure what a branch is worth
+- `sandbox_tests.gd`: sandbox mode stays on and is saved, every field takes what is put in, moves are taken back exactly, and a season still runs after many changes. `sandbox_shots.gd` takes pictures of every page
 - `level_tests.gd`: new leagues have the right number of teams at each level, and the levels really differ
 - `upset_tests.gd`: underdogs win about as often as in the real NHL, seasons are as close, and a GM who knows what he is doing beats one who doesn't. Add `-- games`, `seasons` or `managers` for one part. `gm_career.gd` holds the simulated GMs.
 - `difficulty_tests.gd`: every level asks what it says, success makes the top two harder, and the assistant gets worse with each

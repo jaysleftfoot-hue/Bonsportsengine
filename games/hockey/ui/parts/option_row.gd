@@ -65,6 +65,13 @@ func fill() -> void:
 	queue_redraw()
 
 
+## For a narrow list, where the name needs the room more than the value.
+func narrow(room: float) -> void:
+	_zone = room
+	custom_minimum_size.x = 0
+	queue_redraw()
+
+
 func _value_zone() -> Rect2:
 	return Rect2(size.x - _zone - 8, 0, _zone, size.y) if _zone > 0.0 else Rect2(6, 0, size.x - 12, size.y)
 
@@ -142,7 +149,7 @@ func _draw() -> void:
 	if has_focus():
 		draw_rect(plate.grow(-1), UiKit.TEAM_FOCUS, false, 2.0)
 	if title != "":
-		_write(title, Rect2(16, 0, size.x - ZONE - 32, size.y), UiKit.head_font, UiKit.TITLE, UiKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+		_write(title, Rect2(16, 0, size.x - _zone - 32, size.y), UiKit.head_font, UiKit.TITLE, UiKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 	var zone := _value_zone()
 	match kind:
 		Kind.CHOICE:

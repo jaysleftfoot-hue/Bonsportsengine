@@ -228,29 +228,57 @@ static func path_stats(player: Player, row: Array) -> Dictionary:
 func sync(league: League) -> void:
 	_year = league.year
 	for team in league.teams:
-		var farm: WorldTeam = _farms.get(team.id)
-		var hurt := 0
-		for player in team.reserves:
-			var club: WorldTeam = _clubs.get(player.id)
-			var lender := Loans.club_of(self, player)
-			if lender:
-				move(player, lender)
-			elif farm and player.age >= int(settings["farm_age"]):
-				if club != farm:
-					move(player, farm)
-				hurt += player.id if player.injury_days > 0 else 0
-			elif club == null or club.parent != "":
-				move(player, _club_for(player, farm))
-		for player in team.roster:
-			if _clubs.has(player.id):
-				move(player, null)
-			Loans.forget_club(player)
-		if farm and farm.hurt != hurt:
-			farm.changed = true
+		_sync_players(team)
+	_sync_free_agents(league)
+
+
+## The same for one team, when its players changed between two days.
+func sync_team(league: League, team: Team) -> void:
+	_year = league.year
+	_sync_players(team)
+	_sync_free_agents(league)
+
+
+func _sync_players(team: Team) -> void:
+	var farm: WorldTeam = _farms.get(team.id)
+	var hurt := 0
+	for player in team.reserves:
+		var club: WorldTeam = _clubs.get(player.id)
+		var lender := Loans.club_of(self, player)
+		if lender:
+			move(player, lender)
+		elif farm and player.age >= int(settings["farm_age"]):
+			if club != farm:
+				move(player, farm)
+			hurt += player.id if player.injury_days > 0 else 0
+		elif club == null or club.parent != "":
+			move(player, _club_for(player, farm))
+	for player in team.roster:
+		if _clubs.has(player.id):
+			move(player, null)
+		Loans.forget_club(player)
+	if farm and farm.hurt != hurt:
+		farm.changed = true
+
+
+func _sync_free_agents(league: League) -> void:
 	for player in league.free_agents:
 		if _clubs.has(player.id):
 			move(player, null)
 			Loans.forget_club(player)
+
+
+## Puts players back into their clubs: { club: its players }. Only for clubs whose players are not the same any more.
+func put_back(rosters: Dictionary) -> void:
+	var changed: Array = rosters.keys().filter(func(club: WorldTeam) -> bool: return club.roster != rosters[club])
+	for club: WorldTeam in changed:
+		for player in club.roster:
+			_clubs.erase(player.id)
+	for club: WorldTeam in changed:
+		club.roster.assign(rosters[club])
+		club.changed = true
+		for player in club.roster:
+			_clubs[player.id] = club
 
 
 ## A place for one young player during the year: the league that is closest to home, and there the club that needs him most.

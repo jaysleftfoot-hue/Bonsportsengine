@@ -37,6 +37,10 @@ static var SCREENS := {
 	},
 	"Other leagues": {"World": [WorldTab, "standings"]},
 }
+## Only in leagues made with sandbox mode, next to Home.
+static var SANDBOX := {"Sandbox": [SandboxTab, "settings"]}
+## The tab that the next office opens with, such as when it is built anew because the team's colors changed.
+static var next_tab := ""
 ## Pages that are opened from other screens, always about one player, game or club outside the league.
 static var PAGES := {"Player": PlayerCard, "Game": GameReport, "Club": ClubPage, "Send": LoanPage, "Ice time": IceTimeTab}
 ## Pages that belong to a screen of the strip, which stays lit while they are open.
@@ -83,7 +87,8 @@ func _ready() -> void:
 	_ticker.game_chosen.connect(open_game)
 	whole.add_child(_ticker)
 	refresh()
-	open_tab(first_tab)
+	open_tab(next_tab if next_tab != "" else first_tab)
+	next_tab = ""
 	PaperTab.open_waiting(self)
 	_take_portraits()
 	if bool(league.owner.get("fired", false)):
@@ -201,11 +206,21 @@ func _show_place() -> void:
 		tab.create_tween().set_ease(Tween.EASE_OUT).set_trans(way["trans"]).tween_property(tab, "position", place, way["time"]).from(place + (way["from"] as Vector2))
 
 
+## The screens that this league has.
+func _screens() -> Dictionary:
+	if not league.sandbox:
+		return SCREENS
+	var all := SCREENS.duplicate()
+	all[""] = (SCREENS[""] as Dictionary).merged(SANDBOX)
+	return all
+
+
 func _make_tab(title: String) -> HubTab:
 	var script: GDScript = PAGES.get(title)
-	for group: String in SCREENS:
-		if SCREENS[group].has(title):
-			script = SCREENS[group][title][0]
+	var screens := _screens()
+	for group: String in screens:
+		if screens[group].has(title):
+			script = screens[group][title][0]
 	var tab: HubTab = script.new()
 	tab.name = title
 	tab.league = league
@@ -257,8 +272,9 @@ func _build_search(parent: Node) -> void:
 	_search = SearchBox.new()
 	_search.league = league
 	_search.layer = self
-	for group: String in SCREENS:
-		_search.screens.append_array(SCREENS[group].keys())
+	var screens := _screens()
+	for group: String in screens:
+		_search.screens.append_array(screens[group].keys())
 	_search.custom_minimum_size.x = 236
 	_search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_search.player_chosen.connect(open_player)
@@ -366,12 +382,13 @@ func _build_nav(parent: Node) -> void:
 	row.add_child(area)
 	var list := UiKit.row(area, 2)
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for group: String in SCREENS:
+	var screens := _screens()
+	for group: String in screens:
 		if group != "":
 			var gap := Slashes.new(16.0)
 			gap.modulate = Color(1, 1, 1, 0.45)
 			list.add_child(gap)
-		for title: String in SCREENS[group]:
+		for title: String in screens[group]:
 			var button := UiKit.button(list, title, open_tab.bind(title))
 			button.theme_type_variation = "NavButton"
 			button.tooltip_text = "%s: %s" % [group, title] if group != "" else title
