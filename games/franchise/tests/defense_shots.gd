@@ -17,4 +17,9 @@ func _initialize() -> void:
 		for i in 12:
 			await process_frame
 		root.get_texture().get_image().save_png(folder + "/defense_%s.png" % front.replace(" ", "_"))
+	for job: int in [1, 2]:
+		app.dive(BookPages.hire.bind(job), "Coordinators")
+		for i in 12:
+			await process_frame
+		root.get_texture().get_image().save_png(folder + "/hire_%d.png" % job)
 	quit()

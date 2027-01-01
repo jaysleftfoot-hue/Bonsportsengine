@@ -233,7 +233,10 @@ void fragment() {
 	}
 	ALBEDO = mix(skin * mix(vec3(0.42, 0.33, 0.31), vec3(1.0), open), over * mix(0.45, 1.0, open), worn);
 	vec2 lines = (fine.rg - 0.5) * 0.9 * (1.0 - worn) * mix(1.0, 1.7, COLOR.b);
-	NORMAL = normalize(NORMAL + TANGENT * (lines.x + (patches - 0.5) * 0.06) + BINORMAL * (lines.y + (mottle - 0.5) * 0.10));
+	// The directions can cancel out in a crease, which would light up a whole player red for a moment.
+	vec3 bent = NORMAL + TANGENT * (lines.x + (patches - 0.5) * 0.06) + BINORMAL * (lines.y + (mottle - 0.5) * 0.10);
+	float much = dot(bent, bent);
+	NORMAL = much > 0.01 && much < 100.0 ? bent / sqrt(much) : VIEW;
 	ROUGHNESS = mix(mix(0.64, 0.46, fine.b) + 0.10 * (mottle - 0.5) - 0.22 * sweat * smoothstep(0.30, 0.65, patches), 0.72, worn);
 	BACKLIGHT = BLOOD * (1.0 - worn) * open;
 	ROUGHNESS = mix(ROUGHNESS, mix(0.74, 0.44, grips), leather);

@@ -221,7 +221,9 @@ void fragment() {
 	NORMAL = raise(NORMAL, VERTEX, high + wrinkled + open.y + thread * 0.0003 + ink.a * 0.0006);
 	vec3 woven = NORMAL;
 	vec2 real = cover(woven, VERTEX, spot);
-	NORMAL = normalize(mix(woven, NORMAL, 0.8 * ink.a));
+	vec3 bent = mix(woven, NORMAL, 0.8 * ink.a);
+	float much = dot(bent, bent);
+	NORMAL = much > 0.01 && much < 100.0 ? bent / sqrt(much) : VIEW;
 	ALBEDO = color * mix(1.0, real.y, 0.35 * (1.0 - ink.a)) * occlusion(COLOR.r) * (0.90 + min(wrinkled * 26.0, 0.16)) * (inside ? 0.45 : 1.0);
 	ROUGHNESS = mix(is_shorts ? 0.60 : 0.72, 0.62, ink.a) + 0.25 * smear;
 	SPECULAR = is_shorts ? 0.36 : 0.28;

@@ -57,7 +57,7 @@ static func frame(on: Canvas) -> void:
 	var club := on.club
 	var app := on.app
 	var world := on.world
-	_foot(on, "ENTER  Select      ESC  Back      1-5  Sections      Q / E  Pages      SPACE  Play")
+	_foot(on, "ENTER  Select      ESC  Back      1-%d  Sections      Q / E  Pages      SPACE  Play" % on.app.sections.size())
 	on.paint(func(to: Canvas) -> void:
 		if world.trail:
 			look.say(to, Rect2(900, 684, 240, 23), "SCOUTING POINTS" if world.trail.before_season() else "RECRUITING POINTS", look.strong, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)

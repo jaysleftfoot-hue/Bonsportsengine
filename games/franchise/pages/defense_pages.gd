@@ -45,9 +45,9 @@ static func book(on: Canvas) -> void:
 			on.app.set_meta("call", name)
 			_card(on, side, name))
 		calls.pick(maxi(names.find(on.app.get_meta("call", "")), 0))
-	var table := DataTable.make(on, Rect2(30, 284, 254, 246), [["Front", 2, "strong", func(name: String) -> String: return name], ["Calls", 0.8, "num", func(name: String) -> int: return count[name]]], fronts, 30)
+	var table := DataTable.make(on, Rect2(30, 296, 254, 236), [["Front", 2, "strong", func(name: String) -> String: return name], ["Calls", 0.8, "num", func(name: String) -> int: return count[name]]], fronts, 30)
 	table.chosen.connect(show)
-	Press.make(on, Rect2(38, 240, 238, 38), "Coordinators for hire", func() -> void: on.app.dive(BookPages.hire.bind(2), "Defensive coordinators"), "main")
+	Press.make(on, Rect2(38, 254, 238, 38), "Coordinators for hire", func() -> void: on.app.dive(BookPages.hire.bind(2), "Defensive coordinators"), "main")
 	table.pick(maxi(fronts.find(shown[0]), 0))
 
 
