@@ -12,6 +12,7 @@ static var _logos := {}
 static func of(sport: String) -> FranchiseBug:
 	var made: FranchiseBug = {Sport.BASEBALL: BaseballBug, Sport.FOOTBALL: FootballBug, Sport.BASKETBALL: ProBasketballBug}[sport].new()
 	made.kind = sport
+	made.keeps_words_in = true
 	return made
 
 

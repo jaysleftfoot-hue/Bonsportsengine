@@ -26,6 +26,8 @@ var is_all_series := false
 var has_long_tabs := false
 var tab_light := 0.12
 var is_middle_alone := false
+## Whether a long word over the scoring team, with its letters moving apart, stops where its plate ends.
+var keeps_words_in := false
 ## Shorter words for when both teams have an alert and there is one tab.
 var shorter := {}
 

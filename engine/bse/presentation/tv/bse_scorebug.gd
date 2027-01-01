@@ -494,11 +494,18 @@ func score(side: int, area: Rect2, type: String, font_size: int, color: Color) -
 	label(area.grow_individual(-5, 0, -5, 0), str(state.points[side]), type, font_size, color)
 
 
-## The same as a label with the letters set apart.
+## The same as a label with the letters set apart, by less if they would not fit and the sport asks for it.
 func spaced(area: Rect2, text: String, type: String, font_size: int, color: Color, gap: float) -> void:
 	var wide := -gap
 	for letter in text:
 		wide += width_of(letter, type, font_size) + gap
+	if sport.keeps_words_in and wide > area.size.x and text.length() > 1:
+		var letters := wide - gap * (text.length() - 1)
+		if letters > area.size.x:
+			label(area, text, type, font_size, color)
+			return
+		gap = (area.size.x - letters) / (text.length() - 1)
+		wide = area.size.x
 	var x := area.position.x + (area.size.x - wide) / 2.0
 	for letter in text:
 		var own := width_of(letter, type, font_size)
