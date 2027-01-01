@@ -2,6 +2,8 @@
 // Points: BACK BREAST HEAD SHO_L SHO_R ELB_L ELB_R HAND_L HAND_R HIP_L HIP_R KNEE_L KNEE_R ANK_L ANK_R, then TOE_L TOE_R.
 import fs from 'fs'
 export const NAMES = ['back', 'breast', 'head', 'shoL', 'shoR', 'elbL', 'elbR', 'handL', 'handR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'toeL', 'toeR']
+// Plain names, and ours for them.
+const PLAIN = { Neck: 'neck', Head_end: 'head_end', LeftArm: 'lhumerus', RightArm: 'rhumerus', LeftForeArm: 'lradius', RightForeArm: 'rradius', LeftHand: 'lhand', RightHand: 'rhand', LeftUpLeg: 'lfemur', RightUpLeg: 'rfemur', LeftLeg: 'ltibia', RightLeg: 'rtibia', LeftFoot: 'lfoot', RightFoot: 'rfoot', LeftToeBase: 'ltoes', RightToeBase: 'rtoes' }
 const mul = (a, b) => { const o = new Array(9); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]; return o }
 const app = (m, v) => [0, 1, 2].map(r => m[r * 3] * v[0] + m[r * 3 + 1] * v[1] + m[r * 3 + 2] * v[2])
 const rot = (ax, d) => { const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180); return ax === 'X' ? [1, 0, 0, 0, c, -s, 0, s, c] : ax === 'Y' ? [c, 0, s, 0, 1, 0, -s, 0, c] : [c, -s, 0, s, c, 0, 0, 0, 1] }
@@ -18,9 +20,11 @@ export function read(file) {
   const count = +w[i + 2]; const dt = +w[i + 5]; i += 6
   const by = Object.fromEntries(joints.map((j, k) => [j.name, k]))
   const frames = []
-  // The recordings of Carnegie Mellon are in units of 1/0.45 inches, those of 100STYLE in centimetres.
+  // The recordings of Carnegie Mellon are in units of 1/0.45 inches, those of 100STYLE and of ACCAD (Ohio State) in centimetres. The few
+  // samples of ACCAD (sprint, handspring) have other names, lhumerus and so on.
   const style = 'RightCollar' in by && 'Chest4' in by
-  const U = style ? 0.01 : 0.0254 / 0.45
+  const U = style || !('LHipJoint' in by) ? 0.01 : 0.0254 / 0.45
+  if ('lhumerus' in by) for (const [ours, theirs] of Object.entries(PLAIN)) by[ours] = by[theirs]
   for (let f = 0; f < count; f++) {
     const at = [], turn = []
     for (let j = 0; j < joints.length; j++) {
