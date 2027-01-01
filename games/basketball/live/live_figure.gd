@@ -134,6 +134,8 @@ var _most_high := 0.0
 var _clock := 0.0
 var _idle := 0.0
 var _waits := 0.0
+var _since_free := 9.0
+var _free_done := false
 var _was := Vector2.ZERO
 var _move := ""
 var _slide := Vector2.ZERO
@@ -316,7 +318,16 @@ func _show_hands(now: LiveFrame.Pose, time: float) -> void:
 	var kind := now.sign
 	var since := now.signed
 	_waits = _waits + time if alert < 0.2 and now.speed.length() < 0.3 and now.act == LiveMan.Do.NOTHING and not now.has_ball and not now.free and now.fall <= 0.0 else 0.0
-	if kind == 0 and _waits > 1.2 and not now.goes_left and not now.goes_right:
+	# After a free throw he shakes it off: he rubs his hands and waits for the next one.
+	_since_free = 0.0 if now.act == LiveMan.Do.SHOOT else _since_free + time
+	if now.free and now.act == LiveMan.Do.SHOOT:
+		_free_done = true
+	elif now.has_ball or now.speed.length() > 0.8 or _since_free > 2.6:
+		_free_done = false
+	if kind == 0 and _free_done and now.act == LiveMan.Do.NOTHING and _since_free > 0.05:
+		kind = LiveGesture.RUB
+		since = _since_free
+	if kind == 0 and not staff and _waits > 1.2 and not now.goes_left and not now.goes_right:
 		since = _waits
 		kind = [0, 0, LiveGesture.FOLDED, 0, 0, LiveGesture.HEAD][_mood()]
 	for i in 2:

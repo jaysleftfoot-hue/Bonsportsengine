@@ -3,7 +3,7 @@ extends RefCounted
 ## What people on and beside the floor do with their hands when they don't play: the signals of the officials, a coach's ways, and
 ## how players stand, sit and cheer. Only for show. Places are shares of a man's height: out to the side of the hand, up, and ahead.
 
-enum {NONE, FOUL, STOP, TRAVEL, CHARGE, TIMEOUT, CLOCK, POINT, THREE, GOOD_THREE, CLAP, WHAT, ROUND, CHIN, FOLDED, HEAD, TOSS, CHEER, LAP, LEAN, BACK, COUNT}
+enum {NONE, FOUL, STOP, TRAVEL, CHARGE, TIMEOUT, CLOCK, POINT, THREE, GOOD_THREE, CLAP, WHAT, ROUND, CHIN, FOLDED, HEAD, TOSS, CHEER, LAP, LEAN, BACK, COUNT, RUB}
 ## How the fingers are, see HandFingers.
 enum {EASY, HOOKED, FIST, OPEN, THREE_UP}
 
@@ -55,6 +55,10 @@ static func hand(kind: int, i: int, main: int, time: float) -> Array:
 		COUNT:
 			# The five seconds to throw it in.
 			return [Vector3(0.13 + 0.10 * (0.5 + 0.5 * sin(time * TAU)), 0.70, 0.18), Vector3(0, -1, 0), Vector3(0.4, 0, 1), OPEN] if leads else []
+		RUB:
+			# He rubs his hands dry against each other.
+			var rubs := sin(time * 7.5) * (1.0 if leads else -1.0) * smoothstep(2.4, 1.6, time)
+			return [Vector3(0.014, 0.620 + 0.010 * rubs, 0.140 + 0.018 * rubs), Vector3(-1, 0.1, 0), Vector3(0, 0.45, 0.9), OPEN]
 		LAP:
 			# Hands together in his lap.
 			return [Vector3.ZERO, Vector3(0, -0.8, -0.3), ACROSS, EASY, Vector3(0.40, 0.090 if leads else 0.065, -0.20 if leads else -0.17)]
