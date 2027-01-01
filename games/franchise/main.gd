@@ -326,7 +326,7 @@ func _sections() -> Array:
 				league.insert(i + 1, ["Advanced stats", Numbers.page])
 				break
 	league.append(["Awards", AwardPages.awards])
-	league.append_array([["News", Office.news], ["History", Office.history], ["Rosters and mods", ModPages.running]])
+	league.append_array([["News", PaperPages.open], ["History", Office.history], ["Rosters and mods", ModPages.running]])
 	var made: Array = [["Home", "home", [["Home", look.home]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
 		if world.last_game.is_empty():
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))

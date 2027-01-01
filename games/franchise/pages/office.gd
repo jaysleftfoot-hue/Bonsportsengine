@@ -690,9 +690,8 @@ static func history(on: Canvas) -> void:
 		DataTable.make(on, Rect2(all.position + Vector2(8, 42), all.size - Vector2(16, 50)), [["Year", 0.7, "num", func(one: Dictionary) -> int: return one["year"]], ["Champion", 2.6, "club", func(one: Dictionary) -> Club: return w.by_id(one["champion_id"])], ["Your record", 1.1, "num", func(one: Dictionary) -> String: return one["record"]], ["How it ended", 2.4, "text", func(one: Dictionary) -> String: return one["finish"]], ["Your best player", 3.4, "text", func(one: Dictionary) -> String: return one["best"]]], w.history, Shared._row(on))
 
 
-static func news(on: Canvas) -> void:
+static func news(on: Canvas, all: Rect2) -> void:
 	var w := on.world
-	var all := Shared._space(on)
 	# The big story with a picture, the rest as a list.
 	if not w.news.is_empty():
 		SectionFront.picture(on, Rect2(all.position, Vector2(420, all.size.y)), {"words": str(w.news[0][1]), "club": w.user, "pose": 2}, "Top story")
