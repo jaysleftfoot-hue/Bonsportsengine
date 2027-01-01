@@ -2374,7 +2374,8 @@ func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 		return false
 	var there := gap + by * DIVE_TAKES
 	var short := maxf(there.length() - 0.80, 0.0)
-	if short > DIVE_FAR or there.normalized().dot(man.ahead()) < 0.2:
+	# It is now or never when the runner is about to be past him: then he throws himself at his legs from further off, too.
+	if short > (DIVE_LAST if when < 0.26 and gap.dot(by) < 0.0 else DIVE_FAR) or there.normalized().dot(man.ahead()) < 0.2:
 		return false
 	var errs := (105.0 - man.rating("Tackling", 55.0)) * 0.006
 	man.dive(there.rotated(Vector3.UP, dice.of("dives").randfn(0.0, errs)))
@@ -2394,6 +2395,7 @@ const WHISTLE := 0.9
 ## And after how long the officials blow it dead even if he still doesn't fall.
 const STOPPED := 1.8
 static var DIVE_FAR := 0.45
+const DIVE_LAST := 1.10
 ## How fast a tackler who has shortened his steps still comes at the runner, in m/s.
 const COMES_ON := 4.6
 ## From how far off he gets his pads down for the hit, in metres.
