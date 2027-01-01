@@ -853,8 +853,9 @@ def goalie_raise(t):
                   free_hand={"at": (0.46, -0.28, 1.74 + 0.07 * pump), "thumb": (-0.9, -0.2, 0.2), "fingers": (0.2, -0.3, 0.9)}, elbow_L=(0.9, 0.2, -0.6))
 
 
-def save(pose):
-    """Down in 0.18 seconds, there until the rebound is dealt with, and back up in half a second. While he is down he gives with the shot,
+def save(pose, side=1):
+    """Down in 0.18 seconds, there until the rebound is dealt with, and back up in half a second, one skate under him before the other: the
+    one away from the move (`side` is 1 for a move to his left), which then pushes. While he is down he gives with the shot,
     sinks onto his pads and follows the puck with his head and hands: nobody holds quite still."""
     def moved(base, sinks, bends, looks, rolls, up):
         hand = base["free_hand"]
@@ -865,7 +866,7 @@ def save(pose):
     gives = moved(pose, 0.010, 1.0, 7, 1.5, -0.035)
     looks = moved(pose, 0.004, 0.2, 13, -1.5, -0.010)
     # The first moment stays exactly the pose: that is when the puck gets there.
-    return sequence((0, GOALIE), (0.13, pose), (0.26, gives), (0.46, looks), (0.62, moved(pose, 0.0, 0.3, 9, 0.0, 0.0)), (1, GOALIE))
+    return sequence((0, GOALIE), (0.13, pose), (0.26, gives), (0.46, looks), (0.60, moved(pose, 0.0, 0.3, 9, 0.0, 0.0)), (0.80, half(side)), (1, GOALIE))
 
 
 def animate(rig, goalie):
@@ -883,11 +884,11 @@ def animate(rig, goalie):
         record(rig, "shuffle_right", 0.7, shuffle(-1))
         record(rig, "save", 1.4, save(BUTTERFLY))
         record(rig, "glove", 1.4, save(GLOVE_SAVE))
-        record(rig, "blocker", 1.4, save(BLOCKER_SAVE))
+        record(rig, "blocker", 1.4, save(BLOCKER_SAVE, -1))
         for name, side in (("left", 1), ("right", -1)):
-            record(rig, "kick_" + name, 1.4, save(kick(side)))
-            record(rig, "half_" + name, 1.4, save(half(side)))
-            record(rig, "lunge_" + name, 1.4, save(lunge(side)))
+            record(rig, "kick_" + name, 1.4, save(kick(side), side))
+            record(rig, "half_" + name, 1.4, save(half(side), side))
+            record(rig, "lunge_" + name, 1.4, save(lunge(side), side))
         posts.animate(rig, record, adjust, mix, spelled_out, GOALIE)
     else:
         record(rig, "ready", 2.0, ready)

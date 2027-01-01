@@ -2030,7 +2030,7 @@ class Arm:
 		var tilt := at.y - 0.45
 		var over := maxf(absf(at.x) - FLEX, 0.0) + maxf(at.y - ASIDE.y, 0.0) + maxf(-at.y - ASIDE.x, 0.0)
 		var wrung := maxf(at.z - TWIST, 0.0)
-		return at.x * at.x * 0.6 + tilt * tilt * 2.5 + at.z * at.z * 0.5 + swing * swing * LAZY + (over * over + wrung * wrung) * 8.0 + at.w * at.w * 4.0
+		return at.x * at.x * 2.0 + tilt * tilt * 2.5 + at.z * at.z * 0.5 + swing * swing * LAZY + (over * over + wrung * wrung) * 8.0 + at.w * at.w * 4.0
 
 
 
