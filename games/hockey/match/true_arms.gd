@@ -38,6 +38,10 @@ const THIGH := Vector2(0.115, 0.095)
 ## A free hand has its thumb up and turned in this much, in radians.
 const TURNED_IN := 0.5
 
+## How fast a palm turns over at most, in radians a second: a hand that hangs, and one that holds the stick or is taking hold of it.
+const PALM_PACE := Vector2(11.0, 22.0)
+const HURRIES := 1.75
+
 ## Which way each elbow was drawn last, on his chest, lower hand first.
 var _ways: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## How far each hand was moved out of him or the ice.
@@ -47,7 +51,14 @@ var _thighs: Array[Array] = []
 var top_free := 0.0
 
 
+## How each hand was drawn last, on his chest, and whether that is still good.
+var _palms: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _stick_was := Quaternion.IDENTITY
+var _knows_palms := false
+
+
 func forget() -> void:
+	_knows_palms = false
 	_ways.fill(Vector3.ZERO)
 	_moved.fill(Vector3.ZERO)
 
@@ -82,6 +93,36 @@ func follow(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, li
 	var chest := skeleton.get_bone_global_pose(footing._chest).basis.orthonormalized() * skeleton.get_bone_global_rest(footing._chest).basis.orthonormalized().inverse()
 	_arm(skeleton, footing, footing._top_arm, 1, chest, top_free, lies, 0.0, false)
 	_arm(skeleton, footing, footing._arm, 0, chest, free, lies, 0.0, false)
+
+
+## The very last: no palm turns over from one picture to the next. One on the shaft rolls round it, and the fist stays where it is.
+func calm_palms(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, lies: bool, delta: float) -> void:
+	var chest := (skeleton.get_bone_global_pose(footing._chest).basis.orthonormalized() * skeleton.get_bone_global_rest(footing._chest).basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var stick := skeleton.get_bone_global_pose(footing._stick).basis.get_rotation_quaternion()
+	for which in 2:
+		var limb := footing._arm if which == 0 else footing._top_arm
+		var off := free if which == 0 else top_free
+		var hand := skeleton.get_bone_global_pose(limb[2])
+		var goes := hand.basis.get_rotation_quaternion()
+		if _knows_palms and not lies:
+			var from := chest * _palms[which]
+			# What the stick does, the hand on it does too.
+			from = Quaternion.IDENTITY.slerp(stick * (chest * _stick_was).inverse(), 1.0 - off) * from
+			var turns := from.angle_to(goes)
+			var most := lerpf(PALM_PACE.y, PALM_PACE.x, off) * delta
+			var fore := skeleton.get_bone_global_pose(limb[1]).origin.direction_to(hand.origin)
+			if turns > most and (from.slerp(goes, most / turns) * Vector3.UP).angle_to(fore) > maxf(MOST_WRIST, hand.basis.y.angle_to(fore)):
+				# Better quick than bent further than a wrist goes.
+				most *= HURRIES
+			if turns > most:
+				goes = from.slerp(goes, most / turns)
+				var fist := hand * Vector3(0, SkaterFigure.Footing.FIST, 0)
+				var turned := Basis(goes)
+				BseLimb.move_end(skeleton, limb, hand, (fist - turned.y * SkaterFigure.Footing.FIST - hand.origin) * (1.0 - off))
+				skeleton.set_bone_global_pose(limb[2], Transform3D(turned, skeleton.get_bone_global_pose(limb[2]).origin))
+		_palms[which] = chest.inverse() * goes
+	_stick_was = chest.inverse() * stick
+	_knows_palms = true
 
 
 ## How far his hand had to go for it. Not `moves` is for a hand that was moved already. A picture that is drawn again, with no

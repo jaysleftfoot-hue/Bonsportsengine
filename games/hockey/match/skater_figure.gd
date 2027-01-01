@@ -2975,6 +2975,8 @@ class Footing extends SkeletonModifier3D:
 				_hand_was[i] = skeleton.get_bone_global_pose(limb[2]).origin - shoulder
 				_elbow_was[i] = skeleton.get_bone_global_pose(limb[1]).origin - shoulder
 		if not _is_goalie:
+			_true.calm_palms(skeleton, self, 1.0 - firm * (1.0 - let_go), _still_lies > 0.0 or falls, delta)
+		if not _is_goalie:
 			_flex_shaft(skeleton, delta, firm * (1.0 - let_go) if empty < 1.0 and not is_down else 0.0)
 		_work_fingers(skeleton, delta)
 		_look_round(skeleton)
