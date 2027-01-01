@@ -717,7 +717,7 @@ func _keeps_to_grass(man: GridBody) -> void:
 		man.want.z = side * (may - minf(spare * 2.5, may + 4.0))
 		var along := signf(man.speed.x) if absf(man.speed.x) > 0.3 else float(_way())
 		man.want.x = along * maxf(absf(man.want.x), minf(spare * 1.5, 4.5))
-		man.face = atan2(man.want.x, man.speed.z)
+		man.face = atan2(man.want.x, man.want.z)
 		# Stopping takes his weight back and down, his feet go out ahead of it.
 		var hard := smoothstep(0.0, 2.5, spare) * smoothstep(1.0, 4.0, out)
 		man.lean = lerpf(man.lean, SITS_BACK, hard)
@@ -2396,7 +2396,8 @@ func _dives(man: GridBody, has: GridBody, gap: Vector3) -> bool:
 		return false
 	var there := gap + by * DIVE_TAKES
 	var short := maxf(there.length() - 0.80, 0.0)
-	if short > DIVE_FAR or there.normalized().dot(man.ahead()) < 0.2:
+	# It is now or never when the runner is about to be past him: then he throws himself at his legs from further off, too.
+	if short > (DIVE_LAST if when < 0.26 and gap.dot(by) < 0.0 else DIVE_FAR) or there.normalized().dot(man.ahead()) < 0.2:
 		return false
 	var errs := (105.0 - man.rating("Tackling", 55.0)) * 0.006
 	man.dive(there.rotated(Vector3.UP, dice.of("dives").randfn(0.0, errs)))
@@ -2414,8 +2415,9 @@ const SLIDES := 1.6
 ## How long a held runner who gains nothing may still fight before the whistle goes, in seconds.
 const WHISTLE := 0.9
 ## And after how long the officials blow it dead even if he still doesn't fall.
-const STOPPED := 3.0
+const STOPPED := 1.8
 static var DIVE_FAR := 0.45
+const DIVE_LAST := 1.10
 ## How fast a tackler who has shortened his steps still comes at the runner, in m/s.
 const COMES_ON := 4.6
 ## From how far off he gets his pads down for the hit, in metres.
@@ -2525,6 +2527,8 @@ const STANDS_LEAST := 0.06
 const STANDS_MOST := 1.30
 ## How fast a tackler goes over on top of the man he brought down, in m/s at his middle; an estimate.
 const FALLS_ON := 2.4
+## With his hips lower than this, in metres for a man of normal size, a tackler who is being pulled along hangs on and no longer runs.
+const HANGS_BELOW := 0.54
 
 
 ## Tacklers have the runner. He drives his legs as long as he can; then his feet stop and all of them go over together, the way they
@@ -2540,6 +2544,9 @@ func _is_tackled() -> void:
 				# He had him, so he goes over with him, forward and on top of him.
 				man.swept = _flat(has.middle - man.middle).normalized() * FALLS_ON
 	for hold in crowd.holds:
+		if hold.on == has and hold.man.team != has.team and not hold.man.limp and hold.man.hips().y < HANGS_BELOW * hold.man.size and _flat(has.speed).length() > 1.5:
+			# Pulled down this low he can't run along any more: his legs go and drag behind him, they don't split.
+			hold.man.goes_down(crowd.now)
 		if hold.man.limp and hold.on == has and hold.man.team != has.team:
 			var pulled := _flat(has.hips() - hold.man.hips())
 			if pulled.length() > 0.25 and _flat(has.speed).dot(pulled.normalized()) > 1.2:
@@ -2567,8 +2574,8 @@ func _is_tackled() -> void:
 		if arms == 2:
 			all += _flat(man.speed) * man.weight
 			weighs += man.weight
-			if first == null or _has_since[man.id] < _has_since[first.id]:
-				first = man
+		if first == null or _has_since[man.id] < _has_since[first.id]:
+			first = man
 	_gone = clampf(_gone + (pulls if pulls > 0.0 else -1.5) * STEP, 0.0, 1.0)
 	if _gone < 1.0 or first == null:
 		has.swept = Vector3.ZERO
@@ -2744,7 +2751,7 @@ func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 		man.face = atan2(gap.x, gap.z)
 		var grabs := 420.0 + 12.0 * man.rating("Tackling", 55.0) - 4.0 * has.rating("Break tackle", 40.0)
 		for k in 2:
-			crowd.take_hold(man, k, has, grabs, [8, 9, 10, 11, 2, 0], _grabs_from(man))
+			crowd.take_hold(man, k, has, grabs, [8, 9, 10, 11, 2, 0], _grabs_from(man), true)
 		return
 	var knows := man.rating("Defensive IQ") * 0.01
 	# Whoever knows the game runs to where they will meet; others run to where he is, and come too late.
