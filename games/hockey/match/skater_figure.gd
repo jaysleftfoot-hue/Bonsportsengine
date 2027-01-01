@@ -2142,7 +2142,7 @@ class Footing extends SkeletonModifier3D:
 	const CLEAR_IN := 0.07
 	const REACH_IN := 0.05
 	## How quickly a hand turns round the shaft and the stick is moved for the hands, in radians and metres a second.
-	const TURN_PACE := 18.0
+	const TURN_PACE := 14.0
 	## Where the top fist is, from the end of the stick in metres.
 	const TOP_FIST := Vector2(0.05, 0.12)
 	## Further out of reach than this, in metres, he lets go and reaches with one hand, as real players do. He takes hold again

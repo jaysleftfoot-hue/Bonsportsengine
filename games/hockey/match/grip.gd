@@ -13,7 +13,7 @@ const BEFORE := Vector3(-0.06, 0.40, 0.33)
 const FOREHAND := -0.75
 const IN_FRONT := -0.10
 ## The closest together his fists get, for a puck he only just reaches with both, in metres.
-const CLOSEST := 0.17
+const CLOSEST := 0.21
 ## A free arm from its shoulder: out to the side, down and in front, how far it swings for each metre between his feet and at most.
 const FREE := Vector3(0.20, 0.43, 0.05)
 const SWINGS := 0.30
