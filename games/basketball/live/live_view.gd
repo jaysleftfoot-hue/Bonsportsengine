@@ -28,6 +28,8 @@ var replays := true
 var bug: BseScorebug
 var camera: LiveCamera
 var figures := {}
+## The officials and the coaches.
+var crew: LiveCrew
 var sound: LiveSound
 
 var _gym: Gym
@@ -69,6 +71,7 @@ func _ready() -> void:
 	var host := fixture.home
 	_gym = Gym.make(host.school, host.name, host.primary, host.secondary, league.sponsors, [], GymScreen.size_of(league, host))
 	add_child(_gym)
+	_gym.fill([host.primary, host.secondary, fixture.away.primary, fixture.away.secondary] as Array[Color], host.id.hash())
 	camera = LiveCamera.new()
 	add_child(camera)
 	camera.stand_in(_gym.rows)
@@ -87,6 +90,7 @@ func _ready() -> void:
 		var seat := 0
 		for line: GameSim.Man in sim.squad(side).men:
 			var figure := LiveFigure.new()
+			figure.takes_ball = _ball_taken
 			figure.id = line.player.id
 			figure.side = side
 			add_child(figure)
@@ -94,10 +98,13 @@ func _ready() -> void:
 			figures[line.player.id] = figure
 			_seats[line.player.id] = Vector2((-1.0 if side == 0 else 1.0) * (5.4 + seat * 0.56), -(Court.WIDE / 2.0 + 1.60))
 			seat += 1
+	crew = LiveCrew.new()
+	add_child(crew)
+	crew.begin(sim, [fixture.home, fixture.away] as Array[Team], game_seed if game_seed else host.id.hash())
 	_build_hud()
 	sound = LiveSound.new()
 	add_child(sound)
-	_after = LiveFrame.take(sim)
+	_after = _picture()
 	_before = _after
 	camera.jump(sim.ball.at)
 	RenderingServer.frame_pre_draw.connect(_settle_ball)
@@ -142,15 +149,17 @@ func _process(delta: float) -> void:
 		while clock.due() and sim.phase != LiveGame.Phase.OVER:
 			clock.take()
 			sim.step()
+			crew.step()
 			_before = _after
 			_note_big()
-			_after = LiveFrame.take(sim)
+			_after = _picture()
 			_kept.append(_after)
 			clock.done()
 		while _kept.size() > KEEPS / LiveGame.STEP:
 			_kept.pop_front()
 		if _replay_now():
 			return
+	_gym.crowd.advance(passed / clampf(speed, 1, 4), _nerves())
 	_draw(passed)
 	var way := sim.way(sim.attack) if sim.attack >= 0 else 0.0
 	camera.follow(_ball_wanted, sim.attack, way, delta * clampf(speed, 1, 4))
@@ -159,10 +168,26 @@ func _process(delta: float) -> void:
 		_end()
 
 
+## The game as it is now, with the officials and the coaches.
+func _picture() -> LiveFrame:
+	var made := LiveFrame.take(sim)
+	crew.put(made)
+	return made
+
+
+## 1 in the last minutes of a close game.
+func _nerves() -> float:
+	if sim.period() < 2:
+		return 0.0
+	return smoothstep(240.0, 60.0, sim.seconds_left()) * smoothstep(12.0, 5.0, absf(sim.squad(0).points - sim.squad(1).points))
+
+
+## The edges of what the camera shows.
+var _sees: Array[Plane] = []
+
+
 ## Everybody and the ball as they are between the last two steps.
 func _draw(passed: float) -> void:
-	for figure: LiveFigure in figures.values():
-		figure.body.pace = float(maxi(speed, 1))
 	_meet()
 	_draw_between(_before, _after, clock.share(), passed)
 
@@ -170,9 +195,10 @@ func _draw(passed: float) -> void:
 ## Nobody goes through anybody: whoever stand close push each other's arms, legs and bodies aside.
 func _meet() -> void:
 	var on: Array[LiveFigure] = []
-	for figure: LiveFigure in figures.values():
+	for figure: LiveFigure in _everybody():
 		if figure.pose and figure.sits <= 0.0 and not figure.body.solid.parts.is_empty():
 			on.append(figure)
+			figure.body.solid.near.clear()
 	for figure in on:
 		if figure.pose.has_ball and figure.pose.dribbles:
 			figure.body.solid.meet_ball(_ball_wanted, BallFlight.R)
@@ -180,6 +206,33 @@ func _meet() -> void:
 		for k in range(i + 1, on.size()):
 			if on[i].place.distance_squared_to(on[k].place) < 1.7:
 				LiveSolid.meet(on[i].body.solid, on[k].body.solid)
+				on[i].body.solid.near.append(on[k].body.solid)
+				on[k].body.solid.near.append(on[i].body.solid)
+				_mind_feet(on[i], on[k])
+				_mind_feet(on[k], on[i])
+
+
+## A shoe on its way down looks for room between the shoes that already stand there.
+func _mind_feet(one: LiveFigure, other: LiveFigure) -> void:
+	for i in 2:
+		if one.feet[i].is_down:
+			continue
+		var own: Array = one.body.solid.parts["foot_L" if i == 0 else "foot_R"]
+		for name: String in ["foot_L", "foot_R", "calf_L", "calf_R"]:
+			var his: Array = other.body.solid.parts[name]
+			var near := Geometry3D.get_closest_points_between_segments(own[0], own[1], his[0], his[1])
+			var gap := Vector2(near[0].x - near[1].x, near[0].z - near[1].z)
+			var deep: float = own[2] + his[2] + 0.02 - gap.length()
+			if deep > 0.0 and absf(near[0].y - near[1].y) < 0.25:
+				var out := gap.normalized() if gap.length() > 0.005 else (one.place - other.place).normalized()
+				one.dodge[i] += out * deep
+
+
+func _everybody() -> Array:
+	var found: Array = figures.values()
+	for one in crew.all:
+		found.append(one.figure)
+	return found
 
 
 func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) -> void:
@@ -187,23 +240,72 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 	var turn := two.spin * passed
 	if turn.length() > 0.0001:
 		_ball_turn = (Basis(turn.normalized(), minf(turn.length(), 1.2)) * _ball_turn).orthonormalized()
-	for id: int in figures:
+	if passed > 0.0:
+		_ball_off = _ball_off.move_toward(Vector3.ZERO, passed * 1.6)
+	for figure: LiveFigure in _everybody():
+		figure.ball_aside = _ball_off
+		figure.ball_speed = two.pace
+		figure.ball_loose = not one.held and not two.held
+	_sees = camera.get_frustum() if camera and camera.is_inside_tree() else ([] as Array[Plane])
+	# Whoever has it moves first: where his hands take the ball, everybody else's hands make room for it in the same picture.
+	var order := figures.keys()
+	for id: int in two.men:
+		if two.men[id].has_ball and figures.has(id):
+			order.erase(id)
+			order.push_front(id)
+	for id: int in order:
 		var figure: LiveFigure = figures[id]
 		if two.men.has(id):
 			var after: LiveFrame.Pose = two.men[id]
-			figure.show_between(one.men.get(id, after), after, share, passed, _ball_wanted)
+			figure.waited += passed
+			var hides := passed > 0.0 and figure.waited < 0.06 and not after.has_ball and figure.sits <= 0.0 and figure.place.distance_squared_to(Vector2(_ball_wanted.x, _ball_wanted.z)) > 9.0 and _out_of_sight(figure.place)
+			figure.rest_bones(hides)
+			if hides and (Engine.get_process_frames() + id) % 3 != 0:
+				continue
+			figure.show_between(one.men.get(id, after), after, share, figure.waited, _ball_wanted)
+			if hides:
+				figure.skeleton.advance(figure.waited)
+			figure.waited = 0.0
 		else:
-			figure.sit(_seats[id], passed)
+			figure.waited = 0.0
+			figure.sit(_seats[id], passed, _out_of_sight(_seats[id]))
 			figure.watch = _ball_wanted
-	if passed > 0.0:
-		_ball_off = _ball_off.move_toward(Vector3.ZERO, passed * 1.6)
+	for who in crew.all:
+		if two.others.has(who.id):
+			var after: LiveFrame.Pose = two.others[who.id]
+			# Nobody looks closely at somebody who only stands there: he moves at every third picture.
+			var figure: LiveFigure = who.figure
+			figure.waited += passed
+			var stands: bool = passed > 0.0 and figure.waited < 0.06 and not after.has_ball and ((after.sign == 0 and after.speed.length() < 0.15) or _out_of_sight(figure.place))
+			figure.rest_bones(stands)
+			if stands and (Engine.get_process_frames() + who.id) % 3 != 0:
+				continue
+			figure.show_between(one.others.get(who.id, after), after, share, figure.waited, _ball_wanted)
+			if stands:
+				figure.skeleton.advance(figure.waited)
+			figure.waited = 0.0
+
+
+## Whether nobody can see who stands there, nor his shadow. He is worked out at every third picture then.
+func _out_of_sight(place: Vector2) -> bool:
+	for plane: Plane in _sees:
+		if plane.distance_to(Vector3(place.x, 1.0, place.y)) > 2.6:
+			return true
+	return false
+
+
+## Called as soon as the hands of the man who has it are where they are.
+func _ball_taken(off: Vector3) -> void:
+	_ball_off = off
+	for figure: LiveFigure in _everybody():
+		figure.ball_aside = off
 
 
 ## Just before it is drawn, with everybody's hands where they are: a ball in somebody's hands is where his palms are.
 func _settle_ball() -> void:
 	if _ball == null:
 		return
-	for figure: LiveFigure in figures.values():
+	for figure: LiveFigure in _everybody():
 		if figure.pose == null or not figure.pose.has_ball or figure.sits > 0.5:
 			continue
 		if figure.hand_ball[0] * figure.hand_share[0] + figure.hand_ball[1] * figure.hand_share[1] > 0.0:
@@ -251,10 +353,21 @@ func _on_happened(what: String, where: Vector3) -> void:
 				sound.at("whistle_1", where, -2.0)
 	if what == "buzzer" and sound:
 		sound.at("buzzer", where, -4.0)
-	if what == "made" and sound and speed <= 4 and sim.attack >= 0:
+	if what == "buzzer" and _gym.crowd:
+		_gym.crowd.cheer(2, 0.6, 3.0)
+	if what == "made" and sim.attack >= 0:
 		var by: LiveMan = sim.flight.get("by")
 		if by:
-			sound.people("cheer" if by.side == 0 and not fixture.neutral else "applause", -7.0 if by.side == 0 else -18.0)
+			var big: bool = sim.flight.get("points", 2) == 3 or sim.flight.get("dunk", false)
+			for id: int in figures:
+				var one: LiveFigure = figures[id]
+				if one.side == by.side and (big or (id + sim.squad(0).points) % 3 == 0):
+					one.react(LiveGesture.CHEER if big and id % 3 else LiveGesture.CLAP, 1.6 + 0.25 * (id % 5))
+				elif big and id % 4 == 0:
+					one.react(LiveGesture.HEAD, 2.0)
+			_gym.crowd.cheer(by.side, clampf((0.62 if by.side == 0 else 0.55) + (0.25 if big else 0.0) + 0.2 * _nerves(), 0.0, 1.0), 3.2 if big else 1.8)
+			if sound and speed <= 4:
+				sound.people("cheer" if by.side == 0 and not fixture.neutral else "applause", -7.0 if by.side == 0 else -18.0)
 
 
 ## A big play is shown again once the ball is dead.
@@ -272,11 +385,14 @@ func _replay_now() -> bool:
 		_big = {}
 		return false
 	_last_replay = sim.time
-	_replay = {"frames": frames, "at": 0.0, "angle": randi() % 3, "end": _big["end"]}
+	var across := 0.0
+	for frame: LiveFrame in frames:
+		across += frame.ball.z
+	_replay = {"frames": frames, "at": 0.0, "angle": randi() % 3, "end": _big["end"], "side": -1.0 if across < 0.0 else 1.0}
 	_big = {}
 	_word.text = "REPLAY"
 	_word.show()
-	for figure: LiveFigure in figures.values():
+	for figure: LiveFigure in _everybody():
 		figure.pose = null
 		figure.seat = Vector2.INF
 	return true
@@ -290,14 +406,15 @@ func _run_replay(delta: float) -> void:
 	if int(place) >= frames.size() - 1:
 		end_replay()
 		return
+	_gym.crowd.advance(step, _nerves())
 	_draw_between(frames[int(place)], frames[int(place) + 1], fmod(place, 1.0), step)
-	camera.look_again(_ball_wanted, _replay["end"], _replay["angle"])
+	camera.look_again(_ball_wanted, _replay["end"], _replay["angle"], _replay["side"])
 
 
 func end_replay() -> void:
 	_replay = {}
 	_word.hide()
-	for figure: LiveFigure in figures.values():
+	for figure: LiveFigure in _everybody():
 		figure.pose = null
 		figure.seat = Vector2.INF
 	_ball_off = Vector3.ZERO
@@ -445,7 +562,7 @@ func _skip_on() -> void:
 	bug.advance(0.05, 1.0)
 	if sim.phase == LiveGame.Phase.OVER:
 		_skipping = false
-		_after = LiveFrame.take(sim)
+		_after = _picture()
 		_before = _after
 		_word.hide()
 		_end()

@@ -35,14 +35,14 @@ const SKULL := 0.200
 const BROAD := 0.017
 const HIPS_IN := 0.012
 const FRAME := {
-	"pelvis": Vector2(-0.075, -0.050), "spine": Vector2(-0.070, -0.050), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.085, 0.085),
+	"pelvis": Vector2(-0.045, -0.030), "spine": Vector2(-0.015, -0.015), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.085, 0.085),
 	"forearm": Vector2(0.105, 0.105), "twist": Vector2(0.115, 0.115), "thigh": Vector2(0.025, 0.025), "shin": Vector2(0.070, 0.070),
 }
 const HEAVY_BUILD := 0.075
 const MOST_HEAVY := 2.2
 ## How much wider and deeper a heavy of 1 makes each part of the body.
 const THICKER := {
-	"pelvis": Vector2(0.075, 0.095), "spine": Vector2(0.085, 0.120), "chest": Vector2(0.055, 0.075), "clavicle": Vector2(0.050, 0.050), "upper": Vector2(0.095, 0.095),
+	"pelvis": Vector2(0.090, 0.115), "spine": Vector2(0.125, 0.165), "chest": Vector2(0.055, 0.075), "clavicle": Vector2(0.050, 0.050), "upper": Vector2(0.095, 0.095),
 	"forearm": Vector2(0.065, 0.065), "twist": Vector2(0.050, 0.050), "thigh": Vector2(0.090, 0.090), "shin": Vector2(0.065, 0.065),
 }
 const WIDER := 0.013

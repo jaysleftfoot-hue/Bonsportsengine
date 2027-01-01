@@ -18,6 +18,9 @@ var secondary: Color
 var scoreboard: Jumbotron
 var walls: Array[WallBoard] = []
 var rows := 15
+## Every place to sit, and the people there once fill() was called.
+var seats: Array[Transform3D] = []
+var crowd: Crowd
 
 
 static func make(school: String, nickname: String, color: Color, second: Color, sponsors: Array = [], banners: Array = [], size := 2) -> Gym:
@@ -35,6 +38,11 @@ static func make(school: String, nickname: String, color: Color, second: Color, 
 	made._banners(banners)
 	return made
 
+
+## Lets the people in. The colors are the two of the home team and the two of the visitors.
+func fill(colors: Array[Color], seed_number := 0) -> void:
+	crowd = Crowd.make(seats, colors, [0.82, 0.88, 0.93][ROWS_BY_SIZE.find(rows)], seed_number)
+	add_child(crowd)
 
 
 ## New numbers on whatever scoreboard this place has. See Jumbotron.empty_data.
@@ -182,6 +190,7 @@ func _seats() -> void:
 				_row(spots, Vector3(way * (far + 0.5), y, 0), Vector3.BACK, 19.0, PI / 2.0 if way < 0.0 else -PI / 2.0)
 		Build.box(self, Vector3(33.0, 1.0, 0.08), Vector3(0, 0.5, way * (SIDE - 0.04)), front)
 		Build.box(self, Vector3(0.08, 1.0, 19.0), Vector3(way * (END - 0.04), 0.5, 0), front)
+	seats = spots
 	var seat := SurfaceTool.new()
 	for part: Array in [[Vector3(0.44, 0.06, 0.4), Vector3(0, 0.42, 0.02)], [Vector3(0.44, 0.44, 0.05), Vector3(0, 0.66, -0.2)], [Vector3(0.05, 0.42, 0.28), Vector3(0.25, 0.3, -0.06)]]:
 		var shape := BoxMesh.new()

@@ -35,6 +35,7 @@ class Pose:
 	## Off his feet: see LiveMan.
 	var fall := 0.0
 	var on_back := true
+	var fall_side := 0
 	var fall_hard := 0.0
 	## The dribble: which move, the hand it started in, how far it is (see LiveDribble), how far he folds over and how good he is.
 	var trick := LiveDribble.Move.POUND
@@ -46,6 +47,8 @@ class Pose:
 	## A jump shot: his form, and how far he is, from 0 to 1 as he leaves the floor.
 	var form: LiveShot.Form
 	var shot := 0.0
+	## How long ago the ball left his hands in a pass.
+	var gone := 0.0
 	## The middle of the rim he shoots at, and whether he goes up off one foot.
 	var rim := Vector3.ZERO
 	var one_foot := false
@@ -72,6 +75,11 @@ class Pose:
 	var walks := false
 	## The foot he jumps off in a layup or a dunk off one foot.
 	var off_foot := 0
+	## What he shows with his hands (see LiveGesture), for how long he has, and with main_hand.
+	var sign := 0
+	var signed := 0.0
+	## How much the game has taken out of him, from 0 to 1.
+	var tired := 0.0
 
 
 var time := 0.0
@@ -80,8 +88,9 @@ var spin := Vector3.ZERO
 ## Somebody has the ball in his hands, and how fast it moves with them.
 var held := false
 var pace := Vector3.ZERO
-## By the player's id.
+## By the player's id. The officials and the coaches are in `others`.
 var men := {}
+var others := {}
 
 
 ## Between two places without a corner at either of them, for how fast it was at both. A step is too long for straight lines.
@@ -118,6 +127,10 @@ static func take(game: LiveGame) -> LiveFrame:
 		if man.act == LiveMan.Do.SHOOT:
 			pose.form = man.plan.get("form")
 			pose.shot = clampf(man.since / float(man.plan["up"]), 0.0, 1.0)
+		elif man.act == LiveMan.Do.PASS and man.plan.has("up"):
+			# The recorded pass takes 0.43 s from the belly until it is gone. He starts somewhere in it.
+			pose.shot = clampf(1.0 - (float(man.plan["up"]) - man.since) / 0.43, 0.0, 1.0)
+			pose.gone = maxf(man.since - float(man.plan.get("left", man.since)), 0.0)
 		pose.rim = Vector3(game.hoop(man.side).x, Basket.HEIGHT, 0)
 		pose.one_foot = man.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and man.plan.get("running", true) and man.plan.get("feet", 1) == 1
 		pose.feet = man.plan.get("feet", 1) if man.act == LiveMan.Do.DUNK else 1
@@ -140,11 +153,13 @@ static func take(game: LiveGame) -> LiveFrame:
 				pose.foot_share[i] = foot.share
 				pose.foot_far[i] = foot.from.distance_to(foot.at)
 		pose.up = man.is_up()
+		pose.tired = 1.0 - man.line.energy if man.line else 0.0
 		pose.alert = man in game.men and (game.phase in [LiveGame.Phase.LIVE, LiveGame.Phase.TIP] or (game.phase == LiveGame.Phase.FREE and man.low > 0.5))
 		pose.act = man.act
 		pose.knock = man.knock
 		pose.fall = man.fall
 		pose.on_back = man.on_back
+		pose.fall_side = man.fall_side
 		pose.fall_hard = man.fall_hard
 		pose.main_hand = man.ball_hand
 		if game.holder == man:

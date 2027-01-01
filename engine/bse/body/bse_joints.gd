@@ -10,7 +10,7 @@ const RANGES := {
 	"arm behind him": Vector2(-180, 12), "raised arm back": Vector2(-180, 46),
 	"wrist bend": Vector2(-80, 80), "wrist side": Vector2(-38, 38), "arm up": Vector2(-91, 91),
 	"collar up": Vector2(-10, 40), "knee": Vector2(-2, 150), "knee to toes": Vector2(-40, 40), "ankle": Vector2(-32, 60),
-	"thigh back": Vector2(-180, 40), "back bend": Vector2(-30, 75),
+	"thigh back": Vector2(-180, 40), "thigh roll": Vector2(-40, 52), "knee twist": Vector2(-12, 12), "back bend": Vector2(-30, 75),
 	"knuckle": Vector2(-25, 95), "finger": Vector2(-5, 115), "fingertip": Vector2(-5, 80), "thumb": Vector2(-20, 70),
 }
 
@@ -76,6 +76,10 @@ func measure() -> Dictionary:
 		var shin := (ankle - knee).normalized()
 		found["knee" + side] = rad_to_deg(thigh.angle_to(shin))
 		found["thigh back" + side] = rad_to_deg(asin(clampf(-(pelvis.inverse() * thigh).z, -1, 1)))
+		# How far the leg is rolled out in the hip, and whether the shin is still on the hinge of the knee.
+		var leg := pelvis.inverse() * _turned("thigh" + side)
+		found["thigh roll" + side] = _roll(leg) * out
+		found["knee twist" + side] = _roll(_turned("thigh" + side).inverse() * _turned("shin" + side)) * out
 		var toes := _turned("foot" + side) * Vector3.BACK
 		found["ankle" + side] = rad_to_deg(toes.angle_to(-shin)) - 90.0
 		if thigh.angle_to(shin) > 0.25:
@@ -84,6 +88,12 @@ func measure() -> Dictionary:
 			var foot := (toes - shin * toes.dot(shin)).normalized()
 			found["knee to toes" + side] = rad_to_deg(flat.signed_angle_to(foot, shin))
 	return found
+
+
+## How far something that hangs down is turned round its own length, in degrees.
+static func _roll(by: Basis) -> float:
+	var turned := by.get_rotation_quaternion()
+	return rad_to_deg(wrapf(2.0 * atan2(turned.y, turned.w), -PI, PI))
 
 
 func _measure_hand(found: Dictionary, side: String, out: float, fore: Vector3) -> void:

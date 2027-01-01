@@ -87,6 +87,8 @@ var lands := 0.0
 var fall := 0.0
 var fall_way := Vector2.RIGHT
 var on_back := true
+## 1 when he goes down on his left side, -1 on his right one, 0 onto his back or his hands.
+var fall_side := 0
 var fall_hard := 0.0
 ## Hanging on the rim: where each hand has it (nothing for a hand that hasn't), for how much longer, and how far and how fast his legs
 ## swing out from under his shoulders, in radians.
@@ -268,6 +270,12 @@ func jump(share := 1.0) -> void:
 	toes = 0.0
 
 
+## A place told from the middle between his shoulders in lengths of his arm, as the recordings have it, when he works along this line.
+func from_chest(told: Vector3, line: Vector2) -> Vector3:
+	var middle := (shoulder(0) + shoulder(1)) * 0.5
+	return middle + (Vector3(line.y, 0, -line.x) * told.x + Vector3(0, told.y, 0) + Vector3(line.x, 0, line.y) * told.z) * arm
+
+
 func can_reach(where: Vector3, more := 0.0) -> bool:
 	return minf(shoulder(0).distance_to(where), shoulder(1).distance_to(where)) < arm + more
 
@@ -307,6 +315,10 @@ func go_down() -> void:
 	stop()
 	fall_way = off.normalized() if off.length() > 0.1 else -face
 	on_back = fall_way.dot(face) < 0.35
+	fall_side = 0
+	if absf(fall_way.dot(face)) < 0.62:
+		on_back = true
+		fall_side = 1 if fall_way.dot(Vector2(face.y, -face.x)) > 0.0 else -1
 	fall_hard = clampf((off.length() / holds_out(fall_way) - 0.95) * 1.6, 0.0, 1.0)
 	fall = 0.001
 	stagger = 0.0
@@ -350,7 +362,7 @@ func _lie(time: float) -> void:
 	var turned := 0.0
 	if was < 1.3:
 		# He turns in the air, so that he comes down on his back or on his hands.
-		turned = clampf(face.angle_to(-fall_way if on_back else fall_way), -5.0 * time, 5.0 * time)
+		turned = clampf(face.angle_to(Vector2(-fall_way.y, fall_way.x) * fall_side if fall_side else (-fall_way if on_back else fall_way)), -5.0 * time, 5.0 * time)
 		face = face.rotated(turned).normalized()
 	for i in 2:
 		hand_was[i] = hands[i]
@@ -367,6 +379,9 @@ func nearest_part(to: Vector2) -> Vector2:
 	if fall < 0.4 or fall > 2.75:
 		return at
 	var out := smoothstep(0.4, 0.8, fall) * smoothstep(2.75, 2.3, fall)
+	if fall_side:
+		var long := Vector2(face.y, -face.x) * fall_side * out
+		return Geometry2D.get_closest_point_to_segment(to, at - long * 0.70 + face * out * 0.2, at + long * 0.75)
 	return Geometry2D.get_closest_point_to_segment(to, at - face * out * (0.55 if on_back else 1.0), at + face * out * (0.80 if on_back else 0.65))
 
 
@@ -411,7 +426,7 @@ func move(time: float, with_ball: bool) -> void:
 		var change := want - speed
 		# Legs brake harder than they start, and give less the faster he already is.
 		var braking := change.dot(speed) < 0.0
-		can *= 1.25 if braking else 1.0 - 0.55 * clampf(speed.length() / top, 0.0, 1.0)
+		can *= 1.25 if braking else 1.0 - 0.72 * clampf(speed.length() / top, 0.0, 1.0)
 		speed += change.limit_length(can * time)
 		at += speed * time
 	set_for = set_for + time if speed.length() < 0.7 and not is_up() else 0.0

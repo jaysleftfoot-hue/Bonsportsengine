@@ -9,6 +9,8 @@ render_mode cull_disabled;
 uniform bool is_shorts = false;
 uniform int design = 0;
 uniform int lines = 2;
+// 1 for an official in stripes, 2 for a coach in a suit.
+uniform int staff = 0;
 uniform vec3 base : source_color = vec3(0.9);
 uniform vec3 trim : source_color = vec3(0.1, 0.2, 0.5);
 uniform vec3 accent : source_color = vec3(1.0, 0.7, 0.1);
@@ -35,6 +37,35 @@ float near(sampler2D image, vec2 spot, vec2 middle, vec2 size, float way) {
 		most = max(most, print_at(image, spot + vec2(cos(turn), sin(turn)) * 0.0065, middle, size, way).a);
 	}
 	return most;
+}
+
+// What a print closes in, like the middle of a 0: letters to both sides of it.
+float between(sampler2D image, vec2 spot, vec2 middle, vec2 size, float way) {
+	float left = 0.0;
+	float right = 0.0;
+	for (int i = 1; i <= 4; i++) {
+		vec2 off = vec2(float(i) * 0.052 * size.x, 0.0);
+		left = max(left, print_at(image, spot - off, middle, size, way).a);
+		right = max(right, print_at(image, spot + off, middle, size, way).a);
+	}
+	return min(left, right);
+}
+
+// How cloth hangs, in metres: long folds that run down and a little round the body, and the pulls across them.
+float drape(vec2 at, float depth) {
+	vec2 spot = vec2(at.x + (depth > 0.012 ? 0.37 : 0.0), at.y);
+	float bends = 0.42 * sin(spot.x * 7.3 + at.y * 4.1 + 1.0) * sin(at.y * 9.7 - spot.x * 5.3);
+	float other = 0.38 * sin(spot.x * 11.9 - at.y * 6.7) * sin(at.y * 13.1 + spot.x * 8.9 + 2.0);
+	float fall = is_shorts ? smoothstep(1.04, 0.80, at.y) : smoothstep(1.43, 1.25, at.y);
+	// Between the legs there is no room for folds.
+	fall *= is_shorts ? smoothstep(0.27, 0.17, abs(at.x)) : 1.0;
+	float pull = is_shorts ? smoothstep(0.88, 1.03, at.y) : smoothstep(1.33, 1.16, at.y);
+	// A fold is a rounded ridge with a wide hollow next to it.
+	float one = sin(spot.x * 27.0 + bends * 16.0 + at.y * 3.0);
+	float two = sin(spot.x * 17.0 * sign(at.x) - at.y * 33.0 + other * 19.0);
+	one = one * abs(one) * clamp(0.55 + other * 2.2, 0.0, 1.0);
+	two = two * abs(two) * clamp(0.45 + bends * 2.6, 0.0, 1.0);
+	return (one * 0.0062 + other * 0.008) * fall + two * 0.0040 * pull;
 }
 
 // Trim along an edge: one wide band, or bands with gaps. off is the distance to the edge. Returns (trim, accent).
@@ -101,7 +132,16 @@ void vertex() {
 	if (!is_shorts) {
 		// Pulled down into the shorts, so that it doesn't puff out over the belt.
 		float up = 1.0 - UV.y;
-		VERTEX -= NORMAL * 0.016 * smoothstep(1.125, 1.175, up) * smoothstep(1.32, 1.21, up);
+		VERTEX -= NORMAL * 0.014 * smoothstep(1.215, 1.135, up) * smoothstep(1.110, 1.135, up);
+		// It hangs from the chest and doesn't stick to him.
+		VERTEX += NORMAL * (staff > 0 ? 0.5 : 1.0) * (0.0065 * smoothstep(1.40, 1.27, up) * smoothstep(1.13, 1.22, up) + drape(vec2(UV.x, up), UV2.x) * smoothstep(1.13, 1.20, up));
+	} else if (staff > 0) {
+		// Trousers are not as wide as shorts.
+		VERTEX -= NORMAL * 0.036 * smoothstep(0.94, 0.68, 1.0 - UV.y);
+	} else {
+		// The legs of it hang down and wave, and don't stand off like a bell.
+		float up = 1.0 - UV.y;
+		VERTEX += NORMAL * (drape(vec2(UV.x, up), UV2.x) * 1.5 - 0.009 * smoothstep(0.86, 0.66, up));
 	}
 }
 
@@ -144,6 +184,7 @@ void fragment() {
 	vec4 ink = vec4(0.0);
 	if (!is_shorts && max(look.x, look.y) > 0.02) {
 		float ring = front ? max(near(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0), near(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0)) : near(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
+		ring = max(ring, front ? between(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0) : between(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0));
 		color = mix(color, base, smoothstep(0.3, 0.7, ring));
 	}
 	if (is_shorts) {
@@ -163,6 +204,30 @@ void fragment() {
 		vec4 own = print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
 		ink = own.a > ink.a ? own : ink;
 	}
+	if (staff > 0) {
+		if (is_shorts && COLOR.g * 0.1 < 0.022) {
+			discard;
+		}
+		ink = vec4(0.0);
+		sewn_on = vec2(0.0);
+		color = base;
+		float belt = is_shorts ? COLOR.b * 0.1 : 9.0;
+		color = mix(color, vec3(0.012), band(belt, -1.0, 0.030));
+		if (staff == 1 && !is_shorts) {
+			float stripe = at.x / 0.052;
+			float soft = max(fwidth(stripe), 0.02);
+			float black = smoothstep(0.25 - soft * 0.5, 0.25 + soft * 0.5, abs(fract(stripe) - 0.5));
+			color = mix(vec3(0.72), vec3(0.016), mix(black, 0.5, smoothstep(0.5, 1.2, soft)));
+			color = mix(color, vec3(0.016), band(min(COLOR.g, COLOR.b) * 0.1, -1.0, 0.014) * step(1.40, at.y) * step(abs(at.x), 0.10));
+		} else if (staff == 2 && !is_shorts && front) {
+			// The shirt and the tie between the lapels, and the button.
+			float open = (at.y - 1.20) * 0.36 - abs(at.x);
+			color = mix(color, base * 0.55, band(abs(open + 0.030), -1.0, 0.0016) * step(1.20, at.y));
+			color = mix(color, base * 0.45, band(abs(at.x - 0.004), -1.0, 0.0014) * step(at.y, 1.20));
+			color = mix(color, vec3(0.70), smoothstep(-0.001, 0.001, open));
+			color = mix(color, trim, smoothstep(-0.001, 0.001, min(open, 0.021 + (1.47 - at.y) * 0.03 - abs(at.x))));
+		}
+	}
 	if (!is_shorts && at.y < 1.112) {
 		// Tucked in, and never seen even when he bends down.
 		discard;
@@ -178,14 +243,17 @@ void fragment() {
 	float sewn = stitch(edge - wide * (is_shorts ? 1.32 : 1.05), at.x + at.y) * (1.0 - ink.a);
 	color = mix(color, color * 0.78, sewn * 0.6);
 
+	// No cloth is as white as paper: the folds need room above them.
+	color *= mix(1.0, 0.84, smoothstep(0.45, 0.85, min(color.r, min(color.g, color.b))));
+
 	float crease = texture(grain, vec2(at.x * 1.5 + depth, at.y * 0.8)).r;
-	NORMAL = raise(NORMAL, VERTEX, crease * 0.0022 + ink.a * 0.0005 - seam * 0.0010 + sewn * 0.0003 + max(sewn_on.x, sewn_on.y) * 0.0008);
+	NORMAL = raise(NORMAL, VERTEX, crease * 0.0030 + drape(at, depth) * 1.5 + ink.a * 0.0005 - seam * 0.0010 + sewn * 0.0003 + max(sewn_on.x, sewn_on.y) * 0.0008);
 	vec3 meshed = NORMAL;
 	vec2 real = cover(meshed, VERTEX, vec3(at.x, at.y, depth));
 	NORMAL = normalize(mix(meshed, NORMAL, 0.8 * ink.a));
-	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * mix(0.96, 1.03, crease) * (inside ? 0.45 : 1.0);
+	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * mix(1.0, occlusion(COLOR.r), is_shorts ? 0.55 : 1.0) * mix(0.93, 1.04, crease) * (1.0 - 0.34 * smoothstep(0.0025, -0.0055, drape(at, depth)) * (1.0 - 0.5 * ink.a)) * (inside ? 0.45 : 1.0);
 	ROUGHNESS = mix(0.72, 0.50, ink.a);
 	SPECULAR = 0.35;
-	RIM = 0.25;
+	RIM = 0.10;
 	RIM_TINT = 0.7;
 }

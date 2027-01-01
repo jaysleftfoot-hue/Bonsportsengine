@@ -17,6 +17,8 @@ const ARM_SLEEVES := {"short": Vector2(0.28, 0.68), "medium": Vector2(0.15, 0.80
 const LEG_SLEEVES := {"calf": Vector2(0.60, 0.90), "knee": Vector2(0.38, 0.66), "three-quarter": Vector2(0.22, 0.72), "full": Vector2(0.22, 0.90)}
 const SOCKS := {"ankle": 0.120, "crew": 0.20, "high": 0.20}
 
+## "official" or "coach" for those who don't play, and what they wear.
+var staff := ""
 var player: Player
 var team: Team
 var skeleton: Skeleton3D
@@ -193,6 +195,7 @@ func wear(new_player: Player, new_team: Team, which := "home") -> void:
 	_skin_material.set_shader_parameter("luck", Vector2(fmod(player.id * 0.618, 1.0), fmod(player.id * 0.414, 1.0)))
 	_wear_uniform(Uniforms.kit(team, which))
 	_wear_gear(Uniforms.kit(team, which))
+	_dress_staff()
 
 
 ## The same for all parts whose skins are the same.
@@ -288,6 +291,33 @@ func _wear_gear(kit: Dictionary) -> void:
 	for pad: String in ["elbow", "knee"]:
 		_worn[pad].set_shader_parameter("color", colored.call(gear["leg_sleeve_color"]))
 	_worn["ankle"].set_shader_parameter("color", BLACK if gear["sock_color"] == "black" else WHITE)
+
+
+## The striped shirt of an official, or a coach's suit, both with long trousers.
+func _dress_staff() -> void:
+	var kind := ["", "official", "coach"].find(staff)
+	if kind <= 0:
+		return
+	var suit: Color = [Color("23262d"), Color("2c3444"), Color("3a3b3f")][player.id % 3]
+	var tie := team.primary if team.primary.get_luminance() > 0.03 else team.secondary
+	_show("jersey_round", false)
+	_show("jersey_vee", true)
+	for cloth: ShaderMaterial in [_jersey, _shorts]:
+		cloth.set_shader_parameter("staff", kind)
+		cloth.set_shader_parameter("base", BLACK if kind == 1 else suit)
+		cloth.set_shader_parameter("trim", tie)
+		cloth.set_shader_parameter("design", 0)
+	_skin_material.set_shader_parameter("staff", kind)
+	_skin_material.set_shader_parameter("shirt_color", BLACK if kind == 1 else suit)
+	_skin_material.set_shader_parameter("leg_color", BLACK if kind == 1 else suit)
+	for side: String in ["left_leg", "right_leg"]:
+		_skin_material.set_shader_parameter(side, Vector2(0.0, 1.5))
+	for part: String in ["sole", "shoe", "lace", "sock"]:
+		_worn[part].set_shader_parameter("color", BLACK if kind == 1 or part != "sock" else suit)
+		_worn[part].set_shader_parameter("accent", BLACK)
+		_worn[part].set_shader_parameter("mark_color", BLACK)
+		_worn[part].set_shader_parameter("mark", null)
+	_worn["sock"].set_shader_parameter("trousers", true)
 
 
 static func _sides(choice: String) -> Vector2i:

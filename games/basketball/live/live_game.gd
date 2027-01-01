@@ -23,6 +23,8 @@ var phase := Phase.TIP
 var quick := false
 var time := 0.0
 var ball := BallFlight.new()
+## An official holds the ball out for the man who gets it.
+var kept := false
 var handle := LiveDribble.new(self)
 var men: Array[LiveMan] = []
 var fives: Array = [[], []]
@@ -56,6 +58,8 @@ var last_touch: LiveMan
 var has_crossed := false
 var brought_up := 0.0
 var held_since := 0.0
+## Where he had the ball when he got it, from him: ahead, to his right and up. Zero once he has brought it down.
+var took_from := Vector3.ZERO
 var free_shooter: LiveMan
 var frees_left := 0
 var free_and_one := false
@@ -197,10 +201,17 @@ func _walk_off() -> void:
 			leaving.remove_at(i)
 
 
+var _strolled := 0.0
+
+
 func _stroll() -> void:
 	for man in men:
-		man.head_for(man.goal, 0.35)
-		man.look = man.want if man.want.length() > 0.3 else Vector2(0, -1)
+		if man.steps and man.steps.on:
+			man.steps.stop()
+		# One after the other, and not all at the same pace.
+		_strolled = _strolled + STEP if man == men[0] else _strolled
+		man.head_for(man.goal if _strolled > 0.3 + 0.45 * ((man.spot * 3 + man.side) % 5) else man.at, 0.30 + 0.03 * (man.spot % 3))
+		man.look = man.want if man.want.length() > 0.3 else huddle(man.side) - man.at
 		man.move(STEP, false)
 	_walk_off()
 	_bodies_meet()
@@ -280,11 +291,18 @@ func _act(man: LiveMan) -> void:
 		_dribble_or_hold(man)
 
 
+## The push of a pass and the follow-through, in seconds, as recorded.
+const PUSHES_FOR := 0.20
+const FOLLOWS := 0.50
+
+
 ## Both palms on the ball around a place.
-func _both_hands(man: LiveMan, where: Vector3) -> void:
+func _both_hands(man: LiveMan, where: Vector3, line := Vector2.ZERO) -> void:
 	# With the ball in his hands he stands up from the dribble.
 	man.hunch = move_toward(man.hunch, 0.0, 2.6 * STEP)
-	var right := Vector3(-man.face.y, 0, man.face.x) * 0.115
+	if line == Vector2.ZERO:
+		line = man.face
+	var right := Vector3(-line.y, 0, line.x) * 0.115
 	man.goes[0] = where - right
 	man.goes[1] = where + right
 
@@ -298,7 +316,19 @@ func _dribble_or_hold(man: LiveMan) -> void:
 		var height := man.tall * (0.60 if not tight else 0.52)
 		if man == inbound:
 			height = man.tall * 0.9
-		_both_hands(man, man.from_him(0.36, 0.12 * out, height))
+		var where := man.from_him(0.36, 0.12 * out, height)
+		if man == inbound or phase != Phase.LIVE:
+			took_from = Vector3.ZERO
+		if took_from != Vector3.ZERO:
+			# A ball that he caught comes down in front of him the way it does in the recordings: ahead first, then in to his hip.
+			var up := (took_from.z + man.high - man.shoulder(0).y) / man.arm
+			var on := LiveMotion.brings(LiveMotion.down_from(up), time - held_since, lerpf(0.08, 0.26, smoothstep(0.0, 0.9, up)))
+			var from := man.from_him(took_from.x, took_from.y, took_from.z)
+			var in_by := man.from_him(0.36, 0.12 * out, 0.0)
+			where = Vector3(lerpf(from.x, in_by.x, on.y), lerpf(from.y, where.y, on.x), lerpf(from.z, in_by.z, on.y))
+			if on.x >= 1.0 and on.y >= 1.0:
+				took_from = Vector3.ZERO
+		_both_hands(man, where)
 		man.low = 0.4 if tight else 0.15
 		if man == free_shooter:
 			# At the line nobody bothers him: he holds it at his belt and looks up at the rim.
@@ -386,7 +416,8 @@ func _shooting(man: LiveMan) -> void:
 	var leaves := up * 1.12
 	if not free:
 		leaves = maxf(leaves, up * 0.90 + (man.rise_of(man.plan["share"]) - shape.early) / LiveMan.PULL)
-	var push := smoothstep(up * 0.80, leaves - 0.05, man.since)
+	# It goes up faster and faster and leaves the fingers at its fastest.
+	var push := pow(clampf((man.since - up * 0.62) / maxf(leaves - up * 0.62, 0.05), 0.0, 1.0), 1.8)
 	place = place.lerp(Vector2(0.27 if free else 0.36, overhead), push)
 	man.low = 0.0
 	# The legs push first and are straight when the arms are.
@@ -403,7 +434,7 @@ func _shooting(man: LiveMan) -> void:
 		man.plan["jumped"] = true
 		if not free:
 			man.jump(man.plan["share"])
-	if man.plan.get("jumped", false) and (free or man.rise < shape.early) and man.since > up * 1.12:
+	if man.plan.get("jumped", false) and (free or man.rise < shape.early) and man.since > maxf(up * 1.12, leaves - STEP * 0.5):
 		_let_fly(man, spot3)
 
 
@@ -485,6 +516,8 @@ func _finishing(man: LiveMan) -> void:
 			return
 		man.goes[0] = null
 		man.goes[1] = null
+		if man.act == LiveMan.Do.LAYUP and man.plan.has("left_at") and man.is_up():
+			_lay_arms(man)
 		if man.since > 0.5 and not man.is_up():
 			man.stop()
 		return
@@ -506,12 +539,15 @@ func _finishing(man: LiveMan) -> void:
 			man.crouch = (0.34 if man.plan.get("feet", 1) == 1 else 0.52) * smoothstep(0.26, 0.10, left) - 0.16 * smoothstep(0.08, 0.0, left)
 		else:
 			man.crouch = 0.62 * sin(share * PI)
-		# Strong with both hands in front of his chest, on the side he finishes with, and up with the last push.
-		var chest := man.shoulder(hand).y - man.high
-		_both_hands(man, man.from_him(0.39, 0.05 * strong, chest - 0.38 + 0.08 * smoothstep(0.12, 0.0, left)))
+		# As recorded: both hands take it at his waist, and it comes up in front of his chest with the last push of his leg.
+		var told := LiveMotion.hands("layup", -left)
+		told.x = 0.0
+		told.z = maxf(told.z, 0.39 / man.arm)
+		_both_hands(man, man.from_chest(told, man.face) + Vector3(-man.face.y, 0, man.face.x) * 0.05 * strong)
 		# Whoever caught it in the air lands first: nobody jumps off nothing.
 		if man.since >= up and not man.is_up():
 			man.plan["jumped"] = true
+			man.plan["left_at"] = man.since
 			man.jump(man.plan["share"])
 			if dunk:
 				_take_off(man, gap)
@@ -561,8 +597,9 @@ func _finishing(man: LiveMan) -> void:
 		return
 	# A layup leaves the hand at the top, or when he comes too close to wait.
 	var out := man.from_him(clampf(far - 0.62, 0.08, 0.45), 0.10 * (1 if hand == 1 else -1), man.reach - 0.10)
-	man.goes[hand] = out
-	man.goes[1 - hand] = man.from_him(0.32, -0.12 * (1 if hand == 1 else -1), man.tall * 0.80)
+	_lay_arms(man)
+	# The hand with the ball comes over from the recorded way to where this one has to leave it.
+	man.goes[hand] = (man.goes[hand] as Vector3).lerp(out, smoothstep(0.0, 0.16, man.since - float(man.plan.get("left_at", man.since))))
 	if man.rise < 0.9:
 		var error := ShotTouch.finish(man.player, man.plan.get("running", true))
 		var press := pressure(man)
@@ -574,6 +611,20 @@ func _finishing(man: LiveMan) -> void:
 		flight["kind_of"] = 1
 		flight["press"] = press
 		flight["way"] = man.plan.get("way", 0)
+
+
+## Both arms of a layup after he left the floor: the free hand comes off the ball on the way up and swings down, the other one stays up
+## after the ball until he lands. The recording lays it up with the right hand.
+func _lay_arms(man: LiveMan) -> void:
+	var after: float = man.since - float(man.plan.get("left_at", man.since))
+	for i in 2:
+		var told := LiveMotion.hand("layup", i if man.ball_hand == 1 else 1 - i, after)
+		if man.ball_hand == 0:
+			told.x = -told.x
+		if i != man.ball_hand:
+			# It is off the ball before the ball goes its own way.
+			told.x += (1.0 if i == 0 else -1.0) * 0.22 * smoothstep(0.0, 0.10, after)
+		man.goes[i] = man.from_chest(told, man.face)
 
 
 ## He leaves the floor for a dunk. The moment the ball goes in is when his hand is high enough, at the top or just after it.
@@ -630,15 +681,22 @@ func _after_dunk(man: LiveMan) -> void:
 ## The ball comes back a little, then out of both hands at the place where the other man will be.
 func _passing(man: LiveMan) -> void:
 	if man != holder:
-		if man.since > 0.45:
+		# His arms stay out after the ball and come down together.
+		var after: float = man.since - float(man.plan.get("left", man.since))
+		for i in 2:
+			man.goes[i] = man.from_chest(LiveMotion.hand("pass", i, after) + Vector3(0, float(man.plan.get("higher", 0.0)) * smoothstep(0.35, 0.0, after), 0), man.plan.get("line", man.face))
+		if after > FOLLOWS or (after > 0.1 and flight.get("to") == man):
 			man.stop()
 		return
 	var to: LiveMan = man.plan["to"]
 	var gap := to.at - man.at
 	man.want = man.want.move_toward(Vector2.ZERO, 8.0 * STEP)
 	man.look = gap
-	var up: float = man.plan.get("up", 0.16)
-	var out := clampf((man.since - up * 0.5) / (up * 0.5), 0.0, 1.0)
+	if not man.plan.has("up"):
+		# First the ball comes to his chest, from wherever he has it. That takes longer from the hip.
+		var starts := man.from_chest(LiveMotion.hands("pass", -PUSHES_FOR), man.face)
+		man.plan["up"] = PUSHES_FOR + clampf(ball.at.distance_to(starts) / 4.5, 0.0, 0.05)
+	var up: float = man.plan["up"]
 	var line := gap.normalized()
 	# He turns before he throws. Until then the ball stays in front of him.
 	var off := man.face.angle_to(line)
@@ -646,9 +704,17 @@ func _passing(man: LiveMan) -> void:
 		if man.since < 0.8:
 			man.plan["up"] = maxf(up, man.since + 0.10)
 		line = man.face.rotated(clampf(off, -1.1, 1.1))
-	var chest := man.tall * (0.70 if not man.plan.get("lob", false) else 0.95)
-	var where := Vector3(man.at.x + line.x * (0.26 + 0.34 * out), man.high + chest, man.at.y + line.y * (0.26 + 0.34 * out))
-	_both_hands(man, where)
+	if man != inbound and not man.plan.has("looked") and man.since > up - 0.14:
+		man.plan["looked"] = true
+		mind.over_or_under(man, to)
+	# As recorded: in to the chest, and out from there with both hands. Over a man he throws it higher, and a bounce pass lower.
+	var told := LiveMotion.hands("pass", man.since - up)
+	man.plan["higher"] = 0.42 if man.plan.get("lob", false) else (-0.16 if man.plan.get("bounce", false) else 0.0)
+	man.plan["line"] = line
+	told.x = 0.0
+	told.y += float(man.plan["higher"]) * smoothstep(-0.25, 0.0, man.since - up)
+	told.z = maxf(told.z, HELD_ROOM / man.arm)
+	_both_hands(man, man.from_chest(told, line), line)
 	to.called = time + 0.25
 	if man.since < up:
 		return
@@ -692,6 +758,7 @@ func _passing(man: LiveMan) -> void:
 		go = BallFlight.throw_in(ball.at, floor_at, takes * 0.62).rotated(Vector3.UP, rng.randfn(0, error))
 	passer = man
 	passed_at = time
+	man.plan["left"] = man.since
 	_release(man, go, "pass", 0)
 	flight["to"] = to
 	flight["lands"] = time + takes
@@ -757,6 +824,8 @@ func _poking(man: LiveMan) -> void:
 
 ## This much of the closing speed comes back when two bodies meet.
 const BOUNCE := 0.08
+## How much further ahead of him than his body a runner touches somebody.
+const STRIDES := 0.09
 
 
 func _bodies_meet() -> void:
@@ -770,10 +839,14 @@ func _bodies_meet() -> void:
 			var gap := two.at - one.at
 			var room := one.wide + two.wide
 			var far2 := gap.length_squared()
-			if far2 >= room * room or absf(one.high - two.high) > 1.1:
+			if far2 >= (room + 2.0 * STRIDES) * (room + 2.0 * STRIDES) or absf(one.high - two.high) > 1.1:
 				continue
 			var far := sqrt(far2)
 			var out := gap / far if far > 0.001 else Vector2.RIGHT
+			# A runner's knees and feet are ahead of him, so he needs more room that way.
+			room += STRIDES * (smoothstep(1.5, 4.5, one.speed.dot(out)) + smoothstep(1.5, 4.5, -two.speed.dot(out)))
+			if far >= room:
+				continue
 			var heavy := one.mass * one.strong
 			var other := two.mass * two.strong
 			# Someone planted is harder to move than someone on his toes or in the air.
@@ -800,7 +873,8 @@ func _bodies_meet() -> void:
 					two.stagger = maxf(two.stagger, 0.10 + closing * (1.0 - share) * 0.07)
 				happened.emit("bump", Vector3(one.at.x, 1.2, one.at.y))
 			if one.side != two.side and phase == Phase.LIVE and restart.is_empty():
-				_judge(one, two, closing, out)
+				# Knees and feet that touch are less of a bump than chests.
+				_judge(one, two, closing * (1.0 - 1.6 * (room - one.wide - two.wide)), out)
 
 
 ## Nobody walks through a man on the floor. He is long, and doesn't move out of the way.
@@ -933,7 +1007,9 @@ func _carry() -> void:
 		ball.speed = Vector3(man.speed.x, 0, man.speed.y)
 		ball.at = ball.at.move_toward(goal, (18.0 if man.act == LiveMan.Do.DUNK else 9.0) * STEP) + Vector3(man.speed.x, man.rise, man.speed.y) * STEP * 0.0
 	else:
-		var middle := (man.hands[0] + man.hands[1]) / 2.0
+		# Between his hands. While one of them is still on its way, the other has it.
+		var has := 0 if man.hands[0].distance_squared_to(ball.at) < man.hands[1].distance_squared_to(ball.at) else 1
+		var middle := man.hands[has] + ((man.hands[1 - has] - man.hands[has]) * 0.5).limit_length(BallFlight.R + 0.02)
 		ball.speed = Vector3(man.speed.x, man.rise, man.speed.y)
 		# Off the floor or out of the air it comes into the hands within a few hundredths of a second.
 		ball.at = middle if phase != Phase.LIVE and quick else ball.at.move_toward(middle, 10.0 * STEP + ball.speed.length() * STEP)
@@ -948,6 +1024,9 @@ func _move_ball() -> void:
 		_knock_away()
 		return
 	var from := ball.at
+	if kept:
+		_hands_on(from)
+		return
 	ball.move(STEP)
 	_walls()
 	for what in ball.touched:
@@ -1098,6 +1177,7 @@ func _hands_on(from: Vector3) -> void:
 	var best_hand := 0
 	var closest := TOUCH
 	var both := false
+	var when := 1.0
 	var thrower: LiveMan = flight.get("by")
 	for man in men:
 		if man == thrower and time - float(flight["since"]) < 0.35 and not flight.get("rim", false):
@@ -1110,6 +1190,7 @@ func _hands_on(from: Vector3) -> void:
 		if not man.sees_ball() or (Vector2(ball.at.x, ball.at.z) - man.at).dot(man.face) < -0.10:
 			continue
 		var gaps := [9.0, 9.0]
+		var shares := [1.0, 1.0]
 		for i in 2:
 			if man.goes[i] == null:
 				continue
@@ -1117,14 +1198,21 @@ func _hands_on(from: Vector3) -> void:
 			var off := from - man.hand_was[i]
 			var share := clampf(-off.dot(path) / maxf(path.length_squared(), 0.0001), 0.0, 1.0)
 			gaps[i] = (off + path * share).length()
+			shares[i] = share
 		var near := minf(gaps[0], gaps[1])
 		if near < closest:
 			closest = near
 			best = man
 			best_hand = 0 if gaps[0] < gaps[1] else 1
 			both = maxf(gaps[0], gaps[1]) < 0.34
+			when = shares[best_hand]
 	if best:
+		# He has it where it met his hands, and not where it would have been after them.
+		var goes_to := ball.at
+		ball.at = from.lerp(ball.at, when)
 		_hand_on_ball(best, best_hand, both)
+		if holder != best:
+			ball.at = goes_to
 		return
 	_off_bodies(thrower if time - float(flight.get("since", -9.0)) < 0.4 else null)
 
@@ -1228,6 +1316,7 @@ func _hand_on_ball(man: LiveMan, hand: int, both: bool) -> void:
 func take(man: LiveMan) -> void:
 	var was := flight
 	holder = man
+	kept = false
 	last_touch = man
 	flight = {}
 	dribbling = false
@@ -1236,6 +1325,8 @@ func take(man: LiveMan) -> void:
 	may_dribble = true
 	dribbles = 0
 	held_since = time
+	var gap := Vector2(ball.at.x, ball.at.z) - man.at
+	took_from = Vector3(clampf(gap.dot(man.face), 0.30, man.arm), clampf(gap.dot(Vector2(-man.face.y, man.face.x)), -0.35, 0.35), ball.at.y - man.high)
 	if man.act != LiveMan.Do.NOTHING:
 		man.stop()
 	man.job = ""
@@ -1458,6 +1549,7 @@ func _dead(side: int, at: Vector2, why: String) -> void:
 	dribbling = false
 	bouncing = false
 	flight = {"kind": "loose", "since": time, "side": side, "rim": true, "dead": true}
+	kept = false
 	if why != "made":
 		_stop_in_play()
 	if phase == Phase.DEAD:
@@ -1491,9 +1583,47 @@ func _timeouts() -> void:
 func _break_for(seconds: float) -> void:
 	phase = Phase.BREAK
 	wait = seconds
+	_strolled = 0.0
 	for man in men:
 		man.stop()
-		man.goal = Vector2((-5.5 if man.side == 0 else 5.5) + man.spot * 0.8 - 1.6, -HALF_WIDE + 0.6)
+		if man.steps and man.steps.on:
+			# His feet are his own again.
+			man.steps.stop()
+		# Half a circle round the coach, open to the bench.
+		man.goal = huddle(man.side) + Vector2.from_angle(deg_to_rad(8.0 + 41.0 * man.spot) if man.side == 0 else deg_to_rad(172.0 - 41.0 * man.spot)) * HUDDLE
+	kept = false
+
+
+## How far from the coach they stand in a break, and where he does.
+const HUDDLE := 1.50
+
+
+static func huddle(side: int) -> Vector2:
+	return Vector2(-7.4 if side == 0 else 7.4, -HALF_WIDE - 0.10)
+
+
+## Where an official gives somebody the ball after a break, and the way from there to him.
+func handed_at() -> Vector3:
+	var to: Vector2 = restart["at"] if restart.has("at") else (spot(free_shooter.side, LINE + 0.29, 0) if free_shooter else Vector2(0, HALF_WIDE + 0.35))
+	var flat := to + hands_from() * 0.66
+	return Vector3(flat.x, 1.06, flat.y)
+
+
+func hands_from() -> Vector2:
+	if not restart.has("at"):
+		return Vector2(0, -1)
+	var at: Vector2 = restart["at"]
+	if absf(at.x) > HALF_LONG:
+		return Vector2(0, 1.0 if at.y >= 0.0 else -1.0)
+	return Vector2(-1.0 if at.x > 0.0 else 1.0, 0)
+
+
+func _keep_for_him() -> void:
+	if quick or holder or phase == Phase.TIP:
+		return
+	ball.at = handed_at()
+	ball.speed = Vector3.ZERO
+	kept = true
 
 
 func _go_on() -> void:
@@ -1509,6 +1639,7 @@ func _go_on() -> void:
 		mind.set_up_free()
 	else:
 		_next_period()
+	_keep_for_him()
 
 
 ## In a game nobody watches, everybody is at his place at once.
@@ -1818,7 +1949,8 @@ func _tip() -> void:
 		if falling and not restart.has("up%d" % side):
 			restart["up%d" % side] = true
 			man.jump(0.93 + rng.randfn(0.0, 0.05))
-		man.goes[1] = ball.at if falling else null
+		# The fingers from below and behind it, never the hand where the ball is.
+		man.goes[1] = ball.at + Vector3(man.at.x - ball.at.x, -0.12, man.at.y - ball.at.z).limit_length(1.0).normalized() * 0.15 if falling else null
 	for side: int in ([0, 1] if rng.randf() < 0.5 else [1, 0]):
 		var man: LiveMan = fives[side][-1]
 		if falling and man.hands[1].distance_to(ball.at) < TOUCH + 0.03:
@@ -1937,6 +2069,9 @@ func _choose_fives(all_new: bool) -> void:
 			if holder == old:
 				holder = null
 			old.stop()
+			if old.steps:
+				# His feet walk off with him, and don't stay where he stood last in the game.
+				old.steps.stop()
 			old.goal = Vector2((-7.0 if old.side == 0 else 7.0), -HALF_WIDE - 1.3)
 			if not quick:
 				leaving.append(old)

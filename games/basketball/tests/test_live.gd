@@ -391,8 +391,17 @@ func _deep(count: Array, deep: float) -> void:
 	count[1] += int(deep > 0.04)
 
 
-## Half a minute of a watched game, with every joint of the ten measured.
+## Half a minute of a watched game, with every joint of the ten measured. At 60 even pictures a second, whatever else the computer
+## does, and then once more with pictures that take 4 to 60 ms.
 func _joints() -> void:
+	await _joints_at(false)
+	await _joints_at(true)
+
+
+func _joints_at(uneven: bool) -> void:
+	var name_of := " with uneven pictures" if uneven else ""
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
 	var fixture := Fixture.new()
 	fixture.home = _league.teams[3]
 	fixture.away = _league.teams[40]
@@ -401,7 +410,9 @@ func _joints() -> void:
 	view.fixture = fixture
 	view.game_seed = 5
 	root.add_child(view)
+	view.set_process(false)
 	while view._settles > 0 or view._cover:
+		view._process(1.0 / 60.0)
 		await process_frame
 	var seen := {}
 	var broken := {}
@@ -418,6 +429,7 @@ func _joints() -> void:
 	# Half a minute, and on until some jump shots are taken.
 	var i := 0
 	while view.sim.time < 34.0 or (snaps < 12 and view.sim.time < 150.0):
+		view._process(luck.randf_range(0.004, 0.060) if uneven else 1.0 / 60.0)
 		await process_frame
 		i += 1
 		if i % 4 != 0:
@@ -460,7 +472,7 @@ func _joints() -> void:
 	var limits := {"players": 0.02, "own arms": 0.005, "ball": 0.005, "basket": 0.002}
 	for what: String in solid:
 		var share := float(solid[what][1]) / maxi(solid[what][0], 1)
-		_check(solid[what][0] > 100 and share < limits[what], "solid things stay out of each other: %s (%.2f%% deeper than 4 cm)" % [what, share * 100.0])
+		_check(solid[what][0] > 100 and share < limits[what], "solid things stay out of each other%s: %s (%.2f%% deeper than 4 cm)" % [name_of, what, share * 100.0])
 	var bad: Array[String] = []
 	for joint: String in seen:
 		if float(broken[joint]) / seen[joint] > 0.01:
@@ -469,7 +481,7 @@ func _joints() -> void:
 	for name: String in moves:
 		if float(jumps[name]) / moves[name] > 0.015:
 			rough.append("%s %.1f%%" % [name, 100.0 * jumps[name] / moves[name]])
-	_check(moves.size() == BseSmooth.NAMES.size() and rough.is_empty(), "hands, arms and fingers move without jumps (%s)" % (", ".join(rough) if not rough.is_empty() else "%d kinds" % moves.size()))
+	_check(moves.size() == BseSmooth.NAMES.size() and rough.is_empty(), "hands, arms and fingers move without jumps%s (%s)" % [name_of, ", ".join(rough) if not rough.is_empty() else "%d kinds" % moves.size()])
 	_check(grips > 100 and sunk <= grips * 0.02, "fingers lie on the ball, not in it (%d of %d a centimetre deep, for a moment)" % [sunk, grips])
 	_check(off_it <= grips * 0.12, "and the palms with them (%.1f%% of the time more than 3.5 cm off)" % (100.0 * off_it / maxi(grips, 1)))
 	_check(lowest > 0.36, "nobody squats to dribble (hips at %.2f of his height at the lowest)" % lowest)
