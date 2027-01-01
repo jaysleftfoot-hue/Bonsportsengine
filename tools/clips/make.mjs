@@ -36,6 +36,14 @@ const r3 = a => a.map(v => +v.toFixed(3))
 const frames = A.map((a, k) => { const b = B && B[k]; if (!b) return a; const w = recipe.second
   return { up: unit(mix(a.up, b.up, w.trunk)), hips: a.hips + (b.hips - a.hips) * w.trunk, shoulders: a.shoulders + (b.shoulders - a.shoulders) * w.trunk,
     limbs: a.limbs.map((l, i) => unit(mix(l, b.limbs[i], i < 4 ? w.legs : i % 2 ? w.right_arm : w.left_arm))), speed: a.speed, down: a.down } })
+// Where the recording isn't how it should look, a recipe steers: "steers": {"right_upper": [[time, x, y, z, how much], ...]}.
+const PARTS = { left_thigh: 0, right_thigh: 1, left_shin: 2, right_shin: 3, left_upper: 4, right_upper: 5, left_fore: 6, right_fore: 7 }
+for (const [part, keys] of Object.entries(recipe.steers || {})) frames.forEach((f, k) => {
+  const t = recipe.from + k / R; let i = keys.findIndex(q => q[0] > t); if (i <= 0) return
+  const a = keys[i - 1], b = keys[i]; let s = (t - a[0]) / (b[0] - a[0]); s = s * s * (3 - 2 * s) * 0.5 + s * 0.5
+  const way = unit(mix(unit(a.slice(1, 4)), unit(b.slice(1, 4)), s)), w = a[4] + (b[4] - a[4]) * s
+  if (part === 'trunk') f.up = unit(mix(f.up, way, w)); else f.limbs[PARTS[part]] = unit(mix(f.limbs[PARTS[part]], way, w))
+})
 fs.writeFileSync(out, JSON.stringify({ name: recipe.name, credit: recipe.credit, rate: R, from: recipe.from, frames: frames.map(f => [r3(f.up), +f.hips.toFixed(1), +f.shoulders.toFixed(1), r3(f.limbs.flat()), r3(f.speed), f.down]) }))
 frames.forEach((f, k) => { if (k % 4 === 0) { const U = f.limbs[5], F = f.limbs[7]; const c = U[0] * F[0] + U[1] * F[1] + U[2] * F[2]
   console.log((recipe.from + k / R).toFixed(2), 'hips', f.hips.toFixed(0), 'sho', f.shoulders.toFixed(0), 'up', r3(f.up).join(' '), 'elbow bend', (180 - Math.acos(c) * 57.3).toFixed(0), 'elbow', r3(U).join(' '), 'speed', r3(f.speed).join(' '), 'down', f.down) } })

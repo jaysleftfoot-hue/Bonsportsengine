@@ -21,6 +21,7 @@ var _last := 0
 var _measure := false
 ## The camera runs beside this man instead of the ball.
 var _follow := ""
+var _later := []
 var _over := 0.0
 
 
@@ -36,6 +37,10 @@ func _init(words: PackedStringArray) -> void:
 		elif text.begins_with("seed="): number = int(text.trim_prefix("seed="))
 		elif text.begins_with("slow="): _slow = float(text.trim_prefix("slow="))
 		elif text.begins_with("seconds="): _ends = float(text.trim_prefix("seconds="))
+		elif text.begins_with("from="):
+			# Slow only from this moment of the play on.
+			_later = [_slow, float(text.trim_prefix("from="))]
+			_slow = 1.0
 		elif text.begins_with("follow="): _follow = text.trim_prefix("follow=")
 		elif text == "measure": _measure = true
 	if runs < 0:
@@ -68,6 +73,9 @@ func _process(delta: float) -> void:
 		_frames.append((now - _last) / 1000.0)
 	_last = now
 	_since += delta
+	if _later and _snap.time >= _later[1]:
+		_slow = _later[0]
+		_later = []
 	_clock.add(delta, 1.0 / _slow)
 	while _clock.due():
 		_clock.take()
@@ -117,6 +125,14 @@ func _process(delta: float) -> void:
 			_camera.fov = 26.0
 			_camera.position = man.chest() + _hold * 2.9 + Vector3(0, 0.1, 0)
 			_camera.look_at(man.chest() + Vector3(0, -0.12, 0))
+		if "catch" in OS.get_cmdline_user_args():
+			# Beside him and a little ahead, near enough to see the hands.
+			if _hold == Vector3.ZERO or _later:
+				var ahead := man.ahead()
+				_hold = ahead * 1.7 + Vector3.UP.cross(ahead) * 2.9 * (1.0 if "left" in OS.get_cmdline_user_args() else -1.0) + Vector3.UP * 0.35
+			_camera.fov = 34.0
+			_camera.position = at + _hold
+			_camera.look_at(at + Vector3.UP * 0.3)
 		if "give" in OS.get_cmdline_user_args():
 			# The hand-off: from ahead of him and from the side the quarterback isn't on.
 			var away := signf(at.z - _snap.man_at("QB").hips().z)
