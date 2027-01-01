@@ -20,24 +20,40 @@ const EDGES := 0.6
 const ARMS: Array[String] = ["_L", "_R"]
 
 static var _done := {}
-static var _read: Array = []
+static var _read := {}
 
 
 static func lay_into(animations: AnimationPlayer, skeleton: Skeleton3D) -> void:
 	if _done.has(animations.get_animation("skate")):
 		return
 	if _read.is_empty():
-		_read = JSON.parse_string(FileAccess.get_file_as_string(FILE))["gaits"]
+		_read = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	if not animations.has_animation("stop_left"):
 		# The model only stops to one side.
 		animations.get_animation_library("").add_animation("stop_left", animations.get_animation("stop").duplicate())
-	for gait: Dictionary in _read:
+	for gait: Dictionary in _read["gaits"]:
 		if animations.has_animation(gait["name"]):
 			_lay(gait, animations.get_animation(gait["name"]), skeleton)
+	for move: String in _read["turns"]:
+		if animations.has_animation(move):
+			_turn(_read["turns"][move], animations.get_animation(move), skeleton)
 	_done[animations.get_animation("skate")] = true
 
 
 static func _lay(gait: Dictionary, clip: Animation, skeleton: Skeleton3D) -> void:
+	var tracks := _tracks(clip, skeleton)
+	var turns: Dictionary = tracks[0]
+	var places: Dictionary = tracks[1]
+	var frames: Array = gait["frames"]
+	var made: Array[Array] = []
+	for k in frames.size():
+		made.append(_pose(gait, k, clip, skeleton, turns, places))
+	made.append(made[0])
+	_write(clip, skeleton, turns, places, made)
+
+
+## Which track of a clip turns which joint, and which one moves it.
+static func _tracks(clip: Animation, skeleton: Skeleton3D) -> Array[Dictionary]:
 	var turns := {}
 	var places := {}
 	for track in clip.get_track_count():
@@ -46,37 +62,33 @@ static func _lay(gait: Dictionary, clip: Animation, skeleton: Skeleton3D) -> voi
 			turns[bone] = track
 		elif clip.track_get_type(track) == Animation.TYPE_POSITION_3D:
 			places[bone] = track
-	var frames: Array = gait["frames"]
-	var made: Array[Array] = []
-	for k in frames.size():
-		made.append(_pose(gait, k, clip, skeleton, turns, places))
+	return [turns, places]
+
+
+## Puts these poses into a clip, evenly from its start to its end.
+static func _write(clip: Animation, skeleton: Skeleton3D, turns: Dictionary, places: Dictionary, made: Array[Array]) -> void:
 	for bone: int in turns:
-		if not (made[0][0] as Dictionary).has(bone):
-			continue
 		var track: int = turns[bone]
 		while clip.track_get_key_count(track) > 0:
 			clip.track_remove_key(track, 0)
 		clip.track_set_interpolation_type(track, Animation.INTERPOLATION_CUBIC)
 		var last := Quaternion.IDENTITY
-		for k in frames.size() + 1:
-			var turn: Quaternion = (made[k % frames.size()][0] as Dictionary)[bone]
+		for k in made.size():
+			var turn: Quaternion = (made[k][0] as Dictionary)[bone]
 			if k > 0 and turn.dot(last) < 0.0:
 				turn = -turn
 			last = turn
-			clip.rotation_track_insert_key(track, clip.length * k / frames.size(), turn)
-	var pelvis := skeleton.find_bone("pelvis")
-	var moves: int = places[pelvis]
+			clip.rotation_track_insert_key(track, clip.length * k / (made.size() - 1), turn)
+	var moves: int = places[skeleton.find_bone("pelvis")]
 	while clip.track_get_key_count(moves) > 0:
 		clip.track_remove_key(moves, 0)
 	clip.track_set_interpolation_type(moves, Animation.INTERPOLATION_CUBIC)
-	for k in frames.size() + 1:
-		clip.position_track_insert_key(moves, clip.length * k / frames.size(), made[k % frames.size()][1])
+	for k in made.size():
+		clip.position_track_insert_key(moves, clip.length * k / (made.size() - 1), made[k][1])
 
 
-## How every joint is turned in one frame, and where his hips are.
-static func _pose(gait: Dictionary, k: int, clip: Animation, skeleton: Skeleton3D, turns: Dictionary, places: Dictionary) -> Array:
-	var time := clip.length * k / (gait["frames"] as Array).size()
-	# As the model has it.
+## Every joint as a clip has it at a time, from his own spot.
+static func _as_is(clip: Animation, time: float, skeleton: Skeleton3D, turns: Dictionary, places: Dictionary) -> Array[Transform3D]:
 	var was: Array[Transform3D] = []
 	for bone in skeleton.get_bone_count():
 		var local := skeleton.get_bone_rest(bone)
@@ -86,6 +98,65 @@ static func _pose(gait: Dictionary, k: int, clip: Animation, skeleton: Skeleton3
 			local.origin = clip.position_track_interpolate(places[bone], time)
 		var above := skeleton.get_bone_parent(bone)
 		was.append(was[above] * local if above >= 0 else local)
+	return was
+
+
+## How far every joint is turned in its own socket.
+static func _locals(skeleton: Skeleton3D, turns: Dictionary, now: Array) -> Dictionary:
+	var locals := {}
+	for which: int in turns:
+		var above := skeleton.get_bone_parent(which)
+		var own: Basis = now[which].basis.orthonormalized()
+		locals[which] = (own if above < 0 else now[above].basis.orthonormalized().inverse() * own).get_rotation_quaternion()
+	return locals
+
+
+## Winds his hips and shoulders up further in a shot and brings them round further after it. Hands, stick and skates stay where they are.
+static func _turn(by: Array, clip: Animation, skeleton: Skeleton3D) -> void:
+	var tracks := _tracks(clip, skeleton)
+	var made: Array[Array] = []
+	var pelvis := skeleton.find_bone("pelvis")
+	var spine := skeleton.find_bone("spine")
+	var chest := skeleton.find_bone("chest")
+	for k in by.size():
+		var was := _as_is(clip, clip.length * k / (by.size() - 1), skeleton, tracks[0], tracks[1])
+		var now := was.duplicate()
+		var hips := Basis(Vector3.UP, deg_to_rad(float(by[k][0])))
+		now[pelvis] = Transform3D(hips * was[pelvis].basis, was[pelvis].origin + Vector3(by[k][2], -float(by[k][3]), 0))
+		var shares := {spine: 0.5, chest: 1.0}
+		for which: int in [spine, chest]:
+			var up := (was[chest].origin - was[pelvis].origin).normalized()
+			var round := Basis(up, deg_to_rad(lerpf(float(by[k][0]), float(by[k][0]) + float(by[k][1]), shares[which])))
+			now[which] = Transform3D(round * was[which].basis, now[skeleton.get_bone_parent(which)] * was[skeleton.get_bone_parent(which)].affine_inverse() * was[which].origin)
+		for name: String in ["neck", "head"]:
+			var which := skeleton.find_bone(name)
+			var above := skeleton.get_bone_parent(which)
+			# His eyes stay on what he shoots at.
+			now[which] = Transform3D(was[which].basis, now[above] * was[above].affine_inverse() * was[which].origin)
+		for end in ARMS:
+			_reach(skeleton, now, was, [skeleton.find_bone("thigh" + end), skeleton.find_bone("shin" + end), skeleton.find_bone("foot" + end)], pelvis, 0.995)
+			_reach(skeleton, now, was, [skeleton.find_bone("upper_arm" + end), skeleton.find_bone("forearm" + end), skeleton.find_bone("hand" + end)], chest, 0.99)
+		made.append([_locals(skeleton, tracks[0], now), now[pelvis].origin])
+	_write(clip, skeleton, tracks[0], tracks[1], made)
+
+
+## Bends a limb from where its top is now to where its end was.
+static func _reach(skeleton: Skeleton3D, now: Array, was: Array[Transform3D], limb: Array[int], above: int, straight: float) -> void:
+	var on: Transform3D = now[above] * was[above].affine_inverse()
+	var top: Transform3D = on * was[limb[0]]
+	var middle: Transform3D = on * was[limb[1]]
+	var end: Transform3D = on * was[limb[2]]
+	var solved := BseLimb.solve(top.origin, was[limb[2]].origin, top.origin.distance_to(middle.origin), middle.origin.distance_to(end.origin), was[limb[1]].origin - was[limb[0]].origin.lerp(was[limb[2]].origin, 0.5), 2.5, straight)
+	now[limb[0]] = Transform3D(Basis(Quaternion((middle.origin - top.origin).normalized(), (solved[0] - top.origin).normalized())) * top.basis, top.origin)
+	now[limb[1]] = Transform3D(Basis(Quaternion((end.origin - middle.origin).normalized(), (solved[1] - solved[0]).normalized())) * middle.basis, solved[0])
+	now[limb[2]] = Transform3D(was[limb[2]].basis, solved[1])
+
+
+## How every joint is turned in one frame, and where his hips are.
+static func _pose(gait: Dictionary, k: int, clip: Animation, skeleton: Skeleton3D, turns: Dictionary, places: Dictionary) -> Array:
+	var time := clip.length * k / (gait["frames"] as Array).size()
+	# As the model has it.
+	var was := _as_is(clip, time, skeleton, turns, places)
 	var f: Array = gait["frames"][k]
 	var hips: Array = gait["hips"][k]
 	var skates: Array = gait["skates"][k]
@@ -111,14 +182,7 @@ static func _pose(gait: Dictionary, k: int, clip: Animation, skeleton: Skeleton3
 	for side in 2:
 		_lay_leg(skeleton, now, side, f[3], skates)
 	_lay_arms(skeleton, now, was, chest, float(gait["arms"]))
-	var locals := {}
-	for which: int in turns:
-		var above := skeleton.get_bone_parent(which)
-		if above < 0:
-			locals[which] = now[which].basis.get_rotation_quaternion() if which == pelvis else Quaternion(was[which].basis.orthonormalized())
-		else:
-			locals[which] = (now[above].basis.orthonormalized().inverse() * now[which].basis.orthonormalized()).get_rotation_quaternion()
-	return [locals, now[pelvis].origin]
+	return [_locals(skeleton, turns, now), now[pelvis].origin]
 
 
 static func _lay_leg(skeleton: Skeleton3D, now: Array, side: int, limbs: Array, skates: Array) -> void:

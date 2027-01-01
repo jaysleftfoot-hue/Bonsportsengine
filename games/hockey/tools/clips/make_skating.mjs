@@ -3,6 +3,7 @@
 // upper arm L R, forearm L R; x to the left, y up, z ahead) and how high the hips are, in lengths of the leg. Besides, for skates:
 //  hips: where the middle of the hips is over the spot he is at (x, z) and how far they are tipped; skates: toes out to the left and
 //  toes down, for the left and the right one; down: which skates are on the ice, 1 left + 2 right.
+// turns: how much further hips and shoulders wind up and come round in a shot, and how his weight moves, 33 places over the clip.
 // node tools/clips/make_skating.mjs tools/clips/skating_keys.json assets/clips/skating.json
 import fs from 'fs'
 const [keysAt, out] = process.argv.slice(2)
@@ -58,5 +59,6 @@ for (const [name, [from, later]] of Object.entries(keys.mirrors)) {
   const g = gaits.find(g => g.name === from), pick = l => [...Array(N)].map((_, k) => l[(k + Math.round(later * N)) % N])
   gaits.push({ ...g, name, frames: pick(g.frames).map(f => [flip(f[0]), -f[1], -f[2], swap(f[3]), f[4]]), hips: pick(g.hips).map(h => [-h[0], h[1], -h[2]]), skates: pick(g.skates).map(s => [-s[2], s[3], -s[0], s[1]]), down: pick(g.down).map(d => (d & 1) << 1 | d >> 1) })
 }
-fs.writeFileSync(out, '{"credit":' + JSON.stringify(keys.credit) + ',"gaits":[\n' + gaits.map(g => JSON.stringify(g)).join(',\n') + '\n]}\n')
+const turns = Object.fromEntries(Object.entries(keys.turns).map(([name, list]) => [name, [...Array(N + 1)].map((_, k) => r3(at(list, k / N)))]))
+fs.writeFileSync(out, '{"credit":' + JSON.stringify(keys.credit) + ',"gaits":[\n' + gaits.map(g => JSON.stringify(g)).join(',\n') + '\n],"turns":' + JSON.stringify(turns) + '}\n')
 console.log('longest leg asked for, in legs:', Object.entries(worst).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', '))
