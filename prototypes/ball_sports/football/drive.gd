@@ -11,6 +11,8 @@ static var TUNING := _tuned()
 
 var number := 1
 var minds := {}
+## What the blockers have seen of the rushers so far.
+var moves := {}
 var plays := 0
 var _luck: BseStreams
 
@@ -32,6 +34,7 @@ func snap(kind: String, call := {}) -> Snap:
 	plays += 1
 	var own := call.duplicate()
 	own["teams"] = number
+	own["moves_seen"] = moves
 	var next := Snap.new(number * 100 + plays, kind, own)
 	if minds.is_empty():
 		_meet(next)
@@ -55,6 +58,7 @@ func _meet(first: Snap) -> void:
 
 ## Everybody takes in what he has just seen, or doesn't.
 func watched(done: Snap) -> void:
+	moves = done.rush.seen
 	var tells := false
 	var missed: Array[BseRecall] = []
 	for id: int in minds:

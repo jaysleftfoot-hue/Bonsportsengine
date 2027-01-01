@@ -15,12 +15,13 @@ const AFTER := 3.2
 const OFF_DAY := {
 	"caught": {"Short accuracy": 20.0, "Deep accuracy": 20.0, "Catching": 20.0, "Man coverage": -12.0, "Pass block": 12.0},
 	"missed": {"Short accuracy": -45.0, "Deep accuracy": -45.0, "Catching": -40.0, "Man coverage": 12.0},
-	"sack": {"Pass block": -45.0, "Footwork": -40.0, "Hand use": -40.0, "Reading defenses": -45.0, "Power moves": 15.0, "First step": 12.0, "Man coverage": 20.0},
+	"sack": {"Pass block": -45.0, "Footwork": -40.0, "Hand use": -40.0, "Reading defenses": -45.0, "Power moves": 15.0, "Finesse moves": 15.0, "First step": 12.0, "Man coverage": 20.0},
 	"stolen": {"Reading defenses": -45.0, "Ball skills": 30.0, "Man coverage": 20.0}}
 
 var game: GridGame
 ## What is ready to be shown, in order: what GridGame.settle() told, with "play" if there is a picture and "sums" as they were then.
 var ready: Array[Dictionary] = []
+var _moves := [{}, {}]
 ## Which plays get a picture: (now, odds) -> bool. Everything else is settled by the odds.
 var wanted := Callable()
 ## Plays of this side are settled by the odds until the ball changes hands. -1 is nobody.
@@ -76,6 +77,8 @@ func _start() -> void:
 		_boot(_now, GridGame.chance(_now) if _now["what"] == "goal" else 1.0)
 		return
 	var call := GridPlay.plan(_now, game, _odds.get("target"), luck)
+	# What his blockers have seen of the other side's rushers today.
+	call["moves_seen"] = _moves[int(_now["side"])]
 	var forms := lean(_now, _odds)
 	for k in TRIES:
 		_tries.append(null)
@@ -187,6 +190,7 @@ func _collect() -> void:
 				best = play
 	_tries.clear()
 	if best:
+		_moves[int(_now["side"])] = best.rush.seen
 		var end := best.ending()
 		var mine: Array = owed[_now["side"]]
 		mine[0 if _now["run"] else 1] += _odds["gain"] - end["gain"]

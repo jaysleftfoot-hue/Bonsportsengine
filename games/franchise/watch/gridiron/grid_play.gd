@@ -103,7 +103,7 @@ static func sense(man: Man, place: String, form := 0.0, more := {}) -> Dictionar
 		"LT", "LG", "C", "RG", "RT":
 			made.merge({"Run block": r.call(["Run block", "Run block power", "Run block finesse"]), "Pass block": r.call(["Pass block", "Pass block power", "Pass block finesse"]), "Footwork": r.call(["Pass block finesse", "Run block finesse"]), "Hand use": r.call(["Pass block power", "Run block power"])})
 		_:
-			made.merge({"Power moves": r.call(["Power moves", "Finesse moves"]), "First step": made["Acceleration"], "Tackling": r.call(["Tackle", "Pursuit"]), "Hit power": r.call(["Hit power"]), "Shed blocks": r.call(["Block shedding"]), "Man coverage": r.call(["Man coverage", "Zone coverage"]), "Ball skills": r.call(["Catching", "Zone coverage"])})
+			made.merge({"Power moves": r.call(["Power moves"]), "Finesse moves": r.call(["Finesse moves"]), "First step": made["Acceleration"], "Tackling": r.call(["Tackle", "Pursuit"]), "Hit power": r.call(["Hit power"]), "Shed blocks": r.call(["Block shedding"]), "Man coverage": r.call(["Man coverage", "Zone coverage"]), "Ball skills": r.call(["Catching", "Zone coverage"])})
 	if place in ["LE", "DT", "RE", "LOLB", "MLB", "ROLB"]:
 		made.erase("Ball skills")
 	for name: String in more:

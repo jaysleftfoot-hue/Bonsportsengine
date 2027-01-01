@@ -61,7 +61,8 @@ func _initialize() -> void:
 	var came := pro.prospects.filter(func(man: Man) -> bool: return left.has(key(man)))
 	check(came.size() >= 150 and came.all(func(man: Man) -> bool: return man.stance == left[key(man)]), "%d drafted players stand as they did in college" % came.size())
 	# They are drafted, signed, sent down and saved.
-	while pro.phase != "draft":
+	# Pro baseball drafts in July, in the middle of its season.
+	while pro.phase != "draft" and not pro.drafting:
 		if pro.phase in ["season", "playoffs"]:
 			Season.step(pro)
 		else:

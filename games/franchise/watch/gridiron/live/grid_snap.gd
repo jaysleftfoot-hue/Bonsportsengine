@@ -85,6 +85,8 @@ var _brakes := {}
 var _gap := 0.0
 ## Who tore himself loose from whom, blocker first, and when.
 var _shed := {}
+## How the rushers try to beat their blockers.
+var rush := GridRush.new()
 var _loose_since := -1.0
 ## The team that fell on a loose ball, or -1.
 var recovered := -1
@@ -148,6 +150,7 @@ func _init(seed_used := 1, play := "run", call := {}) -> void:
 	dice = BseStreams.new(seed_used)
 	kind = play
 	_call = call
+	rush.remembers(call.get("moves_seen", {}))
 	var people := BseStreams.new(call.get("teams", seed_used))
 	var lines := _line_up()
 	for team in 2:
@@ -163,6 +166,12 @@ func _init(seed_used := 1, play := "run", call := {}) -> void:
 				its[key] = clampf(people.of("ratings").randfn(FAST.get(place, 79.0) if key in ["Speed", "Acceleration"] else 79.0, 5 if key in ["Speed", "Acceleration"] else 7), 50, 99)
 			if place == "TE":
 				its["Catching"] = 74.0
+			if group == "DL":
+				# One wins with strength, the next with quick hands.
+				var hands := people.of("rush").randfn(0, 9)
+				its["Shed blocks"] = its["Power moves"]
+				its["Finesse moves"] = clampf(its["Power moves"] + hands, 40, 99)
+				its["Power moves"] = clampf(its["Power moves"] - hands, 40, 99)
 			# No two men of a place are built alike.
 			var taller := clampi(roundi(people.of("bodies").randfn(0, 1.2)), -3, 3)
 			var heavier := clampf(1.0 + taller * 0.018 + people.of("bodies").randfn(0, 0.035), 0.88, 1.13)
@@ -332,7 +341,7 @@ func _assign() -> void:
 		if man.team == 1 and man.middle.x < 6.0 and absf(man.middle.z) < 6.0:
 			free.append(man)
 	for man in crowd.men:
-		if man.team == 0 and (man.place in ["LT", "LG", "C", "RG", "RT"] or man.place == "TE" and kind != "fake"):
+		if man.team == 0 and (man.place in ["LT", "LG", "C", "RG", "RT"] or man.place == "TE" and kind == "run"):
 			var best: GridBody
 			for other in free:
 				if best == null or _cost(man, other) < _cost(man, best):
@@ -941,8 +950,15 @@ func _block(man: GridBody, other: GridBody) -> void:
 		man.lean = SITS.x
 		man.low = SITS.y
 		_go(man, to, 3.4, other.middle)
+		if rush.gone_by(man, other, time):
+			# His hands grab at nothing and his weight is on the wrong foot: he has to catch himself before he can go after him.
+			man.want = _flat(man.speed).limit_length(0.8)
+			man.lean = 0.45
+			return
 		if far < 1.25:
-			man.work(other, -_flat(guards - other.middle), 1.6)
+			# Beaten by strength he is walked back.
+			var goes := rush.left_of(man, time).y
+			man.work(other, -_flat(guards - other.middle) if goes == 0.0 else _flat(guards - other.middle), 1.6 if goes == 0.0 else goes)
 	else:
 		var ahead_of := other.middle + other.speed * clampf(far * 0.12, 0.0, 0.5)
 		if far > 1.4:
@@ -965,6 +981,9 @@ func _block(man: GridBody, other: GridBody) -> void:
 			var hole := _gap if man_at("HB").middle.x < 0.5 else man_at("HB").middle.z
 			var away := signf(other.middle.z - hole) * 0.5
 			man.work(other, Vector3(1.0, 0, away), 3.0)
+	if time < _finish.get(Vector2i(man.id, other.id), -9.0) and far < 1.7:
+		_drives_through(man, other, skill)
+		return
 	# Whoever has just been shaken off doesn't have him again at once.
 	if far < 1.35 and time > _shed.get(Vector2i(man.id, other.id), -9.0) + 0.9:
 		_hands_on(man, other)
@@ -973,7 +992,51 @@ func _block(man: GridBody, other: GridBody) -> void:
 			crowd.take_hold(man, k, other, (260.0 + 3.2 * man.rating("Hand use", 50.0)) * (0.6 if man.place == "WR" else 1.0), [0, 1], 0.07)
 		if crowd.hands_on(man, other) == 2 and man.hand_to[0].is_finite():
 			# Elbows in and the arms half out: whoever is strong keeps him at that length, and a stronger one bends them.
-			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, 500.0 + 13.0 * man.rating("Strength", 60.0))
+			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, (500.0 + 6.5 * (man.rating("Strength", 60.0) + skill)) * rush.left_of(man, time).x)
+			_finishes(man, other, skill)
+
+
+## How often a blocker looks for the moment to put his man on his back, in ticks, and how long he drives through him then, in seconds.
+const FINISH_EVERY := 12
+const FINISHES_FOR := 0.70
+## The chance each time against an even opponent who stands well, and how much more it is against one who is off balance.
+static var FINISH := Vector2(0.003, 0.024)
+## So many points better make that chance 2.7 times as big.
+const FINISH_EDGE := 12.0
+## How hard his arms shove then, in newtons: at no strength, for each point of strength and of blocking, and for each point he is better.
+const SHOVES := Vector3(900.0, 14.0, 30.0)
+## How long he has him off balance, in seconds: against an even one, and for each point he is better.
+const ROCKS := Vector2(0.30, 0.008)
+var _finish := {}
+## Every pancake block: { time, by, on }, when he drives through him. Whether the other one goes down the bodies decide.
+var finishes := []
+
+
+## How much better he blocks than the other one gets off blocks, in points: run or pass blocking and strength against shedding and strength.
+func block_edge(man: GridBody, other: GridBody, skill: float) -> float:
+	return 0.6 * skill + 0.4 * man.rating("Strength", 60.0) - 0.5 * other.rating("Shed blocks", other.rating("Power moves", 55.0)) - 0.5 * other.rating("Strength", 60.0)
+
+
+## With both hands inside on a man he is stronger than he looks for the moment that one is off balance, comes up and drives through him.
+func _finishes(man: GridBody, other: GridBody, skill: float) -> void:
+	if tick % FINISH_EVERY != 0 or man.place == "WR" or man.team != 0:
+		return
+	var off := acos(clampf(other.facing.y.dot(other._trunk_goal.y), -1.0, 1.0))
+	var chance := (FINISH.x + FINISH.y * smoothstep(0.12, 0.45, off)) * exp(clampf(block_edge(man, other, skill), -40.0, 40.0) / FINISH_EDGE)
+	if dice.of("finish").randf() < chance:
+		_finish[Vector2i(man.id, other.id)] = time + FINISHES_FOR
+		finishes.append({"time": time, "by": man.id, "on": other.id})
+
+
+func _drives_through(man: GridBody, other: GridBody, skill: float) -> void:
+	man.work(other, _flat(other.middle - man.middle), 4.2)
+	man.lean = 0.50
+	crowd.prop_off(man, other, (ARMS_OUT + 0.30) * (man.size + other.size) * 0.5, maxf(SHOVES.x + SHOVES.y * (man.rating("Strength", 60.0) + skill) + SHOVES.z * block_edge(man, other, skill), 600.0))
+	_hands_on(man, other)
+	# Rocked back onto his heels: for that moment his back and his feet don't have him. The better the blocker, the longer.
+	var began: float = _finish[Vector2i(man.id, other.id)] - FINISHES_FOR
+	if time - began < clampf(ROCKS.x + ROCKS.y * block_edge(man, other, skill), 0.05, FINISHES_FOR):
+		other.dazed = maxf(other.dazed, 0.05)
 
 
 ## So many seconds before they meet a blocker in the open field shortens his steps, and so does the defender who sees him coming.
@@ -1013,7 +1076,8 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 	qb.face = PI / 2
 	if ball.holder != qb:
 		# Who gave it away gets out of the other one's way.
-		qb.want = Vector3.ZERO if _hand_off < 0.0 else Vector3(-0.8, 0, signf(qb.middle.z - hb.middle.z) * 2.2)
+		# With the ball gone he is in no hurry: he comes out of his way ahead over a few steps and trots off.
+		qb.want = Vector3.ZERO if _hand_off < 0.0 else _flat(qb.speed).move_toward(Vector3(-0.8, 0, signf(qb.middle.z - hb.middle.z) * 2.2), 0.40)
 		if thrown and _threw >= 0.0:
 			_follows_through(qb)
 			return
@@ -1116,6 +1180,9 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 			# He looks downfield: who comes from ahead he sees early, who comes round behind him he only feels when he is there.
 			var seen := smoothstep(-0.35, 0.45, _flat(man.middle - qb.middle).normalized().dot((qb.facing.z + Vector3.RIGHT).normalized()))
 			feels = feels or his < lerpf(0.10, 0.28, seen) + qb.rating("Offensive IQ") * lerpf(0.0018, 0.0042, seen)
+	# He needs a moment to take it in, the less the better he knows the game.
+	_felt = _felt + STEP if feels else 0.0
+	feels = _felt > lerpf(0.42, 0.14, qb.rating("Offensive IQ") * 0.01)
 	if feels and _wind > time + 0.06 and target:
 		_wind = time + 0.06
 	if _wind < 0.0 or time < _wind:
@@ -1432,7 +1499,7 @@ func _stem(man: GridBody, turns: float, out_of: float) -> bool:
 		return false
 	var fast := maxf(man.speed.x, 0.0)
 	# His feet have to get ahead of him before they can brake.
-	if fast * fast - out_of * out_of > 2.0 * (4.2 + 0.016 * skill) * maxf(left - fast * 0.28, 0.05):
+	if fast * fast - out_of * out_of > 2.0 * (3.5 + 0.014 * skill) * maxf(left - fast * 0.28, 0.05):
 		_brakes[man.id] = true
 	if _brakes.has(man.id):
 		man.low = 0.86
@@ -1551,11 +1618,20 @@ func _get_ball(man: GridBody) -> void:
 			if gone_by < out:
 				t -= sqrt(out * out - gone_by * gone_by) / by.length()
 			to = ball.at + by * clampf(t, 0.0, 0.3)
+		# He shows his hands with bent elbows first and goes out to the ball in the last moment.
+		var comes := maxf((ball.speed - man.speed).dot((man.chest() - ball.at).normalized()), 3.0)
+		var shown := smoothstep(SHOWS.x, SHOWS.y, near / comes)
+		to = to.lerp(man.chest() + (to - man.chest()).limit_length(SHOWN * man.size) + Vector3.UP * 0.08 * man.size, shown)
 		var line := ball.speed.normalized().cross(Vector3.UP).normalized() * 0.09
 		if line.dot(man.facing.x) < 0.0:
 			line = -line
 		man.hand_to[0] = _in_front(man, to + line)
 		man.hand_to[1] = _in_front(man, to - line)
+
+
+## From so long before the ball is there his hands go out to it, in seconds, and how far before his chest they are at most until then, in metres for a man of 1.85 m.
+static var SHOWS := Vector2(0.13, 0.30)
+static var SHOWN := 0.34
 
 
 ## How far from a spot just before his chest hands meet the ball, in metres for a man of 1.85 m: nearly at arm's length, so that the arms can give.
@@ -1659,6 +1735,8 @@ var _brings := -1
 var _brings_in := 0.0
 var _brought := -9.0
 var _takes_over := -9.0
+## How long the passer has felt somebody come, in seconds.
+var _felt := 0.0
 
 
 func _run_with(man: GridBody) -> void:
@@ -1673,8 +1751,9 @@ func _run_with(man: GridBody) -> void:
 			if to.dot(man.ahead()) > -0.3:
 				tight = maxf(tight, 1.0 - smoothstep(COVERS.x, COVERS.y, to.length()))
 	_tight = move_toward(_tight, tight, 4.0 * STEP)
-	man.lean = lerpf(0.50, 0.70, _tight)
-	man.low = lerpf(0.90, 0.85, _tight)
+	man.lean = lerpf(0.50, 0.72, _tight)
+	man.low = lerpf(0.90, 0.83, _tight)
+	man.pads_down = _tight
 	if man.place == "HB" and _hand_off >= 0.0 and time < _hand_off + CLAMPS:
 		# Just given to him: both arms close on it, and it is his.
 		var low := 1 - man.tucks
@@ -2245,12 +2324,15 @@ func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 	var breaks := not line and has.middle.x * _way() > 1.5
 	# Shedding: strong hands tear his grip off.
 	var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
+	var rusher := has.place == "QB" and has.team == 0 and man.team == 1 and not _sells_run()
 	for hold in crowd.holds:
-		if hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0018 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
+		if not rusher and hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0018 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
 			hold.most = 0.0
 			_shed[Vector2i(hold.man.id, man.id)] = time
 	# Whoever is in the way is hit with the hands first.
 	var by := _nearest(man, has.team)
+	if rusher and by and by != has and far > 1.3 and rush.rushes(self, man, by, has.middle):
+		return
 	if by and by != has and by.middle.distance_to(man.middle) < 1.2 and far > 1.3 and _in_my_way(man, by, gap, line):
 		var side := 1.0 if gap.cross(_flat(by.middle - man.middle)).y < 0.0 else -1.0
 		var past := gap.normalized().rotated(Vector3.UP, side * -0.75)

@@ -118,9 +118,10 @@ func pick(pace: float) -> void:
 
 
 func _limb_of(gait: int, k: float, which: int) -> Vector3:
+	# Round the corners: with straight lines from one recorded moment to the next a leg would jerk at every one of them.
 	var a := int(k) % SAMPLES
-	var b := (a + 1) % SAMPLES
-	return _limbs[gait][a * 8 + which].lerp(_limbs[gait][b * 8 + which], k - floorf(k))
+	var all := _limbs[gait]
+	return all[a * 8 + which].cubic_interpolate(all[(a + 1) % SAMPLES * 8 + which], all[(a + SAMPLES - 1) % SAMPLES * 8 + which], all[(a + 2) % SAMPLES * 8 + which], k - floorf(k))
 
 
 ## 0 thigh, 1 shin, 2 upper arm, 3 forearm; `side` is 0 for left.
