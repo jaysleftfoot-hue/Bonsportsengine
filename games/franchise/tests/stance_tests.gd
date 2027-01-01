@@ -52,12 +52,16 @@ func _initialize() -> void:
 	check(w.everybody().all(func(man: Man) -> bool: return not before.has(man) or before[man] == man.stance), "The same after a season")
 	# College to the pros.
 	var left := {}
+	var twice := {}  # Two men of one name and position cannot be told apart here.
 	for row: Dictionary in w.left:
-		left["%s %s %s" % [row["first"], row["last"], row["position"]]] = row["stance"]
+		var called := "%s %s %s" % [row["first"], row["last"], row["position"]]
+		if left.has(called):
+			twice[called] = true
+		left[called] = row["stance"]
 	var file := DraftClass.write(w, w.left, true)
 	var pro := World.make(Sport.BASEBALL, false, "", 78)
 	DraftClass.bring(pro, DraftClass.read(file))
-	var came := pro.prospects.filter(func(man: Man) -> bool: return left.has(key(man)))
+	var came := pro.prospects.filter(func(man: Man) -> bool: return left.has(key(man)) and not twice.has(key(man)))
 	check(came.size() >= 150 and came.all(func(man: Man) -> bool: return man.stance == left[key(man)]), "%d drafted players stand as they did in college" % came.size())
 	# They are drafted, signed, sent down and saved.
 	while pro.phase != "draft":
@@ -70,7 +74,7 @@ func _initialize() -> void:
 	Season.next(pro)
 	Keeper.save(pro, path)
 	var kept := Keeper.load(path)
-	var found := kept.everybody().filter(func(man: Man) -> bool: return left.has(key(man)))
+	var found := kept.everybody().filter(func(man: Man) -> bool: return left.has(key(man)) and not twice.has(key(man)))
 	check(found.size() > 20 and found.all(func(man: Man) -> bool: return man.stance == left[key(man)]), "%d of them in the pros, and after a save" % found.size())
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + ".bak")
