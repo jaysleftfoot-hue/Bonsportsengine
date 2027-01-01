@@ -1061,11 +1061,12 @@ func _out_of_hands(skeleton: Skeleton3D, out: Transform3D, into: Transform3D, of
 		first += goes
 	_palms_were.assign(palms)
 	_engine_had = figure.ball_at
-	if both <= 0.0 or first.distance_squared_to(wanted) > 0.16:
+	var far := first.distance_to(wanted)
+	if both <= 0.0 or far > 1.2:
 		_ball_was = wanted
 		return off
 	# Between them it rolls to its place, and doesn't jump there.
-	first = first.move_toward(wanted, ROLLS * _time)
+	first = first.move_toward(wanted, maxf(ROLLS, (far - 0.1) * 9.0) * _time)
 	var round := Ball.RADIUS / size
 	var ball := into * first
 	var parts: Array = []
