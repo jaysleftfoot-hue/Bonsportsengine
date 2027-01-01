@@ -1174,7 +1174,8 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		how = _lead(qb, target, leaves)
 		# A long one is another skill, and every quarterback misses more of them: where a runner will be in two seconds is a guess.
 		var long := smoothstep(18.0, 34.0, _flat((how["to"] as Vector3) - leaves).length())
-		var off := deg_to_rad((101.0 - lerpf(qb.rating("Short accuracy"), qb.rating("Deep accuracy", 70.0), long)) * 0.04 + 1.5 * long)
+		# The further, the more every small error at release costs, most of all a passer without the arm for it.
+		var off := deg_to_rad((101.0 - lerpf(qb.rating("Short accuracy"), qb.rating("Deep accuracy", 70.0), long)) * (0.04 + 0.04 * long) + 1.3 * long)
 		# Somebody hangs on him.
 		off *= 1.0 + 0.7 * minf(crowd.held(qb), 2)
 		var with: Vector3 = how["with"]
@@ -1451,6 +1452,37 @@ func _pick_route(man: Man) -> Array:
 	if luck < 0.70:
 		return ["out", 5.0 + 4.0 * dice.of("routes").randf()]
 	return ["", 0.0]
+
+
+## From how near a defender stays with the receiver while the ball is in the air, and how far beside him he runs, in metres.
+const CONTESTS := 4.0
+const AT_HIS_HIP := 0.62
+var _misjudges := {}
+
+
+## He can't get to the ball before the receiver, so he plays the receiver: at his hip on the side the ball comes from, no faster and no
+## slower than he is, and when the man reaches for it he gets a hand in between. He reads that from the receiver's eyes and hands. Who
+## has the skill for it puts the hand where the ball comes, others miss it by a hand's width or more.
+func _contests(man: Man, left: float) -> void:
+	var from := _flat(ball.at - target.middle).normalized()
+	var beside := _flat(man.middle - target.middle)
+	beside = (beside.normalized() + from * 0.8).normalized()
+	var with_him := _flat(target.speed) + _flat(target.middle + beside * AT_HIS_HIP * man.size - man.middle) * 2.5
+	_go(man, man.middle + with_him, with_him.length())
+	if left > 0.45 or _tried.has(man.id):
+		return
+	man.face = atan2((target.middle - man.middle).x, (target.middle - man.middle).z) if man.speed.length() < 3.0 else man.face
+	var by := ball.speed - target.speed
+	var t := (target.chest() + _flat(ball.at - target.middle).normalized() * 0.45 - ball.at).dot(by) / maxf(by.length_squared(), 1.0)
+	if t < 0.0 or t > 0.30:
+		return
+	if not _misjudges.has(man.id):
+		var skill := (man.rating("Ball skills", 55.0) + man.rating("Man coverage", 60.0)) * 0.5
+		var d := dice.of("contests")
+		_misjudges[man.id] = Vector3(d.randfn(0, 1), d.randfn(0, 1), d.randfn(0, 1)) * (100.0 - skill) * 0.0035
+	var to: Vector3 = ball.at + by * t + (_misjudges[man.id] as Vector3)
+	var hand := 0 if to.distance_to(man.x[3]) < to.distance_to(man.x[4]) else 1
+	man.hand_to[hand] = _in_front(man, to)
 
 
 func _get_ball(man: Man) -> void:
@@ -1737,6 +1769,8 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 				var leads := target.speed.z * lerpf(0.2, 1.0, smoothstep(0.35, 0.85, knows))
 				var over := aims + Vector3(lerpf(3.0, 8.0, smoothstep(0.35, 0.85, knows)), 0, leads)
 				_go(man, over, clampf(_flat(over - man.middle).length() / maxf(left, 0.25), 1.5, 99.0), aims)
+			elif target and _flat(target.middle - man.middle).length() < CONTESTS:
+				_contests(man, left)
 			elif man.middle.distance_to(aims) < left * man.top + 3.0:
 				_go(man, aims, 99.0)
 			else:
@@ -1777,8 +1811,15 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 		var deepest := _deepest_man()
 		var back := maxf(13.0, deepest.middle.x + 5.0 + maxf(deepest.speed.x, 0.0) * 0.6)
 		# Until he has seen that it is a pass he keeps his own half: the other safety has the other one.
-		var across := clampf(deepest.middle.z * 0.35, -7.0, 7.0) if time > 1.25 + read * 0.3 else _stood[man.id].z * 0.9
-		_go(man, Vector3(back, 0, across), clampf(deepest.speed.x + 0.5, 1.2, 9.0), qb.middle)
+		# Who runs past everybody at full speed is his: he gets over to him the earlier, the better he reads the game.
+		var threat := smoothstep(5.0, 12.0, deepest.middle.x + deepest.speed.x * man.rating("Defensive IQ", 60.0) * 0.006) * smoothstep(5.0, 8.0, deepest.speed.x)
+		var across := clampf(deepest.middle.z * lerpf(0.35, 0.65, threat), -12.0, 12.0) if time > 1.25 + read * 0.3 else _stood[man.id].z * 0.9
+		var there := Vector3(back, 0, across)
+		# Backwards nobody keeps up with a sprinter: then he turns his hips and runs, and looks over his shoulder.
+		if threat > 0.3 and _flat(there - man.middle).length() > 2.5:
+			_go(man, there, clampf(deepest.speed.length() + 1.0, 4.0, 99.0))
+		else:
+			_go(man, there, clampf(deepest.speed.x + 0.5, 1.2, 9.0), qb.middle)
 		return
 	if mine == hb and hb.middle.x < 1.0:
 		# The back is still behind the line: he keeps his depth and goes sideways with him until he sees where it goes.
@@ -1799,6 +1840,11 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 			# He stands deep: he waits there for his man instead of coming up to him, and only goes over to him.
 			to.x = maxf(to.x, man.middle.x)
 		_go(man, to, clampf(mine.speed.x + 0.5, 3.0, 5.5), mine.middle)
+	elif mine.speed.length() > 3.0:
+		# Runs with him: as fast as he does, and faster or slower only to close or keep the gap. A spot behind a runner is never
+		# reached by braking for it.
+		var runs_with := _flat(mine.speed) + _flat(to - man.middle) * 1.8
+		_go(man, man.middle + runs_with, runs_with.length())
 	else:
 		_go(man, to)
 

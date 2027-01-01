@@ -1018,11 +1018,11 @@ func act(h: float, grip: float) -> void:
 		var flat := Vector3(speed.x, 0, speed.z)
 		var wish := want
 		var fast := top * _legs
+		# Backwards and sideways nobody gets as fast as ahead. Below that he goes as fast as he wants to.
+		var straight := wish.normalized().dot(ahead()) if wish.length() > 0.1 else 1.0
+		fast *= lerpf(0.55, 1.0, clampf(straight * 0.5 + 0.5, 0.0, 1.0))
 		if wish.length() > fast:
 			wish = wish.normalized() * fast
-		# Backwards and sideways nobody is as fast as ahead.
-		var straight := wish.normalized().dot(ahead()) if wish.length() > 0.1 else 1.0
-		wish *= lerpf(0.55, 1.0, clampf(straight * 0.5 + 0.5, 0.0, 1.0))
 		var change := (wish - flat) * 7.0
 		var going := flat.normalized() if flat.length() > 0.3 else change.normalized()
 		var along := change.dot(going)
