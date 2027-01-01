@@ -504,6 +504,8 @@ func make_pose(step: float) -> void:
 	_leant = leant
 	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
 	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.26 + stops * 0.04, 0.15 + stops * 0.04))
+	if not drives:
+		high -= WALK_SINKS * size * smoothstep(0.4, 0.9, pace) * smoothstep(2.8, 2.1, pace)
 	# A long step takes him down: his hips are never higher than both legs reach the ground.
 	var most_high := high
 	for i in 2:
@@ -526,7 +528,11 @@ func make_pose(step: float) -> void:
 	var rate := clampf(1.15 + pace * 0.115, 1.15, 2.25)
 	# 250 ms on the ground at a jog, an eighth at 7 m/s, a tenth in a sprint.
 	var stands := clampf(0.62 - pace * 0.052, 0.21, 0.62)
-	var moves := smoothstep(0.25, 1.0, pace)
+	# Who walks takes his time and has both feet down in between.
+	var walks := smoothstep(2.6, 1.9, pace) * smoothstep(0.62, 0.85, way.z / maxf(pace, 0.1)) * float(not drives)
+	rate = lerpf(rate, _by_pace(pace, WALK_RATES), walks)
+	stands = lerpf(stands, _by_pace(pace, WALK_STANDS), walks)
+	var moves := smoothstep(0.25, 0.7, pace)
 	# Out of a start the steps are quick and short: his feet are behind him to push, and one that stayed down as long as usual would end
 	# up a whole leg behind.
 	var starts := smoothstep(0.10, 0.35, _into.y) * smoothstep(1.0, 3.0, pace) * float(not drives)
@@ -558,8 +564,8 @@ func make_pose(step: float) -> void:
 	var heads := way.z / pace if pace > 0.1 else 1.0
 	var goes := strides if heads > 0.62 else back_strides if heads < -0.62 else side_strides
 	var fits := smoothstep(0.62, 0.85, absf(heads)) if goes != side_strides else smoothstep(0.38, 0.62, sqrt(maxf(1.0 - heads * heads, 0.0))) * smoothstep(0.62, 0.45, absf(heads))
-	if not (clip or drives or stands_still) and pace > 1.0:
-		like_real = (smoothstep(1.5, 3.0, pace) if goes == strides else smoothstep(1.0, 2.0, pace)) * fits * (1.0 - chops)
+	if not (clip or drives or stands_still) and pace > 0.5:
+		like_real = (smoothstep(0.5, 0.9, pace) if goes == strides else smoothstep(1.0, 2.0, pace)) * fits * (1.0 - chops)
 	if goes != _gait:
 		# From one way of going to another the recorded part first goes away, so that no leg jumps.
 		like_real = 0.0
@@ -568,7 +574,7 @@ func make_pose(step: float) -> void:
 	_gait.mirror = _gait == side_strides and way.x < 0.0
 	_strides = move_toward(_strides, like_real, 5.0 * step)
 	# Arms swing on when the steps get short.
-	_swings = move_toward(_swings, smoothstep(1.5, 3.0, pace) * float(not (clip or drives or stands_still)), 4.0 * step)
+	_swings = move_toward(_swings, smoothstep(0.5, 1.1, pace) * float(not (clip or drives or stands_still)), 4.0 * step)
 	var further := 1.0
 	if _strides > 0.0:
 		var legs := long[19] + long[21]
@@ -645,11 +651,37 @@ func make_pose(step: float) -> void:
 
 ## How real runners move their legs and arms, and how much of that there is in what he does now: nothing when he stands, backs up, goes
 ## sideways, chops his steps or plays a clip.
-var strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/run.json")
+var strides := _ahead(true)
 var back_strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "back")
 var side_strides := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "side")
 ## The recordings that know what hands and feet do in a run.
-var run_ends := BseGait.from_file((BseGait as Script).resource_path.get_base_dir() + "/clips/ways.json", "ahead")
+var run_ends := _ahead(false)
+
+
+## Straight ahead from a walk to a sprint; `runs` with the runners, otherwise with the recordings that know hands and feet.
+static func _ahead(runs: bool) -> BseGait:
+	var folder: String = (BseGait as Script).resource_path.get_base_dir() + "/clips/"
+	var slow := BseGait.from_file(folder + "ways.json", "ahead")
+	var parts := [[slow, 0, WALKS[0]], [slow, 0, WALKS[1]], [slow, 1, WALKS[2]]]
+	if not runs:
+		return BseGait.joined("ahead with its ends", parts + [[slow, 2, 2.9]])
+	var fast := BseGait.from_file(folder + "run.json")
+	return BseGait.joined("ahead", parts + [[fast, 0, 3.4], [fast, 1, 4.27], [fast, 2, 5.1]])
+
+
+## He walks up to the second of these speeds and jogs from the third on, in lengths of the leg a second: people change at about 2 m/s.
+const WALKS := [0.87, 1.75, 2.35]
+## Strides a second and the share of one a foot is down, for a slow walk, a brisk one and a jog, at so many metres a second: a brisk walk
+## is known to take just under one stride a second with each foot down for three fifths of it.
+static var WALK_PACES := [0.8, 1.4, 2.3]
+static var WALK_RATES := [0.76, 1.0, 1.36]
+static var WALK_STANDS := [0.65, 0.58, 0.46]
+## How much lower his hips are for the longest walking steps, in metres for a man of 1.93 m.
+static var WALK_SINKS := 0.035
+
+
+static func _by_pace(pace: float, what: Array) -> float:
+	return lerpf(what[0], what[1], inverse_lerp(WALK_PACES[0], WALK_PACES[1], maxf(pace, 0.5))) if pace < WALK_PACES[1] else lerpf(what[1], what[2], clampf(inverse_lerp(WALK_PACES[1], WALK_PACES[2], pace), 0.0, 1.0))
 var _gait := strides
 var _strides := 0.0
 var _swings := 0.0
@@ -745,7 +777,7 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 			_shift_from[i] = plant[i]
 			plant[i] = Vector3.INF
 		return stays
-	if not down and swung > LANDS and (plant[i].is_finite() or x[13 + i].y < TOUCHES and x[13 + i].y < _foot_was[i]):
+	if not down and swung > lerpf(LANDS_WALKING, LANDS, smoothstep(2.5, 4.0, speed.length())) and (plant[i].is_finite() or x[13 + i].y < TOUCHES and x[13 + i].y < _foot_was[i]):
 		# It came down a little before its time. It stands where it landed; nobody drags it on along the ground.
 		down = true
 		foot.y = minf(foot.y, 0.09)
@@ -830,6 +862,8 @@ const CLEARS := 0.11
 const PICKS_UP := 0.6
 ## From which share of its swing on a foot that comes down stays there, and how low an ankle is then, in metres.
 const LANDS := 0.60
+## Walking, a foot comes by close over the ground: that isn't landing yet.
+const LANDS_WALKING := 0.80
 const TOUCHES := 0.125
 var _foot_was: Array[float] = [0.09, 0.09]
 const OTHER_LOW := 0.13
