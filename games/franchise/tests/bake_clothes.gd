@@ -41,6 +41,14 @@ func _initialize() -> void:
 			turned[i] = (normals[i] + after[i] - before[i]).normalized()
 			if trousers:
 				turned[i] = turned[i].lerp(after[i] if after[i].dot(turned[i]) > 0.0 else turned[i], 0.6).normalized()
+		if trousers:
+			var more := _parted(arrays, list, one)
+			for i in more:
+				flat.append(flat[i])
+				turned.append(turned[i])
+				after.append(after[i])
+				one.append(one[i])
+			list = arrays[Mesh.ARRAY_INDEX]
 		arrays[Mesh.ARRAY_VERTEX] = flat
 		arrays[Mesh.ARRAY_NORMAL] = turned
 		var big := flat.duplicate()
@@ -96,6 +104,62 @@ static func _eased(points: PackedVector3Array, list: PackedInt32Array, one: Pack
 	for i in now.size():
 		now[i] = now[one[i]]
 	return now
+
+
+## The numbering round a leg ends inside it, where it jumps from one side to the other. As modelled the last column of triangles
+## ran back over the whole leg within a centimetre, and everything drawn by that number became a ragged line from crotch to shoe.
+## Those triangles get points of their own that count on. Tells which points were doubled; they come last, so the others stay.
+static func _parted(arrays: Array, list: PackedInt32Array, one: PackedInt32Array) -> PackedInt32Array:
+	var spots: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var next := _neighbours(list, one)
+	# A few points on the line itself were given the mean of both sides.
+	var was := spots.duplicate()
+	for i in spots.size():
+		var all: Array = (next.get(one[i], {}) as Dictionary).keys().map(func(k: int) -> float: return was[k].x)
+		var outer: Array = all.filter(func(x: float) -> bool: return absf(x) > 0.23)
+		if absf(was[i].x) < 0.20 and outer.size() * 2 > all.size():
+			var sum := 0.0
+			for x: float in outer:
+				sum += absf(x)
+			spots[i].x = sum / outer.size() * (1.0 if was[i].x >= 0.0 else -1.0)
+	var round := 0.0
+	for spot in spots:
+		round = maxf(round, absf(spot.x))
+	var more := PackedInt32Array()
+	var known := {}
+	var size := spots.size()
+	for i in range(0, list.size(), 3):
+		var low := INF
+		var high := -INF
+		var sum := 0.0
+		for k in 3:
+			var x := spots[list[i + k]].x
+			low = minf(low, x)
+			high = maxf(high, x)
+			sum += signf(x)
+		if high - low < 0.25:
+			continue
+		for k in 3:
+			var at := list[i + k]
+			if signf(spots[at].x) != signf(sum):
+				if not known.has(at):
+					known[at] = size + more.size()
+					more.append(at)
+				list[i + k] = known[at]
+	for i in more:
+		spots.append(Vector2(-signf(spots[i].x) * (2.0 * round - absf(spots[i].x)), spots[i].y))
+	arrays[Mesh.ARRAY_TEX_UV] = spots
+	arrays[Mesh.ARRAY_INDEX] = list
+	for part: int in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+		if arrays[part] == null:
+			continue
+		var values: Variant = arrays[part]
+		var each: int = values.size() / size
+		for i in more:
+			for k in each:
+				values.append(values[i * each + k])
+		arrays[part] = values
+	return more
 
 
 ## Trousers don't go through each other between the legs.
