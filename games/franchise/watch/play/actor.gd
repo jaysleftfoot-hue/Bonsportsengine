@@ -291,6 +291,8 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	mover.look = eyes if snap else lerpf(mover.look, eyes, 1.0 - exp(-6.0 * dt))
 	mover.glove = 0.0
 	mover.quick = 1.0 if snap else move_toward(mover.quick, 1.0 if move in ["pitch", "throw"] else 0.0, dt * 8.0)
+	mover.steady = batting and move == ""
+	mover.whips = move != "throw" or tau > -0.17
 	mover.bat_off = Vector3.ZERO
 	if act.has("glove") and job == "field":
 		# For a low ball he starts to go down earlier and takes longer to come up.

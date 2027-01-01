@@ -760,6 +760,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 		_rolled[i] = _rolls[i]
 		_wrist_was[i] = _wrists[i]
 		_aside_was[i] = _asides[i]
+		_round_was[i] = _rounds[i]
 	var both_off := Vector3.ZERO
 	var first_target := Vector3.ZERO
 	var first_hint := Vector3.ZERO
@@ -884,7 +885,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 					_grip_off = _fist(i) - _at[_bone["hand" + side]]
 					# Where this arm doesn't reach the handle, both hands come nearer to it.
 					if go > 0:
-						both_off -= short
+						both_off -= short * (smoothstep(0.85, 1.0, both) if steady else 1.0)
 						_arm(1 - i, high, first_target + both_off, first_hint, first_palm, first_fingers, bat, 1.0)
 						low = _fist(1 - i)
 				# Near the end of his reach the wrist may tip over on the way: he holds on as it was nearest.
@@ -893,6 +894,15 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 					_arm(1 - i, high, first_target + (best[1] as Vector3), first_hint, first_palm, first_fingers, bat, 1.0)
 					low = _fist(1 - i)
 		_arm(i, high, target, hint, palm, fingers, bat, 0.0 if not batting else (1.0 if turn == 0 else both))
+		if batting and steady and turn == 1 and both < 0.98 and _time > 0.0 and _palms[i].is_finite():
+			# This hand comes off the handle, and no faster than a hand goes.
+			var most := HAND_FAST * _time / size
+			for go in 3:
+				var way := _at[_bone["hand" + side]] - _palms[i]
+				if way.length() <= most * 1.03:
+					break
+				target = (_at[_bone["hand" + side]] if go == 0 else target) - way * (1.0 - most / way.length())
+				_arm(i, high, target, hint, palm, fingers, bat, both)
 		if catches and glove > 0.3:
 			# The wrist doesn't turn as far as asked everywhere: the arm makes up for it, so that the pocket is where the ball is.
 			for go in 4:
@@ -1122,6 +1132,11 @@ func _fist(i: int) -> Vector3:
 var _grip_off := Vector3.ZERO
 var _palms: Array[Vector3] = [Vector3.INF, Vector3.INF] ## Where his hands were, when they are free.
 var quick := 0.0 ## 1 in a throw: his hands go as fast as the throw needs.
+var whips := true ## The arm comes through: now nothing holds his hand back.
+var steady := false ## Nothing but standing or walking with the bat.
+var _rounds: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO] ## Which way his elbows point off the line from shoulder to hand.
+var _round_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+const ELBOW_SWINGS := 9.0
 const WRIST_SIDE := 0.60 ## How far a wrist goes to the side, with a bat in it.
 const HAND_FAST := 5.6
 const ELBOW_TURNS := 14.0
@@ -1195,6 +1210,17 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 			elbow = _joint(shoulder, target, one, two, aside, 0.24)
 			if elbow.y >= _ground + 0.045:
 				break
+	var round := elbow - shoulder
+	round = (round - to_hand * round.dot(to_hand)).normalized()
+	if steady and _time > 0.0 and _round_was[i] != Vector3.ZERO:
+		# Nothing hurries him: the elbow swings round, it doesn't flip to the other side.
+		var was := high * _round_was[i]
+		was = (was - to_hand * was.dot(to_hand)).normalized()
+		var off := was.signed_angle_to(round, to_hand)
+		if absf(off) > ELBOW_SWINGS * _time:
+			round = was.rotated(to_hand, clampf(off, -ELBOW_SWINGS * _time, ELBOW_SWINGS * _time))
+			elbow = _joint(shoulder, target, one, two, round, 0.24)
+	_rounds[i] = high.inverse() * round
 	var end := _end
 	var line := end - shoulder
 	var out := elbow - shoulder - line * ((elbow - shoulder).dot(line) / maxf(line.length_squared(), 0.0001))
@@ -1233,7 +1259,7 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 		turns = float(_rolled[i]) + angle_difference(_rolled[i], turns)
 		if absf(turns) > PI + 0.6:
 			turns -= signf(turns) * TAU
-		turns = move_toward(_rolled[i], turns, (60.0 if holds > 0.5 or quick > 0.5 else 24.0 + 20.0 * glove) * _time)
+		turns = move_toward(_rolled[i], turns, (60.0 if holds > 0.98 or quick > 0.5 and (whips or _taken <= 0.03) else 24.0 + 20.0 * glove) * _time)
 	else:
 		turns = wrapf(turns, -PI, PI)
 	_rolls[i] = turns
@@ -1249,10 +1275,12 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 	var half := Quaternion.IDENTITY.slerp(world_roll, 0.65)
 	_put(twist, Basis(half) * fore * (rl.inverse() * _rest[twist]))
 	var held := bent * roll
-	if _time > 0.0 and holds < 0.5 and quick < 0.5 and _wrist_was[i] != Quaternion.IDENTITY:
+	if _time > 0.0 and holds < 0.98 and (quick < 0.5 or not whips and _taken > 0.03) and _wrist_was[i] != Quaternion.IDENTITY:
 		# A hand has weight: it takes a moment to turn, in a glove a little less because he sees the ball coming.
 		var gap := (_wrist_was[i] as Quaternion).angle_to(held)
-		var most := lerpf(HAND_TURNS, 40.0, glove if side == "_" + glove_side else 0.0) * _time
+		var most := lerpf(HAND_TURNS, 40.0, glove if side == "_" + glove_side else 0.0)
+		# Coming off the bat or on his way to throw it is quicker.
+		most = maxf(most, maxf(lerpf(HAND_TURNS, 50.0, smoothstep(0.6, 0.98, holds)), 22.0 if quick >= 0.5 else 0.0)) * _time
 		if gap > most:
 			held = (_wrist_was[i] as Quaternion).slerp(held, most / gap)
 	_wrists[i] = held
