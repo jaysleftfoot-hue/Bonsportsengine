@@ -36,6 +36,8 @@ var _card: VBoxContainer
 var _hero: TeamHero
 var _grid: GridContainer
 var _start: Button
+## Whether the new league gets sandbox mode. Before it starts this can go back and forth.
+var _sandbox: CheckButton
 var _error: Label
 var _frame: TopFrame
 var _menu: Control
@@ -180,6 +182,7 @@ func _build_side(side: VBoxContainer) -> void:
 	else:
 		UiKit.paragraph(box, "With the players from your file for %s." % UiKit.plural(rosters.size(), "school"), UiKit.SMALL, UiKit.GOOD)
 		_pack_select.disabled = true
+	_build_sandbox(box)
 	_card = UiKit.panel(side)
 	(_card.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_error = UiKit.paragraph(side, "", UiKit.SMALL, UiKit.BAD)
@@ -190,17 +193,27 @@ func _build_side(side: VBoxContainer) -> void:
 	_start.add_theme_font_size_override("font_size", UiKit.TITLE + 3)
 
 
+## The switch for sandbox mode, which holds for whatever league is started here.
+func _build_sandbox(box: VBoxContainer) -> void:
+	_sandbox = CheckButton.new()
+	_sandbox.text = "%s: off" % BseSandbox.NAME
+	_sandbox.toggled.connect(func(on: bool) -> void: _sandbox.text = "%s: %s" % [BseSandbox.NAME, "on" if on else "off"])
+	_sandbox.tooltip_text = BseSandbox.ABOUT
+	box.add_child(_sandbox)
+	UiKit.paragraph(box, "It can't be turned off later.", UiKit.SMALL, UiKit.MUTED)
+
+
 ## The conference on show: its mark, where its schools are and what it says about itself.
 func _show_card() -> void:
 	UiKit.clear(_card)
-	var mark := ConferenceMark.make(_card, _league, _conference, 170)
+	var mark := ConferenceMark.make(_card, _league, _conference, 140)
 	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var name := UiKit.paragraph(_card, str(_league.conference(_conference)["name"]).to_upper(), UiKit.TITLE)
 	name.add_theme_font_override("font", UiKit.head_font)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_slogan = UiKit.paragraph(_card, str(_league.conference(_conference).get("slogan", "")), UiKit.BODY, UiKit.VALUE)
 	_slogan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var map := RegionMap.make(_card, Vector2(200, 130))
+	var map := RegionMap.make(_card, Vector2(200, 54))
 	for team in _league.teams_in(_conference):
 		map.marked[team.state] = ConferenceMark.color_of(_league, _conference).lightened(0.12)
 
@@ -307,4 +320,5 @@ func _on_start() -> void:
 	if _league == null or _team == null:
 		return
 	_league.take_over(_team)
+	_league.sandbox = _sandbox.button_pressed
 	league_ready.emit(_league)

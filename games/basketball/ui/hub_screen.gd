@@ -12,6 +12,8 @@ signal gym_pressed
 signal watch_pressed(fixture: Fixture)
 ## The user now manages another team.
 signal team_changed
+## His team has other colors or another name now.
+signal colors_changed
 
 ## How long to sim before drawing a frame, so that the window keeps responding.
 const SIM_BUDGET_MSEC := 40
@@ -35,6 +37,8 @@ var league: League
 ## The tab to open first.
 var first_tab := "Home"
 
+## SCREENS, and the ones only this league has.
+var _screens := {}
 var _record: Label
 var _date: Label
 var _next: Label
@@ -62,7 +66,13 @@ var _simming := false
 var _stop_simming := false
 
 
+## Every screen of a league. The editor is only there in one that was made with sandbox mode.
+static func screens_of(of: League) -> Dictionary:
+	return SCREENS.merged({"Sandbox": {"Sandbox": [SandboxTab, "settings"]}}) if of.sandbox else SCREENS
+
+
 func _ready() -> void:
+	_screens = screens_of(league)
 	_backdrop = Backdrop.new()
 	add_child(_backdrop)
 	var whole := UiKit.column(self, 0)
@@ -185,9 +195,9 @@ func _show_place() -> void:
 
 func _make_tab(title: String) -> HubTab:
 	var script: GDScript = PAGES.get(title)
-	for group: String in SCREENS:
-		if SCREENS[group].has(title):
-			script = SCREENS[group][title][0]
+	for group: String in _screens:
+		if _screens[group].has(title):
+			script = _screens[group][title][0]
 	var tab: HubTab = script.new()
 	tab.name = title
 	tab.league = league
@@ -246,8 +256,8 @@ func _build_search(parent: Node) -> void:
 	_search = SearchBox.new()
 	_search.league = league
 	_search.layer = self
-	for group: String in SCREENS:
-		_search.screens.append_array(SCREENS[group].keys())
+	for group: String in _screens:
+		_search.screens.append_array(_screens[group].keys())
 	_search.custom_minimum_size.x = 190
 	_search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_search.player_chosen.connect(open_player)
@@ -315,12 +325,12 @@ func _build_go(parent: Node) -> void:
 
 ## The groups on the dark end of the silver bar, and the screens of the open one on the strip under it.
 func _build_nav() -> void:
-	for group: String in SCREENS:
-		var opens: String = SCREENS[group].keys()[0]
+	for group: String in _screens:
+		var opens: String = _screens[group].keys()[0]
 		var head := UiKit.button(_frame.groups, group.to_upper() if group != "" else opens.to_upper(), open_tab.bind(opens))
 		head.theme_type_variation = "GroupButton"
 		head.toggle_mode = true
-		head.tooltip_text = ", ".join(SCREENS[group].keys())
+		head.tooltip_text = ", ".join(_screens[group].keys())
 		head.toggled.connect(func(_on: bool) -> void: _show_group(_visited[_place]["title"]))
 		_groups[group] = head
 	var gym := UiKit.button(_frame.groups, "GYM", func() -> void: gym_pressed.emit())
@@ -335,10 +345,10 @@ func _build_nav() -> void:
 	row.add_child(area)
 	var list := UiKit.row(area, 0)
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for group: String in SCREENS:
+	for group: String in _screens:
 		var strip := UiKit.row(list, 2)
 		_strips[group] = strip
-		for title: String in SCREENS[group]:
+		for title: String in _screens[group]:
 			var button := UiKit.button(strip, title.to_upper(), open_tab.bind(title))
 			button.theme_type_variation = "NavButton"
 			button.tooltip_text = "%s: %s" % [group, title] if group != "" else title
@@ -372,8 +382,8 @@ func _turn(by: int) -> void:
 
 ## Marks the group of the open screen and shows its screens. The player and game pages keep the group that was open.
 func _show_group(title: String) -> void:
-	for group: String in SCREENS:
-		if SCREENS[group].has(title):
+	for group: String in _screens:
+		if _screens[group].has(title):
 			for other: String in _groups:
 				(_groups[other] as Button).set_pressed_no_signal(other == group)
 				(_strips[other] as Control).visible = other == group
