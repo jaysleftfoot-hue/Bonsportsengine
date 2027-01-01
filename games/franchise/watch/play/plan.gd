@@ -37,6 +37,12 @@ var moment := 0.0
 var spot := Vector3.ZERO
 var gone := false
 var tries := 0
+## Whoever got to the ball first dived for it.
+var dived := false
+## Who that was, when and where. INF when nobody did.
+var first_by := ""
+var first_at := INF
+var first_spot := Vector3.ZERO
 var close_call := false
 ## Where the ball meets the bat, as the batter's body has it.
 var meets := Vector3(0, 0.80, -0.45)
@@ -135,9 +141,10 @@ func throw_pitch(what: String) -> void:
 	men["P"].face(-over + 0.6, Vector3.INF)
 	men["P"].stand(-over + 0.8, "field")
 	ball.append({"at": starts, "by": "P", "how": "hand"})
-	ball.append({"at": -over, "points": way["points"]})
+	ball.append({"at": -over, "points": way["points"], "rpm": absf(row[1]), "side": (float(row[2]) * -hand) + (PI if float(row[1]) < 0 else 0.0)})
 	for key: String in NEAR + FAR:
 		men[key].stand(-over - 1.2, "field" if key in NEAR else "deep")
+		men[key].act(-0.06 + _luck(key) * 0.08, "ready", {"as": "ready" if key in NEAR else "ready_deep"})
 	if does in ["take", "swing"] and what != "wild":
 		var caught := time - over
 		men["C"].act(caught, "", {"glove": glove, "from": Vector3(0, 0, -1)})
@@ -148,6 +155,8 @@ func throw_pitch(what: String) -> void:
 		men["B"].act(0.0, "take")
 	elif does in ["swing", "foul", "contact"]:
 		men["B"].act(0.0, "swing", {"meets": to if does != "swing" else Vector3.INF, "hard": 0.92 + rate(who["B"], "Power vs L" if lefty else "Power vs R") / 99.0 * 0.16})
+		if does != "contact":
+			men["B"].act(0.90, "regrip")
 	else:
 		men["B"].act(0.0, "bunt", {"meets": to})
 
@@ -233,7 +242,7 @@ func steal(safe: bool) -> void:
 	var fast := legs(who[key])
 	var base := BASES[2]
 	var way := (base - BASES[1]).normalized()
-	var got: float = men[key].slide(off, PackedVector3Array([base - way * SHORT]), fast)
+	var got: float = men[key].slide(off, PackedVector3Array([base - way * SHORT]), fast, _style(key, 0.42, 0.25))
 	var cover := "SS" if left else "2B"
 	men[cover].go(0.1, PackedVector3Array([base]), 7.6)
 	# The throw comes just too late, or just in time.
@@ -341,11 +350,25 @@ func _part(a: String, b: String) -> bool:
 	return true
 
 
+## A number from 0 to 1 that is always the same for this man at this pitch. No dice of the play are thrown for it.
+func _luck(key: String) -> float:
+	var man: Man = who.get(key)
+	return float(absi(hash([man.id if man else 0, key, int(float(pitch.get("from", 0.0)) * 1000.0)])) % 1000) / 1000.0
+
+
+## Who steps on second base in a double play, and when.
+var turner := ""
+var turned := 0.0
+
+
 ## How much it matters that he stays on his way at that moment.
 func _busy(key: String, time: float) -> int:
 	if key.begins_with("U"):
 		return 0
 	var track: ManTrack = men[key]
+	if key == turner and absf(time - turned) < 0.7:
+		# His foot belongs on the bag: who slides in goes beside him.
+		return 6
 	for act in track.acts:
 		if time > float(act["at"]) - 0.9 and time < float(act["at"]) + 0.5:
 			return 4 if key in SPOTS else 5
@@ -361,15 +384,15 @@ func _busy(key: String, time: float) -> int:
 func _take(key: String, base: int, from: Vector3, move: String) -> Vector3:
 	var bag := BASES[base]
 	var way := flat(from - bag).normalized()
-	var at := bag + way * 0.24
-	var reach := way * 0.56 + Vector3(0, 1.36, 0)
+	var at := bag + way * 0.12
+	var reach := way * 0.62 + Vector3(0, 1.36, 0)
 	if move == "stretch":
 		# At first the inner side of the bag is his and the outer one the runner's.
-		at = bag + way * 0.08 + (INNER * 0.13 if base == 1 else Vector3.ZERO)
-		reach = way * 0.95 + Vector3(0, 1.28, 0)
+		at = bag + way * 0.03 + (INNER * 0.13 if base == 1 else Vector3.ZERO)
+		reach = way * (1.02 + 0.10 * _luck(key)) + Vector3(0, 1.10 + 0.32 * fposmod(_luck(key) * 7.0, 1.0), 0)
 	elif move == "turn":
 		# He throws on to first from beside the way of the runner.
-		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.36
+		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.12
 	elif move == "tag":
 		var along := (bag - BASES[base - 1]).normalized()
 		var side := Vector3(-along.z, 0, along.x)
@@ -379,7 +402,9 @@ func _take(key: String, base: int, from: Vector3, move: String) -> Vector3:
 		reach = way * 0.45 + Vector3(0, 0.95, 0)
 	var track: ManTrack = men[key]
 	var off: float = track.legs[-1]["from"] if not track.legs.is_empty() and not track.legs[-1].has("hop") else 0.35
-	track.go(off, PackedVector3Array([at]), legs(who[key]))
+	# Who turns two breaks for the bag at once: he is there before the ball.
+	var hurries := key == "P" or move == "turn"
+	track.go(minf(off, 0.2) if hurries else off, PackedVector3Array([at]), legs(who[key]) * (1.12 if hurries else 1.0))
 	return at + reach
 
 
@@ -504,7 +529,7 @@ func _search(want: String, from: Vector3) -> Dictionary:
 			"deep", "right":
 				good = got["air"] and by in FAR and there.length() > (78.0 if want == "deep" else 70.0)
 			"liner":
-				good = got["air"] and by in NEAR and there.y < 2.3 and time < 1.0
+				good = got["air"] and by in NEAR and there.y < 2.3 + loose * 0.5 and time < 1.0 + loose
 			"ground":
 				good = not got["air"] and by in NEAR and to_first < first - 0.10 + loose
 			"middle":
@@ -523,7 +548,7 @@ func _search(want: String, from: Vector3) -> Dictionary:
 				good = not got["air"] and by in FAR and time + 1.2 + _throw_time(by, there, BASES[3]) > third + 0.1 - loose
 		if good:
 			return path
-		if kept.is_empty() or want in ["1b", "2b", "3b"] and not got["air"] and by in FAR and (kept["air"] or not kept["by"] in FAR):
+		if kept.is_empty() or want == "liner" and got["air"] and not kept["air"] or want in ["1b", "2b", "3b"] and not got["air"] and by in FAR and (kept["air"] or not kept["by"] in FAR):
 			kept = path
 	return kept
 
@@ -571,6 +596,11 @@ func in_play() -> void:
 		if men[key].faces.size() < 2:
 			men[key].face(0.2, Vector3.INF)
 		men[key].stand(0.4, "stand" if key == "U0" else "deep")
+		if key != "U0" and men[key].legs.is_empty():
+			# They open up to the ball and go a few steps for a better look.
+			var to: Vector3 = flat(spot) - men[key].home
+			var aside: Vector3 = Vector3(-to.z, 0, to.x).normalized() * (1.0 if _luck(key) < 0.5 else -1.0)
+			men[key].go(0.55 + _luck(key) * 0.3, PackedVector3Array([men[key].home + to.normalized() * 1.2 + aside * 1.1]), 2.6)
 
 
 func _homer(path: Dictionary) -> void:
@@ -610,6 +640,30 @@ func _homer(path: Dictionary) -> void:
 	ends = time + 3.6
 
 
+## An infielder throws himself at a ball that goes past him and comes up short. Who that is, or nobody.
+func _misses(path: Dictionary) -> String:
+	var covers: Array = step["covers"].values()
+	for key: String in ["SS", "2B", "3B", "1B"]:
+		if key in covers or _luck(key) > 0.7:
+			continue
+		var track: ManTrack = men[key]
+		var late: float = path["late"]
+		for i in range(int(late / BallFlight.STEP), int(path["i"]), 3):
+			var ball_there: Vector3 = path["points"][i]
+			var way := flat(ball_there) - track.home
+			# It goes by low and to his side.
+			if ball_there.y > 0.9 or way.length() > 7.5 or way.length() < 2.6 or way.normalized().dot(flat(ball_there).normalized()) > 0.6:
+				continue
+			var time := i * BallFlight.STEP
+			for short: float in [1.35, 1.8, 2.4, 3.0]:
+				if track.dive(late, track.home + way.normalized() * (way.length() - short), legs(who[key]) * 0.95, time + 0.05):
+					track.face(late, Vector3.INF)
+					track.act(time + 0.05, "dive")
+					track.stand(time + 1.0, "field")
+					return key
+	return ""
+
+
 ## The first man to the ball, and what the others do meanwhile.
 func _fielders(path: Dictionary) -> void:
 	var by: String = path["by"]
@@ -619,14 +673,22 @@ func _fielders(path: Dictionary) -> void:
 	var came := flat(there - before)
 	came = came.normalized() if came.length() > 0.02 else flat(there).normalized()
 	var track: ManTrack = men[by]
-	var body := flat(there) + (came * 0.42 if not path["air"] or there.y < 1.0 else flat(there).normalized() * 0.28)
+	var body := flat(there) + (came * (0.76 if there.y < 0.75 else 0.42) if not path["air"] or there.y < 1.0 else flat(there).normalized() * 0.28)
 	# A ball far to his side is taken on the run, with an arm out.
 	var fast := legs(who[by]) * (0.95 if by in FAR else 0.9)
 	var late: float = path["late"]
 	var far := track.home.distance_to(body)
 	if by == "C":
 		track.stand(0.2, "field")
-	if ManTrack.time_for(far, fast) <= time - late - 0.12:
+	# What he can't get in front of he dives for.
+	var short := ManTrack.time_for(far, fast, false) - (time - late)
+	var dives := false
+	if by != "C" and by != "P" and there.y < 0.62 and short > -0.30 and _luck(by) < 0.45 and (by in NEAR or path["air"]) and far > 3.0:
+		var along := (flat(there) - track.home).normalized()
+		dives = track.dive(late, flat(there) - along * 0.24, fast, time)
+	if dives:
+		track.face(late, Vector3.INF)
+	elif ManTrack.time_for(far, fast) <= time - late - 0.12:
 		track.go_by(late, body, fast, time - 0.18)
 		track.face(late, Vector3.INF)
 	else:
@@ -639,7 +701,24 @@ func _fielders(path: Dictionary) -> void:
 		track.go(time, PackedVector3Array([track.place(time) + way * (now * now / (2.0 * ManTrack.STOP) + 0.15)]), maxf(now, 1.0))
 		track.face(late, Vector3.INF)
 	var move := "ground" if there.y < 0.75 else ("catch" if there.y < 1.55 else "fly")
-	track.act(time, move, {"glove": there, "from": -came if there.y < 1.5 else (Vector3(0, 0.75, 0) - came).normalized()})
+	var drawn := move
+	if dives:
+		move = "dive"
+		drawn = "dive"
+	elif move == "ground":
+		if by in FAR and kind == "1b" and track.pace(time).length() < 2.0:
+			drawn = "ground_knee"
+		elif track.pace(time).length() > 2.4 or _luck(by) < 0.25:
+			drawn = "ground_reach"
+	elif move == "fly" and (track.pace(time).length() > 3.0 or _luck(by) < 0.4):
+		drawn = "fly_one"
+	elif move == "catch" and there.y < 1.1:
+		drawn = "catch_low"
+	dived = dives
+	first_by = by
+	first_at = time
+	first_spot = there
+	track.act(time, move, {"as": drawn, "glove": there, "from": -came if there.y < 1.5 else (Vector3(0, 0.75, 0) - came).normalized()})
 	ball.append({"at": time, "by": by, "how": "glove"})
 	moment = time
 	spot = there
@@ -674,8 +753,9 @@ func _fielders(path: Dictionary) -> void:
 		men[key].go(0.35, PackedVector3Array([at]), legs(who[key]) * 0.88)
 		men[key].face(0.35, there if not path["air"] else Vector3.INF)
 		men[key].stand(0.8, "chest" if base != 4 else "field")
+	var misses := _misses(path) if deep else ""
 	for key: String in SPOTS:
-		if key == by or key in covers.values():
+		if key == by or key in covers.values() or key == misses:
 			continue
 		men[key].face(0.3, Vector3.INF)
 		var to: Vector3 = men[key].home
@@ -696,17 +776,18 @@ func _fielders(path: Dictionary) -> void:
 
 func _throw_at(by: String, leaves: float, to_key: String, to: Vector3, move := "catch", tags := "") -> float:
 	var track: ManTrack = men[by]
+	# Who turns two stands on the bag before the ball is there.
 	if to_key != "" and not men[to_key].legs.is_empty():
 		# He holds the ball for a moment when nobody is there yet to take it.
-		var late: float = float(men[to_key].legs[-1]["to"]) - 0.08 - leaves - _throw_time(by, track.place(leaves), to)
-		leaves += clampf(late, 0.0, 1.2)
+		var late: float = float(men[to_key].legs[-1]["to"]) + (0.16 if move == "turn" else -0.08) - leaves - _throw_time(by, track.place(leaves), to)
+		leaves += clampf(late, 0.0, 1.7)
 	var body := track.place(leaves)
 	var way := flat(to - body).normalized()
 	var man: Man = who.get(by)
 	var hand := -1.0 if man == null or man.hand != "L" else 1.0
 	# Seen from behind him his right is this way.
 	var right := Vector3(-way.z, 0, way.x)
-	var from := body + way * 0.75 + right * (-hand * 0.42) + Vector3(0, 1.78, 0)
+	var from := body + way * 1.24 + right * (-hand * 0.04) + Vector3(0, 1.57, 0)
 	var way_there := BallFlight.thrown(from, to, _throws(by), 1700.0)
 	var there: float = leaves + float(way_there["time"])
 	track.face(leaves - 0.55, to)
@@ -730,6 +811,11 @@ func _throw_at(by: String, leaves: float, to_key: String, to: Vector3, move := "
 					bag = spot
 			_beside(tags, there, flat(bag - other.place(there + 0.3)).normalized() * 0.15)
 			other.face(there + 0.04, to + (men[tags].place(there - 0.5) - to) * Vector3(0.5, 0, 0.5))
+		if move == "tag" and to_key == "C" and _luck(tags) < 0.5:
+			does["as"] = "tag_down"
+		elif move in ["catch", "turn"]:
+			move = "catch"
+			does["as"] = "catch_step" if _luck(to_key) < 0.6 else "catch"
 		other.act(there, move, does)
 		ball.append({"at": there, "by": to_key, "how": "glove"})
 	return there
@@ -754,7 +840,7 @@ func _run(key: String, off: float, base: int, slides := false, more := []) -> fl
 	if slides:
 		var way := (points[-1] - (from if points.size() < 2 else points[-2])).normalized()
 		points[-1] -= way * SHORT
-		return track.slide(off, points, fast)
+		return track.slide(off, points, fast, _style(key, 0.12 if base == 4 else 0.25, 0.0 if base == 4 else 0.35))
 	return track.go(off, points, fast)
 
 
@@ -788,7 +874,9 @@ func _outcome(path: Dictionary, want: String, on: Array, outs: int) -> void:
 	var after: Array = step.get("on_hit", step["after"])
 	var set_feet := maxf(men[by].legs[-1]["to"] if not men[by].legs.is_empty() else time, time)
 	var quick := minf(maxf(time + 0.72, set_feet + 0.42), time + 1.3)
-	var glove := Vector3(0, 1.25, 0)
+	if dived:
+		# He has to get up first.
+		quick = time + 1.55
 	if path["air"]:
 		_caught(path, want, on, outs, time, quick)
 		return
@@ -800,13 +888,19 @@ func _outcome(path: Dictionary, want: String, on: Array, outs: int) -> void:
 			# It bounces off his glove.
 			var there: Vector3 = path["points"][path["i"]]
 			ball.pop_back()
-			var side := Vector3(rng.randf_range(-2.0, 2.0), 1.6, rng.randf_range(-3.2, -1.2))
+			# In front of him or to his side, never through him.
+			var ahead := -flat(there).normalized()
+			var across := Vector3(-ahead.z, 0, ahead.x)
+			var kicks := rng.randf_range(-1.6, 1.6)
+			kicks += 1.1 * (1.0 if across.dot(flat(there) - men[by].place(time)) >= 0.0 else -1.0)
+			var side := across * kicks + ahead * rng.randf_range(1.2, 2.2) + Vector3(0, 1.7, 0)
 			var off := BallFlight.hit(there, side, Vector3.ZERO, 1.1)
-			ball.append({"at": time, "points": off["points"]})
+			ball.append({"at": time, "points": off["points"], "off": by})
 			var lies: Vector3 = off["points"][-1]
 			var got: float = maxf(men[by].go(time + 0.45, PackedVector3Array([flat(lies) - (flat(lies) - men[by].place(time + 0.45)).normalized() * 0.42]), 5.0), time + 1.15)
 			men[by].face(time + 0.3, lies)
-			men[by].act(got, "ground", {"glove": lies, "from": Vector3(0, 0.8, 0.6)})
+			var outward: Vector3 = (flat(lies) - men[by].place(got)).normalized()
+			men[by].act(got, "ground", {"glove": lies, "from": outward * 0.8 + Vector3(0, 0.6, 0), "scoops": outward * 0.20})
 			ball.append({"at": got, "by": by, "how": "glove"})
 			quick = got + 0.8
 		var there := _throw_at(by, quick, covers[1], _take(covers[1], 1, men[by].place(quick), "stretch"), "stretch")
@@ -877,19 +971,28 @@ func _forced(key: String, base: int, there: float, off: float) -> void:
 	if got < there + 0.12:
 		off += there + 0.12 - got
 	if off > 1.1:
+		# So slow a ball: he waits for a moment to see it go through, and isn't in front of it either.
 		off = 1.1
-		fast *= 0.86
-	track.slide(off, PackedVector3Array([to]), fast)
+		for round in 20:
+			got = off + ManTrack.time_for(track.home.distance_to(to), fast, false)
+			if got > there + 0.12 or fast < 4.8:
+				break
+			fast *= 0.97
+		off += maxf(there + 0.12 - got, 0.0)
+	track.slide(off, PackedVector3Array([to]), fast, _style(key, 0.0, 0.40))
 
 
 ## Two outs on one ball: second, then first.
 func _two(by: String, quick: float, covers: Dictionary) -> void:
 	var pivot: String = covers[2]
-	var second := quick if pivot == by else _throw_at(by, quick - 0.12, pivot, _take(pivot, 2, men[by].place(quick), "turn"), "catch")
+	var second := quick if pivot == by else _throw_at(by, quick - 0.12, pivot, _take(pivot, 2, men[by].place(quick), "turn"), "turn")
+	turner = pivot
+	turned = second
 	_forced("R1", 2, second, 0.3)
-	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.17)
+	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.32)
 	_call(2, second, true)
 	var there := _throw_at(pivot, second + 0.66, covers[1], _take(covers[1], 1, BASES[2], "stretch"), "stretch")
+	_clears(pivot, second)
 	_to_first(there, true)
 	_call(1, there, true)
 	if men.has("R3"):
@@ -900,6 +1003,20 @@ func _two(by: String, quick: float, covers: Dictionary) -> void:
 	ends = there + 2.4
 	if int(step["outs_after"]) >= 3:
 		_leave(there + 1.0)
+
+
+## Who turns two gets out of the way of the man who slides in: with the ball he comes across the bag to its inner side, and when the
+## runner arrives about when he throws, he jumps and lets him through below.
+func _clears(pivot: String, second: float) -> void:
+	var track: ManTrack = men[pivot]
+	var lets: float = track.acts[-1]["at"]
+	var comes := _slid("R1")
+	var inside := Vector3(-0.7071, 0, 0.7071)
+	track.asides.append([second + 0.14, lets - 0.08, ends + 9.0, ends + 10.0, inside * (0.34 if comes > lets - 0.25 else 0.66)])
+	if comes > lets - 0.25 and comes < lets + 0.75:
+		var up := clampf(comes - 0.20, lets - 0.05, lets + 0.45)
+		track.leaps = [up, 0.20 + 0.05 * _luck(pivot)]
+		track.asides.append([up, up + 0.42, ends + 9.0, ends + 10.0, inside * 0.22])
 
 
 func _caught(path: Dictionary, want: String, on: Array, outs: int, time: float, quick: float) -> void:
@@ -919,8 +1036,10 @@ func _caught(path: Dictionary, want: String, on: Array, outs: int, time: float, 
 		else:
 			there = _throw_at(by, time + 0.62, "1B", _take("1B", 1, men[by].place(time), "stretch"), "stretch")
 		men["R1"].go(0.2, PackedVector3Array([men["R1"].home + (BASES[2] - BASES[1]).normalized() * 3.5]), 6.0)
-		men["R1"].go(minf(time + 0.15, there - 0.2), PackedVector3Array([BASES[1]]), 5.6)
-		men["R1"].act(there + 0.3, "slide")
+		var back: Vector3 = men["R1"].place(minf(time + 0.15, there - 0.2))
+		men["R1"].slide(minf(time + 0.15, there - 0.2), PackedVector3Array([BASES[1] + (back - BASES[1]).normalized() * SHORT]), 5.6, "_head")
+		# He dives for the outer corner of the bag: on the inner one stands the man with the ball.
+		_beside("R1", there, INNER * -0.32)
 		_call(1, there + 0.25, true)
 		moment = there
 		spot = BASES[1]
@@ -1056,7 +1175,13 @@ func _into(key: String, base: int) -> void:
 	var over := points.slice(1)
 	over[-1] = BASES[base] - (BASES[base] - BASES[base - 1]).normalized() * SHORT
 	var off: float = leg["from"]
-	track.slide(off, over, leg["fast"])
+	track.slide(off, over, leg["fast"], _style(key, 0.10 if base == 4 else 0.25, 0.0 if base == 4 else 0.30))
+
+
+## Which way he slides: each man has his own, and changes it now and then. No dice of the play are thrown for it.
+func _style(key: String, heads: float, pops: float) -> String:
+	var luck := float(absi(hash([who[key].id, key, int(men[key].home.x * 10.0), int(pitch.get("from", 0.0) * 1000.0)])) % 1000) / 1000.0
+	return "_head" if luck < heads else "_pop" if luck < heads + pops else ""
 
 
 ## When a runner's foot got to the bag in a slide.
@@ -1074,6 +1199,26 @@ func _beside(key: String, time: float, by: Vector3) -> void:
 
 func arrives_near(a: float, b: float) -> bool:
 	return absf(a - b) < 0.6
+
+
+## How far somebody is in taking the ball out of his own glove with his bare hand: 0 to 1, when he has it. He takes this long at most.
+func takes(key: String, time: float, long := 0.26) -> float:
+	for i in range(1, ball.size()):
+		var row: Dictionary = ball[i]
+		if row["at"] > time and ball[i - 1]["at"] <= time:
+			if row.get("by", "") != key or row["how"] != "hand" or ball[i - 1].get("by", "") != key:
+				return 0.0
+			var span := minf(long, float(row["at"]) - float(ball[i - 1]["at"]))
+			return clampf(1.0 - (float(row["at"]) - time) / maxf(span, 0.02), 0.0, 1.0)
+	return 0.0
+
+
+## The glove that has the ball in less than that time, or nothing.
+func taken_soon(time: float, less: float) -> Dictionary:
+	for row in ball:
+		if row["at"] > time:
+			return row if row["at"] < time + less and row.get("how", "") == "glove" else {}
+	return {}
 
 
 ## Where the ball is: { at, by, how } or { at }.

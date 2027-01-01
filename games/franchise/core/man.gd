@@ -53,6 +53,8 @@ var promised: Club
 var pay := 1.0
 var years := 1
 var face := 0
+## How he stands at the plate, in the writing of BatStance. Only baseball players have one.
+var stance := ""
 var club: Club
 var hurt := ""
 var weeks_out := 0

@@ -227,6 +227,10 @@ func mend() -> void:
 			for man in all:
 				Ballplayer.learn_places(rng, man)
 			Ballplayer.used_to(self)
+		for man in everybody() + portal:
+			BatStance.settle(man)
+		for row: Array in signed:
+			BatStance.settle(row[0])
 	elif sport == Sport.FOOTBALL:
 		# And one from before the ratings of Madden.
 		var old := everybody().filter(func(man: Man) -> bool: return Gridder.is_old(man.ratings))
@@ -354,6 +358,8 @@ func _man(place: String, level: float, club: Club) -> Man:
 	man.years = rng.randi_range(1, 5)
 	man.mood = clampi(roundi(rng.randfn(72, 14)), 15, 99)
 	man.pay = _worth(man)
+	if sport == Sport.BASEBALL:
+		BatStance.settle(man)
 	return man
 
 

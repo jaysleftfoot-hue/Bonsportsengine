@@ -13,6 +13,8 @@ var _helmet: MeshInstance3D
 var _helmet_right: Mesh
 ## The uniform of the shared body, by the name a part has there and the one it gets here.
 const CLOTHES := {"shirt": "shirt", "pants_long": "trousers_long", "pants_short": "trousers_short", "belt": "belt", "stirrup_L": "stirrup_L", "stirrup_R": "stirrup_R", "skin": "arms", "crew": "crew"}
+## The same clothes cut for a ball player, made by tests/bake_clothes.gd, with a big belly to mix in.
+const CUT := "res://watch/assets/clothes/%s.res"
 var _under := _plain("nylon", 0.09)
 var _socks := _plain("nylon", 0.12)
 var _belt_leather := _plain("leather", 0.12)
@@ -31,6 +33,8 @@ func _init() -> void:
 		part.get_parent().remove_child(part)
 		part.owner = null
 		part.name = name
+		if ResourceLoader.exists(CUT % name):
+			part.mesh = load(CUT % name)
 		_belt(part)
 		skeleton.add_child(part)
 		part.skeleton = NodePath("..")
@@ -69,6 +73,10 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	# What only basketball players put on.
 	for name: String in ["shooting_sleeve", "leg_sleeve", "elbow_pad", "knee_pad", "ankle_brace", "headband", "finger_tape"]:
 		who.gear[name] = "none"
+	# A heavy man has a full face.
+	var heavy := BodyShape.new(who).heavy
+	for name: String in ["cheeks", "jaw"]:
+		who.looks[name] = clampf(float(who.looks.get(name, 50)) + heavy * (9.0 if name == "cheeks" else 7.0), 0.0, 100.0)
 	wear(who, club, which)
 	ball.visible = false
 	_grip.active = false
@@ -105,11 +113,20 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	for name: String in ["shoe", "sock"]:
 		_worn[name].set_shader_parameter("mark", null)
 	_worn["shoe"].set_shader_parameter("design", 1)
+	# Low shoes on a plate with spikes.
+	_worn["shoe"].set_shader_parameter("cut", 0.034)
+	_worn["sole"].set_shader_parameter("spikes", true)
+	_worn["sole"].set_shader_parameter("color", Color(0.80, 0.80, 0.79) if player.id % 3 else Color(0.10, 0.10, 0.11))
 	_worn["sock"].set_shader_parameter("color", club.primary)
 	for name: String in looks._headgear:
 		(looks._headgear[name] as MeshInstance3D).visible = false
 	mover.measure()
 	mover.girth = clampf(1.0 + _grip.shape.heavy * 0.085, 0.85, 1.4)
+	for name: String in _parts:
+		var part: MeshInstance3D = _parts[name]
+		if part.mesh and part.get_blend_shape_count() > 0:
+			part.set_blend_shape_value(0, _grip.shape.belly)
+	mover.belly = _grip.shape.belly * 0.080
 	mover.glove_side = "R" if player.hand == "L" else "L"
 	if role in ["umpire", "coach"]:
 		for print: String in ["word", "number", "last_name"]:
@@ -119,7 +136,9 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	# In the field.
 	_worn_as["field"] = _together(func() -> void: _hat(club, role); if role == "catcher": _armor())
 	_worn_as["bat"] = _together(func() -> void: _hat(club, "batter"))
-	glove = Leather.make({"catcher": "mitt", "first": "first", "field": "glove"}.get(role, "webbed"), mover.glove_side, player.id)
+	var kind: String = {"catcher": "mitt", "first": "first", "field": "glove"}.get(role, "webbed")
+	glove = Leather.make(kind, mover.glove_side, player.id)
+	mover.pocket = Leather.POCKETS[kind]
 	skeleton.add_child(glove)
 	bat = Node3D.new()
 	bat.name = "Bat"
@@ -258,7 +277,7 @@ func _hat(club: Team, role: String) -> void:
 		mask.scale = hat.scale
 		head.add_child(mask)
 	elif role != "catcher":
-		Build.words(head, club.school.left(1), 0.050, HAT + Vector3(0, 0.052, 0.1165 * size.z + (0.008 if kind == "cap" else 0.014)), club.secondary if club.secondary.get_luminance() > 0.4 else Color.WHITE).rotation.x = -0.36
+		Build.words(head, club.school.left(1), 0.050, HAT + Vector3(0, 0.046 if kind == "cap" else 0.052, 0.1165 * size.z + (0.005 if kind == "cap" else 0.014)), club.secondary if club.secondary.get_luminance() > 0.4 else Color.WHITE).rotation.x = -0.36
 
 
 ## Where the middle of a hat is, seen from the head bone.
@@ -292,4 +311,6 @@ func _armor() -> void:
 		var worn := Gear.make(kind, team.primary, second)
 		skeleton.add_child(worn)
 		worn.skeleton = NodePath("..")
+		if worn.mesh.get_blend_shape_count() > 0:
+			worn.set_blend_shape_value(0, _grip.shape.belly)
 		worn.skin = _parts["shirt" if kind == "chest_protector" else "trousers_long"].skin

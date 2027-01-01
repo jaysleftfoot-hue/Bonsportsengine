@@ -26,6 +26,8 @@ static func leavers(w: World) -> Array[Man]:
 
 static func describe(w: World, man: Man) -> Dictionary:
 	var row := {"first": man.first, "last": man.last, "position": man.place, "age": man.age, "class": man.class_text(), "school": man.club.city if man.club else man.school, "height": man.height, "weight": man.weight, "town": man.town, "state": man.state, "throws": man.hand, "bats": man.bats, "face": man.face, "overall": man.overall, "ratings": man.ratings.duplicate(), "potential": man.potential}
+	if w.sport == Sport.BASEBALL:
+		row["stance"] = man.stance
 	# Nobody should learn the truth by looking into the file. A plain "ceiling" from 40 to 99 works too.
 	if man.also != "":
 		row["also"] = man.also
@@ -144,6 +146,10 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 		else:
 			Ballplayer.learn_places(w.rng, man)
 	man.face = clampi(int(_number(row, "face", man.face)), 0, World.FACES - 1)
+	if w.sport == Sport.BASEBALL:
+		# He stands at the plate as he did in college. A class from before that gives him one for good.
+		man.stance = str(row.get("stance", ""))
+		BatStance.settle(man)
 	man.year = maxi(Man.CLASSES.find(str(row.get("class", "SR")).left(2)), 0)
 	var top := minf(man.overall + maxf(w.rng.randfn(12, 7), 1), 97)
 	var doubt := w.rng.randfn(0, 9)

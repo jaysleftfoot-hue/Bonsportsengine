@@ -129,9 +129,12 @@ float drape(vec2 at, float depth, float across, bool front) {
 	} else {
 		float leg = at.x + depth;
 		// From the crotch outwards, across the front and the back of the knee, and above the shoe.
-		high += folds(vec2((at.y - abs(leg) * 0.55) / 0.042, leg / 0.12), 0.23) * smoothstep(0.74, 0.84, at.y) * smoothstep(0.99, 0.90, at.y) * 0.0036;
+		high += folds(vec2((at.y * 0.45 - leg * 0.95) / 0.040, at.y / 0.15), 0.23) * smoothstep(0.66, 0.80, at.y) * smoothstep(1.06, 0.94, at.y) * (front ? smoothstep(0.03, 0.09, leg) * smoothstep(0.30, 0.20, leg) : 0.5) * 0.0042;
+		high += folds(vec2((leg + at.y * 0.12) / 0.046, at.y / 0.20), 0.91) * smoothstep(0.84, 0.66, at.y) * smoothstep(0.40, 0.55, at.y) * 0.0040;
 		high += folds(vec2((at.y + leg * 0.35) / 0.036, leg / 0.10), 0.57) * smoothstep(0.38, 0.45, at.y) * smoothstep(0.62, 0.54, at.y) * 0.0036;
 		high += folds(vec2((at.y - leg * 0.25) / 0.028, leg / 0.09), 0.77) * smoothstep(0.30, 0.16, at.y) * 0.0045;
+		// Smooth at the seam inside the leg, where the numbering starts again.
+		high *= smoothstep(0.285, 0.225, abs(at.x));
 	}
 	return high;
 }
@@ -222,10 +225,10 @@ void fragment() {
 			ink = vec4(maker_ink, print_at(maker, at, vec2(0.112, 0.742), vec2(0.044), 1.0).a);
 		}
 	} else if (front) {
-		ink = baseball ? print_at(word, at, vec2(0.0, 1.400), vec2(0.285, 0.1074), 1.0) : print_at(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0);
+		ink = baseball ? print_at(word, at, vec2(0.0, 1.452), vec2(0.285, 0.1074), 1.0) : print_at(word, at, vec2(0.0, 1.374), vec2(0.262, 0.0983), 1.0);
 		vec4 own = print_at(number, at, vec2(0.0, 1.258), vec2(0.160, 0.140), 1.0);
 		if (baseball) {
-			own = print_at(number, at, vec2(0.078, 1.300), vec2(0.100, 0.087), 1.0);
+			own = print_at(number, at, vec2(0.078, 1.348), vec2(0.100, 0.087), 1.0);
 		}
 		ink = own.a > ink.a ? own : ink;
 		if (football) {
@@ -234,8 +237,9 @@ void fragment() {
 		float made = print_at(maker, at, vec2(-0.082, 1.442), vec2(0.034), 1.0).a;
 		ink = made > ink.a && !baseball ? vec4(maker_ink, made) : ink;
 	} else {
-		ink = football ? print_at(last_name, at, vec2(0.0, 1.505), vec2(0.340, 0.048), -1.0) : print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
-		vec4 own = football ? print_at(number, at, vec2(0.0, 1.352), vec2(0.366, 0.244), -1.0) : print_at(number, at, vec2(0.0, 1.315), vec2(0.245, 0.214), -1.0);
+		// On a baseball shirt the name goes right under the yoke, in letters as tall as on real ones, and the number close below it.
+		ink = football ? print_at(last_name, at, vec2(0.0, 1.505), vec2(0.340, 0.048), -1.0) : baseball ? print_at(last_name, at, vec2(0.0, 1.512), vec2(0.370, 0.052), -1.0) : print_at(last_name, at, vec2(0.0, 1.452), vec2(0.250, 0.035), -1.0);
+		vec4 own = football ? print_at(number, at, vec2(0.0, 1.352), vec2(0.366, 0.244), -1.0) : print_at(number, at, vec2(0.0, baseball ? 1.370 : 1.315), vec2(0.245, 0.214), -1.0);
 		ink = own.a > ink.a ? own : ink;
 	}
 	if (tailored && !is_shorts) {
@@ -284,11 +288,11 @@ void fragment() {
 
 	float crease = texture(grain, vec2(at.x * 1.5 + depth, at.y * 0.8)).r;
 	float hangs = tailored ? drape(at, depth, across, front) : 0.0;
-	NORMAL = raise(NORMAL, VERTEX, hangs + crease * 0.0022 + ink.a * 0.0005 - seam * 0.0010 + sewn * 0.0003 + max(sewn_on.x, sewn_on.y) * 0.0008);
+	NORMAL = raise(NORMAL, VERTEX, hangs * 1.5 + crease * 0.0022 + ink.a * 0.0005 - seam * 0.0010 + sewn * 0.0003 + max(sewn_on.x, sewn_on.y) * 0.0008);
 	vec3 meshed = NORMAL;
 	vec2 real = cover(meshed, VERTEX, vec3(at.x, at.y, depth));
 	NORMAL = normalize(mix(meshed, NORMAL, 0.8 * ink.a));
-	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * (baseball && !is_shorts ? mix(0.55, 1.0, smoothstep(0.42, 0.80, COLOR.r)) : 1.0) * mix(0.96, 1.03, crease) * (tailored ? 0.90 + min(hangs * 26.0, 0.12) : 1.0) * (inside ? (baseball ? (is_shorts ? 0.85 : mix(0.45, 0.92, smoothstep(0.025, 0.060, edge))) : (football ? 0.75 : 0.45)) : 1.0);
+	ALBEDO = color * mix(1.0, real.y, 0.45 * (1.0 - ink.a)) * occlusion(COLOR.r) * (baseball && !is_shorts ? mix(0.55, 1.0, smoothstep(0.42, 0.80, COLOR.r)) : 1.0) * mix(0.96, 1.03, crease) * (tailored ? (baseball ? 0.77 + min(hangs * 36.0, 0.20) : 0.90 + min(hangs * 26.0, 0.12)) : 1.0) * (inside ? (baseball ? (is_shorts ? 0.85 : mix(0.45, 0.92, smoothstep(0.025, 0.060, edge))) : (football ? 0.75 : 0.45)) : 1.0);
 	ROUGHNESS = football ? mix(0.86, 0.68, ink.a) : mix(0.72, 0.50, ink.a);
 	SPECULAR = football ? 0.22 : 0.35;
 	RIM = football ? 0.12 : 0.25;

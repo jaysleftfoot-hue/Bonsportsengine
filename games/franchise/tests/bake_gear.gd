@@ -40,7 +40,21 @@ func _initialize() -> void:
 
 func _save(name: String, arrays: Array) -> void:
 	var mesh := ImporterMesh.new()
-	mesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var shapes: Array[Array] = []
+	if name == "chest_protector":
+		# Over a big belly like the shirt below.
+		mesh.set_blend_shape_mode(Mesh.BLEND_SHAPE_MODE_NORMALIZED)
+		mesh.add_blend_shape("belly")
+		var big: Array = []
+		big.resize(Mesh.ARRAY_MAX)
+		var points: PackedVector3Array = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+		for i in points.size():
+			points[i] += BuildCut.belly(points[i] - Vector3(0, 0, 0.012)) * 1.08
+		big[Mesh.ARRAY_VERTEX] = points
+		big[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
+		big[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
+		shapes.append(big)
+	mesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
 	mesh.generate_lods(60.0, 25.0, [])
 	print(name, " lighter versions: ", range(mesh.get_surface_lod_count(0)).map(func(l: int) -> int: return mesh.get_surface_lod_indices(0, l).size() / 3))
 	ResourceSaver.save(mesh.get_mesh(), "res://watch/assets/gear/%s.res" % name, ResourceSaver.FLAG_COMPRESS)

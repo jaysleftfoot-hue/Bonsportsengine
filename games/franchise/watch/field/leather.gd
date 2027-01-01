@@ -9,10 +9,13 @@ extends RefCounted
 const KINDS: Array[String] = ["glove", "webbed", "first", "mitt"]
 ## Leather, palm, laces, binding.
 const COLORS: Array = [["a8602c", "93501f", "c79458", "1c1512"], ["1f1c1b", "2a2422", "c39a62", "141211"], ["cf9f62", "bd8a4e", "54301a", "2f1d12"], ["6f3b1e", "5b2e17", "b98550", "15100e"], ["232020", "2c2725", "a3231d", "a3231d"], ["bd7a38", "a5652b", "e6cfa4", "e6cfa4"]]
-## Where a ball lies in the pocket.
-const POCKET := Vector3(-0.030, 0.140, 0.052)
 
 static var _looks := {}
+
+
+## Where the middle of a ball is that lies in the pocket of each, on the leather and not in it: to the thumb, along the fingers and out
+## of the palm, in meters from the wrist. Measured on the finished gloves.
+const POCKETS := {"mitt": Vector3(0.004, 0.132, 0.0725), "first": Vector3(0.004, 0.112, 0.0660), "glove": Vector3(0.004, 0.128, 0.0482), "webbed": Vector3(0.004, 0.134, 0.0506)}
 
 
 static func make(kind: String, side: String, color: int) -> MeshInstance3D:

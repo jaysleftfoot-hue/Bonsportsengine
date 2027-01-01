@@ -8,6 +8,8 @@ const STOP := 7.0
 const SLIDE := 3.6
 const SLIDE_IN := 3.4
 const GIVES := 0.40
+## A dive: the ground he covers from the last step until he has the ball.
+const DIVES := 1.5
 
 var home := Vector3.ZERO
 ## Ways he goes: { from, to (times), points, far (lengths), fast, at_first, stops, keeps (looks where he looked) }.
@@ -19,8 +21,11 @@ var faces: Array = []
 ## How he stands: [time, name of a still].
 var stands: Array = []
 var hidden := false
-## Steps aside for somebody: [begins, is there, stays until, is back, how far].
+## Steps aside for somebody: [begins, is there, stays until, is back, how far]. A new way starts where he
+## stands by then, so it ends the step: [..., over at].
 var asides: Array[Array] = []
+## Jumps up: [when he leaves the ground, how high his body goes].
+var leaps: Array[float] = []
 ## No longer there from this time on.
 var gone := INF
 
@@ -43,8 +48,8 @@ static func time_for(far: float, fast: float, stops := true, first := 0.0) -> fl
 
 
 ## The parts of a way that ends in a slide: how far he runs, how fast he is then, how long that takes, and how long the slide.
-static func _slide(far: float, fast: float, first: float) -> Array[float]:
-	var slides := minf(SLIDE, (far - GIVES) * 0.7)
+static func _slide(far: float, fast: float, first: float, over := SLIDE) -> Array[float]:
+	var slides := minf(over, (far - GIVES) * 0.7)
 	var runs := maxf(far - GIVES - slides, 0.0)
 	var top := minf(fast, sqrt(first * first + 2.0 * PUSH * runs))
 	return [runs, top, time_for(runs, fast, false, minf(first, fast)), 2.0 * slides / (top + SLIDE_IN), slides]
@@ -96,7 +101,7 @@ func place(time: float) -> Vector3:
 func _aside(time: float) -> Vector3:
 	var off := Vector3.ZERO
 	for row in asides:
-		if time > row[0] and time < row[3]:
+		if time > row[0] and time < row[3] and (row.size() < 6 or time < row[5]):
 			off += (row[4] as Vector3) * (smoothstep(row[0], row[1], time) - smoothstep(row[2], row[3], time))
 	return off
 
@@ -149,6 +154,9 @@ func go(time: float, over: PackedVector3Array, fast: float, stops := true, keeps
 		lengths.append(lengths[-1] + maxf(points[i].distance_to(points[i - 1]), 0.0001))
 	var way := (points[1] - from).normalized()
 	var first := clampf(pace(time - 0.03).dot(way), 0.0, fast) if not legs.is_empty() else 0.0
+	for row in asides:
+		if row[0] < time and time < row[3] and row.size() < 6:
+			row.append(time)
 	while not legs.is_empty() and legs[-1]["from"] >= time:
 		legs.pop_back()
 	var took := time_for(lengths[-1], fast, stops, first)
@@ -157,7 +165,8 @@ func go(time: float, over: PackedVector3Array, fast: float, stops := true, keeps
 
 
 ## Runs over these spots and slides into the last one. Tells when his foot is there.
-func slide(time: float, over: PackedVector3Array, fast: float) -> float:
+## how: "" on his seat, "_pop" up again right away, "_head" with his hands ahead.
+func slide(time: float, over: PackedVector3Array, fast: float, how := "") -> float:
 	var there := go(time, over, fast, false)
 	var leg: Dictionary = legs[-1]
 	var row := _slide(leg["far"][-1], fast, leg["first"])
@@ -165,8 +174,33 @@ func slide(time: float, over: PackedVector3Array, fast: float) -> float:
 	leg["stops"] = true
 	there = time + row[2] + row[3]
 	leg["to"] = there
-	act(there, "slide")
+	act(there, "slide", {"as": "slide" + how})
 	return there
+
+
+## Runs and dives so that he is there at that moment, as fast as it takes. False when he can't.
+func dive(time: float, to: Vector3, fast: float, ready: float) -> bool:
+	var far := place(time).distance_to(to)
+	var least := fast * 0.5
+	var most := fast * 1.12
+	var goes := most
+	var took := 0.0
+	for i in 12:
+		var row := _slide(far, goes, 0.0, DIVES)
+		took = row[2] + row[3]
+		if took > ready - time:
+			least = goes
+		else:
+			most = goes
+		goes = (least + most) * 0.5 if i > 0 or took <= ready - time else goes
+	if absf(took - (ready - time)) > 0.03 or far < DIVES * 0.8:
+		return false
+	var there := slide(time, PackedVector3Array([to]), goes)
+	acts.pop_back()
+	var leg: Dictionary = legs[-1]
+	leg["slides"] = _slide(leg["far"][-1], goes, leg["first"], DIVES)
+	leg["to"] = time + leg["slides"][2] + leg["slides"][3]
+	return there > 0.0
 
 
 ## Goes there without hurry, to be there at that time, or as soon as he can.

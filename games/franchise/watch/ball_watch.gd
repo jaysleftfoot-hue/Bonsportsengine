@@ -24,7 +24,7 @@ var camera := Camera3D.new()
 var _actors := {}
 var _umpires: Array[BallActor] = []
 var _teams: Array[Team] = []
-var _ball: MeshInstance3D
+var _ball: SewnBall
 var _loose := Node3D.new()
 var _loose_of: BallActor
 var _scenes: Array[Dictionary] = []
@@ -97,7 +97,7 @@ func _load() -> void:
 	loading = 0.15
 	await get_tree().process_frame
 	for side in 2:
-		_teams.append(_team(sim.clubs[side], side))
+		_teams.append(team_of(sim.clubs[side], side))
 	var all: Array = []
 	for side in 2:
 		for row: Array in sim.orders[side]:
@@ -130,14 +130,7 @@ func _load() -> void:
 		made.dress()
 		_umpires.append(made)
 		await get_tree().process_frame
-	_ball = MeshInstance3D.new()
-	var round := SphereMesh.new()
-	round.radius = BallFlight.ROUND
-	round.height = BallFlight.ROUND * 2.0
-	round.radial_segments = 16
-	round.rings = 8
-	_ball.mesh = round
-	_ball.material_override = Build.paint(Color(0.93, 0.92, 0.88), 0.55, 0.0, 0.10)
+	_ball = SewnBall.new()
 	add_child(_ball)
 	add_child(_loose)
 	bug.set_up(sim.clubs, _teams)
@@ -156,7 +149,7 @@ func _load() -> void:
 	ready_to_show = true
 
 
-func _team(club: Club, side: int) -> Team:
+static func team_of(club: Club, side: int) -> Team:
 	var made := Team.new()
 	made.id = club.id
 	made.school = club.city
@@ -166,7 +159,7 @@ func _team(club: Club, side: int) -> Team:
 	var word := club.city if side == 0 else club.name
 	if word.length() > 11:
 		word = club.name if side == 0 else club.city
-	made.uniform = {"home": {"design": "classic", "base": "#f3f3f0", "shorts": "#f3f3f0", "word": word, "lines": 1}, "away": {"design": "classic", "base": "#a9adb2", "shorts": "#a9adb2", "word": word, "lines": 1}}
+	made.uniform = {"home": {"design": "classic", "base": "#ecece8", "shorts": "#ecece8", "word": word, "lines": 1}, "away": {"design": "classic", "base": "#a9adb2", "shorts": "#a9adb2", "word": word, "lines": 1}}
 	return made
 
 
@@ -349,7 +342,13 @@ func _stage(made: Dictionary) -> void:
 
 
 func _replay(plan: PlayPlan, row: Dictionary) -> Dictionary:
-	if row.has("small") or plan.runner_from < INF:
+	if row.has("small"):
+		return {}
+	# A good piece of work with the glove is shown again from nearby.
+	var luck := float(absi(hash([plan.pitch.get("mph", 0.0), plan.first_at])) % 1000) / 1000.0
+	if plan.first_at < INF and not plan.gone and (plan.dived or not plan.close_call and plan.kind in ["out", "dp", "fly", "move"] and luck < 0.34):
+		return {"plan": plan, "step": plan.step, "count": row["count"], "replay": true, "rate": 0.5, "from": plan.first_at - 1.3, "to": plan.first_at + (1.9 if plan.dived else 1.1), "shots": [[-INF, "glove"]]}
+	if plan.runner_from < INF:
 		return {}
 	var big := plan.gone or plan.kind in ["dp", "3b"] or plan.close_call or plan.kind == "k" and _rng.randf() < 0.18
 	if not big:
@@ -490,6 +489,7 @@ func _begin(scene: Dictionary) -> void:
 		actor.wear("field" if fields else ("bat" if key == "B" else "run"))
 		if key == "B":
 			actor.bats_left = plan.left
+			actor.two_strikes = int((scene["count"] as Array)[1]) == 2
 	_loose.visible = false
 	_loose_of = null
 	_last_row = {}
@@ -589,32 +589,59 @@ func _show(dt: float, snap := false) -> void:
 		return
 	var plan: PlayPlan = _now["plan"]
 	var ball := _place_ball(plan, dt)
-	for key: String in plan.men:
+	var has := plan.ball_at(_clock)
+	# Runners first: whoever tags one of them has to know where he is now.
+	for key: String in plan.men.keys().filter(func(one: String) -> bool: return one[0] in "RB") + plan.men.keys().filter(func(one: String) -> bool: return not one[0] in "RB"):
 		var actor: BallActor = _umpires[int(key[1])] if key.begins_with("U") else _actors[plan.who[key]]
 		if key == "B":
 			var drop := 0.50 if plan.does in ["contact", "bunt"] else (1.15 if plan.kind == "bb" and _now.has("last") else 99.0)
 			if _clock > drop and actor.job == "bat":
 				_let_go(actor)
+				if _clock - drop > 0.25:
+					# The picture starts later than that, so the bat lies near the plate already.
+					_loose.transform = Transform3D(Basis.from_euler(Vector3(0, 0.7, PI / 2)), Vector3(1.1 if plan.left else -1.1, 0.035, 1.3))
+					_drop_speed = Vector3.ZERO
 				actor.wear("run")
 		for act in (plan.men[key] as ManTrack).acts:
 			if act.has("tags") and absf(_clock - float(act["at"]) - 0.4) < 0.6:
 				act["touch"] = (_actors[plan.who[act["tags"]]] as BallActor).touched(actor)
+				act["runner"] = _actors[plan.who[act["tags"]]]
+		actor.mover.has_ball = has.get("by", "") == key and has["how"] == "hand"
+		actor.mover.gloved_ball = has.get("by", "") == key and has["how"] == "glove"
+		actor.mover.takes = plan.takes(key, _clock) if actor.mover.gloved_ball else 0.0
+		actor.gathers = plan.takes(key, _clock, 0.55) if actor.mover.gloved_ball else 0.0
 		actor.show_at(plan.men[key], _clock, dt, ball, snap)
 		if key.begins_with("U"):
 			# He would stand in the picture from center field.
-			actor.visible = _shot != "center" or actor.position.z > -25.0
+			# And a base coach would have his head in the one of a batter going round after a home run.
+			actor.visible = (_shot != "center" or actor.position.z > -25.0) and (_shot != "hero" or actor.role != "coach") and (_shot != "glove" or actor.position.distance_to(plan.first_spot) > 7.5)
 		elif _shot == "center" and actor.position.z < -25.0:
 			actor.visible = false
 		else:
 			actor.visible = not (plan.men[key] as ManTrack).hidden and _clock < (plan.men[key] as ManTrack).gone
+			if _shot == "hero" and key != "B" and actor.position.distance_to(camera.position) < 7.0:
+				actor.visible = false
 	var row: Dictionary = plan.ball_at(_clock)
 	if row.has("by"):
 		var holder: BallActor = _actors[plan.who[row["by"]]]
 		ball = holder.held(row["how"])
 		_last_held = ball
 		_ball.visible = row["how"] == "glove" or holder.job == "field"
+		_ball.lies(holder.holds_by(row["how"]), row["by"] + row["how"], row["how"] == "hand", dt, snap)
 	else:
 		_ball.visible = true
+		# One that lies there he scoops up, which takes longer than one that comes flying in.
+		var rolls := 0.13 if row["row"].has("off") else 0.05
+		var next := plan.taken_soon(_clock, rolls)
+		if not next.is_empty():
+			# Off the ground it rolls up on the leather, and into the pocket.
+			var taker: BallActor = _actors[plan.who[next["by"]]]
+			ball += (taker.held("glove") - plan.ball_at(float(next["at"]) - 0.0001).get("at", taker.held("glove"))).limit_length(0.25) * (1.0 - (float(next["at"]) - _clock) / rolls)
+			ball = taker.before_glove(ball, rolls > 0.05)
+		elif row["row"].has("off") and _clock - float(row["row"]["at"]) < 0.5:
+			# It came off his glove, so it stays in front of the leather.
+			ball = (_actors[plan.who[row["row"]["off"]]] as BallActor).before_glove(ball)
+		_ball.flies(ball, row["row"], dt)
 	_last_row = row["row"]
 	_ball.position = ball
 	if _loose.visible:
@@ -717,12 +744,13 @@ func _film(plan: PlayPlan, ball: Vector3, dt: float, snap: bool) -> void:
 			var two := (there - from).normalized()
 			var up := absf(asin(one.y) - asin(two.y))
 			var across := absf(Vector2(one.x, one.z).angle_to(Vector2(two.x, two.z)))
-			var room := 8.0 / from.distance_to(to)
+			# The nearer the ball is to him, the nearer the picture.
+			var room := lerpf(4.0, 6.5, smoothstep(2.0, 16.0, ball.distance_to(there))) / from.distance_to(to)
 			var needs := maxf(up, across / 1.6) + room
 			if needs > deg_to_rad(33.0):
 				# Too far apart for one picture: it goes with the ball.
 				to = from + one.slerp(two, minf(deg_to_rad(13.0) / maxf(one.angle_to(two), 0.01), 1.0)) * from.distance_to(ball)
-			fov = clampf(rad_to_deg(needs), 6.5, 33.0)
+			fov = clampf(rad_to_deg(needs), 2.9, 33.0)
 			quick = 4.2
 			if _clock > plan.runner_from:
 				to = batter.position + Vector3(0, 1.0, 0)
@@ -740,6 +768,15 @@ func _film(plan: PlayPlan, ball: Vector3, dt: float, snap: bool) -> void:
 			from = Vector3(-side * 4.6, 0.95, -2.9)
 			to = Vector3(side * 0.35, 1.05, 0.0)
 			fov = 34.0
+		"glove":
+			# Low and beside the man who takes the ball.
+			var who: BallActor = _actors[plan.who[plan.first_by]]
+			var home := PlayPlan.flat(-plan.first_spot).normalized()
+			from = PlayPlan.flat(plan.first_spot) + home * 6.4 + Vector3(-home.z, 0, home.x) * (3.4 if plan.first_spot.x < 0.0 else -3.4) + Vector3(0, 1.5, 0)
+			from.y += BallFlight.high(from)
+			to = who.position + Vector3(0, 0.85 if plan.first_spot.y < 1.5 else 1.25, 0)
+			fov = 27.0
+			quick = 7.0
 		"close":
 			var middle := plan.spot
 			middle.y = 0.0
@@ -756,7 +793,7 @@ func _film(plan: PlayPlan, ball: Vector3, dt: float, snap: bool) -> void:
 	camera.fov = _wide
 	# Close pictures have a soft background, like a long lens.
 	var lens: CameraAttributesPractical = camera.attributes
-	lens.dof_blur_far_enabled = shot in ["batter", "pitcher", "bench", "hero", "first"]
+	lens.dof_blur_far_enabled = shot in ["batter", "pitcher", "bench", "hero", "first", "glove"]
 	lens.dof_blur_far_distance = from.distance_to(_target) + 3.5
 	lens.dof_blur_far_transition = 14.0
 

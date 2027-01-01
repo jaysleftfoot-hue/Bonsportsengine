@@ -277,6 +277,8 @@ static func one_man(on: Canvas, man: Man) -> void:
 	var all := Shared._space(on)
 	var top := Rect2(all.position, Vector2(all.size.x, 112))
 	_name(on, top, man)
+	if world.sport == Sport.BASEBALL:
+		Press.make(on, Rect2(top.position.x + 318, top.end.y - 29, 250, 26), BatStance.brief(man.stance), func() -> void: on.app.dive(func(next: Canvas) -> void: StancePage.show(next, man), "Batting stance")).tooltip_text = "Batting stance"
 	on.paint(func(to: Canvas) -> void:
 		var x := all.end.x - 580
 		var facts: Array = [["%s" % World.ordinal(man.rank), "of his class"], [man.tier_text() if one.from != "" else man.tier_hint(), "Development"], [_stage(world, man), "His list"], [trail.outlook(one), "You"]]
