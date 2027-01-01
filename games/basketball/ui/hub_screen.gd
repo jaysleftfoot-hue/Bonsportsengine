@@ -25,7 +25,7 @@ static var SCREENS := {
 	"Program": {"Recruiting": [RecruitingTab, "signing"], "Portal": [PortalTab, "trades"], "Coaches": [CoachesTab, "staff"]},
 	"League": {
 		"Schedule": [ScheduleTab, "schedule"], "Standings": [StandingsTab, "standings"], "Rankings": [RankingsTab, "leaders"], "Bracket": [BracketTab, "playoffs"],
-		"Leaders": [LeadersTab, "leaders"], "History": [HistoryTab, "history"],
+		"Leaders": [LeadersTab, "leaders"], "Newspaper": [PaperTab, "signing"], "History": [HistoryTab, "history"],
 	},
 }
 ## Pages that are opened from other screens, always about one player or game.

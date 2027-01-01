@@ -16,7 +16,7 @@ var name := ""
 var pack := ""
 var names := {}
 var odds := {}
-var rules := {"games_out_of_conference": 12, "scholarships": 13, "recruiting_points": 500, "visits": 6, "recruits_per_team": 4, "portal_weeks": 4, "difficulty": 3, "director_can_fire": true, "personalities": 1.0, "injuries": 1.0}
+var rules := {"games_out_of_conference": 12, "scholarships": 13, "recruiting_points": 500, "visits": 6, "recruits_per_team": 4, "portal_weeks": 4, "difficulty": 3, "director_can_fire": true, "personalities": 1.0, "injuries": 1.0, "transfers": 1.0, "transfer_most": 0}
 var sponsors: Array[Dictionary] = []
 var tournament_name := {}
 var conferences: Array[Dictionary] = []
@@ -616,8 +616,24 @@ func _find_leavers() -> void:
 		if team == user_team:
 			farewell.append({"id": player.id, "name": player.full_name(), "why": "pros"})
 			add_news("%s is leaving early to turn pro." % player.full_name(), [team])
+	_limit_leavers()
 	for team in teams:
 		team.forget()
+
+
+## The rule "transfer_most" holds the number who leave one school down: those who were lied to go first, luck picks the others.
+func _limit_leavers() -> void:
+	var most := int(rules.get("transfer_most", 0))
+	if most <= 0:
+		return
+	var order := {}
+	for entry: Array in leaving:
+		order[entry] = rng.randf() - float(entry[1].id in lied_to)
+	leaving.sort_custom(func(a: Array, b: Array) -> bool: return order[a] < order[b])
+	var many := {}
+	leaving = leaving.filter(func(entry: Array) -> bool:
+		many[entry[0]] = int(many.get(entry[0], 0)) + 1
+		return many[entry[0]] <= most)
 
 
 ## The user's own players who want to leave.
