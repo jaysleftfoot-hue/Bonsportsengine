@@ -955,7 +955,7 @@ func _rises_for(skater: MatchDirector.Skater) -> float:
 ## Whether he gets down in a skater's crouch. Officials don't: they skate upright.
 var gets_low := true
 ## How far down everybody is at least and at most, by habit, and what is left of it out of the play, from this far off the puck, in metres.
-const CROUCHED := Vector2(0.75, 1.1)
+const CROUCHED := Vector2(0.3, 0.95)
 const AT_EASE := 0.55
 const CLIPS_SIT := 0.35
 const OUT_OF_IT := Vector2(12.0, 22.0)
@@ -1953,7 +1953,7 @@ class Arm:
 	## How far the wrist is bent towards palm or back, with the hand turned round the shaft and the elbow round the arm by these.
 	func bent(turn: float, swing: float) -> float:
 		var out := own.rotated(along, turn)
-		var wrist := fist - out * Footing.FIST
+		var wrist := fist - out * Footing.FIST - along * TrueArms.LEANS
 		var fore := wrist - elbow_at(wrist, swing)
 		return atan2(fore.dot(out.cross(along)), fore.dot(out))
 
@@ -1962,7 +1962,7 @@ class Arm:
 		# The wrist is straight with the hand pointing away from the elbow, seen along the shaft.
 		var straight := turn
 		for i in 4:
-			var away := fist - elbow_at(fist - own.rotated(along, straight) * Footing.FIST, swing)
+			var away := fist - elbow_at(fist - own.rotated(along, straight) * Footing.FIST - along * TrueArms.LEANS, swing)
 			away -= along * away.dot(along)
 			if away.length_squared() < 0.0001:
 				break
@@ -2021,7 +2021,7 @@ class Arm:
 
 	## The same for the arm as a whole, with the hand and the elbow turned by these.
 	func through(turn: float, swing: float) -> float:
-		var wrist := fist - own.rotated(along, turn) * Footing.FIST
+		var wrist := fist - own.rotated(along, turn) * Footing.FIST - along * TrueArms.LEANS
 		var elbow := elbow_at(wrist, swing)
 		return inside(elbow) + inside(elbow.lerp(wrist, 0.5)) + over_shaft(elbow, wrist) * 8.0
 

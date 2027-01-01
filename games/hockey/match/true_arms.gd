@@ -29,6 +29,10 @@ const FOLDED := 0.3
 const EASY_TURN := Vector2(1.5, 1.05)
 ## How far to the little finger's side of a fist the wrist is, in metres.
 const LEANS := 0.050
+## How far a hand that holds nothing comes round into line with its forearm: a loose one hangs a little to the side of its little finger.
+const HANGS_IN := 0.45
+## How far a hand on the stick bends towards the palm or the back before it rolls round the shaft instead, in radians.
+const MOST_FLEX := 1.05
 ## How many ways round an elbow is tried where the one it has won't do.
 const TRIES := 24
 ## Half the width and depth of his trunk under his clothes, for his own arms, in metres. A sleeve gives a little.
@@ -143,7 +147,7 @@ func meet_wrists(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: floa
 		var hand := skeleton.get_bone_global_pose(limb[2])
 		var held := hand
 		if off > 0.0:
-			hand = Transform3D(hand.basis.rotated(hand.basis.x.normalized(), atan(LEANS / SkaterFigure.Footing.FIST) * off), hand.origin)
+			hand = Transform3D(hand.basis.rotated(hand.basis.x.normalized(), atan(LEANS / SkaterFigure.Footing.FIST) * HANGS_IN * off), hand.origin)
 			# It hangs on the wrist where that was.
 			hand.origin += wrist_of(held).lerp(held.origin, off) - wrist_of(hand)
 		var shoulder := skeleton.get_bone_global_pose(limb[0]).origin
@@ -153,7 +157,20 @@ func meet_wrists(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: floa
 		var way := (elbow - shoulder).slide(line)
 		if way.length_squared() < 0.000001:
 			continue
-		_bend(skeleton, limb, shoulder, Transform3D(hand.basis, wrist), way.normalized(), skeleton.get_bone_rest(limb[1]).origin.length(), skeleton.get_bone_rest(limb[2]).origin.length())
+		way = way.normalized()
+		var a := skeleton.get_bone_rest(limb[1]).origin.length()
+		var b := skeleton.get_bone_rest(limb[2]).origin.length()
+		for again in 3 if off <= 0.0 else 0:
+			var fore := wrist - _elbow(shoulder, wrist, way, a, b)
+			var flex := atan2(fore.dot(hand.basis.x), fore.dot(hand.basis.y))
+			if absf(flex) <= MOST_FLEX + 0.01:
+				break
+			var fist := hand * Vector3(0, SkaterFigure.Footing.FIST, 0)
+			hand.basis = hand.basis.rotated(hand.basis.z.normalized(), -signf(flex) * (absf(flex) - MOST_FLEX))
+			hand.origin = fist - hand.basis.y * SkaterFigure.Footing.FIST
+			wrist = wrist_of(hand)
+			way = way.slide(shoulder.direction_to(wrist)).normalized()
+		_bend(skeleton, limb, shoulder, Transform3D(hand.basis, wrist), way, a, b)
 		skeleton.set_bone_global_pose(limb[2], hand)
 	skeleton.set_bone_global_pose(footing._stick, stick)
 
