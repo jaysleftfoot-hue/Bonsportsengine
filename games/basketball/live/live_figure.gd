@@ -973,13 +973,13 @@ func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: floa
 
 # --- On the bench ---
 
-func sit(where: Vector2, passed: float) -> void:
+func sit(where: Vector2, passed: float, unseen := false) -> void:
 	# Nobody looks closely at the bench: once he sits, he moves a few times a second.
 	_waited += passed
-	_turns = (_turns + 1) % 5
+	_turns = (_turns + 1) % (20 if unseen else 5)
 	var stays := sits >= 1.0 and seat == where
 	_still(stays)
-	if stays and _turns != id % 5 and _cheers_for <= 0.0:
+	if stays and _turns != id % (20 if unseen else 5) and (unseen or _cheers_for <= 0.0):
 		return
 	var time := _waited
 	body.passes += time

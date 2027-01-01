@@ -182,6 +182,10 @@ func _nerves() -> float:
 	return smoothstep(240.0, 60.0, sim.seconds_left()) * smoothstep(12.0, 5.0, absf(sim.squad(0).points - sim.squad(1).points))
 
 
+## The edges of what the camera shows.
+var _sees: Array[Plane] = []
+
+
 ## Everybody and the ball as they are between the last two steps.
 func _draw(passed: float) -> void:
 	_meet()
@@ -242,6 +246,7 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 		figure.ball_aside = _ball_off
 		figure.ball_speed = two.pace
 		figure.ball_loose = not one.held and not two.held
+	_sees = camera.get_frustum() if camera and camera.is_inside_tree() else ([] as Array[Plane])
 	# Whoever has it moves first: where his hands take the ball, everybody else's hands make room for it in the same picture.
 	var order := figures.keys()
 	for id: int in two.men:
@@ -252,9 +257,18 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 		var figure: LiveFigure = figures[id]
 		if two.men.has(id):
 			var after: LiveFrame.Pose = two.men[id]
-			figure.show_between(one.men.get(id, after), after, share, passed, _ball_wanted)
+			figure.waited += passed
+			var hides := passed > 0.0 and figure.waited < 0.06 and not after.has_ball and figure.sits <= 0.0 and figure.place.distance_squared_to(Vector2(_ball_wanted.x, _ball_wanted.z)) > 9.0 and _out_of_sight(figure.place)
+			figure.rest_bones(hides)
+			if hides and (Engine.get_process_frames() + id) % 3 != 0:
+				continue
+			figure.show_between(one.men.get(id, after), after, share, figure.waited, _ball_wanted)
+			if hides:
+				figure.skeleton.advance(figure.waited)
+			figure.waited = 0.0
 		else:
-			figure.sit(_seats[id], passed)
+			figure.waited = 0.0
+			figure.sit(_seats[id], passed, _out_of_sight(_seats[id]))
 			figure.watch = _ball_wanted
 	for who in crew.all:
 		if two.others.has(who.id):
@@ -262,7 +276,7 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 			# Nobody looks closely at somebody who only stands there: he moves at every third picture.
 			var figure: LiveFigure = who.figure
 			figure.waited += passed
-			var stands: bool = passed > 0.0 and after.sign == 0 and not after.has_ball and after.speed.length() < 0.15 and figure.waited < 0.06
+			var stands: bool = passed > 0.0 and figure.waited < 0.06 and not after.has_ball and ((after.sign == 0 and after.speed.length() < 0.15) or _out_of_sight(figure.place))
 			figure.rest_bones(stands)
 			if stands and (Engine.get_process_frames() + who.id) % 3 != 0:
 				continue
@@ -270,6 +284,14 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 			if stands:
 				figure.skeleton.advance(figure.waited)
 			figure.waited = 0.0
+
+
+## Whether nobody can see who stands there, nor his shadow. He is worked out at every third picture then.
+func _out_of_sight(place: Vector2) -> bool:
+	for plane: Plane in _sees:
+		if plane.distance_to(Vector3(place.x, 1.0, place.y)) > 2.6:
+			return true
+	return false
 
 
 ## Called as soon as the hands of the man who has it are where they are.
