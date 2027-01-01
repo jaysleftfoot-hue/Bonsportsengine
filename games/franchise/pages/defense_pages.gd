@@ -1,6 +1,6 @@
 class_name DefensePages
 extends RefCounted
-## The defense's playbook: nine fronts and every call that is played from them, drawn out with who covers what and who comes.
+## The defensive coordinator's playbook: his fronts and every call that is played from them, drawn out with who covers what and who comes.
 
 const RUSH := Color("ff6b52")
 const MAN := Color("7fd4ff")
@@ -14,11 +14,21 @@ const OURS := [[0.5, -4.0], [0.5, -2.0], [0.5, 0.0], [0.5, 2.0], [0.5, 4.0], [0.
 static func book(on: Canvas) -> void:
 	var look := on.look
 	var shown: Array[String] = [on.app.get_meta("front", "4-3 Over")]
-	var fronts := GridCalls.FRONTS.keys()
+	var one := DefenseBook.of(on.club)
+	var has: Dictionary = one["calls"]
+	var count := {}
+	for name: String in has:
+		count[GridCalls.CALLS[name]["front"]] = int(count.get(GridCalls.CALLS[name]["front"], 0)) + 1
+	var fronts := GridCalls.FRONTS.keys().filter(func(front: String) -> bool: return count.has(front))
+	fronts.sort_custom(func(a: String, b: String) -> bool: return one["fronts"][a] > one["fronts"][b])
+	if not shown[0] in fronts:
+		shown[0] = fronts[0]
 	on.paint(func(to: Canvas) -> void:
-		var room := look.panel(to, Rect2(24, 104, 266, 572), "Your defense")
-		look.say(to, Rect2(room.position.x, room.position.y, room.size.x, 24), "%d calls from %d fronts" % [GridCalls.CALLS.size(), fronts.size()], look.strong, 16, look.mark)
-		look.tell(to, Rect2(room.position.x, room.position.y + 28, room.size.x, 64), "How much man, zone and blitz your coaches call is set in the game plan.", 14, look.quiet)
+		var room := look.panel(to, Rect2(24, 104, 266, 572), "%s's defense" % str(on.club.staff[2]["name"]).get_slice(" ", 1))
+		look.say(to, Rect2(room.position.x, room.position.y - 2, room.size.x, 32), (one["name"] as String).to_upper(), look.head, 21, look.ink)
+		look.say(to, Rect2(room.position.x, room.position.y + 28, room.size.x, 20), one["style"], look.strong, 15, look.mark)
+		look.say(to, Rect2(room.position.x, room.position.y + 28, room.size.x, 20), "%d calls" % has.size(), look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
+		look.tell(to, Rect2(room.position.x, room.position.y + 52, room.size.x, 44), one["about"], 14, look.quiet)
 		look.say(to, Rect2(room.position.x, room.position.y + 392, room.size.x, 22), "Who is on the field", look.strong, 15, look.mark)
 		look.tell(to, Rect2(room.position.x, room.position.y + 416, room.size.x, 84), "%s. %s." % [_who(shown[0]), GridCalls.FRONTS[shown[0]]["about"]], 14, look.ink))
 	var middle := on.sheet(Rect2(302, 104, 462, 572))
@@ -28,15 +38,16 @@ static func book(on: Canvas) -> void:
 		on.app.set_meta("front", front)
 		on.queue_redraw()
 		middle.wipe()
-		var names: Array = GridCalls.CALLS.keys().filter(func(name: String) -> bool: return GridCalls.CALLS[name]["front"] == front)
+		var names: Array = GridCalls.CALLS.keys().filter(func(name: String) -> bool: return GridCalls.CALLS[name]["front"] == front and has.has(name))
 		middle.paint(func(to: Canvas) -> void: look.panel(to, Rect2(Vector2.ZERO, middle.size), front, "%d calls" % names.size()))
 		var calls := DataTable.make(middle, Rect2(8, 40, 446, 524), [["Call", 2.3, "strong", func(name: String) -> String: return GridCalls.CALLS[name]["idea"]], ["Plays", 1.2, "text", func(name: String) -> String: return _sort(name)], ["Rush", 0.7, "num", func(name: String) -> int: return GridCalls.rushers(name)], ["Deep", 0.7, "num", func(name: String) -> int: return GridCalls.idea(name)["cover"]]], names, 30)
 		calls.chosen.connect(func(name: String) -> void: 
 			on.app.set_meta("call", name)
 			_card(on, side, name))
 		calls.pick(maxi(names.find(on.app.get_meta("call", "")), 0))
-	var table := DataTable.make(on, Rect2(30, 232, 254, 290), [["Front", 2, "strong", func(name: String) -> String: return name], ["Calls", 0.8, "num", func(name: String) -> int: return (GridCalls.BOOK[name] as Array).size()]], fronts, 30)
+	var table := DataTable.make(on, Rect2(30, 284, 254, 246), [["Front", 2, "strong", func(name: String) -> String: return name], ["Calls", 0.8, "num", func(name: String) -> int: return count[name]]], fronts, 30)
 	table.chosen.connect(show)
+	Press.make(on, Rect2(38, 240, 238, 38), "Coordinators for hire", func() -> void: on.app.dive(BookPages.hire.bind(2), "Defensive coordinators"), "main")
 	table.pick(maxi(fronts.find(shown[0]), 0))
 
 

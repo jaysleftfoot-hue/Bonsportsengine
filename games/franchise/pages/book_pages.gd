@@ -1,6 +1,6 @@
 class_name BookPages
 extends RefCounted
-## The football playbook: its formations, every play drawn out, stars for favorites, and the list to choose another book from.
+## The football playbook: its formations, every play drawn out, and the coordinators who can be hired with the books they bring.
 
 ## Where a route goes from where the man lines up: yards towards the ball, then yards up the field.
 const ROUTES := {
@@ -139,7 +139,7 @@ static func book(on: Canvas) -> void:
 		shown[0] = names[0]
 	var fits := Playbook.fit(world, club, one)
 	on.paint(func(to: Canvas) -> void:
-		var room := look.panel(to, Rect2(24, 104, 266, 572), "Your playbook")
+		var room := look.panel(to, Rect2(24, 104, 266, 572), "%s's playbook" % str(club.staff[1]["name"]).get_slice(" ", 1))
 		look.say(to, Rect2(room.position.x, room.position.y - 2, room.size.x, 32), (one["name"] as String).to_upper(), look.head, 21, look.ink)
 		look.say(to, Rect2(room.position.x, room.position.y + 28, room.size.x, 20), one["style"], look.strong, 15, look.mark)
 		look.say(to, Rect2(room.position.x, room.position.y + 28, room.size.x, 20), "%d plays" % one["many"], look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -150,7 +150,7 @@ static func book(on: Canvas) -> void:
 			look.say(to, Rect2(room.position.x, y, room.size.x, 20), lines[i][0], look.label, 14, look.quiet)
 			look.say(to, Rect2(room.position.x, y, room.size.x, 20), "%d%%" % lines[i][1], look.strong, 15, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
 			Look.bar(to, Rect2(room.position.x, y + 22, room.size.x, 7), lines[i][1] / 100.0, lines[i][2]))
-	Press.make(on, Rect2(38, 302, 238, 38), "Change playbook", func() -> void: on.app.dive(choose, "Change playbook"), "main")
+	Press.make(on, Rect2(38, 302, 238, 38), "Coordinators for hire", func() -> void: on.app.dive(hire.bind(1), "Offensive coordinators"), "main")
 	var middle := on.sheet(Rect2(302, 104, 622, 572))
 	var side := on.sheet(Rect2(936, 104, 320, 572))
 	var build: Array[Callable] = [Callable()]
@@ -168,14 +168,14 @@ static func book(on: Canvas) -> void:
 				var place := Rect2(Vector2(10, 40) + Vector2(i % across, i / across) * cell, cell - Vector2(6, 6))
 				to.draw_rect(place, Color("eef1f4") if plays[i] == at[0] else Color(0.02, 0.03, 0.045, 0.9))
 				diagram(to, Rect2(place.position + Vector2(3, 3), place.size - Vector2(6, 27)), plays[i], shown[0])
-				var starred: bool = plays[i] in world.stars
+				var starred: bool = plays[i] in one["signature"]
 				look.say(to, Rect2(place.position + Vector2(8, place.size.y - 23), Vector2(place.size.x - (30 if starred else 12), 22)), plays[i], look.strong, 13, Color("0a0d12") if plays[i] == at[0] else look.ink)
 				if starred:
 					Look.icon(to, "star", Rect2(place.end - Vector2(22, 20), Vector2(16, 16)), Color("e0a100")))
 		var tell := func(play: String) -> void:
 			at[0] = play
 			middle.queue_redraw()
-			_play_card(on, side, play, shown[0], build[0])
+			_play_card(on, side, play, shown[0])
 		for i in plays.size():
 			var place := Rect2(Vector2(10, 40) + Vector2(i % across, i / across) * cell, cell - Vector2(6, 6))
 			Press.make(middle, place, plays[i], tell.bind(plays[i]), "bare")
@@ -188,7 +188,7 @@ static func book(on: Canvas) -> void:
 	table.pick(names.find(shown[0]))
 
 
-static func _play_card(on: Canvas, side: Canvas, play: String, formation: String, again: Callable) -> void:
+static func _play_card(on: Canvas, side: Canvas, play: String, formation: String) -> void:
 	var look := on.look
 	var world := on.world
 	var one: Dictionary = Playbook.data["plays"][play]
@@ -205,69 +205,99 @@ static func _play_card(on: Canvas, side: Canvas, play: String, formation: String
 		for i in 3:
 			look.say(to, Rect2(14, 412 + i * 24, 292, 22), numbers[i][0], look.label, 14, look.quiet)
 			look.say(to, Rect2(14, 412 + i * 24, 292, 22), numbers[i][1], look.strong, 15, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
-		look.say(to, Rect2(14, 494, 292, 20), "%d of %d stars given" % [world.stars.size(), Playbook.STARS], look.label, 13, look.quiet))
-	var starred := play in world.stars
-	Press.make(side, Rect2(10, 520, 300, 42), "Take the star away" if starred else "Star it: call it more", func() -> void:
-		if starred:
-			world.stars.erase(play)
-		elif world.stars.size() >= Playbook.STARS:
-			on.app.say("%d stars is the limit. Take one away first." % Playbook.STARS)
-			return
-		else:
-			world.stars.append(play)
-			on.app.say("%s comes up more often now." % play)
-		again.call(play), "plain" if starred else "main")
+		var his: bool = play in Playbook.of(on.club)["signature"]
+		if his:
+			Look.icon(to, "star", Rect2(14, 500, 18, 18), Color("e0a100"))
+		look.tell(to, Rect2(38 if his else 14, 498, 268 if his else 292, 64), "One of his favorites. He calls it more often." if his else "Your coordinator decides when it is called.", 14, look.quiet))
 
 
-## The list of all the books.
-static func choose(on: Canvas) -> void:
+## The coordinators who can be hired, for the offense (1) or the defense (2), with the book that comes with each of them.
+static func hire(on: Canvas, job: int) -> void:
 	var look := on.look
 	var world := on.world
 	var club := on.club
-	var used := {}
-	for other in world.clubs:
-		used.get_or_add(other.book, []).append(other)
-	var rows: Array = Playbook.all(world.college).map(func(one: Dictionary) -> Dictionary: return {"book": one, "fit": Playbook.fit(world, club, one), "know": roundi(Playbook.would_you_know(world, one)), "used": used.get(one["id"], [])})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["fit"] > b["fit"])
-	var kinds: Array = ["All", "Throw first", "Balanced", "Run first"]
-	on.paint(func(to: Canvas) -> void: look.box_strip(to, Rect2(24, 104, 850, 572)))
+	var mine: Dictionary = club.staff[job]
+	var closed := Coaches.closed(world)
+	var rows: Array = []
+	for coach: Dictionary in [mine] + (world.coach_market[job] if job < world.coach_market.size() else []):
+		var its := Coaches.book_of(coach, job)
+		var row := {"coach": coach, "book": its, "level": BseCoachTree.level(coach), "pay": Coaches.tree(world).pay(coach)}
+		if job == 1:
+			row["fit"] = Playbook.fit(world, club, its)
+			row["know"] = roundi(Playbook.would_you_know(world, its))
+		rows.append(row)
+	on.paint(func(to: Canvas) -> void:
+		look.box_strip(to, Rect2(24, 104, 850, 572))
+		look.say(to, Rect2(40, 110, 820, 30), closed if closed != "" else "He calls the plays, out of his own playbook. You can't change it, so choose with care.", look.strong, 15, look.mark))
 	var side := on.sheet(Rect2(886, 104, 370, 572))
-	var table := DataTable.make(on, Rect2(32, 148, 834, 520), [["Playbook", 2.5, "strong", func(row: Dictionary) -> String: return row["book"]["name"], func(row: Dictionary) -> String: return row["book"]["name"]], ["Style", 1.8, "text", func(row: Dictionary) -> String: return row["book"]["style"], func(row: Dictionary) -> String: return row["book"]["style"]], ["Plays", 0.8, "num", func(row: Dictionary) -> int: return row["book"]["many"], func(row: Dictionary) -> int: return row["book"]["many"]], ["Runs", 0.8, "num", func(row: Dictionary) -> String: return "%d%%" % roundi(row["book"]["run"] * 100), func(row: Dictionary) -> float: return row["book"]["run"]], ["Fits you", 1.4, "share", func(row: Dictionary) -> int: return row["fit"], func(row: Dictionary) -> int: return row["fit"]], ["Players know", 1.4, "share", func(row: Dictionary) -> int: return row["know"], func(row: Dictionary) -> int: return row["know"]], ["Used by", 1.8, "text", func(row: Dictionary) -> String:
-		var who: Array = row["used"]
-		return "-" if who.is_empty() else ((who[0] as Club).city + (" and %d more" % (who.size() - 1) if who.size() > 1 else ""))]], rows, 40)
-	table.lit = func(row: Dictionary) -> bool: return row["book"]["id"] == club.book
+	var columns: Array = [["Coordinator", 2.3, "strong", func(row: Dictionary) -> String: return row["coach"]["name"]], ["Level", 0.8, "num", func(row: Dictionary) -> int: return row["level"], func(row: Dictionary) -> int: return row["level"]], ["Playbook", 2.0, "strong", func(row: Dictionary) -> String: return row["book"]["name"], func(row: Dictionary) -> String: return row["book"]["name"]], ["Style", 1.8, "text", func(row: Dictionary) -> String: return row["book"]["style"], func(row: Dictionary) -> String: return row["book"]["style"]]]
+	if job == 1:
+		columns.append_array([["Fits you", 1.3, "share", func(row: Dictionary) -> int: return row["fit"], func(row: Dictionary) -> int: return row["fit"]], ["Players know", 1.3, "share", func(row: Dictionary) -> int: return row["know"], func(row: Dictionary) -> int: return row["know"]]])
+	else:
+		columns.append_array([["Blitz", 0.9, "num", func(row: Dictionary) -> String: return "%d%%" % roundi(row["book"]["blitz"] * 100), func(row: Dictionary) -> float: return row["book"]["blitz"]], ["Zone", 0.9, "num", func(row: Dictionary) -> String: return "%d%%" % roundi(row["book"]["zone"] * 100), func(row: Dictionary) -> float: return row["book"]["zone"]]])
+	columns.append(["A year", 1.1, "num", func(row: Dictionary) -> String: return Coaches.money(row["pay"]), func(row: Dictionary) -> int: return row["pay"]])
+	var table := DataTable.make(on, Rect2(32, 146, 834, 522), columns, rows, 48)
+	table.lit = func(row: Dictionary) -> bool: return is_same(row["coach"], mine)
 	table.chosen.connect(func(row: Dictionary) -> void:
-		var one: Dictionary = row["book"]
+		var coach: Dictionary = row["coach"]
+		var his := is_same(coach, mine)
 		side.wipe()
 		side.paint(func(to: Canvas) -> void:
-			look.panel(to, Rect2(Vector2.ZERO, side.size), one["name"], one["style"])
-			look.tell(to, Rect2(14, 40, 342, 66), one["about"], 15, look.ink)
-			_mix_bar(to, Rect2(14, 110, 342, 22), one)
-			var kinds_in: Array = (one["mix"] as Dictionary).keys().filter(func(kind: String) -> bool: return one["mix"][kind] >= 1.0)
-			kinds_in.sort_custom(func(a: String, b: String) -> bool: return one["mix"][a] > one["mix"][b])
-			look.say(to, Rect2(14, 140, 342, 22), "What it calls", look.strong, 15, look.mark)
-			for i in mini(kinds_in.size(), 6):
-				var y := 164 + i * 24
-				look.say(to, Rect2(14, y, 160, 22), Playbook.KIND_NAMES[kinds_in[i]], look.label, 14, look.ink)
-				Look.bar(to, Rect2(170, y + 7, 140, 8), one["mix"][kinds_in[i]] / 40.0, Color("c4682f") if kinds_in[i] in Playbook.RUNS else Color("3f7fc4"))
-				look.say(to, Rect2(310, y, 46, 22), "%d%%" % roundi(one["mix"][kinds_in[i]]), look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
-			look.say(to, Rect2(14, 316, 342, 22), "What it needs", look.strong, 15, look.mark)
-			var u := world.unit_z(club)
-			var needs := Playbook.needs(one)
-			for i in mini(needs.size(), 3):
-				var have: float = u[needs[i][0]]
-				look.say(to, Rect2(14, 340 + i * 24, 270, 22), Playbook.NEED_NAMES[needs[i][0]], look.label, 14, look.ink)
-				look.say(to, Rect2(14, 340 + i * 24, 342, 22), "You have it" if have > 0.45 else ("You don't" if have < -0.45 else "Average"), look.strong, 14, Look.GOOD if have > 0.45 else (Look.BAD if have < -0.45 else look.quiet), HORIZONTAL_ALIGNMENT_RIGHT)
-			look.say(to, Rect2(14, 420, 342, 22), "Known for", look.strong, 15, look.mark)
-			look.tell(to, Rect2(14, 442, 342, 40), ", ".join(one["signature"]), 14, look.ink)
-			look.say(to, Rect2(14, 490, 342, 20), "New plays take weeks to learn." if one["id"] != club.book else "This is your playbook.", look.label, 14, look.quiet))
-		Press.make(side, Rect2(10, 520, 350, 42), "Use this playbook", func() -> void:
-			var said := Playbook.change(world, one["id"])
+			look.panel(to, Rect2(Vector2.ZERO, side.size), row["book"]["name"], row["book"]["style"])
+			look.tell(to, Rect2(14, 40, 342, 66), row["book"]["about"], 15, look.ink)
+			if job == 1:
+				_offense(to, world, club, row["book"])
+			else:
+				_defense(to, row["book"])
+			look.say(to, Rect2(14, 490, 342, 20), "%s works for you now." % coach["name"] if his else "%s. %s" % [coach.get("was", "Free"), "New plays take weeks to learn." if job == 1 else "Level %d." % row["level"]], look.label, 14, look.quiet))
+		if his:
+			return
+		var why := Coaches.refuses(world, job, coach)
+		var take := Press.make(side, Rect2(10, 520, 350, 42), "Hire %s" % coach["name"], func() -> void:
+			var said := Coaches.hire(world, job, coach)
 			on.app.back()
-			on.app.say(said), "main"))
-	on.tabs(Rect2(32, 110, 834, 32), kinds, 0, func(i: int) -> void:
-		var middle: float = Playbook.ORDINARY[world.college]
-		table.fill(rows.filter(func(row: Dictionary) -> bool:
-			var lean: float = row["book"]["run"] - middle
-			return i == 0 or (i == 1 and lean < -0.06) or (i == 2 and absf(lean) <= 0.06) or (i == 3 and lean > 0.06))))
-	table.pick(maxi(rows.find_custom(func(row: Dictionary) -> bool: return row["book"]["id"] == club.book), 0))
+			on.app.say(said if said != "" else "%s is your new coordinator. You now play his %s book." % [coach["name"], row["book"]["name"]]), "main")
+		take.disabled = why != ""
+		take.tooltip_text = why)
+	table.pick(0)
+
+
+static func _offense(to: Canvas, world: World, club: Club, one: Dictionary) -> void:
+	var look := to.look
+	_mix_bar(to, Rect2(14, 110, 342, 22), one)
+	var kinds: Array = (one["mix"] as Dictionary).keys().filter(func(kind: String) -> bool: return one["mix"][kind] >= 1.0)
+	kinds.sort_custom(func(a: String, b: String) -> bool: return one["mix"][a] > one["mix"][b])
+	look.say(to, Rect2(14, 140, 342, 22), "What he calls", look.strong, 15, look.mark)
+	for i in mini(kinds.size(), 6):
+		_share(to, 164 + i * 24, Playbook.KIND_NAMES[kinds[i]], one["mix"][kinds[i]] / 100.0, 0.4, Color("c4682f") if kinds[i] in Playbook.RUNS else Color("3f7fc4"))
+	look.say(to, Rect2(14, 316, 342, 22), "What it needs", look.strong, 15, look.mark)
+	var u := world.unit_z(club)
+	var needs := Playbook.needs(one)
+	for i in mini(needs.size(), 3):
+		var have: float = u[needs[i][0]]
+		look.say(to, Rect2(14, 340 + i * 24, 270, 22), Playbook.NEED_NAMES[needs[i][0]], look.label, 14, look.ink)
+		look.say(to, Rect2(14, 340 + i * 24, 342, 22), "You have it" if have > 0.45 else ("You don't" if have < -0.45 else "Average"), look.strong, 14, Look.GOOD if have > 0.45 else (Look.BAD if have < -0.45 else look.quiet), HORIZONTAL_ALIGNMENT_RIGHT)
+	look.say(to, Rect2(14, 420, 342, 22), "Known for", look.strong, 15, look.mark)
+	look.tell(to, Rect2(14, 442, 342, 40), ", ".join(one["signature"]), 14, look.ink)
+
+
+static func _defense(to: Canvas, one: Dictionary) -> void:
+	var look := to.look
+	var fronts: Array = (one["fronts"] as Dictionary).keys()
+	fronts.sort_custom(func(a: String, b: String) -> bool: return one["fronts"][a] > one["fronts"][b])
+	look.say(to, Rect2(14, 112, 342, 22), "What he lines up in", look.strong, 15, look.mark)
+	for i in mini(fronts.size(), 5):
+		_share(to, 136 + i * 24, fronts[i], one["fronts"][fronts[i]], 0.6, Color("3f7fc4"))
+	look.say(to, Rect2(14, 268, 342, 22), "How he covers", look.strong, 15, look.mark)
+	_share(to, 292, "Man and match", 1.0 - one["zone"], 1.0, Color("7fd4ff"))
+	_share(to, 316, "Zone", one["zone"], 1.0, Color("ffd75e"))
+	_share(to, 340, "Blitz", one["blitz"], 1.0, Color("ff6b52"))
+	look.say(to, Rect2(14, 376, 342, 22), "In his book", look.strong, 15, look.mark)
+	look.say(to, Rect2(14, 400, 342, 22), "%d calls from %d fronts" % [one["calls"].size(), fronts.size()], look.label, 14, look.ink)
+
+
+static func _share(to: Canvas, y: float, words: String, share: float, most: float, color: Color) -> void:
+	var look := to.look
+	look.say(to, Rect2(14, y, 160, 22), words, look.label, 14, look.ink)
+	Look.bar(to, Rect2(170, y + 7, 140, 8), share / most, color)
+	look.say(to, Rect2(310, y, 46, 22), "%d%%" % roundi(share * 100), look.label, 14, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)

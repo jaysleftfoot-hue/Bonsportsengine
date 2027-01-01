@@ -42,6 +42,7 @@ static func choose(on: Canvas, sport: String, college: bool, pack := "", rosters
 		if college:
 			look.say(to, Rect2(700, 18, 540, 48), "Stars show how famous the program is", look.label, 16, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_RIGHT))
 	Press.make(on, Rect2(40, 24, 110, 38), "Back", on.app.back)
+	SandboxPage.offer(on, Rect2(640, 24, 220, 38))
 	var list: Array = data["clubs"]
 	if college:
 		var schools: Array = data["groups"].map(func(_name: String) -> Array: return [])

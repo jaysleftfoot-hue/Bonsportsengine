@@ -7,7 +7,9 @@ extends RefCounted
 const ABOUT := {
 	"Roster": ["people", "Everybody on your team, with ratings, class year and development."],
 	"Depth chart": ["clipboard", "Set your starters at every position. You can change this at any time."],
-	"Playbook": ["book", "The plays you can call. Star the ones your team should run more often."],
+	"Playbook": ["book", "The plays your offensive coordinator brought. He calls them, and his book comes and goes with him."],
+	"Defense": ["shield", "The calls your defensive coordinator brought. He picks them, and his book comes and goes with him."],
+	"Sandbox": ["people", "Edit any player, contract, team or coach in the league."],
 	"Game plan": ["plays", "Decide how to attack the next opponent, next to what your scouts saw."],
 	"Coaches": ["people", "Spend your coach points on a web of skills, and see what your assistants bring."],
 	"My board": ["clipboard", "The recruits you are after. Spend your weekly points on them here."],

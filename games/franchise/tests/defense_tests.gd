@@ -40,6 +40,7 @@ func _init() -> void:
 	_says(wrong["free"].is_empty(), "every receiver has his man, or at least five cover the zones " + str(wrong["free"]))
 	_says(wrong["stands"].is_empty(), "nobody is offside, out of bounds or inside a teammate " + str(wrong["stands"]))
 	_plan()
+	_books()
 	print("defense_tests: ", "ALL GOOD" if bad == 0 else "%d FAILURES" % bad)
 	quit(bad)
 
@@ -70,6 +71,35 @@ func _plan() -> void:
 	_says(seen.size() >= 140, "%d different calls in 4000 plays" % seen.size())
 	_says(goal > goals * 0.9, "big bodies at the goal line (%d of %d)" % [goal, goals])
 	_says(nickels.y > nickels.x * 1.3, "more defensive backs against wide receivers (%d to %d)" % [nickels.y, nickels.x])
+
+
+## Every coordinator has a book of his own that leaves him an answer everywhere.
+func _books() -> void:
+	var holes := []
+	var small := 1000
+	var large := 0
+	var same := []
+	var outside := 0
+	var ids := DefenseBook.ids()
+	for id: String in ids:
+		var calls: Dictionary = DefenseBook.book(id)["calls"]
+		small = mini(small, calls.size())
+		large = maxi(large, calls.size())
+		for where in 4:
+			for alone in 2:
+				for comes in 2:
+					if not calls.keys().any(func(call: String) -> bool: return (GridCalls.idea(call)["plays"] != "zone") == (alone == 1) and GridCalls.idea(call).get("blitz", false) == (comes == 1) and GridCalls.often(call, where) > 0.0):
+						holes.append("%s %d%d%d" % [id, where, alone, comes])
+					for n in 20:
+						outside += int(not calls.has(GridCalls.pick((n + 0.5) / 20.0, where, alone, comes, n % 5 == 0, n % 2 == 0, calls)))
+		for other: String in ids:
+			if other < id and DefenseBook.book(other)["calls"].keys() == calls.keys():
+				same.append(id)
+	_says(ids.size() == 32, "%d books, one for every pro team" % ids.size())
+	_says(small >= 40 and large < GridCalls.CALLS.size(), "between %d and %d calls in a book" % [small, large])
+	_says(holes.is_empty(), "every book has man and zone, with and without a blitz, for every down " + str(holes))
+	_says(same.is_empty(), "no two books are the same " + str(same))
+	_says(outside == 0, "a coordinator never calls what is not in his book (%d)" % outside)
 
 
 func _says(good: bool, words: String) -> void:

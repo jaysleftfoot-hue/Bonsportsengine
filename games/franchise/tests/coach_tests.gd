@@ -94,9 +94,28 @@ func _hiring(w: World) -> void:
 		var one := tree.grown_coach("Coach %d" % i, 45, 25, 1, w.rng)
 		webs[str(one["owned"])] = true
 	check(webs.size() > 52, "%d of 60 coaches of level 25 know different things" % webs.size())
+	if w.sport == Sport.FOOTBALL:
+		_books(w)
 
 
 ## The same two schools many times: once with the best staff there is, once with one that knows nothing.
+## A coordinator brings his book along, and nobody can change what is in it.
+func _books(w: World) -> void:
+	var fine := true
+	for club in w.clubs:
+		fine = fine and club.book == club.staff[1]["book"] and DefenseBook.has(club.staff[2]["book"])
+	check(fine, "every coordinator has a book, and his team plays with it")
+	for job: int in [1, 2]:
+		var him: Dictionary = w.coach_market[job].filter(func(one: Dictionary) -> bool: return Coaches.refuses(w, job, one) == "")[-1]
+		var his: String = him["book"]
+		var content := str(Coaches.book_of(him, job))
+		var was: String = w.user.staff[job]["book"]
+		Coaches.hire(w, job, him)
+		var now: String = w.user.book if job == 1 else DefenseBook.of(w.user)["id"]
+		check(now == his and w.user.staff[job]["name"] == him["name"], "%s brings his own book (%s for %s)" % [him["name"], his, was])
+		check(str(Coaches.book_of(him, job)) == content, "and it is the same as before")
+
+
 func _worth(w: World) -> void:
 	var a := w.clubs[20]
 	var b := w.clubs[21]

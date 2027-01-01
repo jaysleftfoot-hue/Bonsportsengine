@@ -55,7 +55,7 @@ static func plan(now: Dictionary, game: GridGame, wants: Man, dice: RandomNumber
 	men.append_array([tight, _some(ours, ["QB"], 1)[0], runner])
 	men.append_array(wide)
 	var formation := _formation(str(card.get("formation", "")))
-	var guard := defends(now, formation)
+	var guard := defends(now, formation, DefenseBook.of(game.clubs[1 - int(now["side"])])["calls"])
 	for place: String in GridCalls.people(guard):
 		men.append(_some(theirs, [place] + {"LE": ["RE", "DT"], "RE": ["LE", "DT"], "DT": ["LE", "RE"], "MLB": ["LOLB", "ROLB"], "LOLB": ["ROLB", "MLB"], "ROLB": ["LOLB", "MLB"], "CB": ["FS", "SS"], "SS": ["FS", "CB"], "FS": ["SS", "CB"]}[place], 1, men)[0])
 	var kind: String = card["kind"]
@@ -70,13 +70,13 @@ static func plan(now: Dictionary, game: GridGame, wants: Man, dice: RandomNumber
 	return call
 
 
-## What the defense calls: one of its 161, as the plan against this club wants it and the down asks for. The same play always gets the
+## What the defensive coordinator calls out of his own book, as the plan against this club wants it and the down asks for. The same play always gets the
 ## same call, and the odds know nothing of it, so that a game comes out alike watched or not.
-static func defends(now: Dictionary, formation: String) -> String:
+static func defends(now: Dictionary, formation: String, book := {}) -> String:
 	var roll := absi(hash([now["clock"], now["spot"], now["down"], now["need"], now["side"], now["score"]])) % 10007 / 10007.0
 	var left := fposmod(float(now["clock"]), 1800.0)
 	var late: bool = left < 60.0 and int(now["behind"]) >= 0 and int(now["spot"]) < 65
-	return GridCalls.pick(roll, GridCalls.situation(now["down"], now["need"], 100 - int(now["spot"])), int(now["alone"]), int(now["comes"]), late, formation in ["spread", "doubles", "trips"])
+	return GridCalls.pick(roll, GridCalls.situation(now["down"], now["need"], 100 - int(now["spot"])), int(now["alone"]), int(now["comes"]), late, formation in ["spread", "doubles", "trips"], book)
 
 
 ## What the home club plays on. About half of the real ones have grass; a club never changes it.

@@ -124,6 +124,8 @@ var _saw := {}
 ## Since when a tackler has hold of the runner, by his id.
 var _has_since := {}
 var _wrapped := {}
+## When the passer was caught with the ball, in seconds.
+var _caught_at := -1.0
 var nearest_hands := [99.0, 0.0, 0.0]
 var _snap_goal := Vector3.ZERO
 ## The deepest overlap of two men, the worst bone, knee and neck, and the hardest push, over the whole play.
@@ -578,6 +580,11 @@ func _after() -> void:
 		if man.limp or _on_ground(man):
 			over = time
 			_note("%s is down after %.1f yards" % [man.place, spot])
+			if man == man_at("QB") and man.team == 0 and not _sells_run():
+				# Whoever has him comes down with him.
+				for hold in crowd.holds:
+					if hold.on == man and hold.man.team == 1 and not hold.man.limp and hold.man.speed.length() > 1.0:
+						hold.man.goes_down(crowd.now)
 			result = "fumble, %s has it" % ["the offense", "the defense"][recovered] if recovered >= 0 else _verdict(man, spot)
 		elif _stuck > WHISTLE:
 			over = time
@@ -1230,8 +1237,10 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 		qb.want = Vector3(-0.9, 0, 2.6 * clear) if hb.middle.x < qb.middle.x + 0.9 and absf(qb.middle.z - hb.middle.z) < 1.3 else Vector3(-1.5, 0, 0.6 * clear)
 		return
 	if ball.how == 0:
-		# He went down with it and pulled it in: there it stays.
+		# He went down with it, or they have him, and pulled it in: there it stays.
 		qb.want = Vector3.ZERO
+		if _covers_up:
+			_is_sacked(qb)
 		return
 	if kind == "run" or kind == "fake" and _faked < 0.0:
 		# He puts it where the other one will carry it.
@@ -1284,7 +1293,8 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 		return
 	# Passing: three steps back, read, throw. After a fake all of that starts later.
 	var clock := time if _faked < 0.0 else time - _faked + 0.80
-	if not _covers_up and crowd.held(qb) >= 2 and (_wind < 0.0 or time < _wind + ARM_GOES):
+	var run_over := qb.left_alone < 0.05 and _flat(qb.speed).length() > (1.6 if crowd.held(qb) > 0 else 2.8)
+	if not _covers_up and (crowd.held(qb) >= 2 or run_over) and (_wind < 0.0 or time < _wind + ARM_GOES):
 		# Caught before his arm is on its way: now he only keeps the ball.
 		_covers_up = true
 		_note("the quarterback is caught")
@@ -1295,7 +1305,7 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 		ball.regrip(1)
 	if _covers_up:
 		_run_with(qb)
-		qb.want = Vector3.ZERO
+		_is_sacked(qb)
 		return
 	_holds_high(qb)
 	var pressed := 99.0
@@ -2354,13 +2364,14 @@ func _drag_down(man: GridBody, has: GridBody) -> void:
 		return
 	if not _has_since.has(man.id):
 		_has_since[man.id] = time
+	var sacks := _in_pocket(has)
 	var since: float = time - _has_since[man.id]
 	man.low = 0.70
 	man.lean = 0.62
 	man.drives = true
 	# He keeps his feet going and runs through him, and pulls the thighs in to his own chest.
 	var through := _flat(has.middle - man.middle).normalized()
-	man.want = through * 4.0 + _flat(has.speed) * 0.5
+	man.want = through * (SACKS_AT if sacks else 4.0) + _flat(has.speed) * 0.5
 	man.face = atan2(through.x, through.z)
 	# Only with both arms round him: one hand alone would only tear itself off. Closed arms hold better than a hand full of cloth.
 	if crowd.hands_on(man, has) == 2:
@@ -2371,10 +2382,19 @@ func _drag_down(man: GridBody, has: GridBody) -> void:
 				if not _wrapped.has(hold):
 					_wrapped[hold] = true
 					hold.most *= WRAP
+	if sacks:
+		if since > LANDS_ON_HIM - man.rating("Tackling", 55.0) * 0.002:
+			man.goes_down(time)
+		return
 	# Whoever is dragged along behind him can't run with it: he lets his weight hang.
 	var dragged := _flat(has.speed).dot(through) > 1.5 or crowd.hands_on(man, has) == 1
 	if since > (HANGS_ON if dragged else 1.1) - man.rating("Tackling", 55.0) * 0.003 and has.speed.length() > 1.0:
 		man.goes_down(time)
+
+
+## How hard a rusher keeps running through the passer he has, in m/s, and after how long, in seconds, all his weight goes down with him.
+const SACKS_AT := 6.0
+const LANDS_ON_HIM := 0.60
 
 
 ## Hands on a man who already runs past or away are a foul: the blocker opens them. Only who is still in the way may hold on.
@@ -2388,6 +2408,47 @@ func _open_hands() -> void:
 		var hold := crowd.holds[i]
 		if hold.man.team == 0 and hold.on.team == 1 and not hold.on.limp and _lets_go(hold.man, hold.on):
 			crowd.holds.remove_at(i)
+
+
+## Is this the passer with the ball, still behind the line?
+func _in_pocket(has: GridBody) -> bool:
+	return has.place == "QB" and has.team == 0 and has == ball.holder and not _sells_run()
+
+
+## Nobody has to guess where a passer will be: whoever is free runs through him and not up to him, pads low, and only his arms close.
+const RUNS_THROUGH := 3.4
+func _hits_passer(man: GridBody, has: GridBody, gap: Vector3, far: float) -> void:
+	var way := gap / maxf(far, 0.1)
+	man.want = way * man.top + _flat(has.speed) * 0.5
+	man.face = atan2(way.x, way.z)
+	man.lean = lerpf(0.66, 0.50, smoothstep(0.9, 2.4, far))
+	man.low = lerpf(0.78, 0.90, smoothstep(0.9, 2.4, far))
+
+
+## Somebody has the passer. He didn't see it coming or has no room: he braces nothing, his knees give and he folds over the ball.
+const KNEES_GIVE := 0.55
+## How long two arms have to be round him before the weight on them tells, in seconds.
+const PULLS_AFTER := 0.15
+func _is_sacked(qb: GridBody) -> void:
+	if _caught_at < 0.0:
+		_caught_at = time
+	var gives := smoothstep(0.05, KNEES_GIVE, time - _caught_at)
+	qb.want = Vector3.ZERO
+	qb.drives = false
+	qb.stands_tall = 0.0
+	qb.feet_ahead = 9.0
+	qb.swept = Vector3.ZERO
+	var goes := _flat(qb.speed)
+	if qb.left_alone < 0.15 and goes.length() > 1.2:
+		qb.swept = goes
+	else:
+		# Nobody came at full speed, but two arms round his waist and all the weight behind them take him over as well.
+		for man in crowd.men:
+			if man.team == 1 and crowd.hands_on(man, qb) == 2 and _has_since.has(man.id) and time - _has_since[man.id] > PULLS_AFTER:
+				qb.swept = _flat(qb.middle - man.middle).normalized() * lerpf(1.8, 3.0, clampf((man.weight - 90.0) / 60.0, 0.0, 1.0))
+				break
+	qb.low = lerpf(0.88, 0.62, gives)
+	qb.lean = lerpf(0.20, 0.50, gives)
 
 
 ## How much one arm on a part takes from the stride of who is held: round the trunk or hips little, round a thigh more, round a shin most.
@@ -2618,6 +2679,8 @@ func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 		var on_him := _flat(has.speed).dot(gap / far)
 		var along_with := _flat(has.speed) - gap / far * minf(on_him, 0.0)
 		man.want = (along_with * lerpf(0.5, 1.0, knows) + gap / far * 5.0).limit_length(man.top)
+	if _in_pocket(has) and far < RUNS_THROUGH:
+		_hits_passer(man, has, gap, far)
 	_steers(man, has, gap, knows)
 	# His arms come up early enough to be there when the two meet.
 	if far < 1.35 + clampf(closing, 0.0, 9.0) * 0.10 and gap.normalized().dot(man.ahead()) > 0.3:

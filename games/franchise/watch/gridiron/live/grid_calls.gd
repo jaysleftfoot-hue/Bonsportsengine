@@ -148,22 +148,23 @@ static func situation(down: int, need: int, to_go: int) -> int:
 
 
 ## A call for the situation, with `roll` from 0 to 1. `alone` and `comes` say what the defense wants to play: 1 yes, 0 no, -1 either.
-## `wide` is whether the offense has come out with its receivers spread.
-static func pick(roll: float, where: int, alone := -1, comes := -1, late := false, wide := false) -> String:
+## `wide` is whether the offense has come out with its receivers spread. `book` has the calls a coordinator knows and how much he likes each
+## of them; empty is all of them alike.
+static func pick(roll: float, where: int, alone := -1, comes := -1, late := false, wide := false, book := {}) -> String:
 	var sum := 0.0
 	var open: Array[String] = []
 	var much := PackedFloat32Array()
-	for name: String in CALLS:
+	for name: String in (book if book else CALLS):
 		var its := idea(name)
 		if alone >= 0 and (its["plays"] != "zone") != (alone == 1) or comes >= 0 and its.get("blitz", false) != (comes == 1):
 			continue
-		var often := _often(name, where, late, wide)
+		var often := often(name, where, late, wide) * float(book.get(name, 1.0))
 		if often > 0.0:
 			open.append(name)
 			much.append(often)
 			sum += often
 	if open.is_empty():
-		return pick(roll, where, -1, comes, late, wide) if alone >= 0 else pick(roll, 0)
+		return pick(roll, where, -1, comes, late, wide, book) if alone >= 0 else pick(roll, 0, -1, -1, false, false, book if comes >= 0 else {})
 	roll *= sum
 	for k in open.size():
 		roll -= much[k]
@@ -172,7 +173,8 @@ static func pick(roll: float, where: int, alone := -1, comes := -1, late := fals
 	return open[-1]
 
 
-static func _often(name: String, where: int, late: bool, wide: bool) -> float:
+## How often everybody calls it there.
+static func often(name: String, where: int, late := false, wide := false) -> float:
 	var its := idea(name)
 	var from := front(name)
 	return (its["for"][where] as float) * (from["for"][where] as float) * (float(from["spread"]) if wide else 1.0) * (30.0 if late and its.has("late") else 1.0)
