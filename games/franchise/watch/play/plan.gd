@@ -392,7 +392,7 @@ func _take(key: String, base: int, from: Vector3, move: String) -> Vector3:
 		reach = way * (1.02 + 0.10 * _luck(key)) + Vector3(0, 1.10 + 0.32 * fposmod(_luck(key) * 7.0, 1.0), 0)
 	elif move == "turn":
 		# He throws on to first from beside the way of the runner.
-		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.24
+		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.12
 	elif move == "tag":
 		var along := (bag - BASES[base - 1]).normalized()
 		var side := Vector3(-along.z, 0, along.x)
@@ -402,7 +402,9 @@ func _take(key: String, base: int, from: Vector3, move: String) -> Vector3:
 		reach = way * 0.45 + Vector3(0, 0.95, 0)
 	var track: ManTrack = men[key]
 	var off: float = track.legs[-1]["from"] if not track.legs.is_empty() and not track.legs[-1].has("hop") else 0.35
-	track.go(minf(off, 0.2) if key == "P" else off, PackedVector3Array([at]), legs(who[key]) * (1.12 if key == "P" else 1.0))
+	# Who turns two breaks for the bag at once: he is there before the ball.
+	var hurries := key == "P" or move == "turn"
+	track.go(minf(off, 0.2) if hurries else off, PackedVector3Array([at]), legs(who[key]) * (1.12 if hurries else 1.0))
 	return at + reach
 
 
@@ -978,7 +980,7 @@ func _two(by: String, quick: float, covers: Dictionary) -> void:
 	turner = pivot
 	turned = second
 	_forced("R1", 2, second, 0.3)
-	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.22)
+	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.32)
 	_call(2, second, true)
 	var there := _throw_at(pivot, second + 0.66, covers[1], _take(covers[1], 1, BASES[2], "stretch"), "stretch")
 	_to_first(there, true)
@@ -1012,6 +1014,8 @@ func _caught(path: Dictionary, want: String, on: Array, outs: int, time: float, 
 		men["R1"].go(0.2, PackedVector3Array([men["R1"].home + (BASES[2] - BASES[1]).normalized() * 3.5]), 6.0)
 		var back: Vector3 = men["R1"].place(minf(time + 0.15, there - 0.2))
 		men["R1"].slide(minf(time + 0.15, there - 0.2), PackedVector3Array([BASES[1] + (back - BASES[1]).normalized() * SHORT]), 5.6, "_head")
+		# He dives for the outer corner of the bag: on the inner one stands the man with the ball.
+		_beside("R1", there, INNER * -0.32)
 		_call(1, there + 0.25, true)
 		moment = there
 		spot = BASES[1]
