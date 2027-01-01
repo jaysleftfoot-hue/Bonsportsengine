@@ -125,6 +125,12 @@ func _initialize() -> void:
 		pages.append("books")
 	if app.look.has_menus or app.look.fronts:
 		pages.append_array(["menu 1", "menu 2", "menu 3"])
+	# The papers' boards: "boards" as the page wanted.
+	if "boards" in wanted:
+		for at: int in [1, 2, 0]:
+			app.set_meta("paper", at)
+			app.visit("News")
+			await snap("%s_paper_%d" % [edition, at])
 	for page: String in pages:
 		if wanted.is_empty() or page.to_lower().replace(" ", "_") in wanted:
 			if page == "recruit":

@@ -196,7 +196,7 @@ const HELP := {
 	"Leaders": "The best of the league in every number that counts.",
 	"Advanced stats": "For everybody who wants to know it exactly.",
 	"Awards": "Who was the best of the year, and who leads the race.",
-	"News": "What happened around the league.",
+	"News": "The news, the big board and a mock draft.",
 	"History": "Champions and award winners of the years before.",
 	"Rosters and mods": "Put your own names, faces and logos into the game.",
 }
