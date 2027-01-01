@@ -608,6 +608,7 @@ func _show(dt: float, snap := false) -> void:
 		for act in (plan.men[key] as ManTrack).acts:
 			if act.has("tags") and absf(_clock - float(act["at"]) - 0.4) < 0.6:
 				act["touch"] = (_actors[plan.who[act["tags"]]] as BallActor).touched(actor)
+				act["runner"] = _actors[plan.who[act["tags"]]]
 		actor.mover.has_ball = has.get("by", "") == key and has["how"] == "hand"
 		actor.mover.gloved_ball = has.get("by", "") == key and has["how"] == "glove"
 		actor.mover.takes = plan.takes(key, _clock) if actor.mover.gloved_ball else 0.0

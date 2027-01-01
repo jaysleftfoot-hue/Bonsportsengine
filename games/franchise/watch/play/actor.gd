@@ -311,6 +311,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 			# Round his own knee, not through it.
 			mover.glove_at += (Vector3(act["touch"][0].x - position.x, 0, act["touch"][0].z - position.z)).limit_length(1.0) * 0.28 * sin(PI * over)
 			mover.glove_from = mover.glove_from.lerp(act["touch"][1], over).normalized()
+			mover.glove_at = (act["runner"] as BallActor).beside(mover.glove_at)
 	if act.has("meets") and batting and (act["meets"] as Vector3).is_finite():
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
 		mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / (0.085 if move == "swing" else 0.35), 2.0))
@@ -365,14 +366,20 @@ func touched(by: BallActor) -> Array:
 			made = [on + off.normalized() * (float(row[2]) + BallFlight.ROUND), -off.normalized()]
 	if least < 1.45:
 		# On that limb, and not in another one.
-		for go in 2:
-			for row: Array in LEGS + ARMS:
-				var spot: Vector3 = made[0]
-				var off := spot - Geometry3D.get_closest_point_to_segment(spot, frame * mover._at[mover._bone[row[0]]], frame * mover._at[mover._bone[row[1]]])
-				var room := float(row[2]) + BallFlight.ROUND - off.length()
-				if room > 0.0:
-					made[0] = spot + off.normalized() * room
+		made[0] = beside(made[0])
 	return made
+
+
+## The nearest place to this one where a ball is in none of his limbs.
+func beside(spot: Vector3) -> Vector3:
+	var frame := figure.skeleton.global_transform
+	for go in 2:
+		for row: Array in LEGS + ARMS:
+			var off := spot - Geometry3D.get_closest_point_to_segment(spot, frame * mover._at[mover._bone[row[0]]], frame * mover._at[mover._bone[row[1]]])
+			var room := float(row[2]) + BallFlight.ROUND - off.length()
+			if room > 0.0:
+				spot += off.normalized() * room
+	return spot
 
 
 ## A ball that comes to his glove is in front of the leather, never in it or behind it.
