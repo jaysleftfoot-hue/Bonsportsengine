@@ -2550,8 +2550,8 @@ func _is_tackled() -> void:
 		if arms == 2:
 			all += _flat(man.speed) * man.weight
 			weighs += man.weight
-			if first == null or _has_since[man.id] < _has_since[first.id]:
-				first = man
+		if first == null or _has_since[man.id] < _has_since[first.id]:
+			first = man
 	_gone = clampf(_gone + (pulls if pulls > 0.0 else -1.5) * STEP, 0.0, 1.0)
 	if _gone < 1.0 or first == null:
 		has.swept = Vector3.ZERO
@@ -2727,7 +2727,7 @@ func _runs_down(man: Man, has: Man, line: bool) -> void:
 		man.face = atan2(gap.x, gap.z)
 		var grabs := 420.0 + 12.0 * man.rating("Tackling", 55.0) - 4.0 * has.rating("Break tackle", 40.0)
 		for k in 2:
-			crowd.take_hold(man, k, has, grabs, [8, 9, 10, 11, 2, 0], _grabs_from(man))
+			crowd.take_hold(man, k, has, grabs, [8, 9, 10, 11, 2, 0], _grabs_from(man), true)
 		return
 	var knows := man.rating("Defensive IQ") * 0.01
 	# Whoever knows the game runs to where they will meet; others run to where he is, and come too late.
