@@ -28,6 +28,8 @@ var pick := 0
 ## What a coach costs in words, and why he can't be hired ("" if he can): (coach) -> String.
 var cost: Callable
 var refuses: Callable
+## More about an assistant, if the game has any: (coach) -> [[what, words], ...].
+var also: Callable
 ## What is left to spend, in words.
 var purse := ""
 ## Lines under the card: [words, how many, of how many].
@@ -135,6 +137,8 @@ func _card() -> void:
 		facts.append(["Next level", "%d of %d XP" % [int(one["xp"]) - BseCoachTree.xp_for(level), BseCoachTree.xp_for(level + 1) - BseCoachTree.xp_for(level)] if level < BseCoachTree.TOP else "The top"])
 		if _tight and at > 0:
 			facts.remove_at(1)
+		if at > 0 and also.is_valid():
+			facts.append_array(also.call(one))
 		for fact: Array in facts:
 			say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), fact[0], "label", small, quiet, HORIZONTAL_ALIGNMENT_LEFT)
 			say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), fact[1], "strong", small, ink, HORIZONTAL_ALIGNMENT_RIGHT)
