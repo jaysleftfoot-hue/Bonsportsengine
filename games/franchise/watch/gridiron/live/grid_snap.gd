@@ -332,7 +332,7 @@ func _assign() -> void:
 		if man.team == 1 and man.middle.x < 6.0 and absf(man.middle.z) < 6.0:
 			free.append(man)
 	for man in crowd.men:
-		if man.team == 0 and (man.place in ["LT", "LG", "C", "RG", "RT"] or man.place == "TE" and kind != "fake"):
+		if man.team == 0 and (man.place in ["LT", "LG", "C", "RG", "RT"] or man.place == "TE" and kind == "run"):
 			var best: GridBody
 			for other in free:
 				if best == null or _cost(man, other) < _cost(man, best):
@@ -1116,6 +1116,9 @@ func _quarterback(qb: GridBody, hb: GridBody) -> void:
 			# He looks downfield: who comes from ahead he sees early, who comes round behind him he only feels when he is there.
 			var seen := smoothstep(-0.35, 0.45, _flat(man.middle - qb.middle).normalized().dot((qb.facing.z + Vector3.RIGHT).normalized()))
 			feels = feels or his < lerpf(0.10, 0.28, seen) + qb.rating("Offensive IQ") * lerpf(0.0018, 0.0042, seen)
+	# He needs a moment to take it in, the less the better he knows the game.
+	_felt = _felt + STEP if feels else 0.0
+	feels = _felt > lerpf(0.42, 0.14, qb.rating("Offensive IQ") * 0.01)
 	if feels and _wind > time + 0.06 and target:
 		_wind = time + 0.06
 	if _wind < 0.0 or time < _wind:
@@ -1659,6 +1662,8 @@ var _brings := -1
 var _brings_in := 0.0
 var _brought := -9.0
 var _takes_over := -9.0
+## How long the passer has felt somebody come, in seconds.
+var _felt := 0.0
 
 
 func _run_with(man: GridBody) -> void:
