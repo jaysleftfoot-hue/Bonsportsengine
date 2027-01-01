@@ -62,6 +62,7 @@ var _puck: PuckView
 var _nets: NetMotion
 var _spray := IceSpray.new()
 var _loose := LooseSticks.new()
+var _shadows := IceShadows.new()
 var _prints := JerseyPrints.new()
 var _figures := {}
 var _score: Label
@@ -138,6 +139,8 @@ func _build() -> void:
 	_crew.setup(sim, "%s-%s" % [_home.id, _away.id], _prints)
 	add_child(_loose)
 	_loose.setup(self)
+	add_child(_shadows)
+	_shadows.follow(_figures.values() + _crew.figures)
 	_build_hud()
 	_replays = LiveReplays.new()
 	add_child(_replays)
@@ -534,6 +537,7 @@ func _draw_state(delta: float) -> void:
 	SkaterFigure.tell_apart(_figures.values(), time, _crew.along_with({}).values())
 	_loose.draw(sim, ahead, time)
 	_crew.show_crew(sim, ahead, delta, rate)
+	_shadows.run()
 	_nets.advance(time)
 	_spray.speed_scale = rate
 	# A carried puck is drawn on his blade, which is going to where the game has the puck. Let go, it eases back onto its own way.
@@ -622,7 +626,20 @@ func _build_hud() -> void:
 	var view := Button.new()
 	view.text = "Ice level"
 	view.toggle_mode = true
-	view.toggled.connect(func(on: bool) -> void: _broadcast.ice_level = on)
+	var behind := Button.new()
+	behind.text = "End view"
+	behind.toggle_mode = true
+	behind.tooltip_text = "From high up behind one end, looking down the length of the ice"
+	behind.toggled.connect(func(on: bool) -> void:
+		_broadcast.behind = on
+		if on:
+			view.button_pressed = false)
+	row.add_child(behind)
+	view.tooltip_text = "From just inside the boards"
+	view.toggled.connect(func(on: bool) -> void:
+		_broadcast.ice_level = on
+		if on:
+			behind.button_pressed = false)
 	row.add_child(view)
 	_heads_button = Button.new()
 	_heads_button.tooltip_text = "What is written above the players: numbers, names, both or nothing. The N key does the same"

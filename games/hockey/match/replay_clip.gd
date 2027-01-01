@@ -233,6 +233,8 @@ func show(match_view: Node3D, time: float, spray: IceSpray) -> void:
 		if not _drawn.has(id) or (id + _turn) % REST_EVERY == 0 or is_on_ice(id, time):
 			_drawn[id] = true
 			_show_player(id, time)
+	if "_shadows" in match_view:
+		match_view._shadows.run(true)
 
 
 func _show_player(id: int, time: float) -> void:
