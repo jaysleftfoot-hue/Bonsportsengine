@@ -393,7 +393,6 @@ func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: 
 
 ## It lies on him and not in him: whatever part it would be in pushes it out.
 func _seat(man: BseAthlete) -> void:
-	var was := at
 	for round in 5:
 		var clear := true
 		for part in AGAINST:
@@ -416,8 +415,6 @@ func _seat(man: BseAthlete) -> void:
 				clear = false
 		if clear:
 			break
-	var moved := (at - was).length()
-	gap = Vector3(gap.x + moved, maxf(gap.y, moved), gap.z + 1.0)
 
 
 ## From the throwing hand to the middle of the ball.
