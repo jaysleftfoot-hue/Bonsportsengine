@@ -4,7 +4,7 @@ Fonts, SIL Open Font License 1.1 (licence texts next to them in `fonts/`):
 - Rajdhani, by Indian Type Foundry
 - Saira, by Omnibus-Type
 
-Recorded motion, the pitch in `watch/play/clips/pitch.json` (recording 124_01 of the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, turned into directions of limbs and played on our own bodies):
+Recorded motion, the pitch and the throw in `watch/play/clips/pitch.json` (recording 124_01 of the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, turned into directions of limbs and played on our own bodies):
 - "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 
 Everything else, teams, badges, icons, portraits and backdrops, was made for this game. No real leagues, clubs, schools' marks or players.

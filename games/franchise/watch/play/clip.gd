@@ -58,6 +58,21 @@ const HIGH := 1.21
 ## Puts the recorded pitch under the poses of our own: those say how it begins and ends, how hands, ball and feet are turned, where
 ## the front foot lands and where the ball leaves the hand. What lies between is how a pitcher really does it.
 static func pitch(times: PackedFloat32Array, own: Callable, path: String) -> Array:
+	return _over(times, own, path, {"body": [-1.30, -0.95, 0.30, 0.74], "arms": [-0.86, -0.56, 0.26, 0.62], "legs": true, "trunk": 1.0, "other_arm": 1.0, "after": 0.22})
+
+
+## A throw from the field has the trunk and the arms of the recorded one. Its step is shorter, so the legs stay those of our own poses
+## and the trunk leans less.
+static func throws(times: PackedFloat32Array, own: Callable, path: String) -> Array:
+	return _over(times, own, path, {"body": [-0.44, -0.26, 0.16, 0.50], "arms": [-0.44, -0.20, 0.16, 0.46], "legs": false, "trunk": 0.75, "other_arm": 0.45, "after": 0.12})
+
+
+static func _over(times: PackedFloat32Array, own: Callable, path: String, how: Dictionary) -> Array:
+	var in_body: Array = how["body"]
+	var in_arms: Array = how["arms"]
+	var legs: bool = how["legs"]
+	var trunk: float = how["trunk"]
+	var after: float = how["after"]
 	var clip := BallClip.new(path)
 	var made_times := PackedFloat32Array()
 	var rows: Array[PackedFloat32Array] = []
@@ -75,9 +90,16 @@ static func pitch(times: PackedFloat32Array, own: Callable, path: String) -> Arr
 			v.resize(BodyPose.SIZE)
 			own.call(t, v)
 			var was := BodyPose.chest(v)
-			var body := smoothstep(-1.30, -0.95, t) * (1.0 - smoothstep(0.30, 0.74, t))
-			var arms := smoothstep(-0.86, -0.56, t) * (1.0 - smoothstep(0.26, 0.62, t))
+			var body := smoothstep(in_body[0], in_body[1], t) * (1.0 - smoothstep(in_body[2], in_body[3], t))
+			var arms := smoothstep(in_arms[0], in_arms[1], t) * (1.0 - smoothstep(in_arms[2], in_arms[3], t))
 			var new := clip._row(v, t, lands, plants)
+			if not legs:
+				var made := new
+				new = v.duplicate()
+				for at: int in [BodyPose.PELVIS, BodyPose.TRUNK]:
+					BodyPose.write(new, at, BodyPose.read(v, at).lerp(BodyPose.read(made, at), trunk))
+				for at: int in [BodyPose.HAND_L, BodyPose.HAND_R, BodyPose.ELBOW_L, BodyPose.ELBOW_R]:
+					BodyPose.write(new, at, BodyPose.read(made, at))
 			if pass_of == 0:
 				# The ball leaves from where it always did.
 				lets_go = was * (BodyPose.read(v, BodyPose.HAND_R) - BodyPose.CHEST) - BodyPose.chest(new) * (BodyPose.read(new, BodyPose.HAND_R) - BodyPose.CHEST)
@@ -91,15 +113,19 @@ static func pitch(times: PackedFloat32Array, own: Callable, path: String) -> Arr
 				new[BodyPose.KNEES + k] = lerpf(v[BodyPose.KNEES + k], new[BodyPose.KNEES + k], body)
 			var chest := BodyPose.chest(new)
 			new[BodyPose.HEAD] += v[BodyPose.PELVIS] + v[BodyPose.TRUNK] - new[BodyPose.PELVIS] - new[BodyPose.TRUNK]
-			var close := smoothstep(-0.20, 0.0, t) * (1.0 - smoothstep(0.0, 0.22, t))
+			var close := smoothstep(-0.20, 0.0, t) * (1.0 - smoothstep(0.0, after, t))
 			for side in 2:
 				var hand: int = [BodyPose.HAND_L, BodyPose.HAND_R][side]
 				var goes := BodyPose.read(new, hand)
+				var share: float = arms * (1.0 if side == 1 else float(how["other_arm"]))
 				if side == 1:
 					goes += chest.basis.inverse() * lets_go * close
-				BodyPose.write(new, hand, BodyPose.read(v, hand).lerp(goes, arms))
 				var elbow: int = [BodyPose.ELBOW_L, BodyPose.ELBOW_R][side]
-				BodyPose.write(new, elbow, BodyPose.read(v, elbow).normalized().lerp(BodyPose.read(new, elbow), arms))
+				if legs:
+					BodyPose.write(new, hand, BodyPose.read(v, hand).lerp(goes, share))
+					BodyPose.write(new, elbow, BodyPose.read(v, elbow).normalized().lerp(BodyPose.read(new, elbow), share))
+				else:
+					_arm_between(new, side, BodyPose.read(v, hand), BodyPose.read(v, elbow), goes, BodyPose.read(new, elbow), share)
 			# His hand is turned to the plate as it always was when the ball leaves, whatever his chest does.
 			var turned := chest.basis.inverse() * was.basis
 			for at: int in [BodyPose.PALM_R, BodyPose.FINGERS_R]:
@@ -108,6 +134,25 @@ static func pitch(times: PackedFloat32Array, own: Callable, path: String) -> Arr
 			made_times.append(t)
 			rows.append(new)
 	return [made_times, rows]
+
+
+## An arm some way from one pose to another, upper arm and forearm each turning there, so that the elbow never jumps over.
+static func _arm_between(into: PackedFloat32Array, side: int, hand_a: Vector3, pole_a: Vector3, hand_b: Vector3, pole_b: Vector3, share: float) -> void:
+	var from := BodyPose.CHEST + Vector3(SHOULDER.x * (1 - 2 * side), SHOULDER.y, SHOULDER.z)
+	var upper: Array[Vector3] = []
+	var fore: Array[Vector3] = []
+	for one: Array in [[hand_a, pole_a], [hand_b, pole_b]]:
+		var line: Vector3 = one[0] - from
+		var far := clampf(line.length(), absf(UPPER - FORE) + 0.01, UPPER + FORE - 0.002)
+		var way := line.normalized()
+		var along := (UPPER * UPPER - FORE * FORE + far * far) / (2.0 * far)
+		var elbow := way * along + (one[1] as Vector3).slide(way).normalized() * sqrt(maxf(UPPER * UPPER - along * along, 0.0))
+		upper.append(elbow.normalized())
+		fore.append((way * far - elbow).normalized())
+	var up := upper[0].slerp(upper[1], share) * UPPER
+	var goes := up + fore[0].slerp(fore[1], share) * FORE
+	BodyPose.write(into, [BodyPose.HAND_L, BodyPose.HAND_R][side], from + goes)
+	BodyPose.write(into, [BodyPose.ELBOW_L, BodyPose.ELBOW_R][side], up.slide(goes.normalized()).normalized())
 
 
 ## When the front foot is down.

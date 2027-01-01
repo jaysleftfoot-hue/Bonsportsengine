@@ -96,7 +96,7 @@ const MOVES := {
 	],
 	"throw": [
 		[-0.50, "chest", {"hips": Vector3(0, -0.12, 0), "pelvis": Vector3(-0.6, 0.15, 0), "trunk": Vector3(-0.2, 0.05, 0), "head": Vector2(0.7, -0.05), "hl": Vector3(0.02, 1.32, 0.26), "hr": Vector3(-0.17, 1.32, 0.20), "pr": Vector3(0.9, -0.25, 0.2), "pl": Vector3(-0.8, 0.2, -0.3), "fr": Vector3(-0.10, 0, 0.10), "frr": Vector2(-1.0, 0.0), "fl": Vector3(0.10, 0.10, 0.15), "flr": Vector2(-0.5, 0.2)}],
-		[-0.28, "", {"hips": Vector3(0, -0.12, 0.12), "pelvis": Vector3(-1.15, 0.06, 0), "trunk": Vector3(-0.20, 0.0, -0.08), "head": Vector2(1.1, 0.0), "fr": Vector3(-0.06, 0, 0.0), "frr": Vector2(-1.35, 0.0), "fl": Vector3(-0.02, 0.18, 0.40), "flr": Vector2(-0.8, 0.0), "hl": Vector3(0.40, 1.42, 0.24), "hr": Vector3(-0.38, 1.18, -0.08), "gl": Vector3.ZERO, "gr": Vector3.ZERO, "pr": Vector3(0, -0.6, -0.9), "pl": Vector3(-0.3, -0.7, -0.5), "er": Vector3(-1, 0.15, -0.35), "el": Vector3(0.6, 0.2, -0.6)}],
+		[-0.28, "", {"hips": Vector3(0, -0.12, 0.12), "pelvis": Vector3(-1.15, 0.06, 0), "trunk": Vector3(-0.20, 0.0, -0.08), "head": Vector2(1.1, 0.0), "fr": Vector3(-0.06, 0, 0.0), "frr": Vector2(-1.35, 0.0), "fl": Vector3(-0.02, 0.18, 0.40), "flr": Vector2(-0.8, 0.0), "hl": Vector3(0.40, 1.42, 0.24), "hr": Vector3(-0.40, 1.42, 0.02), "gl": Vector3.ZERO, "gr": Vector3.ZERO, "pr": Vector3(0, -0.4, -0.9), "pl": Vector3(-0.3, -0.7, -0.5), "er": Vector3(-1, -0.45, -0.35), "el": Vector3(0.6, 0.2, -0.6)}],
 		[-0.20, "", {"hips": Vector3(0, -0.17, 0.27), "pelvis": Vector3(-0.98, 0.06, 0), "trunk": Vector3(-0.34, 0.0, -0.05), "head": Vector2(1.1, 0.0), "fl": Vector3(0.02, 0.10, 0.74), "flr": Vector2(-0.45, 0.0), "frr": Vector2(-1.3, 0.15), "hl": Vector3(0.50, 1.45, 0.22), "hr": Vector3(-0.60, 1.40, -0.16), "er": Vector3(-1, -0.25, -0.35)}],
 		[-0.165, "", {"hips": Vector3(0, -0.19, 0.36), "pelvis": Vector3(-0.78, 0.06, 0), "trunk": Vector3(-0.38, 0.0, -0.05), "fl": Vector3(0.03, 0.05, 0.86), "hr": Vector3(-0.56, 1.52, -0.28), "er": Vector3(-1, 0.0, -0.1)}],
 			[-0.13, "", {"hips": Vector3(0, -0.21, 0.42), "pelvis": Vector3(-0.65, 0.06, 0), "trunk": Vector3(-0.45, 0.0, 0), "head": Vector2(1.0, 0.0), "fl": Vector3(0.06, 0, 0.96), "flr": Vector2(-0.1, -0.05), "frr": Vector2(-1.2, 0.4), "hl": Vector3(0.56, 1.46, 0.20), "hr": Vector3(-0.44, 1.76, -0.10), "pr": Vector3(-0.1, 0.4, -0.9), "er": Vector3(-1, -0.1, -0.3)}],
@@ -257,13 +257,14 @@ static func move(name: String, left := false, style := 0) -> Array:
 			var made := BodyPose.make(words)
 			poses.append(BodyPose.mirrored(made) if left else made)
 		_made[key] = [times, poses]
-		if name == "pitch":
+		if name in ["pitch", "throw"]:
 			var words_only := poses
 			if left:
 				words_only = [] as Array[PackedFloat32Array]
 				for pose in poses:
 					words_only.append(BodyPose.mirrored(pose))
-			var rows := BallClip.pitch(times, func(at: float, into: PackedFloat32Array) -> void: _between(times, words_only, at, into), PITCH)
+			var ours := func(at: float, into: PackedFloat32Array) -> void: _between(times, words_only, at, into)
+			var rows := BallClip.pitch(times, ours, PITCH) if name == "pitch" else BallClip.throws(times, ours, PITCH)
 			if left:
 				for k in rows[1].size():
 					rows[1][k] = BodyPose.mirrored(rows[1][k])
