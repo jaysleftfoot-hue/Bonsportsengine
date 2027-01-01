@@ -90,6 +90,8 @@ vec3 raised(vec3 normal, vec3 at, float high) {
 }
 
 void vertex() {
+	// The exporter turned the second value round. From here on it is (x, how far behind the middle) as the body was modelled.
+	UV2.y = 1.0 - UV2.y;
 	float height = UV.y - 2.0;
 	bool trunk = 1.0 - UV.y < -0.5;
 	covered = -1.0;
@@ -181,14 +183,35 @@ void fragment() {
 		worn = 1.0;
 	}
 	float leather = 0.0;
+	float grips = 0.0;
+	float glove_high = 0.0;
 	if (gloved > 0.5 && UV.x > CUFF) {
 		float palm = smoothstep(0.42, 0.50, COLOR.g);
 		float strap = step(UV.x, 1.04);
+		// Across the hand, in metres from its middle: the forefinger is above 0 and the little one below.
+		vec2 flat_ = vec2(abs(UV2.x) - 0.5686, UV2.y + 0.2390);
+		float wide = dot(flat_, vec2(-0.912, -0.409)) * 1.45;
 		float fingers = smoothstep(FINGERS_FROM, FINGERS_FROM + 0.006, UV.x);
 		// Ribs over the knuckles, a pad on the back of the hand.
 		float ribs = 0.86 + 0.14 * smoothstep(-0.5, 0.2, sin(UV.x * 420.0)) ;
 		vec3 back = mix(glove_color, glove_trim * ribs, fingers);
-		over = mix(back, glove_palm * mix(0.86, 1.04, mottle), palm);
+		// Knitted back: ribs of elastic between the bones of the hand, and a seam where the fingers are sewn on.
+		float pixel = fwidth(wide);
+		float groove = abs(fract(wide / 0.0190 + 0.10) - 0.5) * 0.0190;
+		float lines = smoothstep(0.0016 + pixel, 0.0004, groove) * smoothstep(1.075, 1.095, UV.x) * smoothstep(1.185, 1.165, UV.x) * (1.0 - palm);
+		float sewn = smoothstep(0.0035 + fwidth(UV.x), 0.0008, abs(UV.x - FINGERS_FROM)) * (1.0 - palm);
+		// The palm is a sheet of tacky leather, cut where the hand folds: at every joint of the fingers, and round the ball of the thumb.
+		vec3 folds = abs(vec3(UV.x) - vec3(1.165, 1.225, 1.285));
+		float cut = smoothstep(0.0050 + fwidth(UV.x), 0.0012, min(folds.x, min(folds.y, folds.z)));
+		cut = max(cut, smoothstep(0.0022 + pixel, 0.0006, abs(wide - 0.020 + 0.55 * max(UV.x - 1.070, 0.0))) * smoothstep(1.160, 1.145, UV.x));
+		cut *= palm;
+		float weave = texture(grain, spot * vec2(260.0, 240.0)).r;
+		glove_high = -0.0011 * lines - 0.0008 * sewn - 0.0013 * cut + 0.00016 * weave * palm;
+		// Black leather is never quite black out in the light.
+		vec3 tacky = max(glove_palm, vec3(0.030)) * mix(0.80, 1.15, mottle);
+		back = max(back, vec3(0.020)) * (1.0 - 0.35 * lines - 0.40 * sewn) * mix(0.88, 1.06, weave);
+		over = mix(back, tacky * (1.0 - 0.45 * cut), palm);
+		grips = palm;
 		over = mix(over, glove_trim, strap);
 		// A seam on both sides of the strap.
 		over *= 1.0 - 0.45 * smoothstep(0.004, 0.001, abs(UV.x - 1.04)) - 0.45 * smoothstep(0.003, 0.0, abs(UV.x - CUFF));
@@ -200,10 +223,13 @@ void fragment() {
 		NORMAL = raised(NORMAL, VERTEX, high * (1.3 + 1.5 * strong));
 		skin *= 1.0 + 22.0 * (1.0 + strong) * min(high, 0.0) + 6.0 * max(high, 0.0);
 	}
+	if (leather > 0.0) {
+		NORMAL = raised(NORMAL, VERTEX, glove_high);
+	}
 	ALBEDO = mix(skin * mix(vec3(0.42, 0.33, 0.31), vec3(1.0), open), over * mix(0.45, 1.0, open), worn);
 	NORMAL = normalize(NORMAL + TANGENT * (pores - 0.5) * 0.10 + BINORMAL * (mottle - 0.5) * 0.08);
 	ROUGHNESS = mix(mix(0.60, 0.68, pores) - 0.24 * sweat * smoothstep(0.30, 0.65, patches), 0.72, worn);
-	ROUGHNESS = mix(ROUGHNESS, 0.52, leather);
-	SPECULAR = (0.34 + 0.15 * sweat) * open;
+	ROUGHNESS = mix(ROUGHNESS, mix(0.74, 0.44, grips), leather);
+	SPECULAR = mix((0.34 + 0.15 * sweat), mix(0.30, 0.55, grips), leather) * open;
 	SSS_STRENGTH = 0.18 * (1.0 - worn);
 }

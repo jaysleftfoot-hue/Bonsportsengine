@@ -35,6 +35,43 @@ def say(*words):
     print("%5.0f s " % (time.time() - began), *words)
 
 
+def low_crotch(points):
+    """A man's legs meet at 0.47 to 0.48 of his height, those of the base model at 0.515. Everything between them comes down, and
+    the thighs below are as close as they are on an athlete. Nothing changes at the hips and above."""
+    x, z = np.abs(points[:, 0]), points[:, 2]
+    step = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    between = step(0.100, 0.035, x)
+    down = 0.072 * step(0.800, 0.995, z) * step(1.120, 1.010, z) * between
+    found = points.copy()
+    found[:, 2] -= down
+    near = step(0.740, 0.860, found[:, 2]) * step(0.960, 0.930, found[:, 2]) * step(0.085, 0.030, x)
+    found[:, 0] -= np.sign(points[:, 0]) * np.maximum(x - 0.007, 0) * 0.75 * near
+    return found
+
+
+def full_thumbs(figure, points, normals):
+    """A man's thumb grows out of a thick root: the ball of the hand on its palm side and a web of skin to the forefinger."""
+    points = points.copy()
+    smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    for side in ("_L", "_R"):
+        column = lambda name: figure.w[:, figure.names.index(name + side)]
+        root, joint, last = (figure.bones["thumb_%d%s" % (i, side)][1] for i in (1, 2, 3))
+        finger = figure.bones["index_1" + side][1]
+        more = 0.0030 * column("thumb_1") + 0.0022 * column("thumb_2") + 0.0020 * column("thumb_3")
+        points += normals * more[:, None]
+        # The web goes out towards the line from the thumb's second joint to the forefinger.
+        middle = (joint + finger) / 2
+        across = (finger - joint) / np.linalg.norm(finger - joint)
+        out = middle - (root + figure.bones["hand" + side][1]) / 2
+        out -= across * (out @ across)
+        out /= np.linalg.norm(out)
+        off = points - middle
+        on_hand = smooth(0.2, 0.7, column("hand") + column("thumb_1") + 0.5 * column("thumb_2"))
+        there = np.exp(-((off @ across) / 0.020) ** 2) * smooth(-0.045, -0.012, off @ out) * on_hand
+        points += out * (0.010 * there)[:, None]
+    return points
+
+
 def smoothed_figure():
     """The body, without the parts of the base model that no cloth should follow."""
     figure = body.Figure()
@@ -43,7 +80,7 @@ def smoothed_figure():
     edges = body.edges_of(figure.polygons)
     near = np.exp(-((np.abs(p[:, 0]) / 0.060) ** 4 + ((p[:, 2] - hip + 0.035) / 0.115) ** 4))
     eased = body.eased(p, edges, 160, 0.5, near > 0.04)
-    figure.points = p * (1 - near)[:, None] + eased * near[:, None]
+    figure.points = low_crotch(p * (1 - near)[:, None] + eased * near[:, None])
     # An athlete's legs: full thighs in front and behind, a strong seat and calves.
     normals = body.normals_of(figure.points, figure.polygons)
     q, ankle = figure.points, figure.bones["shin_L"][2]
@@ -53,7 +90,7 @@ def smoothed_figure():
     legs = figure.w[:, [i for i, n in enumerate(figure.names) if n.split("_")[0] in ("thigh", "shin", "pelvis")]].sum(axis=1)
     more = 0.016 * bump(0.27, 0.14) * np.maximum(ahead, 0) + 0.014 * bump(0.24, 0.13) * np.maximum(-ahead, 0) + 0.014 * bump(0.02, 0.09) * np.maximum(-ahead, 0)
     more += 0.007 * bump(0.20, 0.16) + 0.014 * bump(0.63, 0.085) * np.maximum(-ahead, 0) + 0.003 * bump(0.63, 0.1)
-    figure.points = q + normals * (more * legs)[:, None]
+    figure.points = full_thumbs(figure, q + normals * (more * legs)[:, None], normals)
     figure.normals = body.normals_of(figure.points, figure.polygons)
     figure.tree = BVHTree.FromPolygons([tuple(q) for q in figure.points], figure.polygons)
     return figure
@@ -61,7 +98,7 @@ def smoothed_figure():
 
 def kept(make, *given):
     """A garment made before with the same instructions is taken from the workshop's shelf."""
-    text = "".join(inspect.getsource(f) for f in (make, smoothed_figure, piece, loosened, drape, arm_place)) + repr(given)
+    text = "".join(inspect.getsource(f) for f in (make, smoothed_figure, low_crotch, full_thumbs, piece, loosened, drape, arm_place)) + repr(given)
     path = os.path.join(SHELF, "%s_%s.npz" % (make.__name__, hashlib.md5(text.encode()).hexdigest()[:12]))
     if not os.path.exists(path):
         points, tris, values = make(FIGURE[0], *given)

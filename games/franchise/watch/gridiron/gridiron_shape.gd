@@ -42,6 +42,20 @@ func _init(player: Player, job := "") -> void:
 	hangs = 0.005 * clampf(heavy - 1.6, 0.0, 1.6) if job == "line" else 0.0
 
 
+## His head sits this much lower on his shoulders than a basketball player's, in metres: the neck is short, and the helmet is close above
+## the pads. It brings the head to where it is in the physics.
+const NECK_SHORTER := 0.022
+
+
+func apply(model: Node3D, skeleton: Skeleton3D, rest: Dictionary) -> void:
+	super(model, skeleton, rest)
+	var head := skeleton.find_bone("head")
+	var own := skeleton.get_bone_rest(head)
+	own.origin *= 1.0 - NECK_SHORTER / own.origin.length()
+	skeleton.set_bone_rest(head, own)
+	skeleton.set_bone_pose_position(head, own.origin)
+
+
 ## Big men in this sport are firm: what they weigh is spread over hips, back and chest, and doesn't hang over the belt.
 func _weighs(kind: String) -> float:
 	var more := maxf(heavy - SOLID, 0.0)

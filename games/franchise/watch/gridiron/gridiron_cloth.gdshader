@@ -19,10 +19,10 @@ uniform float dirt = 0.0;
 uniform float luck = 0.0;
 
 // The pads in the trousers, as in build_pads.py: middle, half the size, taper.
-const vec2 THIGH_AT = vec2(0.140, 0.845);
-const vec2 THIGH_HALF = vec2(0.068, 0.108);
-const vec2 KNEE_AT = vec2(0.149, 0.620);
-const vec2 KNEE_HALF = vec2(0.074, 0.076);
+const vec2 THIGH_AT = vec2(0.140, 0.822);
+const vec2 THIGH_HALF = vec2(0.064, 0.092);
+const vec2 KNEE_AT = vec2(0.149, 0.612);
+const vec2 KNEE_HALF = vec2(0.062, 0.068);
 
 vec4 print_at(sampler2D image, vec2 spot, vec2 middle, vec2 size, float way) {
 	vec2 uv = vec2((spot.x - middle.x) * way, middle.y - spot.y) / size + 0.5;
@@ -101,11 +101,11 @@ void fragment() {
 		float waist = COLOR.b * 0.1;
 		float side = abs(turn);
 		// The pads: stitched round, and standing out with a clear edge.
-		float thigh = pad(vec2(turn, at.y), THIGH_AT, THIGH_HALF, 0.20);
+		float thigh = pad(vec2(turn, at.y), THIGH_AT, THIGH_HALF, 0.16);
 		float knee = pad(vec2(turn, at.y), KNEE_AT, KNEE_HALF, 0.06);
 		float near = min(thigh, knee);
 		vec3 round_ = seam(near - 0.0035, turn * 1.2 + at.y, 0.0035);
-		high += 0.0024 * smoothstep(0.0015, -0.0075, near);
+		high += 0.0010 * smoothstep(0.0015, -0.0140, near);
 		// The side stripe is a strip of its own, from the belt to the hem.
 		if (piped) {
 			float strip = band(side, -1.0, 0.024);
