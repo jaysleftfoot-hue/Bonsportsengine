@@ -358,6 +358,7 @@ func _out_of_gate(spot: Vector3, after: float) -> Vector3:
 func rest(spot: Vector3, standing: bool, gesture: String, delta: float, rate: float) -> void:
 	var cheering := gesture == "cheer"
 	var time := delta * rate
+	_footing.gone_by = delta
 	var side_of_ice := signf(spot.z)
 	var wall := MatchDirector.HALF_WIDTH
 	if not _resting:
@@ -657,6 +658,7 @@ func is_goalie() -> bool:
 func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float, delta: float, rate: float) -> void:
 	var time := delta * rate
 	_footing.rate = rate
+	_footing.gone_by = delta
 	if _resting:
 		_come_on(skater)
 	var spot := skater.seen(ahead)
@@ -2330,6 +2332,9 @@ class Footing extends SkeletonModifier3D:
 	var own := Vector3.ZERO
 	## How fast the game is played.
 	var rate := 1.0
+	## The time that went by for the rest of him since his last picture, in seconds. Arms that go by a clock of their own trail behind his
+	## body, or run ahead of it, whenever a picture takes longer or shorter than the game thinks. Less than 0 when nobody says.
+	var gone_by := -1.0
 	## How much what these arms do on top of the clips speeds up or slows down at most, in m/s²: the blade, the hands and, in
 	## rad/s², an elbow round its arm. What moves evenly is followed exactly, however fast it is.
 	const BLADE_PULL := 200.0
@@ -2788,7 +2793,7 @@ class Footing extends SkeletonModifier3D:
 		if not is_seen and not again and Engine.get_process_frames() - _shaped_on < UNSEEN_EVERY and not _shaped.is_empty():
 			# Nobody sees him: he stays as he was for a picture or two, and the time counts next time.
 			if delta > 0.0:
-				_unseen_for += delta
+				_unseen_for += _went_by(skeleton, delta)
 			for bone: int in _shaped:
 				skeleton.set_bone_pose(bone, _shaped[bone])
 			return
@@ -2799,7 +2804,7 @@ class Footing extends SkeletonModifier3D:
 		_came.resize(skeleton.get_bone_count())
 		for bone in _came.size():
 			_came[bone] = skeleton.get_bone_pose(bone)
-		_shape(skeleton, 0.0 if again else (delta if delta > 0.0 else skeleton.get_process_delta_time()) + _unseen_for)
+		_shape(skeleton, 0.0 if again else _went_by(skeleton, delta) + _unseen_for)
 		_unseen_for = 0.0
 		_shaped.clear()
 		for bone in _came.size():
@@ -2807,6 +2812,11 @@ class Footing extends SkeletonModifier3D:
 			if pose != _came[bone]:
 				_shaped[bone] = pose
 		_shaped_on = Engine.get_process_frames()
+
+	func _went_by(skeleton: Skeleton3D, delta: float) -> float:
+		if gone_by >= 0.0:
+			return gone_by
+		return delta if delta > 0.0 else skeleton.get_process_delta_time()
 
 	func _is_as_it_came(skeleton: Skeleton3D) -> bool:
 		for bone in _came.size():
