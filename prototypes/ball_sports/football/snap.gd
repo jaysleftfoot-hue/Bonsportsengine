@@ -1580,11 +1580,20 @@ func _get_ball(man: Man) -> void:
 			if gone_by < out:
 				t -= sqrt(out * out - gone_by * gone_by) / by.length()
 			to = ball.at + by * clampf(t, 0.0, 0.3)
+		# He shows his hands with bent elbows first and goes out to the ball in the last moment.
+		var comes := maxf((ball.speed - man.speed).dot((man.chest() - ball.at).normalized()), 3.0)
+		var shown := smoothstep(SHOWS.x, SHOWS.y, near / comes)
+		to = to.lerp(man.chest() + (to - man.chest()).limit_length(SHOWN * man.size) + Vector3.UP * 0.08 * man.size, shown)
 		var line := ball.speed.normalized().cross(Vector3.UP).normalized() * 0.09
 		if line.dot(man.facing.x) < 0.0:
 			line = -line
 		man.hand_to[0] = _in_front(man, to + line)
 		man.hand_to[1] = _in_front(man, to - line)
+
+
+## From so long before the ball is there his hands go out to it, in seconds, and how far before his chest they are at most until then, in metres for a man of 1.85 m.
+static var SHOWS := Vector2(0.13, 0.30)
+static var SHOWN := 0.34
 
 
 ## How far from a spot just before his chest hands meet the ball, in metres for a man of 1.85 m: nearly at arm's length, so that the arms can give.

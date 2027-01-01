@@ -489,8 +489,9 @@ func make_pose(step: float) -> void:
 	toward = _leans_to.normalized() if _leans_to.length() > 0.05 else Vector3(0, 0, 1)
 	# Whoever stops keeps his chest up and sits down into it: only his feet go ahead of him.
 	var stops := maxf(-_into.y, 0.0)
-	leans *= 1.0 - STOPS_UPRIGHT * smoothstep(0.10, 0.45, stops) * float(not drives)
-	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55 if _into.y > 0.0 else stops * BOWS) * Basis(Vector3.UP.cross(toward).normalized(), leans)
+	var runs := _runs()
+	leans *= 1.0 - STOPS_UPRIGHT * smoothstep(0.10, 0.45, stops) * float(runs)
+	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55 if _into.y > 0.0 else stops * (BOWS if runs else BRACES)) * Basis(Vector3.UP.cross(toward).normalized(), leans)
 	tips = tips * Basis(Vector3.BACK, -_twist.x) * Basis(Vector3.RIGHT, _twist.y)
 	if tilts != Vector3.ZERO or _tilted != Vector3.ZERO:
 		_tilted = _tilted.move_toward(tilts, TILTS_BY * step)
@@ -749,6 +750,11 @@ func arm_swings(_i: int) -> bool:
 	return pose == "run" or pose == "ready"
 
 
+## He is on his own way, with nobody to hold up. Who braces himself against another man needs his weight into him instead.
+func _runs() -> bool:
+	return not drives and (arm_swings(0) or arm_swings(1))
+
+
 ## How much he swings them at this speed: somebody who waits for what comes has his hands ready, and uses them to run when he has to run.
 func swings_by(pace: float) -> float:
 	return smoothstep(2.5, 4.5, pace) if pose == "ready" else 1.0
@@ -966,6 +972,7 @@ const FAR_OFF := 0.40
 ## How far he bows forward while he stops, in radians for each g, and how much of the lean he ran with he gives up for it: he stops with
 ## his chest up and his hips low. Bent over, his weight is ahead of him and his feet have to reach even further out.
 const BOWS := 0.20
+const BRACES := 0.70
 const STOPS_UPRIGHT := 0.55
 ## How much of a planted foot's own way his leg takes out in one short step.
 const STOPS := 0.7
@@ -1207,9 +1214,9 @@ func act(h: float, grip: float) -> void:
 			var on := going * change.dot(going)
 			change = on + (change - on).limit_length(cuts)
 		along = change.dot(going)
-		if along < -brakes and not drives and flat.length() > 0.5:
+		if along < -brakes and _runs() and flat.length() > 0.5:
 			change -= going * (along + brakes)
-		if not drives:
+		if _runs():
 			# Who feels himself tip stops pushing until he has himself upright again.
 			change *= 1.0 - CATCHES_HIMSELF * smoothstep(0.26, 0.61, facing.y.angle_to(_trunk_goal.y))
 		wishes = change
@@ -1245,7 +1252,7 @@ func act(h: float, grip: float) -> void:
 					feet = (one + two) * 0.5
 					wide_base = maxf(wide_base, one.distance_to(two) * 0.5)
 			var under_him := Vector2(-change.x, -change.z) * (from_feet / rise)
-			if not drives:
+			if _runs():
 				under_him = _stops_over(under_him, from_feet)
 			var propped := hand_down and minf(x[7].y, x[8].y) < 0.30
 			_step_to(Vector2.ZERO if propped else under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
@@ -1424,7 +1431,7 @@ func _step_to(spot: Vector2, h: float) -> void:
 	var own := Vector3(spot.x, 0, spot.y).rotated(Vector3.UP, -_yaw)
 	var to := Vector2(own.x, own.z).limit_length(0.62 * size)
 	# Back under himself he gets his feet sooner than out to where a push needs them.
-	var soon := 12.0 if to.length() < _feet.length() and to.dot(_feet) >= 0.0 else 6.0
+	var soon := 12.0 if _runs() and to.length() < _feet.length() and to.dot(_feet) >= 0.0 else 6.0
 	_feet = _feet.lerp(to, 1.0 - exp(-(2.0 if dazed > 0.0 else soon) * h))
 
 
