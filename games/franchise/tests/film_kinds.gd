@@ -56,7 +56,7 @@ static func _kind(its: Dictionary, end: Dictionary) -> String:
 	match str(end["how"]):
 		"run": return "run" if end["gain"] >= 4 and end["gain"] <= 25 else ""
 		"sack": return "sack"
-		"caught": return {"quick": "short", "middle": "medium", "action": "medium", "deep": "long"}.get(str(its["card"]["kind"]), "")
+		"caught": return "long" if end["gain"] >= 20 and str(its["card"]["kind"]) in ["deep", "action"] else "medium" if end["gain"] >= 10 and end["gain"] <= 19 else "short" if end["gain"] >= 4 and end["gain"] <= 9 and str(its["card"]["kind"]) == "quick" else ""
 	return ""
 
 
