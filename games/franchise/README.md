@@ -69,6 +69,8 @@ football_college or basketball_pro.
 - `slow_tests.gd -- baseball_college` times every page
 - `old_save_tests.gd -- user://franchises/<file>` opens an older save and plays on
 - `recruit_tests.gd` checks that working the recruiting board pays
+- `fielder_tests.gd -- 300 tell` measures what all nine in the field do on that many balls in play: who waits, covers, backs up,
+  cuts off a throw or holds the ball too long; `tell` names the plays
 - `sound_tests.gd` checks the sounds of watched baseball: files, credits, loudness, wood and metal, and silence when off
 - pictures of every page: `Godot --path . --script res://tests/shots.gd -- <folder> <edition>`
 
