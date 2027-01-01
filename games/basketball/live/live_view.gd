@@ -69,6 +69,7 @@ func _ready() -> void:
 	var host := fixture.home
 	_gym = Gym.make(host.school, host.name, host.primary, host.secondary, league.sponsors, [], GymScreen.size_of(league, host))
 	add_child(_gym)
+	_gym.fill([host.primary, host.secondary, fixture.away.primary, fixture.away.secondary] as Array[Color], host.id.hash())
 	camera = LiveCamera.new()
 	add_child(camera)
 	camera.stand_in(_gym.rows)
@@ -151,6 +152,7 @@ func _process(delta: float) -> void:
 			_kept.pop_front()
 		if _replay_now():
 			return
+	_gym.crowd.advance(passed / clampf(speed, 1, 4), _nerves())
 	_draw(passed)
 	var way := sim.way(sim.attack) if sim.attack >= 0 else 0.0
 	camera.follow(_ball_wanted, sim.attack, way, delta * clampf(speed, 1, 4))
@@ -159,10 +161,15 @@ func _process(delta: float) -> void:
 		_end()
 
 
+## 1 in the last minutes of a close game.
+func _nerves() -> float:
+	if sim.period() < 2:
+		return 0.0
+	return smoothstep(240.0, 60.0, sim.seconds_left()) * smoothstep(12.0, 5.0, absf(sim.squad(0).points - sim.squad(1).points))
+
+
 ## Everybody and the ball as they are between the last two steps.
 func _draw(passed: float) -> void:
-	for figure: LiveFigure in figures.values():
-		figure.body.pace = float(maxi(speed, 1))
 	_meet()
 	_draw_between(_before, _after, clock.share(), passed)
 
@@ -251,9 +258,13 @@ func _on_happened(what: String, where: Vector3) -> void:
 				sound.at("whistle_1", where, -2.0)
 	if what == "buzzer" and sound:
 		sound.at("buzzer", where, -4.0)
+	if what == "buzzer" and _gym.crowd:
+		_gym.crowd.cheer(2, 0.6, 3.0)
 	if what == "made" and sound and speed <= 4 and sim.attack >= 0:
 		var by: LiveMan = sim.flight.get("by")
 		if by:
+			var big: bool = sim.flight.get("points", 2) == 3 or sim.flight.get("dunk", false)
+			_gym.crowd.cheer(by.side, clampf((0.62 if by.side == 0 else 0.55) + (0.25 if big else 0.0) + 0.2 * _nerves(), 0.0, 1.0), 3.2 if big else 1.8)
 			sound.people("cheer" if by.side == 0 and not fixture.neutral else "applause", -7.0 if by.side == 0 else -18.0)
 
 
