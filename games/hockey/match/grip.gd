@@ -7,8 +7,8 @@ extends RefCounted
 
 ## The top hand from its shoulder with the puck on his forehand and with it in front of him or on his backhand: out to the
 ## side, down and in front, in metres.
-const BESIDE := Vector3(0.12, 0.48, 0.10)
-const BEFORE := Vector3(-0.06, 0.40, 0.33)
+const BESIDE := Vector3(0.24, 0.48, 0.16)
+const BEFORE := Vector3(0.12, 0.42, 0.30)
 ## Where his blade is for the one and for the other: metres from the middle of him towards the side of his top hand.
 const FOREHAND := -0.75
 const IN_FRONT := -0.10

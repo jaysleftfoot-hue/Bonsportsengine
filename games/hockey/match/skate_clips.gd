@@ -11,7 +11,7 @@ const FILE := "res://assets/clips/skating.json"
 const LEG := 0.92
 const ANKLE := 0.14
 ## With a stick in front of him nobody's shoulders are quite square to where he goes, in degrees.
-const SQUARE := -8.0
+const SQUARE := -20.0
 ## How much of his lean is in his hips and how much in his back. The rest is in his chest.
 const BENDS := Vector2(0.52, 0.80)
 ## How much of a leg's slant the boot goes along with: an ankle in a skate hardly tips sideways.
