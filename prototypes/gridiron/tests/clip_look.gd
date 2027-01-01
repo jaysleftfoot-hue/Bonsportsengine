@@ -1,5 +1,6 @@
 extends SceneTree
 ## Still pictures of chosen moments, close up and from four sides at once. Words: run|pass seed=N at=1.22,2.10 of=ball|ID:bone [far=1.2] [alone] [with=ID,ID] [name=x] [side=degrees,...] [high=0.2] [steps=N pictures in a row per time]
+## sack: the passer keeps the ball until they have him, and the times count from there (-0.3,0,0.2).
 ## Sides are degrees round him from straight ahead, to his right.
 var crew: PlayCrew
 var snap: Snap
@@ -17,6 +18,7 @@ var wait := 0
 var shot := 0
 var made := 0
 var left := 0
+var sack := false
 var cameras: Array[Camera3D] = []
 var views: Array[SubViewport] = []
 
@@ -25,6 +27,9 @@ func _initialize() -> void:
 	for w in OS.get_cmdline_user_args():
 		if w in ["run", "pass"]: kind = w
 		elif w == "alone": alone = true
+		elif w == "sack":
+			sack = true
+			kind = "pass"
 		else:
 			var v := w.get_slice("=", 1)
 			match w.get_slice("=", 0):
@@ -37,6 +42,11 @@ func _initialize() -> void:
 				"side": sides = Array(v.split(",")).map(func(x: String) -> int: return int(x))
 				"high": high = float(v)
 				"steps": steps = int(v)
+	if sack:
+		snap = Snap.new(seed_, kind)
+		while snap.crowd.held(snap.man_at("QB")) == 0 and snap.time < 15.0: _waits(); snap.step()
+		var then := snap.time
+		times = times.map(func(t: float) -> float: return t + then)
 	snap = Snap.new(seed_, kind); crew = PlayCrew.new(snap)
 	root.add_child(Stadium.new()); root.add_child(crew)
 	for i in sides.size():
@@ -80,5 +90,11 @@ func _process(_d: float) -> bool:
 	wait = 3
 	return false
 
+func _waits() -> void:
+	if sack and not snap._covers_up and snap.crowd.held(snap.man_at("QB")) == 0:
+		snap._wind = -1.0
+		snap.target = null
+
 func _step() -> void:
+	_waits()
 	crew.remember(); snap.step(); crew.draw(1.0, 1.0 / 60)

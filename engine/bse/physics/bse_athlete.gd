@@ -121,6 +121,9 @@ var dazed := 0.0
 var _hangs := 0.0
 ## Legs that somebody has his arms round: they hardly step.
 var tied: Array[bool] = [false, false]
+## He is run over where he stood: his feet stay behind on the ground while the other one drives his weight away over them. Nobody steps
+## backwards that fast. How fast and which way he is driven, level, in m/s; ZERO when nobody does.
+var swept := Vector3.ZERO
 ## How far and how fast he tips over a foot that somebody holds: he can't put it under himself any more.
 var tips := Vector2.ZERO
 var tips_to := Vector3.ZERO
@@ -302,6 +305,7 @@ var foot_to: Array[Vector3] = [Vector3.INF, Vector3.INF]
 ## He is off his feet: by a fall, or because he lets himself drop with all his weight on somebody he has hold of.
 func goes_down(now: float) -> void:
 	limp = true
+	swept = Vector3.ZERO
 	flies = -1.0
 	down_at = now
 	hand_to = [Vector3.INF, Vector3.INF]
@@ -1229,6 +1233,9 @@ func act(h: float, grip: float) -> void:
 			kick = kick.normalized() * most_kick
 		if i >= 11 and tied[(i - 11) % 2]:
 			kick *= 0.2
+		if swept != Vector3.ZERO and i >= 13 and x[i].y < 0.20:
+			# Studs in the grass: the foot stays where it is.
+			kick = (Vector3(0, minf(v[i].y, 0.0), 0) - v[i]) * DRAGS
 		if grips and i >= 5 and i <= 8:
 			kick *= 0.12
 		moved[i] = kick
@@ -1247,7 +1254,7 @@ func act(h: float, grip: float) -> void:
 			twist = Vector3.ZERO
 			for i in POINTS:
 				twist += (x[i] - middle).cross(moved[i] - sum) * mass[i]
-	var caught := tied[0] or tied[1]
+	var caught := tied[0] or tied[1] or swept != Vector3.ZERO
 	var bodily := Vector3.ZERO
 	var ground_turn := Vector3.ZERO
 	if on_feet:
@@ -1376,12 +1383,16 @@ func act(h: float, grip: float) -> void:
 ## second each second.
 const FEELS_TIP := Vector2(0.25, 0.60)
 const CATCHES_BY := 60.0
+## How much of his speed a foot that stays behind loses in every part of a step.
+const DRAGS := 0.30
+## How much of that speed turns him over; the rest his heels take up, sliding. An estimate.
+const TURNS_OVER := 0.6
 
 
 ## Ankles, toes and arms keep a healthy man up in a hundred ways this body doesn't have. So whoever nobody touches turns himself upright
 ## again when he tips, no harder than legs can. It never helps against a hit, a hold or a shove, nor in a dive: those bring him down.
 func _keeps_balance(h: float) -> Vector3:
-	if dazed > 0.0 or flies >= 0.0 or hand_down or tied[0] or tied[1]:
+	if dazed > 0.0 or flies >= 0.0 or hand_down or tied[0] or tied[1] or swept != Vector3.ZERO:
 		return Vector3.ZERO
 	var over := facing.y.cross(_trunk_goal.y)
 	var off := facing.y.angle_to(_trunk_goal.y)
@@ -2149,17 +2160,21 @@ func check_fall(now: float, step: float) -> void:
 ## With a leg held he stands like a pole on the feet he has: once his weight is outside them, it pulls him over. With one leg free he can
 ## still hop after his weight, so that only half of it counts.
 func _tips_over(step: float) -> bool:
-	if not (tied[0] or tied[1]) or hand_down:
+	if not (tied[0] or tied[1] or swept != Vector3.ZERO) or hand_down:
 		tips = tips.move_toward(Vector2.ZERO, step * 2.0)
 		return false
 	var off := middle - (x[13] + x[14]) * 0.5
 	off.y = 0.0
-	var both := tied[0] and tied[1]
+	var both := tied[0] and tied[1] or swept != Vector3.ZERO
 	var beyond := off.length() - base * _sure * (0.5 if both else 0.9)
 	if beyond > 0.0:
 		tips_to = off.normalized()
 	tips.y += G * beyond / maxf(middle.y, 0.4) * (1.0 if both else 0.5) * step
 	tips.y = maxf(tips.y, -1.5)
+	if swept != Vector3.ZERO:
+		# His feet stay and his weight goes on: that is a turn round his feet, as fast as he is driven for how tall he stands.
+		tips_to = swept.normalized()
+		tips.y = maxf(tips.y, TURNS_OVER * swept.length() / maxf(middle.y, 0.4))
 	tips.x = maxf(tips.x + tips.y * step, 0.0)
 	if tips.x == 0.0:
 		tips.y = maxf(tips.y, 0.0)

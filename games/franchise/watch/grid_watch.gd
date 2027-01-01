@@ -11,7 +11,7 @@ const VIEWS: Array[String] = ["Behind", "Sideline", "High", "Close"]
 const BEFORE := 2.4
 ## The moment of the film, in seconds, at which everybody stands still and the ball has not moved yet.
 const SET := 0.86
-const SEES_OUT := 2.6
+const SEES_OUT := 3.2
 
 var world: World
 var game: Dictionary
