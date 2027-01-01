@@ -47,6 +47,16 @@ static func desk(world: World, club: Club) -> Array:
 		notes.append(["The new Top 25 is out", "You are %s." % ("number %d" % club.rank if club.rank else "not in it yet"), "star", func(app: Control) -> void: app.visit("Top 25")])
 	else:
 		_coach_note(notes, world, club)
+		if Farm.on(world):
+			var back := club.men.filter(func(man: Man) -> bool: return man.listed > 0 and man.weeks_out <= 0)
+			var ready := Farm.squad(club, 1).filter(func(man: Man) -> bool: return man.overall >= 74)
+			if not back.is_empty():
+				notes.append(["%s is healthy again" % (back[0] as Man).full(), "Make room for him on your roster.", "hurt", func(app: Control) -> void: app.visit("40-man list")])
+			elif not ready.is_empty() and ready[0].overall >= 74:
+				ready.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
+				notes.append(["%s looks ready" % (ready[0] as Man).full(), "%d overall in Triple-A. Is there a place for him?" % (ready[0] as Man).overall, "farm", func(app: Control) -> void: app.visit("Farm clubs")])
+			if not world.waivers.is_empty():
+				notes.append(["%d player%s on waivers" % [world.waivers.size(), "" if world.waivers.size() == 1 else "s"], "%s is one of them." % (world.waivers[0][0] as Man).full(), "moves", func(app: Control) -> void: app.visit("Waivers")])
 		var ending := club.men.filter(func(man: Man) -> bool: return man.years == 1)
 		ending.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 		notes.append(["%d contracts end this year" % ending.size(), "%s is the biggest name." % (ending[0] as Man).full() if not ending.is_empty() else "Nobody has to be signed again.", "money", func(app: Control) -> void: app.visit("Budget" if world.sport == Sport.BASEBALL else "Salary cap")])
@@ -76,7 +86,7 @@ static func _row(on: Canvas) -> float:
 
 ## Letters instead of numbers for people who haven't played for a team yet.
 static func hidden(world: World, man: Man) -> bool:
-	return man in world.prospects or man in world.recruits
+	return man in world.prospects or man in world.recruits or man in world.abroad
 
 
 ## What is known about a recruit, as tiles in two columns: a letter for what has been scouted, a question mark for the rest.
@@ -123,11 +133,11 @@ static func side_card(on: Canvas, man: Man) -> void:
 		look.plate(to, Rect2(0, 0, wide, 132), look.deep if man.club or ball else look.box_top)
 		if man.club:
 			to.draw_set_transform(Vector2.ZERO)
-			Emblem.draw(to, man.club, Rect2(wide - 66, 12, 52, 52))
+			Emblem.draw(to, Farm.team(world, man.club, man.farm) if man.farm > 0 else man.club, Rect2(wide - 66, 12, 52, 52))
 		look.say(to, Rect2(140, 14 - look.lift, wide - 212, 22), man.first, look.label, 20 if ball else 16, Color(1, 1, 1, 0.85))
 		look.say(to, Rect2(140, 34, wide - 212, 36), man.last.to_upper() if ball else man.last, look.head, 32 if ball else 24, Color.WHITE)
 		var sort := Sport.long_name(world.sport, man.place)
-		look.say(to, Rect2(140, 72, wide - 150, 22), ("#%d  " % man.number if man.club and man.number > 0 else "") + sort, look.label, 18 if ball else 14, Color.WHITE)
+		look.say(to, Rect2(140, 72, wide - 150, 22), ("#%d  " % man.number if man.club and man.number > 0 else "") + (sort if man.farm == 0 or man.club == null else "%s, %s" % [man.place, Farm.team(world, man.club, man.farm).full()]), look.label, 18 if ball else 14, Color.WHITE)
 		look.say(to, Rect2(140, 94, wide - 150, 22), "%s   %d lb   %s" % [man.tall(), man.weight, Man.LONG_CLASSES[man.year] if world.college and man.club else "Age %d" % man.age], look.label, 18 if ball else 14, Color(1, 1, 1, 0.85))
 		if world.college and secret:
 			look.star_row(to, Vector2(16, 166), man.stars if man.stars else 3, 20)
@@ -212,7 +222,7 @@ static func roster(on: Canvas) -> void:
 	Press.make(on, Rect2(all.end.x - 370, y, 104, 40), "Release", func() -> void: does.call(Season.release), "plain")
 	if farms:
 		Press.make(on, Rect2(all.end.x - 260, y, 118, 40), "Send down", func() -> void: does.call(Season.send_down), "plain")
-	Press.make(on, Rect2(all.end.x - (136 if farms else 260), y, 136 if farms else 260, 40), "Tidy (%d/%d)" % [club.men.size(), Season.limit(world)], func() -> void:
+	Press.make(on, Rect2(all.end.x - (136 if farms else 260), y, 136 if farms else 260, 40), "Tidy (%d/%d)" % [FarmRules.active(club) if farms else club.men.size(), Season.limit(world)], func() -> void:
 		Season.tidy(world, club)
 		on.app.again()
 		on.app.say("Your assistant kept the best at every position."), "plain")
@@ -269,7 +279,7 @@ static func player(on: Canvas, man: Man) -> void:
 			to.draw_rect(Rect2(0, 0, 330, 106), look.box_top)
 			look.say(to, Rect2(16, 8 - look.lift, 300, 22), man.first, look.label, 21, look.quiet)
 			look.say(to, Rect2(16, 28, 300, 42), man.last.to_upper(), look.head, 40, look.ink)
-			look.say(to, Rect2(16, 74, 300, 22), ("#%d  " % man.number if club else "") + Sport.long_name(world.sport, man.place), look.label, 19, look.ink))
+			look.say(to, Rect2(16, 74, 300, 22), ("#%d  " % man.number if club and man.number > 0 else "") + Sport.long_name(world.sport, man.place), look.label, 19, look.ink))
 	else:
 		on.paint(func(to: Canvas) -> void:
 			to.draw_rect(Rect2(24, all.position.y, 1232, 196), look.box)
@@ -305,7 +315,15 @@ static func player(on: Canvas, man: Man) -> void:
 	on.paint(func(to: Canvas) -> void:
 		right = whole
 		var y := right.position.y
-		if not man.stats.is_empty():
+		if man.farm > 0 and man.club and not man.low.is_empty():
+			var levels := man.low.keys()
+			levels.sort()
+			var low := look.panel(to, Rect2(right.position, Vector2(right.size.x, 42 + levels.size() * 26.0)), "This season")
+			for i in levels.size():
+				look.say(to, Rect2(low.position + Vector2(0, i * 26 - 4), Vector2(90, 26)), Farm.LEVELS[levels[i]], look.label, 17, look.quiet)
+				look.say(to, Rect2(low.position + Vector2(0, i * 26 - 4), Vector2(low.size.x, 26)), "%d games   %s" % [int(man.low[levels[i]].get("g", 0)), Farm.line(man.low[levels[i]], man.place)], look.strong, 16, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
+			y += 54 + levels.size() * 26.0
+		elif not man.stats.is_empty():
 			var room := look.panel(to, Rect2(right.position, Vector2(right.size.x, 124)), "This season")
 			var stats := Sport.stat_columns(world.sport, man.place).slice(0, 5)
 			for i in stats.size():
@@ -315,6 +333,9 @@ static func player(on: Canvas, man: Man) -> void:
 			y += 136
 		# His seasons before this one.
 		var gone := man.past.slice(0, 3)
+		for year: Array in man.low_past:
+			if gone.size() < 4:
+				gone.append([year[0], "", "", "%s: %s" % [Farm.LEVELS[year[1]], year[2]]])
 		if not gone.is_empty():
 			var tall_past := 42 + gone.size() * 26.0
 			var before := look.panel(to, Rect2(right.position.x, right.end.y - tall_past, right.size.x, tall_past), "Years before")
@@ -404,12 +425,23 @@ static func _facts(world: World, man: Man) -> Array:
 	facts.append(["Hometown", man.from()])
 	if man.club and world.college:
 		facts.append_array([["Class", man.class_text()], ["Sponsor money", money_text(man, true)], ["Morale", _mood(man.mood)]])
+	elif man.club and Farm.on(world):
+		if man.farm > 0:
+			facts.append(["Plays for", "%s, %s" % [Farm.team(world, man.club, man.farm).full(), Farm.LEVELS[man.farm]]])
+		if man.farm == 0 or man.forty:
+			facts.append(["Contract", "%s, %d year%s" % [money_text(man, false), man.years, "" if man.years == 1 else "s"]])
+		facts.append(["40-man list", ("Yes, %s" % ("no options left" if FarmRules.stuck(man) != "" or FarmRules.options_left(man) == 0 else "%d option year%s left" % [FarmRules.options_left(man), "" if FarmRules.options_left(man) == 1 else "s"])) if man.forty or man.farm == 0 else ("No, others can take him" if FarmRules.exposed(man) else "No")])
+		if man.service > 0:
+			facts.append(["Big league time", FarmRules.service_text(man)])
+		facts.append(["Morale", _mood(man.mood)])
 	elif man.club:
 		facts.append_array([["Contract", "%s, %d year%s" % [money_text(man, false), man.years, "" if man.years == 1 else "s"]], ["Morale", _mood(man.mood)]])
 	elif man in world.free_agents:
 		facts.append_array([["Asks for", money_text(man, false)], ["What he wants", man.note]])
+	elif man in world.abroad:
+		facts.append_array([["Bonus", "$%.2f M" % man.pay], ["Scouts say", man.note], ["Scouted", "%d%%" % man.scouted]])
 	elif man in world.prospects:
-		facts.append_array([["College", man.school if man.school != "" else "None"], ["Scouts say", man.note], ["Scouted", "%d%%" % man.scouted], ["Class", Man.LONG_CLASSES[man.year]]])
+		facts.append_array([["School", man.school if man.school != "" else "None"], ["Scouts say", man.note], ["Scouted", "%d%%" % man.scouted], ["Class", "High school senior" if man.school.ends_with(" High") else Man.LONG_CLASSES[man.year]]])
 	else:
 		facts.append_array([["Cares about", man.note], ["Scouted", "%d%%" % man.scouted], ["National rank", "%d" % man.rank]])
 	var prizes: Array = []
@@ -587,6 +619,10 @@ static func schedule(on: Canvas) -> void:
 # Moves
 
 static func worth(man: Man) -> float:
+	if man.farm > 0:
+		# A farm player is worth what the scouts hope for, but less than somebody who can already do it.
+		var hope := man.overall * 0.45 + (man.ceiling + man.doubt * (1.0 - man.scouted / 100.0)) * 0.55
+		return maxf(pow(maxf(hope - 55, 0) / 10.0, 2.3) * 0.6, pow(maxf(man.overall - 55, 0) / 10.0, 2.3) * 0.8)
 	return pow(maxf(man.overall - 55, 0) / 10.0, 2.3) * (1.0 + maxf(30 - man.age, -6) * 0.045)
 
 
@@ -605,6 +641,16 @@ static func trades(on: Canvas) -> void:
 		var found := club.men.duplicate()
 		found.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 		return found
+	var farms := Farm.on(world)
+	var view := [0, 0]
+	if farms:
+		men = func(club: Club) -> Array:
+			if view[0 if club == on.club else 1] == 1:
+				return Farm.top(world, 40, club)
+			var found := club.men.duplicate()
+			found.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
+			return found
+	var of_farm: Array = [columns[0], columns[1], ["Level", 0.9, "num", func(man: Man) -> String: return Farm.SHORT[man.farm], func(man: Man) -> int: return -man.farm], columns[3], ["Potential", 1.3, "grade", func(man: Man) -> String: return man.potential]]
 	on.paint(func(to: Canvas) -> void:
 		for i in 2:
 			var club: Club = on.club if i == 0 else others[with[0]]
@@ -634,7 +680,7 @@ static func trades(on: Canvas) -> void:
 		look.say(to, Rect2(room.position.x, y + 48, room.size.x, 24), "Nothing offered yet" if one + two == 0 else ("They would take this" if share >= 0.51 else ("Close, add a little" if share > 0.42 else "Not nearly enough")), look.strong, 16, look.ink, HORIZONTAL_ALIGNMENT_CENTER))
 	for i in 2:
 		var x := all.position.x + i * (all.size.x - wide)
-		var table := DataTable.make(on, Rect2(x + 6, all.position.y + 58, wide - 12, all.size.y - 64), columns, men.call(on.club if i == 0 else others[0]), 42)
+		var table := DataTable.make(on, Rect2(x + 6, all.position.y + (94 if farms else 58), wide - 12, all.size.y - (100 if farms else 64)), columns, men.call(on.club if i == 0 else others[0]), 42)
 		var list: Array[Man] = give if i == 0 else get
 		var other := i == 1
 		table.gui_input.connect(func(event: InputEvent) -> void:
@@ -649,6 +695,10 @@ static func trades(on: Canvas) -> void:
 				on.queue_redraw())
 		table.lit = func(man: Man) -> bool: return man in list and (other or true)
 		sides.append(table)
+		if farms:
+			on.tabs(Rect2(x + 6, all.position.y + 59, wide - 12, 30), ["Big club", "Prospects"], 0, func(k: int) -> void:
+				view[i] = k
+				table.fill(men.call(on.club if i == 0 else others[with[0]]), of_farm if k else columns))
 	var turn := func(step: int) -> void:
 		with[0] = posmod(with[0] + step, others.size())
 		get.clear()

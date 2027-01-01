@@ -44,6 +44,12 @@ Players
 names.json, or "names" in league.json
   { "first": [ ... ], "last": [ ... ], "towns": [ ... ] } for the made-up players of your league.
 
+farms.json (pro baseball)
+  { "leagues": [ { "id": "INT", "name": "My Triple-A League" } ],
+    "clubs": { "MAD": { "teams": [ { "city": "Des Moines", "state": "IA", "name": "Detasselers" } ] } } }
+  Renames the minor leagues and the farm teams. The teams of a club stand in the order Triple-A, Double-A, High-A, Single-A.
+  All names are in the game's own data/farm_baseball.json.
+
 Logos
   "Team logos" makes a folder for every team. Put a logo.png (or .webp or .jpg) in it.
 
@@ -276,7 +282,7 @@ static func form(edition: String) -> BseRosterForm:
 	for key: String in (["age", "contract_years"] if college else ["year", "redshirt"]) + ([] if sport == "baseball" else ["bats"]) + ([] if sport == "baseball" and not college else ["squad"]):
 		made.columns.erase(key)
 	made.also = {"throws": ["throws", "hand", "handed", "shoots", "arm"] if sport != "baseball" else ["throws", "hand", "t"], "bats": ["bats", "b", "hits"], "year": ["year", "class", "yr", "grade"], "redshirt": ["redshirt", "rs"]}
-	made.numbers = {"number": [0, 99], "age": [17, 46], "height": [60, 92], "weight": [130, 420], "overall": [38, 99], "potential": [38, 99], "salary": [0, 100_000_000], "contract_years": [0, 10]}
+	made.numbers = {"number": [0, 99], "age": [15, 46], "height": [60, 92], "weight": [130, 420], "overall": [30, 99], "potential": [30, 99], "salary": [0, 100_000_000], "contract_years": [0, 10]}
 	made.fractions = ["salary"]
 	made.lengths = ["height"]
 	made.grades = {"potential": LETTERS}

@@ -149,7 +149,7 @@ func _press_all(called: String) -> void:
 				app.trail.clear()
 				app.go(section, page)
 				await process_frame
-				var all := app.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one is Press and one.is_visible_in_tree() and one.title not in ["Save and leave", "Release", "Release him", "Open the folder", "Finish the draft", "Sim ahead", "Watch", Season.button(app.world)])
+				var all := app.find_children("*", "Button", true, false).filter(func(one: Button) -> bool: return one is Press and one.is_visible_in_tree() and one.title not in ["Save and leave", "Release", "Release him", "To waivers", "Open the folder", "Finish the draft", "Sim ahead", "Watch", Season.button(app.world)])
 				if number >= all.size():
 					break
 				(all[number] as Press).pressed.emit()

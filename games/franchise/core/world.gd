@@ -71,6 +71,17 @@ var picked: Array = []
 ## The first game not played yet.
 var cursor := 0
 var market_day := 1
+## Pro baseball: [year, league, club id, level, record] of the farm leagues' champions, who is on waivers as
+## [man, club, day, the user wants him], the young players abroad, and the state of the Rule 5 draft.
+var farm_titles: Array = []
+var waivers: Array = []
+var abroad: Array[Man] = []
+var abroad_year := 0
+## Pro baseball: what players ask for, against the first year. It goes up when the clubs have money left.
+var prices := 1.0
+var five := {}
+## What the assistant does: places men on the farm teams, and looks after the injured list.
+var helper: Array = [true, true]
 ## [title, player, club id, his numbers, player id]
 var awards: Array = []
 ## The best man at every position: [position, name, club, his numbers, id].
@@ -203,6 +214,7 @@ func mend() -> void:
 			_unit_norm.clear()
 			measure()
 	Coaches.mend(self)
+	Farm.open(self)
 	if college:
 		_tiers()
 		if trail == null and phase in ["season", "playoffs", "awards"] and not recruits.is_empty():
@@ -350,7 +362,7 @@ func _worth(man: Man) -> float:
 	var top: float = {Sport.BASEBALL: 38.0, Sport.BASKETBALL: 62.0}.get(sport, 52.0 if man.place == "QB" else 27.0)
 	if man.place in ["RP", "K", "P", "FB"]:
 		top *= 0.45
-	return maxf(0.8, snappedf(pow(clampf((man.overall - 58) / 38.0, 0, 1), 2.4) * top * rng.randf_range(0.7, 1.2), 0.1))
+	return maxf(0.8, snappedf(pow(clampf((man.overall - 58) / 38.0, 0, 1), 2.4) * top * prices * rng.randf_range(0.7, 1.2), 0.1))
 
 
 func _pick(from: Array) -> String:
@@ -691,6 +703,9 @@ func new_class() -> void:
 	prospects.clear()
 	recruits.clear()
 	portal.clear()
+	if Farm.on(self):
+		more_prospects(0)
+		return
 	if not college:
 		var many: int = {Sport.FOOTBALL: 230, Sport.BASKETBALL: 90}.get(sport, 160)
 		for i in many:
@@ -713,6 +728,34 @@ func new_class() -> void:
 	signed.clear()
 	wire.clear()
 	open_trail()
+
+
+## Baseball's draft class from the man with this number on: from colleges, and every third from a high school.
+func more_prospects(from: int) -> void:
+	var places: Array = (Sport.PLACES[sport] as Dictionary).keys()
+	for i in range(from, 660):
+		var late := maxf(i - 160, 0)
+		var early := minf(i, 160)
+		var man := _man(places[rng.randi_range(0, places.size() - 1)], clampf(rng.randfn(58 - early * 0.05 - late * 0.012, 4), 38, 74), null)
+		man.year = rng.randi_range(1, 3)
+		man.age = 19 + man.year
+		man.ceiling = clampf(maxf(man.overall + 2, rng.randfn(83 - early * 0.115 - late * 0.030, 6.5 if i < 160 else 5.5)), 45, 99)
+		man.doubt = rng.randfn(0, 9)
+		man.scouted = clampi(roundi(rng.randfn(26, 12)), 5, 55) + clampi(roundi(Coaches.gives(user, "looks")), 0, 40)
+		man.school = _school()
+		if i % 3 == 2:
+			# Straight from high school: further away, and harder to judge.
+			man.school = man.town + " High"
+			man.age = 18
+			man.year = 0
+			for name: String in man.ratings:
+				man.ratings[name] = maxi(int(man.ratings[name]) - rng.randi_range(4, 10), 25)
+			judge(man)
+			man.ceiling = minf(man.ceiling + 1.5, 99)
+			man.doubt *= 1.3
+		word_on(man)
+		prospects.append(man)
+	rank_class()
 
 
 ## Every recruit gets his race.
@@ -928,4 +971,7 @@ func everybody() -> Array[Man]:
 	all.append_array(free_agents)
 	all.append_array(prospects)
 	all.append_array(recruits)
+	all.append_array(abroad)
+	for row: Array in waivers:
+		all.append(row[0])
 	return all

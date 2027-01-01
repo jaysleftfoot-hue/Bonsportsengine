@@ -18,6 +18,9 @@ the top right) goes back to the first screen. Space plays the next game, Esc sto
 - **Recruits** show four key stats as letters and how fast they develop: Normal, Impact, Star or Elite. Scouting makes both clearer.
   A gem is Impact or better, a bust is Impact at most. Overall and the true tier show once he is on your team.
 - **Awards** are under League > Awards: the race now, the best team of the year and past winners.
+- **The minor leagues** of pro baseball have a page group of their own (Farm): six teams for every club in 14 leagues, from
+  Triple-A to the Dominican league, with their games, numbers and champions. You call up, send down, skip levels, keep the
+  40-man list, claim players on waivers, sign teenagers abroad and hold the Rule 5 draft, or leave all that to your assistant.
 - **Draft classes**: export one in a college game (League > Draft class, or signing day), import it in the pro game (Scouting).
   They are plain text files in the folder the button opens, so you can write your own.
 
@@ -25,11 +28,13 @@ the top right) goes back to the first screen. Space plays the next game, Esc sto
 - `core/` the leagues, the games and the calendar. `ball_sim.gd` plays baseball, `grid_sim.gd` football, `hoop_sim.gd` basketball,
   `playbook.gd` holds the plays, `calendar.gd` makes the schedules, `season.gd` runs the year: games, injuries, trades, signings,
   playoffs, awards, the summer. `world.gd` makes a new league, `keeper.gd` saves and loads, `draft_class.gd` reads and writes classes.
+  `farm.gd` plays the minor leagues and teaches the young ones, `farm_rules.gd` has the 40-man list, options, waivers and Rule 5.
   `ballplayer.gd` has the baseball ratings, what each counts at every position and the kinds of players.
 - `ui/` the looks, badges, portraits, buttons and lists
 - `pages/` the pages: `shared.gd`, `baseball.gd`, `football.gd`, `basketball.gd`, `book_pages.gd`, `class_pages.gd`, `award_pages.gd`,
   and `office.gd` for the first screen, playoffs and summer
 - `art/` portraits and full-size players. The `_tint` picture says where the team's colors go, so any team can wear them.
+- `data/farm_baseball.json` the minor leagues and their teams
 - `data/clubs.json` every team's name and two colors, `data/names.json` the player names. Change them there and everything follows
   in the next franchise you start.
 
@@ -41,6 +46,7 @@ football_college or basketball_pro.
 - `worth_tests.gd -- football` shows which ratings win games
 - `spread.gd` shows how baseball ratings are spread, `cards.gd -- <folder> baseball_pro` takes pictures of player cards
 - `schedule_tests.gd -- baseball_pro 10` checks ten schedules against the real rules
+- `farm_tests.gd -- rules` checks the minor leagues, `farm_tests.gd -- years 10` how their players turn out over ten years
 - `books_tests.gd -- pro` compares the playbooks
 - `tier_tests.gd -- football_college` checks key stats, tiers, gems, busts and awards
 - `class_tests.gd -- football` takes a draft class from college to the pros

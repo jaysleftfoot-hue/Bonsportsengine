@@ -26,7 +26,7 @@ static func frame(on: Canvas) -> void:
 			var x := 1256 - long - 28 - i * 11.0
 			to.draw_colored_polygon(PackedVector2Array([Vector2(x, 699), Vector2(x + 6, 699), Vector2(x + 13, 706), Vector2(x + 6, 713), Vector2(x, 713), Vector2(x + 7, 706)]), Color(look.light_enough(look.second, 4.0), 1.0 - i * 0.3))
 		look.say(to, Rect2(1256 - long - 6, 692, long + 8, 28), title.to_upper(), look.head_tilted, 22, Color.WHITE)
-		look.say(to, Rect2(24, 692, 700, 28), "1–5  Section     Q / E  Page     Arrows  Row     Enter  Open     Esc  Back", look.label, 16, look.quiet))
+		look.say(to, Rect2(24, 692, 700, 28), "1–%d  Section     Q / E  Page     Arrows  Row     Enter  Open     Esc  Back" % app.sections.size(), look.label, 16, look.quiet))
 	Press.make(on, Rect2(20, 3, 56, 52), "All teams", app.choose_team, "bare")
 	Press.make(on, Rect2(1172, 11, 36, 36), "All teams", app.choose_team, "round", "team")
 	Press.make(on, Rect2(1218, 11, 36, 36), "Save and leave", app.title, "round", "settings")
@@ -243,30 +243,3 @@ static func pitchers(on: Canvas) -> void:
 		table.opened.connect(on.app.card)
 	if not club.depth("SP").is_empty():
 		show.call(club.depth("SP")[0])
-
-
-## Four levels of farm clubs, the best on top.
-static func farm(on: Canvas) -> void:
-	var look := on.look
-	var club := on.club
-	var levels: Array = ["Triple-A", "Double-A", "High-A", "Single-A"]
-	var men := club.pool.duplicate()
-	men.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
-	var each := maxi(ceili(men.size() / 4.0), 1)
-	var side := on.sheet(Rect2(856, 112, 400, 438))
-	on.paint(func(to: Canvas) -> void: look.box_strip(to, Rect2(24, 112, 820, 492)))
-	var table := DataTable.make(on, Rect2(32, 156, 804, 440), [["Player", 3.4, "man", func(man: Man) -> Man: return man], ["Plays", 1, "num", func(man: Man) -> String: return man.place, func(man: Man) -> String: return man.place], ["Age", 0.9, "num", func(man: Man) -> int: return man.age, func(man: Man) -> int: return man.age], ["Overall", 1.1, "overall", func(man: Man) -> int: return man.overall, func(man: Man) -> int: return man.overall], ["Potential", 1.2, "grade", func(man: Man) -> String: return man.potential], ["Hometown", 2.4, "text", func(man: Man) -> String: return man.from()]], men.slice(0, each), 42.0)
-	table.chosen.connect(func(man: Man) -> void: Shared.side_card(side, man))
-	table.opened.connect(on.app.card)
-	on.tabs(Rect2(32, 118, 804, 32), levels, 0, func(i: int) -> void: table.fill(men.slice(i * each, (i + 1) * each)))
-	Press.make(on, Rect2(856, 558, 197, 46), "Call him up", func() -> void:
-		if not table.things.is_empty():
-			var answer := Season.call_up(on.world, table.things[table.at])
-			on.app.again()
-			on.app.say(answer), "main")
-	Press.make(on, Rect2(1059, 558, 197, 46), "Release", func() -> void:
-		if not table.things.is_empty():
-			var answer := Season.release(on.world, table.things[table.at])
-			on.app.again()
-			on.app.say(answer), "plain")
-	table.pick(0)

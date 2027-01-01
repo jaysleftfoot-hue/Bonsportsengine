@@ -44,6 +44,9 @@ var defense := 0
 var budget := 0
 ## Still owed to players who were released this year.
 var dead := 0.0
+## Pro baseball: level to [won, lost, last series], and what is left to spend abroad.
+var farms := {}
+var bonus := 0.0
 
 
 func full() -> String:
@@ -82,7 +85,7 @@ func last(count: int) -> String:
 func at(place: String) -> Array[Man]:
 	var found: Array[Man] = []
 	for man in men:
-		if man.place == place:
+		if man.place == place and man.listed == 0:
 			found.append(man)
 	found.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 	return found
@@ -100,6 +103,10 @@ func payroll() -> float:
 	var sum := dead
 	for man in men:
 		sum += man.pay
+	for man in pool:
+		# Somebody with a big contract is paid in the minors too.
+		if man.forty and man.service > 0 and man.pay > 0.8:
+			sum += man.pay
 	return sum
 
 
@@ -155,7 +162,7 @@ func _free(place: String, used: Array) -> Man:
 	var best: Man = null
 	var top := -99.0
 	for man in men:
-		if man in used or man.place in ["SP", "RP"]:
+		if man in used or man.place in ["SP", "RP"] or man.listed > 0:
 			continue
 		var worth := float(man.overall) - (0.0 if man.place == place or place == "DH" else (6.0 if _near(man.place, place) else 14.0)) - (60.0 if man.weeks_out > 0 else 0.0)
 		if worth > top:
@@ -241,7 +248,7 @@ func refresh() -> void:
 		if not man in men:
 			minutes.erase(man)
 	for place: String in _depth.keys():
-		var order: Array = (_depth[place] as Array).filter(func(man: Man) -> bool: return man in men)
+		var order: Array = (_depth[place] as Array).filter(func(man: Man) -> bool: return man in men and man.listed == 0)
 		for man in at(place):
 			if not man in order:
 				var spot := 0
@@ -250,6 +257,6 @@ func refresh() -> void:
 				order.insert(spot, man)
 		_depth[place] = order
 	for row: Array in _lineup:
-		if not row[0] in men:
+		if not row[0] in men or (row[0] as Man).listed > 0:
 			_lineup = []
 			break

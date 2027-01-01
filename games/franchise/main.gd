@@ -257,8 +257,6 @@ func _sections() -> Array:
 	var team: Array = [["Roster", Shared.roster]]
 	if ball:
 		team.append_array([["Lineup", Baseball.lineup], ["Pitchers", Baseball.pitchers]])
-		if not world.college:
-			team.append(["Farm clubs", Baseball.farm])
 	elif world.sport == Sport.BASKETBALL:
 		team.append_array([["Rotation", Basketball.rotation], ["Game plan", Basketball.plan]])
 	else:
@@ -281,11 +279,14 @@ func _sections() -> Array:
 				break
 	league.append(["Awards", AwardPages.awards])
 	league.append_array([["News", Office.news], ["History", Office.history], ["Rosters and mods", ModPages.running]])
-	return [["Home", "home", [["Home", look.home]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
+	var made: Array = [["Home", "home", [["Home", look.home]]], ["Team", "team", team], ["Recruiting" if world.college else "Moves", "recruit" if world.college else "moves", moves], ["League", "league", league], ["Schedule", "calendar", [["Schedule", Shared.schedule], ["Last game", func(on: Canvas) -> void:
 		if world.last_game.is_empty():
 			on.paint(func(to: Canvas) -> void: look.say(to, Shared._space(on), "You haven't played yet.", look.strong, 20, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
 			Office.box(on, world.last_game)]]]]
+	if Farm.on(world):
+		made.insert(2, ["Farm", "farm", FarmPages.sections()])
+	return made
 
 
 ## Goes to a page by its name.
@@ -429,7 +430,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode in [KEY_Q, KEY_E]:
 			var pages: int = (sections[section][2] as Array).size()
 			go(section, posmod(page + (1 if event.keycode == KEY_E else -1), pages))
-		elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
+		elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6] and event.keycode - KEY_1 < sections.size():
 			enter(event.keycode - KEY_1)
 		elif event.keycode == KEY_SPACE:
 			play()

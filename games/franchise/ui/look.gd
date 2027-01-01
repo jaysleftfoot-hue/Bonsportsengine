@@ -336,10 +336,12 @@ func wheel(on: CanvasItem, middle: Vector2, radius: float, man: Man, hidden := f
 			on.draw_circle(middle + Vector2.from_angle(tip) * radius, thick * 0.39, color, true, -1, true)
 		say(on, Rect2(middle - Vector2(radius, radius * 0.52), Vector2(radius * 2, radius * 0.9)), str(man.overall), head, int(radius * 0.92), ink, HORIZONTAL_ALIGNMENT_CENTER)
 		say(on, Rect2(middle + Vector2(-radius, radius * 0.24), Vector2(radius * 2, 20)), "OVERALL", label, maxi(13, int(radius * 0.19)), quiet, HORIZONTAL_ALIGNMENT_CENTER)
+	# A boy from abroad is measured against others of his age.
+	var young := man.boy() if hidden else 0
 	var rows := Ballplayer.wheel(man)
 	for i in rows.size():
 		var turn := -PI / 2.0 + TAU * (i + 0.5) / rows.size()
 		var spot := middle + Vector2(cos(turn) * (radius * 1.72 + 26), sin(turn) * radius * 1.55)
 		var value: int = rows[i][1]
-		say(on, Rect2(spot - Vector2(56, 24), Vector2(112, 30)), Man.grade(value) if hidden else str(value), head, 30, GOOD if value >= 85 else (BAD if value < 58 else ink), HORIZONTAL_ALIGNMENT_CENTER)
+		say(on, Rect2(spot - Vector2(56, 24), Vector2(112, 30)), Man.grade(value + young) if hidden else str(value), head, 30, GOOD if value + young >= 85 else (BAD if value + young < 58 else ink), HORIZONTAL_ALIGNMENT_CENTER)
 		say(on, Rect2(spot - Vector2(58, -5), Vector2(116, 18)), rows[i][0], label, 16, quiet, HORIZONTAL_ALIGNMENT_CENTER)

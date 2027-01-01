@@ -5,12 +5,15 @@ extends RefCounted
 
 ## Weeks in which players can change schools, after signing day.
 const PORTAL_WEEKS := 4
-const DRAFT_ROUNDS := {"baseball": 5, "football": 7, "basketball": 2}
+const DRAFT_ROUNDS := {"baseball": 20, "football": 7, "basketball": 2}
 const MARKET_DAYS := 5
 
 
 ## A new season with everybody at 0-0.
 static func start(w: World) -> void:
+	if Farm.on(w):
+		Farm.open(w)
+		Farm.open_year(w)
 	for club in w.clubs:
 		club.won = 0
 		club.lost = 0
@@ -96,6 +99,7 @@ static func _pass(w: World, days: int) -> void:
 	if w.today / 7 != before:
 		w.week = w.today / 7 + 1
 		_weekly(w)
+	Farm.day(w)
 
 
 ## True when what the user asked for has been played. how: game, week, month, end.
@@ -159,7 +163,7 @@ static func _weekly(w: World) -> void:
 
 ## Scouts spend their week on the players on the user's board.
 static func _scout(w: World) -> void:
-	var list: Array = w.prospects.filter(func(man: Man) -> bool: return man.wanted and man.scouted < 100)
+	var list: Array = (w.prospects + w.abroad).filter(func(man: Man) -> bool: return man.wanted and man.scouted < 100)
 	var each := minf(14.0, 110.0 * (1.0 + Coaches.gives(w.user, "board")) / maxf(list.size(), 1)) * (1.0 + (0.0 if w.college else Coaches.gives(w.user, "scouting")))
 	if w.sport == Sport.BASEBALL and not w.college:
 		each *= 0.6
@@ -255,6 +259,11 @@ static func _open_playoffs(w: World) -> void:
 	w.awards = _awards(w)
 	w.first_team = best_team(w)
 	w.phase = "playoffs"
+	if Farm.on(w):
+		# The two extra men of September go back.
+		for club in w.clubs:
+			if club != w.user or w.helper[1]:
+				FarmRules.doctor(w, club)
 	var ties: Array = []
 	if w.college:
 		var mine := Campus.series_of(w, w.user)
@@ -395,6 +404,8 @@ static func _champion(w: World, club: Club) -> void:
 					man.past.pop_back()
 			if not w.college:
 				man.years -= 1
+	if Farm.on(w):
+		Farm.close_year(w)
 
 
 ## His season in a few words.
@@ -566,7 +577,8 @@ static func button(w: World) -> String:
 		"awards": return "To signing day" if w.college else "To contracts"
 		"contracts": return "To the market"
 		"market": return "Next market day" if w.market_day < MARKET_DAYS else "To the draft"
-		"draft": return "To camp" if draft_over(w) else ("Your pick" if on_clock(w) == w.user else "Sim to my pick")
+		"draft": return ("To camp" if not Farm.on(w) else "To the Rule 5 draft") if draft_over(w) else ("Your pick" if on_clock(w) == w.user else "Sim to my pick")
+		"rule5": return "Hold the Rule 5 draft" if not w.five.get("on", false) else "Pass"
 		"signing": return "Open the portal"
 		"portal": return "Next week" if w.market_day < PORTAL_WEEKS else "Close the portal"
 	return "Start %d" % (w.year + 1)
@@ -608,6 +620,9 @@ static func next(w: World) -> String:
 			else:
 				while not draft_over(w) and on_clock(w) != w.user:
 					take(w, _choice(w, on_clock(w)))
+		"rule5":
+			if not FarmRules.go_five(w):
+				w.phase = "camp"
 		"signing":
 			_open_portal(w)
 		"portal":
@@ -647,6 +662,9 @@ static func grow(w: World, man: Man) -> void:
 		man.age += 1
 		var late := 3 if man.place in ["QB", "K", "P"] else 0
 		if man.age <= 27:
+			if man.farm > 0:
+				# The other part he learned during the season.
+				learns *= (1.0 - Farm.IN_SEASON) * Farm.suits(man)
 			change = gap * w.rng.randf_range(0.10, 0.40 if w.sport == Sport.BASEBALL else 0.50) * learns + w.rng.randfn(0, 1.4)
 		elif man.age <= 30 + late:
 			change = w.rng.randfn(0.2 + (learns - 1.0) * 1.5, 1.5)
@@ -680,6 +698,7 @@ static func _leave(w: World, man: Man) -> void:
 	club.men.erase(man)
 	club.refresh()
 	man.club = null
+	man.forty = false
 	man.number = 0
 	man.pay = w._worth(man)
 	man.years = 0
@@ -719,6 +738,8 @@ static func resign(w: World, man: Man, years: int) -> String:
 static func _join(w: World, club: Club, man: Man) -> void:
 	w.free_agents.erase(man)
 	man.club = club
+	man.forty = true
+	man.farm = 0
 	club.men.append(man)
 	man.number = w.free_number(club, man)
 	man.mood = maxi(man.mood, 66)
@@ -766,6 +787,8 @@ static func _open_draft(w: World) -> void:
 	w.pick = 0
 	w.order = w.clubs.duplicate()
 	w.order.sort_custom(func(a: Club, b: Club) -> bool: return a.share() < b.share() if a.won != b.won else a.scored - a.allowed < b.scored - b.allowed)
+	if Farm.on(w):
+		FarmRules.draft_order(w)
 	w.picked.clear()
 
 
@@ -822,6 +845,8 @@ static func take(w: World, man: Man) -> void:
 	man.pay = maxf(0.8, snappedf(({Sport.FOOTBALL: 9.0, Sport.BASKETBALL: 13.0}.get(w.sport, 6.0) as float) * exp(-w.pick / 14.0), 0.1))
 	man.raw = {}
 	if w.sport == Sport.BASEBALL:
+		Farm._sign(w, man, 5 if man.age <= 19 else 4)
+		man.seasons = 1
 		club.pool.append(man)
 	else:
 		club.men.append(man)
@@ -844,6 +869,8 @@ static func _close_draft(w: World) -> void:
 	w.prospects.clear()
 	w.sort_market()
 	w.phase = "camp"
+	if Farm.on(w):
+		FarmRules.open_five(w)
 
 
 # Signing day in college
@@ -953,8 +980,10 @@ static func sign_him(w: World, man: Man) -> String:
 	var left := club.budget - club.payroll()
 	if man.pay > left:
 		return "He costs $%.1f M and you have $%.1f M left." % [man.pay, left]
-	if w.phase in ["season", "playoffs"] and club.men.size() >= limit(w):
+	if w.phase in ["season", "playoffs"] and FarmRules.active(club) >= limit(w):
 		return "Your roster is full. Release somebody first."
+	if Farm.on(w) and FarmRules.forty(club) >= FarmRules.FORTY:
+		return "Your 40-man list is full. Take somebody off it first."
 	man.years = 1 if w.phase in ["season", "playoffs"] or man.age > 32 else w.rng.randi_range(1, 3)
 	_join(w, club, man)
 	w.sort_market()
@@ -964,15 +993,25 @@ static func sign_him(w: World, man: Man) -> String:
 ## The user lets somebody go. Half of this year's money is still owed.
 static func release(w: World, man: Man) -> String:
 	var club := man.club
+	var small := man.farm > 0 and not man.forty
 	club.pool.erase(man)
 	club.men.erase(man)
+	if man.loan != "":
+		man.club = null
+		FarmRules.give_back(w, man)
+		club.refresh()
+		return "%s goes back to his old club." % man.full()
+	man.farm = 0
+	man.forty = false
+	man.listed = 0
 	if not w.college:
 		if man.years > 0 and man.pay > 1.0:
 			club.dead += man.pay / 2.0 * clampf(1.0 - Coaches.gives(club, "dead"), 0.3, 1.0)
 		man.pay = w._worth(man)
 		man.years = 0
 		man.note = "Just wants a chance"
-		w.free_agents.append(man)
+		if not small or man.overall >= 58:
+			w.free_agents.append(man)
 		w.sort_market()
 	man.club = null
 	club.refresh()
@@ -980,23 +1019,11 @@ static func release(w: World, man: Man) -> String:
 
 
 static func send_down(w: World, man: Man) -> String:
-	if man.age >= 30 or man.pay > 6:
-		return "%s has played too long to go back to the farm clubs. Release or trade him." % man.full()
-	w.user.men.erase(man)
-	w.user.pool.append(man)
-	w.user.refresh()
-	return "%s goes down to the farm clubs." % man.full()
+	return FarmRules.option(w, man)
 
 
 static func call_up(w: World, man: Man) -> String:
-	if w.phase in ["season", "playoffs"] and w.user.men.size() >= limit(w):
-		return "Your roster is full. Send somebody down first."
-	w.user.pool.erase(man)
-	w.user.men.append(man)
-	man.number = w.free_number(w.user, man)
-	man.pay = maxf(man.pay, 0.8)
-	w.user.refresh()
-	return "%s joins the big club." % man.full()
+	return FarmRules.call_up(w, man)
 
 
 ## What a list of players is worth to another club: one star beats four ordinary men.
@@ -1030,17 +1057,34 @@ static func trade(w: World, other: Club, give: Array, get: Array) -> String:
 		return "That puts you $%.1f M over your budget." % (w.user.payroll() + more - w.user.budget)
 	if value(give) < value(get) * (1.04 - clampf(Coaches.gives(w.user, "trade"), 0.0, 0.04)):
 		return "They said no. They want more for him."
+	if Farm.on(w):
+		for pair: Array in [[w.user, give, get, "Your"], [other, get, give, "Their"]]:
+			var less: int = pair[1].filter(func(man: Man) -> bool: return man.forty).size()
+			var plus: int = pair[2].filter(func(man: Man) -> bool: return man.forty).size()
+			if plus > less and pair[0] == w.user and FarmRules.forty(pair[0]) + plus - less > FarmRules.FORTY:
+				return "Your 40-man list has no room for that."
+		if give.any(func(man: Man) -> bool: return man.loan != "") or get.any(func(man: Man) -> bool: return man.loan != ""):
+			return "A Rule 5 player can't be traded this season."
 	for man: Man in give:
-		if _crowded(w, other, man, give, get):
+		if man.farm == 0 and _crowded(w, other, man, give, get):
 			return "They said no. They have no room for %s, their players there are better." % man.full()
 	for pair: Array in [[give, w.user, other], [get, other, w.user]]:
 		for man: Man in pair[0]:
+			if man.farm > 0:
+				(pair[1] as Club).pool.erase(man)
+				(pair[2] as Club).pool.append(man)
+				man.club = pair[2]
+				man.kept = false
+				continue
 			(pair[1] as Club).men.erase(man)
 			(pair[2] as Club).men.append(man)
 			man.club = pair[2]
 			man.number = w.free_number(pair[2], man)
 	w.user.refresh()
-	if w.phase in ["season", "playoffs"]:
+	if Farm.on(w) and w.phase in ["season", "playoffs"]:
+		FarmRules.trim(w, other)
+		FarmRules.doctor(w, other)
+	elif w.phase in ["season", "playoffs"]:
 		tidy(w, other)
 	else:
 		other.refresh()
@@ -1053,7 +1097,8 @@ static func limit(w: World) -> int:
 	var sum := 0
 	for place: String in Sport.PLACES[w.sport]:
 		sum += int(Sport.PLACES[w.sport][place][1 if w.college else 0])
-	return sum
+	# Two more from the first of September on.
+	return sum + (2 if Farm.on(w) and w.phase == "season" and w.today >= 160 else 0)
 
 
 ## How many a team needs at every position to play.
@@ -1063,7 +1108,9 @@ static func fewest(w: World) -> Dictionary:
 
 ## What is wrong with a roster, or "".
 static func trouble(w: World, club: Club) -> String:
-	var many := club.men.size()
+	var many := FarmRules.active(club)
+	if Farm.on(w) and FarmRules.forty(club) > FarmRules.FORTY:
+		return "You have %d players on your 40-man list. Take %d off it, or let your assistant do it." % [FarmRules.forty(club), FarmRules.forty(club) - FarmRules.FORTY]
 	if many > limit(w):
 		return "You have %d players and only %d may stay. Release %d, or let your assistant do it." % [many, limit(w), many - limit(w)]
 	var least := fewest(w)
@@ -1085,7 +1132,7 @@ static func tidy(w: World, club: Club) -> void:
 		var own := club.at(place)
 		if farms:
 			own.append_array(club.pool.filter(func(man: Man) -> bool: return man.place == place))
-		var worth := func(man: Man) -> float: return man.overall + (maxf(man.ceiling - man.overall, 0) * (0.35 if w.college else 0.12)) + (2.0 if farms and man in club.men else 0.0)
+		var worth := func(man: Man) -> float: return man.overall + (maxf(man.ceiling - man.overall, 0) * (0.35 if w.college else 0.12)) + (2.0 if farms and man in club.men else 0.0) + (5.0 if man.loan != "" else 0.0)
 		own.sort_custom(func(a: Man, b: Man) -> bool: return worth.call(a) > worth.call(b))
 		while own.size() < many:
 			own.append(_filler(w, club, place))
@@ -1095,23 +1142,34 @@ static func tidy(w: World, club: Club) -> void:
 		man.club = club
 		if man in club.pool:
 			club.pool.erase(man)
-			man.years = 5
+			if man.service == 0:
+				man.years = 6
 			man.pay = maxf(man.pay, 0.8)
+		man.farm = 0
+		man.forty = farms
 		if not man in club.men:
 			man.number = w.free_number(club, man)
 	club.men = kept
 	for man in out:
-		if farms and (man.age < 27 or man in club.pool):
+		if farms and man.loan != "":
+			FarmRules.give_back(w, man)
+		elif farms and (man in club.pool or FarmRules.stuck(man) == ""):
 			if not man in club.pool:
+				man.farm = 1
 				club.pool.append(man)
 		else:
 			club.pool.erase(man)
 			man.club = null
+			man.forty = false
+			man.listed = 0
 			if not w.college and man.overall >= 60:
 				man.pay = w._worth(man)
 				w.free_agents.append(man)
 	if farms:
-		_trim_farm(w, club)
+		FarmRules.trim(w, club)
+		Farm.stock(w, club)
+		if club != w.user or w.helper[0]:
+			Farm.settle(w, club)
 	club.refresh()
 
 
@@ -1138,32 +1196,14 @@ static func _filler(w: World, club: Club, place: String) -> Man:
 	return made
 
 
-static func _trim_farm(w: World, club: Club) -> void:
-	club.pool.sort_custom(func(a: Man, b: Man) -> bool: return a.overall + (a.ceiling - a.overall) * 0.5 > b.overall + (b.ceiling - b.overall) * 0.5)
-	for man: Man in club.pool.filter(func(man: Man) -> bool: return man.age >= 28 and man.overall < 66):
-		club.pool.erase(man)
-		man.club = null
-	while club.pool.size() > 52:
-		(club.pool.pop_back() as Man).club = null
-	while club.pool.size() < 52:
-		var made := _filler(w, club, w._pick(["SP", "SP", "RP", "RP", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"]))
-		for name: String in made.ratings:
-			made.ratings[name] = maxi(made.ratings[name] - w.rng.randi_range(4, 14), 25)
-		w.judge(made)
-		made.age = w.rng.randi_range(18, 22)
-		made.ceiling = clampf(w.rng.randfn(66, 7), made.overall, 90)
-		made.club = club
-		made.pay = 0.1
-		made.years = 6
-		club.pool.append(made)
-
-
 static func _new_year(w: World) -> void:
 	for club in w.clubs:
 		if club != w.user:
 			tidy(w, club)
 		elif w.sport == Sport.BASEBALL and not w.college:
-			_trim_farm(w, club)
+			Farm.stock(w, club)
+			if w.helper[0]:
+				Farm.settle(w, club)
 		w._rate(club)
 		if w.college:
 			# A program's fame follows what it does.

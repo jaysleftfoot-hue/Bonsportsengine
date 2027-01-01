@@ -132,10 +132,8 @@ static func fact(w: World, name: String) -> Dictionary:
 		"Pitchers":
 			var arm := club.next_starter(w.today)
 			return {"words": "%s starts next" % arm.full(), "man": arm} if arm else {"words": "Starters and bullpen", "icon": "diamond"}
-		"Farm clubs":
-			var kids := club.pool.duplicate()
-			kids.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
-			return {"words": "%s is next in line" % (kids[0] as Man).full(), "man": kids[0], "club": club} if not kids.is_empty() else {"words": "Four levels of farm clubs", "icon": "team"}
+		"Farm clubs", "Farm leagues", "Prospects", "40-man list", "Waivers", "Signings abroad", "Rule 5":
+			return FarmPages.fact(w, name)
 		"Coaches":
 			var coach: Dictionary = club.staff[0]
 			var free := Coaches.tree(w).points(coach)

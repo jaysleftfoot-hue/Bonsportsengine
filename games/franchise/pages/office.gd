@@ -2,11 +2,11 @@ class_name Office
 extends RefCounted
 ## Everything that moves a franchise on: starting and loading one, playing ahead, box scores, the playoffs and the summer.
 
-const STAGES := {"playoffs": "Playoffs", "awards": "Awards", "contracts": "Contracts", "market": "Free agents", "draft": "Draft", "signing": "Signing day", "portal": "Transfer portal", "camp": "Camp"}
+const STAGES := {"playoffs": "Playoffs", "awards": "Awards", "contracts": "Contracts", "market": "Free agents", "draft": "Draft", "rule5": "Rule 5", "signing": "Signing day", "portal": "Transfer portal", "camp": "Camp"}
 
 
 static func stages(w: World) -> Array:
-	return ["playoffs", "awards", "signing", "portal", "camp"] if w.college else ["playoffs", "awards", "contracts", "market", "draft", "camp"]
+	return ["playoffs", "awards", "signing", "portal", "camp"] if w.college else (["playoffs", "awards", "contracts", "market", "draft", "rule5", "camp"] if Farm.on(w) else ["playoffs", "awards", "contracts", "market", "draft", "camp"])
 
 
 static func _title_font(on: Canvas) -> Font:
@@ -335,6 +335,7 @@ static func summer(on: Canvas) -> void:
 		"contracts": _contracts(on)
 		"market": Shared.free_agents(on)
 		"draft": _draft_room(on)
+		"rule5": FarmPages.five(on)
 		"signing": _class(on)
 		"portal": RecruitPages.find(on)
 		_: Shared.roster(on)
@@ -568,7 +569,7 @@ static func _draft_room(on: Canvas) -> void:
 	picks.at = -1
 	picks.lit = func(one: Array) -> bool: return one[1] == w.user.id
 	if w.prospects.is_empty() or clock == null:
-		on.paint(func(to: Canvas) -> void: look.say(to, left, "That's everybody. On to camp.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
+		on.paint(func(to: Canvas) -> void: look.say(to, left, "That's everybody.", look.strong, 18, look.quiet, HORIZONTAL_ALIGNMENT_CENTER))
 		return
 	var first := w.pick == 0
 	var table := DataTable.make(on, Rect2(left.position + Vector2(8, 8), left.size - Vector2(16, 66 if first else 16)), Shared.prospect_columns(w), w.prospects, Shared._row(on))

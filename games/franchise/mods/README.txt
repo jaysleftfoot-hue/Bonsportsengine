@@ -34,6 +34,12 @@ coaches.json
   you want to change. A coach kind with an id the game knows replaces ours, and a new id is added. Jobs, tastes, natures and
   the wage list can be changed too.
 
+farms.json (pro baseball)
+  { "leagues": [ { "id": "INT", "name": "My Triple-A League" } ],
+    "clubs": { "MAD": { "teams": [ { "city": "Des Moines", "state": "IA", "name": "Detasselers" } ] } } }
+  Renames the minor leagues and the farm teams. The teams of a club stand in the order Triple-A, Double-A, High-A, Single-A.
+  All names are in the game's own data/farm_baseball.json.
+
 Logos
   "Team logos" makes a folder for every team. Put a logo.png (or .webp or .jpg) in it.
 

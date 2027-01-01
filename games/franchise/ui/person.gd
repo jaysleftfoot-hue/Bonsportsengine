@@ -2,6 +2,8 @@ class_name Person
 extends TextureRect
 ## A player's portrait or a full-size star, wearing his team's colors.
 
+## The baseball portraits with a beard, and one like it without.
+const CLEAN := {13: 7, 14: 5, 15: 2, 20: 10, 23: 3, 24: 12, 25: 19}
 const SHADER := preload("res://ui/person.gdshader")
 
 ## How many pictures of coaches there are, and how many of them, the last ones, are of older men.
@@ -51,4 +53,6 @@ static func coach(parent: Node, one: Dictionary, club: Club, place: Rect2) -> Pe
 
 
 static func face(parent: Node, man: Man, place: Rect2, club: Club = null) -> Person:
-	return make(parent, "face_%02d" % man.face, club if club else man.club, place)
+	# Teenagers have no beard.
+	var number: int = CLEAN.get(man.face, man.face) if man.age < 20 and Look.worn().sport == Sport.BASEBALL else man.face
+	return make(parent, "face_%02d" % number, club if club else man.club, place)

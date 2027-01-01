@@ -45,7 +45,7 @@ func _year(w: World, number: int) -> void:
 		say("  %d in the playoffs, %d in the other, %d bowls, rounds %d and %d, %d recruits" % [w.seeding.size(), w.other_seeding.size(), w.bowls.size(), w.bracket.size(), w.other_bracket.size(), w.recruits.size()])
 	var start := w.year
 	var guard := 0
-	while w.phase != "season" and guard < 60:
+	while w.phase != "season" and guard < 120:
 		guard += 1
 		if w.phase == "contracts":
 			for man: Man in w.user.men.filter(func(one: Man) -> bool: return one.years <= 0 and one.overall > 74):

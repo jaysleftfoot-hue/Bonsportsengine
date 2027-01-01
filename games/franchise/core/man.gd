@@ -64,6 +64,28 @@ var note := ""
 var scouted := 0
 var wanted := false
 var badge := ""
+## Pro baseball. Which farm team he plays for, see Farm.LEVELS. 0 is the big club.
+var farm := 0
+## On the 40-man list, and whether the user has put him at his level himself.
+var forty := false
+var kept := false
+## Days in the big leagues, option years used up, days and trips down this season, and the day of the last one.
+var service := 0
+var options := 0
+var down := 0
+var moves := 0
+var since := -99
+## 10 or 60 on the injured list, the club he was taken from in the Rule 5 draft, and whether he has been through waivers.
+var listed := 0
+var loan := ""
+var passed := false
+var signed_at := 22
+var seasons := 0
+## This season's numbers by level, his seasons before as [year, level, line], and how well the season taught him.
+var low := {}
+var low_past: Array = []
+var lesson := 0.0
+var lessons := 0
 
 
 func add(what: String, many: int) -> void:
@@ -71,8 +93,12 @@ func add(what: String, many: int) -> void:
 
 
 ## The letter shown before anybody has seen him play.
+func boy() -> int:
+	return 14 if signed_at > 0 and signed_at <= 17 and age <= 17 else 0
+
+
 func today() -> String:
-	return grade(overall + 6 + doubt * 0.5 * (1.0 - scouted / 100.0))
+	return grade(overall + 6 + boy() + doubt * 0.5 * (1.0 - scouted / 100.0))
 
 
 ## What full scouting turns up: "gem", "bust" or nothing.

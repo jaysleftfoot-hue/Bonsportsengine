@@ -40,7 +40,10 @@ func _initialize() -> void:
 	var names := {}
 	for row: Dictionary in w.left:
 		names["%s %s %s" % [row["first"], row["last"], row["position"]]] = row
-	check(pro.prospects.all(func(man: Man) -> bool: return names.has("%s %s" % [man.full(), man.place]) and names["%s %s" % [man.full(), man.place]]["school"] == man.school and man.club == null), "The same names, positions and schools")
+	check(pro.prospects.size() >= w.left.size(), "A class of %d, the last ones made up" % pro.prospects.size())
+	var brought := pro.prospects.filter(func(man: Man) -> bool: return names.has("%s %s" % [man.full(), man.place]))
+	check(brought.size() == w.left.size(), "%d of %d from the file are there" % [brought.size(), w.left.size()])
+	check(brought.all(func(man: Man) -> bool: return names.has("%s %s" % [man.full(), man.place]) and names["%s %s" % [man.full(), man.place]]["school"] == man.school and man.club == null), "The same names, positions and schools")
 	check(not pro.prospects[0].past.is_empty(), "His college seasons: %s" % str(pro.prospects[0].past[0]))
 	check("another sport" in DraftClass.bring(pro, {"sport": "curling", "players": []}), "A class of another sport is turned down")
 	var short := {"sport": sport, "level": "pro", "players": [{"first": "Just", "last": "Him", "position": w.left[0]["position"], "overall": 90, "ceiling": 95}, {"position": "XX"}]}
