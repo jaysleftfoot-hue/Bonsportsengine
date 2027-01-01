@@ -252,11 +252,11 @@ func regrip(way: int) -> void:
 
 ## He draws it in under his arm no faster than an arm moves. True once it is near enough to lie there;
 ## what is lent him counts as near too, for when an arm is caught under him.
-func pulled_in(lent := 0.0) -> bool:
+func pulled_in(lent := 0.0, quick := DRAWS_IN) -> bool:
 	var way := tucked(holder, arm)[0] - at
 	if way.length() < minf(NEARLY + lent, MOST_NEARLY):
 		return true
-	var by := way.limit_length(DRAWS_IN)
+	var by := way.limit_length(quick)
 	_drawn = Vector3.ZERO
 	_draws(holder, 8, by)
 	if how == 1:

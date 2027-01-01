@@ -1530,6 +1530,13 @@ func _from_below(man: Man, spot: Vector3, hand: int) -> Vector3:
 	return spot + way * (BseOval.WIDE + 0.03)
 
 
+## How far two hands bring a caught ball down in one step, in metres.
+const BRINGS := 0.014
+var _brings := -1
+var _brings_in := 0.0
+var _brought := -9.0
+
+
 func _run_with(man: Man) -> void:
 	var goal := 0.0 if man.team == 0 else PI
 	man.pose = "carry"
@@ -1553,7 +1560,17 @@ func _run_with(man: Man) -> void:
 		var side := (man.facing.z * 0.55 + Vector3.UP * 0.55 + man.facing.x * (0.65 - 1.30 * free)).normalized()
 		var over := ball.at + ball.edge(side) + side * 0.022
 		man.hand_to[free] = man.x[7 + free].lerp(over, smoothstep(0.35, 0.75, _tight))
-	if ball.how != 0:
+	if ball.how == 1:
+		# Both hands bring it down to his ribs, and only there does one arm take it.
+		_brings_in = _brings_in + STEP if _brings == man.id and time - _brought < 0.1 else 0.0
+		_brings = man.id
+		_brought = time
+		ball.arm = man.tucks
+		for i in 2:
+			man.hand_to[i] = man.x[7 + i] + (OvalBall.tucked(man, man.tucks)[0] - ball.at).limit_length(0.05) + man.speed * STEP
+		if ball.pulled_in(0.6 * maxf(_brings_in - 0.30, 0.0), BRINGS):
+			ball.regrip(0)
+	elif ball.how == 2:
 		ball.arm = man.tucks
 		ball.regrip(0)
 	var to_hole := kind == "run" and man.team == 0 and man.middle.x < -0.6
