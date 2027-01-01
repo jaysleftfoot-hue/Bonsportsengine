@@ -96,6 +96,7 @@ func show_hub(message := "") -> void:
 	hub.league = _league
 	hub.watch_pressed.connect(show_match)
 	hub.test_game_pressed.connect(show_test_game)
+	hub.draft_show_pressed.connect(show_draft)
 	hub.save_pressed.connect(func() -> void:
 		if _save_path == "":
 			_save_path = Saves.new_path()
@@ -153,6 +154,16 @@ func show_match(fixture: Fixture) -> void:
 	_show(view)
 
 
+## The draft on its stage, until it's the user's turn or he has seen enough.
+func show_draft(own: Array[Dictionary]) -> void:
+	var stage := DraftShow.make(_league, own)
+	stage.theme = theme
+	stage.over.connect(func() -> void:
+		show_hub()
+		(_screen as HubScreen).open_tab("Draft"))
+	_show(stage)
+
+
 ## A friendly between the same two teams: it has its own luck and nothing in the league is touched.
 func show_test_game(home: Team, away: Team) -> void:
 	Portraits.rest()
@@ -179,7 +190,7 @@ func _on_league_ready(league: League) -> void:
 
 ## The menus choose their own size. The match keeps the one from the project settings.
 func _fit() -> void:
-	if _screen is LiveMatch3D or _screen is TestRink:
+	if _screen is LiveMatch3D or _screen is TestRink or _screen is DraftShow:
 		get_window().content_scale_size = _match_size
 	else:
 		UiKit.fit_window(get_window())

@@ -7,6 +7,8 @@ extends Control
 signal watch_pressed(fixture: Fixture)
 ## The user wants to try the new match engine in a game that doesn't count.
 signal test_game_pressed(home: Team, away: Team)
+## The draft on its stage in 3D. `own` are picks the user just made, shown first.
+signal draft_show_pressed(own: Array[Dictionary])
 signal save_pressed
 signal menu_pressed
 signal settings_pressed
@@ -504,10 +506,21 @@ func _draft_steps() -> Array[Dictionary]:
 		refresh())
 	if pick.owner == league.user_team:
 		return [_way("Choose a player", "You have pick %d, round %d" % [pick.number, pick.draft_round], _on_my_pick), assistant]
-	return [_way("Go to my next pick", "Pick %d: %s" % [pick.number, pick.owner.name], func() -> void:
-		league.draft.run(league)
-		open_tab("Draft")
-		refresh()), assistant]
+	var ways: Array[Dictionary] = [_way("My next pick" if DraftShow.has_pick_left(league) else "Sim the rest", "Pick %d: %s" % [pick.number, pick.owner.name], draft_on), _way("Next pick", "", draft_on.bind(1))]
+	if DraftShow.is_on():
+		ways.append(_way("Watch the draft in 3D", "", func() -> void: draft_show_pressed.emit([] as Array[Dictionary])))
+	ways.append(assistant)
+	return ways
+
+
+## The other teams pick, at most this many of them, until it's the user's turn.
+func draft_on(many := 100_000) -> void:
+	league.draft.run(league, false, many)
+	open_tab("Draft")
+	refresh()
+	if many == 1 and not league.draft.chosen.is_empty():
+		var last: Dictionary = league.draft.chosen[-1]
+		show_message("%s take %s (%s) with pick %d." % [league.team_by_id(last["team"]).name, last["name"], last["position"], last["number"]])
 
 
 func _on_my_pick() -> void:
