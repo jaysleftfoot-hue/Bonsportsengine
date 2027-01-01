@@ -7,6 +7,8 @@ const LINKS := 5
 ## How long one link is, and how far the middle of the cloth stays off what it lies on, in metres.
 const LINK := 0.051
 const OFF := 0.016
+## How far the tucked end can come out of the belt.
+const GIVES := 0.010
 
 var skeleton: Skeleton3D
 ## Where it is tucked in, in the space of the pelvis bone.
@@ -68,9 +70,11 @@ func hang(on: GridironWearer, delta: float, speed: Vector3) -> void:
 	var world := skeleton.global_transform
 	var size := world.basis.y.length()
 	var top := on.hips * tucked
-	# A thigh that comes up over the belt takes it along.
+	# The end in the belt stays in the belt. A thigh that comes up only lifts it a little; the rest of the cloth goes over the thigh.
+	var lifted := Vector3.ZERO
 	for side in 2:
-		top += on.out_of_thigh(side, top, OFF / size)
+		lifted += on.out_of_thigh(side, top + lifted, OFF / size)
+	top += lifted.limit_length(GIVES / size)
 	if _at.is_empty() or _at[0].distance_to(world * top) > 0.6:
 		_at.clear()
 		var hung := world * top + (world.basis * (on.hips.basis * on.ahead_in_pelvis)).normalized() * 0.03
