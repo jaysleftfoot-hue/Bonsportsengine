@@ -204,8 +204,9 @@ static func fill_board(league: League) -> void:
 
 ## Whether a player would rather play somewhere else, from 0 to 1.
 static func wants_out(league: League, team: Team, player: Player, place: int) -> float:
+	var ease := float(league.rules.get("transfers", 1.0))
 	if player.id in league.lied_to:
-		return 0.6
+		return minf(0.6 * ease, 0.9)
 	var chance := 0.06
 	# Sitting on the bench.
 	chance += clampf((place - 6) * 0.06, 0.0, 0.36)
@@ -216,7 +217,7 @@ static func wants_out(league: League, team: Team, player: Player, place: int) ->
 	if player.transferred:
 		chance *= 0.7
 	chance *= clampf(1.0 - Bench.gives(team, "mood"), 0.3, 1.5)
-	return clampf(chance, 0.01, 0.8)
+	return minf(clampf(chance, 0.01, 0.8) * ease, 0.9)
 
 
 ## Signing day for the high schools, and then everybody who left a school becomes a recruit again. Seniors who found nothing yet

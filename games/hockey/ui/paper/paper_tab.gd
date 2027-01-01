@@ -1,11 +1,18 @@
 class_name PaperTab
 extends HubTab
-## The newspaper: the latest edition, and the ones before it from the list at the top.
-## open() takes a game to show its paper, an edition, or nothing for the newest one.
+## The newspaper: the latest edition, and the ones before it from the list at the top, the big board and the mock draft.
+## open() takes a game to show its paper, an edition, "board" or "mock", or nothing for the newest one.
+
+const VIEWS: Array[String] = ["News", "Big board", "Mock draft"]
 
 ## A game whose paper should open as soon as the office is back, such as one that was just watched.
 static var waiting: Fixture
 
+## Which of VIEWS is open, and their buttons.
+var _view := 0
+var _views: HBoxContainer
+## What only belongs to the news.
+var _news_only: Array[Control] = []
 var _choice: OptionButton
 var _area: ScrollContainer
 var _holder: CenterContainer
@@ -20,13 +27,18 @@ var build_msec := 0.0
 
 func _ready() -> void:
 	var bar := _head("Newspaper")
+	_views = UiKit.segments(bar, VIEWS, 0, func(index: int) -> void:
+		_view = index
+		_built_for = ""
+		refresh())
 	_choice = UiKit.option(bar, [], func(index: int) -> void: _show(_choice.get_item_metadata(index)))
 	_choice.custom_minimum_size.x = 380
 	_choice.clip_text = true
 	_choice.fit_to_longest_item = false
 	_choice.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UiKit.icon_button(bar, "back", "Older edition", _step.bind(1)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UiKit.icon_button(bar, "forward", "Newer edition", _step.bind(-1)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_news_only.assign([_choice, UiKit.icon_button(bar, "back", "Older edition", _step.bind(1)), UiKit.icon_button(bar, "forward", "Newer edition", _step.bind(-1))])
+	for button in _news_only:
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_report = UiKit.button(bar, "Game report", func() -> void:
 		var fixture := _fixture_of(_shown)
 		if fixture:
@@ -42,9 +54,12 @@ func _ready() -> void:
 	_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_area.add_child(_holder)
 	resized.connect(func() -> void:
-		if is_visible_in_tree() and not _shown.is_empty() and absf(_sheet_width() - _built_width) > 24.0:
+		if is_visible_in_tree() and (_view > 0 or not _shown.is_empty()) and absf(_sheet_width() - _built_width) > 24.0:
 			_built_for = ""
-			_show(_shown))
+			if _view > 0:
+				_show_draft()
+			else:
+				_show(_shown))
 
 
 var _built_width := 0.0
@@ -52,6 +67,10 @@ var _built_width := 0.0
 
 func open(about: Variant) -> void:
 	_wanted = {}
+	var before := _view
+	_view = ["", "board", "mock"].find(about) if about is String and about in ["board", "mock"] else (0 if about else _view)
+	if before != _view:
+		_built_for = ""
 	if about is Fixture:
 		_wanted = league.paper.edition_for(about, league.year)
 	elif about is Dictionary:
@@ -59,6 +78,16 @@ func open(about: Variant) -> void:
 
 
 func refresh() -> void:
+	_views.visible = DraftDesk.is_on(league)
+	if not _views.visible:
+		_view = 0
+	for index in _views.get_child_count():
+		(_views.get_child(index) as Button).set_pressed_no_signal(index == _view)
+	for one in _news_only:
+		one.visible = _view == 0
+	if _view > 0:
+		_show_draft()
+		return
 	var editions := league.paper.editions
 	_choice.clear()
 	for index in range(editions.size() - 1, -1, -1):
@@ -114,6 +143,25 @@ func _show(edition: Dictionary) -> void:
 		_holder.add_child(PaperSheet.make(league, edition, words, _built_width))
 		_area.scroll_vertical = 0
 		build_msec = (Time.get_ticks_usec() - start) / 1000.0
+
+
+## The big board or the mock draft as it is today.
+func _show_draft() -> void:
+	_report.visible = false
+	var key := "draft/%d/%d/%d/%s/%d" % [_view, league.year, league.day, league.phase, league.draft.current]
+	if key == _built_for:
+		return
+	var same := _built_for.begins_with("draft/%d/" % _view)
+	_built_for = key
+	var start := Time.get_ticks_usec()
+	UiKit.clear(_holder)
+	_built_width = _sheet_width()
+	var page := PaperDraft.make(league, _view == 2, _built_width)
+	page.player_chosen.connect(func(player: Player) -> void: player_opened.emit(player))
+	_holder.add_child(page)
+	if not same:
+		_area.scroll_vertical = 0
+	build_msec = (Time.get_ticks_usec() - start) / 1000.0
 
 
 func _step(by: int) -> void:
@@ -177,7 +225,8 @@ static func headlines(box: Node, tab: HubTab) -> void:
 	if old:
 		box.remove_child(old)
 		old.queue_free()
-	if tab.league.paper.editions.is_empty():
+	var has_draft := DraftDesk.is_on(tab.league) and not DraftDesk.is_over(tab.league)
+	if tab.league.paper.editions.is_empty() and not has_draft:
 		return
 	var list := UiKit.column(box, 0)
 	list.name = "PaperHeadlines"
@@ -189,3 +238,8 @@ static func headlines(box: Node, tab: HubTab) -> void:
 		var words := tab.league.paper.read(edition)
 		var link := UiKit.link(list, "%s  %s" % ["LATEST PAPER" if kind == "game" else "WEEKLY PAPER", words["headline"]], func() -> void: tab.office.go_to("Newspaper", edition), UiKit.SMALL)
 		link.tooltip_text = "Read the paper: %s" % words["headline"]
+	if has_draft:
+		var ranked := DraftDesk.board(tab.league)
+		if not ranked.is_empty():
+			var link := UiKit.link(list, "DRAFT BOARD  %s leads the class of %d" % [(ranked[0]["thing"] as Player).full_name(), tab.league.draft.year], func() -> void: tab.office.go_to("Newspaper", "board"), UiKit.SMALL)
+			link.tooltip_text = "The best prospects and a mock draft"

@@ -17,6 +17,7 @@ Everything here may be used in a free or a sold game. Keep this list with every 
 | Blinker | Juergen Huber, supertype.de | SIL Open Font License, `ui/fonts/Blinker-OFL.txt` |
 | Saira | see the license file | SIL Open Font License, `ui/fonts/Saira-OFL.txt` |
 | Alfa Slab One, Black Ops One, Bowlby One SC, Graduate, Oleo Script, Passion One, Quantico, Racing Sans One, Squada One, Staatliches | see the license files | SIL Open Font License, `players/fonts/OFL-*.txt` |
+| Alfa Slab One, Source Serif 4 and the other newspaper fonts, `bse/presentation/press_fonts` | see `CREDITS.md` and the license files there | SIL Open Font License |
 | Godot Engine | https://godotengine.org/license | MIT |
 
 The CC0 things need no credit; they are named here as thanks. The font licenses must stay next to the fonts.

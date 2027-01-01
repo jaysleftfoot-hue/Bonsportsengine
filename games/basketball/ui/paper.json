@@ -1,0 +1,28 @@
+{
+	"about": "The newspaper of the college game. Change its name, motto, colors, type and words as you like. Gaps such as {us} are filled by the game. Plans: broadsheet, tabloid, campus, letter, poster, evening.",
+	"style": {"name": "The Bracket Bugle", "motto": "Busting brackets since the first tip", "plan": "evening", "paper": "f4d9c6", "ink": "2a1712", "spot": "8a2318", "mast": "AlfaSlabOne", "mast_size": 54, "head": "Bevan", "head_size": 42, "photo": 0.45},
+	"headlines": {
+		"win": ["{us} beats {them}, {score}", "{star} leads {us} past {them}", "{us} sends the students home happy", "{us} takes care of {them}", "Nets, noise and a win: {us} {score}"],
+		"win_close": ["{us} holds off {them}, {score}", "{us} wins it at the wire", "The last shot misses and {us} wins", "{us} by {margin}, and not a fingernail left"],
+		"win_rout": ["{us} runs {them} out of the gym", "{us} clears the bench in {score} win", "Walk-ons welcome: {us} rolls past {them}"],
+		"win_back": ["{us} turns a {hole}-point halftime hole into a win", "A new team after the break: {us} rallies past {them}"],
+		"win_extra": ["{us} needs extra time to beat {them}", "{us} survives overtime, {score}"],
+		"win_upset": ["Storm the court! {us} shocks number {theirrank} {them}", "Number {theirrank} goes down: {us} {score}", "Brackets in tears: {us} beats {them}"],
+		"loss": ["{them} beats {us}, {score}", "{us} cannot find the rim against {them}", "{theirstar} is too much for {us}", "Quiet bus ride for {us}"],
+		"loss_close": ["{us} falls {margin} short", "{them} escapes {us}, {score}", "One more stop, {us} needed one more stop"],
+		"loss_rout": ["{them} runs away from {us}", "{us} gets a lesson from {them}, {score}"],
+		"loss_back": ["{us} leads at the half and still loses", "{them} wakes up after the break and beats {us}"],
+		"loss_extra": ["{us} loses in overtime", "Extra time is not kind to {us}"],
+		"title": ["Cut down the nets! {us} wins it all", "{us} is the national champion"],
+		"out": ["The dance is over for {us}", "{them} ends the season of {us}"]
+	},
+	"phases": {
+		"preseason": {"headlines": ["Midnight practice, full house in {us}", "New season, same dreams in {us}", "{us} laces them up again"], "text": "The {season} season is close, and nobody has missed a shot yet. {us} starts as number {place} of its conference on paper."},
+		"opening": {"headlines": ["{us} is ready for the first tip", "Here we go: {us} opens against {them}"], "text": "The {season} season is here. {us} opens against {them} on {date}."},
+		"rest": {"headlines": ["{us} catches its breath", "A quiet week of practice for {us}", "{us} back in the gym"], "text": "{us} is {record} and has a little time before the next one."},
+		"waiting": {"headlines": ["Bracket day is here", "{us} waits for its next game", "Win or go home"], "text": "The regular season is done and {us} stands at {record}. From here on, one loss can end it."},
+		"watching": {"headlines": ["{us} watches the rest from the couch", "Season over in {us}"], "text": "{us} finished {record}. Others are still dancing, and that is the worst part."},
+		"leaving": {"headlines": ["{champion} cuts down the nets", "{champion} is the national champion"], "text": "{championfull} won {event}, {finalscore} against {loser}. Now seniors say goodbye, and the others decide whether they stay."},
+		"portal": {"headlines": ["The transfer portal is open", "Bags packed: players look for new schools"], "text": "Players who want a new school can be recruited again. A good week here can fill the hole that a senior left behind."}
+	}
+}

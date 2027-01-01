@@ -192,7 +192,7 @@ static func fact(w: World, name: String) -> Dictionary:
 		"Awards":
 			var race := Season.race(w, 1) if started and w.phase == "season" else []
 			return {"words": "%s leads the race" % (race[0][1][0][0] as Man).full(), "man": race[0][1][0][0]} if not race.is_empty() and not (race[0][1] as Array).is_empty() else {"words": "Who was the best?", "icon": "trophy"}
-		"News":
+		"Newspaper":
 			return {"words": str(w.news[0][1]) if not w.news.is_empty() else "All quiet", "icon": "news"}
 		"History":
 			return {"words": "%s won the last title" % w.by_id(w.history[0]["champion_id"]).city, "club": w.by_id(w.history[0]["champion_id"])} if not w.history.is_empty() else {"words": "No title yet. Change that.", "icon": "trophy"}
