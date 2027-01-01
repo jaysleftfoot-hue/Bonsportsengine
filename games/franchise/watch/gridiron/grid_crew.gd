@@ -9,6 +9,9 @@ const OFFICIALS := 5
 var teams: Array[Team] = []
 var _kept := {}
 var _officials: Array[GridironFigure] = []
+## The yellow flag, in the air and on the grass.
+var _flies: MeshInstance3D
+var _lies: MeshInstance3D
 ## Gets the players on the sidelines, who go with the field.
 var stands: Node3D
 
@@ -20,6 +23,13 @@ func _init(away: Club, home: Club) -> void:
 		_then.append(PackedVector3Array())
 	ball = GridironFigure.football()
 	add_child(ball)
+	_flies = MeshInstance3D.new()
+	_flies.mesh = GridSignals.cloth(true)
+	_lies = MeshInstance3D.new()
+	_lies.mesh = GridSignals.cloth(false)
+	for one: MeshInstance3D in [_flies, _lies]:
+		one.visible = false
+		add_child(one)
 
 
 ## Colored at home, white on the road. What the trousers look like is the club's own.
@@ -94,11 +104,14 @@ func prepare_official(k: int) -> void:
 	who.hand = "R"
 	who.age = 46
 	PlayerRandomizer.fill(who, "official %d" % k)
+	# Short enough for a cap.
+	who.looks["hair_style"] = "buzz cut"
+	who.gear["wristband"] = "none"
 	who.height = [73, 72, 71, 74, 70][k]
 	who.wingspan = who.height + 1
 	who.weight = [205, 214, 190, 198, 184][k]
 	_plain(who)
-	var made := GridironOfficial.new()
+	var made := GridOfficial.new()
 	add_child(made)
 	made.dress(who, _nobodys(), "home", "cover")
 	made.visible = false
@@ -153,6 +166,74 @@ func show_at(time: float, delta: float) -> void:
 	remember()
 	play.rewind(int(at) + 1)
 	draw(at - int(at), delta)
+	_throw(play.cloth, at / 60.0)
+
+
+## The flag from the hand of the official to the grass, where it stays.
+func _throw(cloth: Dictionary, time: float) -> void:
+	_flies.visible = false
+	_lies.visible = false
+	if cloth.is_empty() or time < float(cloth["at"]):
+		return
+	var from: Vector3 = cloth["from"]
+	var to: Vector3 = cloth["to"]
+	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
+	# Up a little and down by its own weight, which the cloth behind it slows.
+	var takes := 0.55 + flat.length() * 0.07
+	var k := (time - float(cloth["at"])) / takes
+	if k >= 1.0:
+		_lies.visible = true
+		_lies.transform = Transform3D(Basis(Vector3.UP, cloth["turn"]), Vector3(to.x, 0.0, to.z))
+		return
+	var fall := 7.0
+	var rise := (0.03 - from.y + 0.5 * fall * takes * takes) / takes
+	var t := k * takes
+	_flies.visible = true
+	_flies.position = Vector3(from.x + flat.x * k, from.y + rise * t - 0.5 * fall * t * t, from.z + flat.z * k)
+	var way := flat / takes + Vector3(0, rise - fall * t, 0)
+	_flies.basis = Basis.looking_at(-way.normalized(), Vector3.RIGHT if absf(way.normalized().y) > 0.95 else Vector3.UP) * Basis(Vector3.BACK, float(cloth["turn"]) + t * 9.0)
+
+
+## How thick his forearm is just above the hand, in metres.
+const WRIST := 0.030
+
+
+static func _round_wrist(at: Vector3, middle: Vector3, along: Vector3) -> float:
+	return (at - middle).slide(along).length() - WRIST
+
+
+## What the referee's hands look like while he shows a foul.
+func _signals(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array) -> void:
+	var play := snap as GridPlay
+	var since := play.time - play.over - GridPlay.SIGNALS_AT
+	var then := GridSignals.then_of(play.flag)
+	wearer.eyes = Vector3.INF
+	if since < GridSignals.FOUL.x - 0.3 or since > (GridSignals.THEN.y if then != "" else GridSignals.FOUL.y) + 0.1:
+		return
+	var turn := Basis(Vector3.UP, atan2(body.facing.z.x, body.facing.z.z))
+	var to := GridSignals.hands(play.flag["signal"], then, since)
+	for i in 2:
+		if not to[i].is_finite():
+			continue
+		wearer.shuns[i] = Callable()
+		wearer.shut[i] = GridSignals.shut(play.flag["signal"], then, since, i)
+		if wearer.shut[i] > 0.85:
+			# The thumb goes over the fingers of a fist.
+			wearer._thumb[i] = [0.85, -0.10, 0.75, 0.95]
+		if i == 1 and GridSignals.grabs(play.flag["signal"], since):
+			var along := (p[7] - p[5]).normalized()
+			var at := p[7] - along * 0.125
+			# From the front, with the fingers round its far side.
+			var from := body.facing.z.slide(along).normalized()
+			wearer.spots[1] = at + from * WRIST
+			wearer.palms[1] = -from
+			wearer.tips[1] = along.cross(from) * (1.0 if along.cross(from).dot(body.facing.x) > 0.0 else -1.0)
+			wearer.holds[1] = _round_wrist.bind(at, along)
+			continue
+		var way := GridSignals.turned(play.flag["signal"], then, since, i)
+		if not way.is_empty():
+			wearer.palms[i] = turn * way[0].normalized()
+			wearer.tips[i] = turn * way[1].slide(way[0].normalized()).normalized()
 
 
 ## The holder's left hand on top of the ball: how far its palm is back from the tip, and how far above it.
@@ -161,6 +242,16 @@ const TIP_PALM := Vector2(0.022, 0.006)
 
 func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at: Vector3) -> void:
 	super(wearer, body, p, ball_at)
+	var any := snap as GridPlay
+	if any and not any.flag.is_empty() and body == any.official and any.over >= 0.0 and any.time > any.over + GridPlay.STANDS_AT:
+		_signals(wearer, body, p)
+		return
+	if any and body.team == 2 and any.over >= 0.0 and any.time > any.over + 0.3 and any.time < any.over + 2.7 and any.shows_points(body):
+		for i in 2:
+			wearer.shut[i] = 0.05
+			wearer.palms[i] = body.facing.x * (-1.0 + 2.0 * i)
+			wearer.tips[i] = Vector3.UP
+		return
 	var play := snap as GridKick
 	if play == null or play.kicks != "goal" or body.id != GridKick.HOLDER:
 		return

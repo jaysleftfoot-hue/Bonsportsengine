@@ -32,6 +32,23 @@ var _strips := false
 var _had: Man
 var _was_pass := false
 var _hit_at := -1.0
+## The flag of this play once it has been ruled on (GridFlags), for the referee, and who threw it: when it leaves his hand, from where
+## and to where, { at, from, to }.
+var flag := {}
+var cloth := {}
+## A foul before the snap: the ball is never snapped, and this is who moves too early, if anybody does.
+var _early := {}
+var _jumps: GridBody
+var _points: GridBody
+## The official who throws it, when he does so at the whistle.
+var _thrower: GridBody
+const JUMPS_AT := -0.2
+const WHISTLE_AFTER := 0.50
+## The first steps of somebody who sets off from a low stance.
+static var START := BseClip.from_file("res://bse/physics/clips/start_low.json")
+## The picture changes from the play to the referee when nobody sees him any more, and he has time to get to an open spot till then.
+const STANDS_AT := 2.7
+const SIGNALS_AT := 3.3
 
 
 ## The call, from what GridGame.call_it() said, for GridSnap. `wants` is whom the passer looks at first.
@@ -125,6 +142,228 @@ func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZER
 	own["men"] = bodies
 	_strips = call.get("strips", false)
 	super(seed_used, call["kind"], own)
+	_early = call.get("early", {})
+	if _early.is_empty():
+		return
+	flag = _early
+	var guilty: Man = _early.get("man")
+	if guilty and not guilty in people:
+		# Somebody of the same place who is out there instead.
+		for i in 22:
+			if (i < 11) == (_early["against"] == "offense") and _place_of(i) == guilty.place:
+				guilty = people[i]
+				_early["man"] = guilty
+				break
+	if guilty in people and _early["key"] in ["false start", "neutral zone"]:
+		_jumps = crowd.men[people.find(guilty)]
+		for man: GridBody in crowd.men:
+			if man.team == 1 - _jumps.team and man.place in ["LE", "DT", "RE", "LT", "LG", "RG", "RT"] and (_points == null or man.middle.distance_to(_jumps.middle) < _points.middle.distance_to(_jumps.middle)):
+				_points = man
+
+
+## Before the snap somebody moves who may not, or the clock runs out: the whistle goes and the ball stays where it is.
+func step() -> void:
+	if _early.is_empty():
+		super()
+		return
+	tick += 1
+	time += STEP
+	if over < 0.0:
+		man_at("C").hand_to[1] = ball.at + Vector3(0, 0.07, 0)
+		_arms_slide()
+		if _jumps and time >= JUMPS_AT:
+			_sets_off(_jumps, time - JUMPS_AT)
+		if time >= JUMPS_AT + WHISTLE_AFTER:
+			over = time
+			result = _early["name"]
+			if _jumps:
+				_jumps.clip_ends()
+	else:
+		_think()
+		if _points and not _points.limp and time > over + 0.35 and time < over + 2.3:
+			# The one across from him shows everybody who it was.
+			var way := _jumps.chest() - _points.x[4]
+			_points.pose = "loose"
+			_points.want = Vector3.ZERO
+			_points.face = atan2(way.x, way.z)
+			_points.hand_to[1] = _points.x[4] + way.normalized() * minf(0.62 * _points.size, way.length() - 0.35)
+	crowd.tick(STEP, _ball_step)
+
+
+## Whoever has caught it and doesn't run upfield yet plants a foot: he brakes the old way and pushes off the new way at the same time, the
+## sharper the better he changes direction. Without this he would swing round in a wide arc.
+const TURNS_FROM := 0.35
+## How far from under himself he sets that foot, in metres for a man of 1.93 m, and how fast it gets there (a tenth of a second is fast).
+const PLANTS_OUT := 0.55
+const PLANTS_FAST := 12.0
+static var plants := true
+var _feet := {}
+
+
+func _run_with(man: GridBody) -> void:
+	super(man)
+	if not plants or result != "caught" and result != "intercepted":
+		return
+	if not _feet.has(man.id):
+		_feet[man.id] = [man.cuts, man.brakes, man.base]
+	var goes := _flat(man.speed)
+	var off := absf(angle_difference(atan2(goes.z, goes.x), _lane))
+	var turns := smoothstep(TURNS_FROM, TURNS_FROM + 0.35, off) * smoothstep(1.5, 3.0, goes.length())
+	if man.limp or crowd.held(man) > 0:
+		turns = 0.0
+	var sharp := clampf((man.rating("Change of direction", man.rating("Agility", 75.0)) - 50.0) / 49.0, 0.0, 1.0)
+	man.cuts = lerpf(_feet[man.id][0], lerpf(7.0, 9.3, sharp), turns)
+	man.brakes = lerpf(_feet[man.id][1], lerpf(5.6, 7.6, sharp), turns)
+	# The outside foot goes out to where the push needs it, and quickly.
+	man.base = lerpf(_feet[man.id][2], PLANTS_OUT * man.size, turns)
+	if turns > 0.0:
+		var to := Vector3(cos(_lane), 0, sin(_lane)) * man.top * WITH_BALL
+		man.want = man.want.lerp(to, turns)
+		man.face = atan2(man.want.x, man.want.z)
+		var push := (_flat(man.want) - goes).limit_length(man.cuts) * (PLANTS_OUT * man.size / man.cuts)
+		var out := Vector3(-push.x, 0, -push.z).rotated(Vector3.UP, -man._yaw)
+		man._feet = man._feet.lerp(Vector2(out.x, out.z), turns * (1.0 - exp(-PLANTS_FAST * STEP)))
+		_run_to = _run_to.lerp(goes.move_toward(to, 1.5), turns)
+
+
+func _sets_off(man: GridBody, since: float) -> void:
+	var way := PI / 2.0 if man.team == 0 else -PI / 2.0
+	man.pose = "ready"
+	if man.place == "WR":
+		man.pose = "run"
+		man.lean = 0.35
+		man.low = 0.95
+		man.want = Vector3(3.4 * smoothstep(0.0, 0.35, since), 0, 0)
+		return
+	man.lean = lerpf(man.lean, 0.9, 0.12)
+	man.low = lerpf(man.low, 0.82, 0.12)
+	# Only his first push and a step: then he hears the whistle.
+	man.plays(START, -0.05 + since, way, smoothstep(0.0, 0.10, since), true)
+	man.want = man.want.limit_length(2.6)
+
+
+## The referee with something to say comes to a spot where everybody sees him, and shows it to the stand.
+func _after_whistle(man: GridBody) -> void:
+	super(man)
+	var since := time - over
+	if man == _thrower and since < 0.9:
+		# Up over his shoulder and out it goes.
+		var goes := smoothstep(0.20, 0.50, since)
+		man.hand_to[1] = man.x[4] + Basis(Vector3.UP, man._yaw) * Vector3(-0.16, lerpf(0.36, 0.12, goes), lerpf(-0.04, 0.50, goes))
+	if shows_points(man) and since > 0.15 and since < 2.9 and not man.limp:
+		var up := GridSignals.points(safety, since)
+		var under := Vector3(man.hips().x, 0, man.hips().z)
+		for i in 2:
+			man.hand_to[i] = under + Basis(Vector3.UP, man._yaw) * (up[0][i] * man.size)
+			if since > 0.3:
+				man.elbow_ways[i] = Basis(Vector3.UP, man._yaw) * (up[1][i] as Vector3).normalized()
+		if man.speed.length() < 1.5:
+			man.want = Vector3.ZERO
+			man.pose = "loose"
+	if flag.is_empty() or man.limp:
+		return
+	if man != official:
+		# Everybody leaves him room, and nobody walks through between him and the camera.
+		var off := _flat(man.middle - official.middle)
+		if since >= STANDS_AT + STEP and since < STANDS_AT + STEP * 2.0 and off.z > -1.5 and off.z < 9.0 and absf(off.x) < 6.0:
+			# The picture changes to the referee now: whoever would be in front of him stands behind him.
+			man.stand_at(Vector3(official.middle.x + (signf(off.x) if off.x != 0.0 else 1.0) * (2.2 + absf(off.x) * 0.5), 0, official.middle.z - 4.0 - man.id % 7 * 1.3), man._yaw)
+			off = _flat(man.middle - official.middle)
+		if since > STANDS_AT and (off.length() < 2.8 or off.z > 0.0 and off.z < 7.5 and absf(off.x) < 1.6 + off.z * 0.35):
+			man.want = (Vector3(signf(off.x) if absf(off.x) > 0.05 else 1.0, 0, -0.6)).normalized() * 1.6
+			man.face = atan2(man.want.x, man.want.z)
+		return
+	if since < STANDS_AT:
+		return
+	if since < STANDS_AT + STEP:
+		man.stand_at(_open_spot(), 0.0)
+	man.want = Vector3.ZERO
+	man.face = 0.0
+	man.lean = 0.03
+	man.low = 1.0
+	man.pose = "loose"
+	var to := GridSignals.hands(flag["signal"], GridSignals.then_of(flag), since - SIGNALS_AT)
+	var from := Vector3(man.hips().x, 0, man.hips().z)
+	for i in 2:
+		if to[i].is_finite():
+			man.hand_to[i] = from + Basis(Vector3.UP, man._yaw) * (to[i] * man.size)
+			var elbow := GridSignals.elbow(flag["signal"], GridSignals.then_of(flag), since - SIGNALS_AT, i)
+			if elbow.is_finite():
+				man.elbow_ways[i] = Basis(Vector3.UP, man._yaw) * elbow.normalized()
+
+
+## Everybody in stripes but the umpire shows a touchdown or a safety, unless a flag takes it back.
+func shows_points(man: GridBody) -> bool:
+	return man.team == 2 and man.place != "U" and (scored or taken_home or safety) and not flag.get("voids", false)
+
+
+## Near the ball, on the side of the cameras, and nobody within an arm's length or two.
+func _open_spot() -> Vector3:
+	var best := Vector3.ZERO
+	var most := -INF
+	for k in 24:
+		var at := Vector3(spot * 0.9144 + [-1.0, -3.0, 1.0][k % 3], 0, clampf(ball.at.z, -12.0, 8.0) + 6.0 + floorf(k / 3.0) * 0.8)
+		var room := 9.0
+		for man: GridBody in crowd.men:
+			if man != official:
+				room = minf(room, _flat(man.middle - at).length())
+				# And nobody between him and the camera.
+				if man.middle.z > at.z and absf(man.middle.x - at.x) < 1.6 + (man.middle.z - at.z) * 0.35 and man.middle.z < at.z + 7.0:
+					room = minf(room, 0.5)
+		if minf(room, 2.5) - k * 0.02 > most:
+			most = minf(room, 2.5) - k * 0.02
+			best = at
+	return best
+
+
+## Who sees it throws his flag: the official nearest to it, towards the spot of the foul. Worked out from the film of the play.
+func throw_flag(luck: RandomNumberGenerator) -> void:
+	if flag.is_empty() or film.is_empty():
+		return
+	var ends := film.size() - 1
+	var at := ends
+	match str(flag["when"]):
+		"during": at = mini(roundi((1.0 + luck.randf_range(0.7, 1.7)) * 60.0), ends)
+		"punt": at = maxi(ends - roundi(luck.randf_range(0.4, 1.4) * 60.0), 60)
+	# Where somebody was then: read, not put back, because the play still goes on from here.
+	var then: Array = film[at][0]
+	var who := people.find(flag.get("man"))
+	var to := _flat(then[who][0][1] if who >= 0 else film[at][1][0])
+	var near := officials[0]
+	for man in officials:
+		if _flat(then[man.id][0][1]).distance_to(to) < _flat(then[near.id][0][1]).distance_to(to):
+			near = man
+	var hand: Vector3 = then[near.id][0][8]
+	if at == ends:
+		_thrower = near
+		hand += Vector3(0, 0.55, 0)
+	# Somewhere on the way to him, in the open, and not further than such a cloth flies.
+	var way := to - _flat(hand)
+	cloth = {"at": at / 60.0 + (0.38 if at == ends else 0.0), "from": hand, "to": _flat(hand) + way.normalized() * clampf(way.length() - 1.6, 1.2, 9.0), "turn": luck.randf() * TAU}
+
+
+## Who may have done what, by the signal of the foul and the side, from how the play ended.
+func did() -> Dictionary:
+	var made := {}
+	if _brings_down:
+		for what: String in ["mask", "collar", "targeting", "chop"]:
+			made[what + " def"] = _brings_down
+	if thrown and target:
+		made["push off"] = people[target.id]
+		var near := _nearest(target, 1)
+		if near and near.middle.distance_to(target.middle) < 3.5:
+			for what: String in ["push", "wrist", "contact"]:
+				made[what + " def"] = people[near.id]
+	if thrown:
+		var near := _nearest(man_at("QB"), 1)
+		if near:
+			made["rough def"] = people[near.id]
+	return made
+
+
+## How many yards past the line the pass was meant to come down.
+func air() -> int:
+	return clampi(roundi(aims.x / 0.9144), 1, 99)
 
 
 func _place_of(i: int) -> String:

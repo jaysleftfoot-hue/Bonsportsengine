@@ -197,6 +197,13 @@ func begin(scene: Dictionary) -> void:
 		return
 	if again:
 		return
+	if scene["kind"] == "referee":
+		_since_cut = 0.0
+		_clock = told["clock"]
+		if told["flag"].get("to", {}).get("safety", false) and told["flag"]["voids"]:
+			score = (told["score"] as Array).duplicate()
+		_tell_flag(told)
+		return
 	score = (_its["score"] as Array).duplicate()
 	_clock = _its["clock"]
 	_play_clock = 9.0
@@ -212,6 +219,8 @@ func tick(scene: Dictionary, delta: float) -> void:
 	var told: Dictionary = scene["told"]
 	if float(scene["pre"]) > 0.0 and scene["at"] < 0.9:
 		_play_clock = maxf(_play_clock - delta, 1.0)
+		if told["now"]["what"] == "flag" and told["flag"]["key"] == "delay":
+			_play_clock = minf(_play_clock, 1.0 + float(scene["pre"]))
 		return
 	if scene["at"] > 1.0 and scene["at"] < scene["whistle"]:
 		# No time goes by on an extra point.
@@ -222,6 +231,22 @@ func tick(scene: Dictionary, delta: float) -> void:
 			_tell_kick(told, scene["film"])
 		else:
 			_tell(told)
+		if scene.get("its", told["now"]) == told["now"] and told.has("flag"):
+			_tv.tell("FLAG")
+	if scene["at"] < scene["whistle"] and told["now"]["what"] == "flag" and scene["at"] > 1.0:
+		_clock = float(_its["clock"])
+
+
+## What the referee says, under the name of whoever did it.
+func _tell_flag(told: Dictionary) -> void:
+	var flag: Dictionary = told["flag"]
+	var words := GridFlags.says(flag, told["now"])
+	var man: Man = flag.get("man")
+	_tv._news_left = 0.0
+	if man == null or flag["ruling"] == "offset":
+		_third.put({"tag": "OFFSETTING FOULS" if flag["ruling"] == "offset" else str(flag["name"]).to_upper(), "line": words[1], "big": ["", ""], "rows": [[str(told["flags"][0][0]), "FLAGS", str(told["flags"][1][0])], [str(told["flags"][0][1]), "YARDS", str(told["flags"][1][1])]]})
+		return
+	_third.put({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": str(flag["name"]).to_upper(), "note": "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": words[1], "facts": told["pens"]})
 
 
 ## The result at the whistle: the numbers, and under whose name it goes.
@@ -230,8 +255,11 @@ func _tell(told: Dictionary) -> void:
 	var side: int = _its["side"]
 	if told["points"] >= 6:
 		score[side] += 6
-	elif told["safety"] or told.has("six"):
+	elif told["safety"] and not told.get("flag", {}).get("voids", false) or told.has("six"):
 		score[1 - side] += 2 if told["safety"] else 6
+	if told["now"]["what"] == "flag":
+		return
+	var flag: Dictionary = told.get("flag", {})
 	var gain: int = end["gain"]
 	var yards := "%d yard%s" % [absi(gain), "" if absi(gain) == 1 else "s"]
 	var what := ""
@@ -255,7 +283,7 @@ func _tell(told: Dictionary) -> void:
 				what = "Breaks up the pass"
 			else:
 				_tv.tell("DROPPED BY %s" % end["dropped"].last.to_upper() if end.get("dropped") else "INCOMPLETE")
-	var tag := "TOUCHDOWN" if told["points"] >= 6 or told.has("six") else "SAFETY" if told["safety"] else "INTERCEPTION" if end["how"] == "stolen" else "FUMBLE" if end["lost"] else "SACK" if end["how"] == "sack" else "FIRST DOWN" if told["first"] else ""
+	var tag := "TOUCHDOWN" if told["points"] >= 6 or told.has("six") else "" if not flag.is_empty() and flag["ruling"] != "declined" else "SAFETY" if told["safety"] else "INTERCEPTION" if end["how"] == "stolen" else "FUMBLE" if end["lost"] else "SACK" if end["how"] == "sack" else "FIRST DOWN" if told["first"] else ""
 	if man:
 		var sums: Dictionary = told["sums"]
 		_third.put({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": tag if tag != "" else "%s & %d" % [DOWNS[clampi(_its["down"], 1, 4)].to_upper(), _its["need"]], "note": "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": what, "facts": sums.get(man, [[man.tall(), "HT"], [str(man.weight), "WT"], [str(man.age), "YRS"]])})

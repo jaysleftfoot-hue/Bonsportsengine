@@ -73,6 +73,15 @@ func _start() -> void:
 	_found = false
 	_stop = false
 	_tries.clear()
+	if _now["what"] == "flag":
+		var early := GridPlay.plan(_now, game, null, luck)
+		# What comes of it is clear: nobody can turn that down.
+		early["early"] = game.flags.judge(_now, _odds)
+		_tries.append(null)
+		var alone := Thread.new()
+		alone.start(_false_start.bind(luck.randi(), early, int(_now["spot"])))
+		_threads.append(alone)
+		return
 	if _now["what"] != "play":
 		_boot(_now, GridGame.chance(_now) if _now["what"] == "goal" else 1.0)
 		return
@@ -85,6 +94,16 @@ func _start() -> void:
 		var one := Thread.new()
 		one.start(_work.bind(k, luck.randi(), call, int(_now["spot"]), forms, _odds, k))
 		_threads.append(one)
+
+
+## A snap that never comes.
+func _false_start(seed_used: int, call: Dictionary, spot: int) -> void:
+	var play := GridPlay.new(seed_used, call, spot)
+	play.crowd.spreads = false
+	if play.play_out(func() -> bool: return _stop):
+		_lock.lock()
+		_tries[0] = play
+		_lock.unlock()
 
 
 ## A kick is played once, and what comes of it counts: how straight he kicks already has the odds in it.
@@ -175,10 +194,20 @@ func _collect() -> void:
 			was["end"]["post"] = kick.hit_post
 		_settle(was["end"], was["play"], kick, was["its"])
 		return
+	if _now["what"] == "flag":
+		var early := _tries[0]
+		_tries.clear()
+		if early:
+			_odds["flag"] = early.flag
+		_settle(_odds, early)
+		return
 	if _now["what"] != "play":
 		var kick := _tries[0]
 		_tries.clear()
-		_settle(kick.ending() if kick else _odds, kick)
+		var its := kick.ending() if kick else _odds
+		if kick:
+			_judge(its, kick)
+		_settle(its, kick)
 		return
 	var best: GridPlay
 	var least := INF
@@ -192,15 +221,28 @@ func _collect() -> void:
 	if best:
 		_moves[int(_now["side"])] = best.rush.seen
 		var end := best.ending()
-		var mine: Array = owed[_now["side"]]
-		mine[0 if _now["run"] else 1] += _odds["gain"] - end["gain"]
-		mine[2] += float(_odds["how"] == "caught") - float(end["how"] == "caught")
-		var its := _extra_point(end)
+		var flag := _judge(end, best)
+		if not flag.get("voids", false):
+			var mine: Array = owed[_now["side"]]
+			mine[0 if _now["run"] else 1] += _odds["gain"] - end["gain"]
+			mine[2] += float(_odds["how"] == "caught") - float(end["how"] == "caught")
+		var its := _extra_point(end) if not flag.get("voids", false) else {}
 		if not its.is_empty():
 			_held = {"end": end, "play": best, "its": its}
 			_boot(its, GridGame.EXTRA)
 			return
 	_settle(best.ending() if best else _odds, best)
+
+
+## The officials saw it too. Who was out there and how far the pass went is known here.
+func _judge(end: Dictionary, play: GridPlay) -> Dictionary:
+	end["on"] = play.people
+	end["did"] = play.did()
+	if play.thrown:
+		end["air"] = play.air()
+	end["flag"] = game.flags.judge(_now, end)
+	play.flag = end["flag"]
+	return play.flag
 
 
 ## How far out of step with the odds this ending would leave the game so far.
@@ -215,6 +257,7 @@ func _settle(end: Dictionary, play: GridPlay, kick: GridKick = null, its := {}) 
 	var told := game.settle(_now, end)
 	told["play"] = play
 	if play:
+		play.throw_flag(luck)
 		# How they come down from it is worked out while the next one is already on its way.
 		var on := Thread.new()
 		on.start(_come_down.bind(play, kick))
@@ -224,13 +267,19 @@ func _settle(end: Dictionary, play: GridPlay, kick: GridKick = null, its := {}) 
 		told["kick"] = kick
 		told["its"] = its
 	told["sums"] = _sums(end, its.get("foot", _now.get("foot")))
+	if told.has("flag"):
+		var man: Man = told["flag"]["man"]
+		told["flags"] = [0, 1].map(func(k: int) -> Array: return [game.total[k]["flags"], game.total[k]["flag_yards"]])
+		if man:
+			var was: Dictionary = begins.get(man, {})
+			told["pens"] = [[str(int(man.raw.get("pen", 0)) - int(was.get("pen", 0))), "FLAG" if int(man.raw.get("pen", 0)) - int(was.get("pen", 0)) == 1 else "FLAGS"], [str(int(man.raw.get("peny", 0)) - int(was.get("peny", 0))), "YARDS"], [str(roundi(float(man.ratings.get("Discipline", man.overall)))), "DISCIPLINE"]]
 	told["yards"] = [int(game.total[0]["pass"]) + int(game.total[0]["run"]), int(game.total[1]["pass"]) + int(game.total[1]["run"])]
 	told["next"] = [game.side, game.spot, game.down, game.need]
 	ready.append(told)
 
 
 func _come_down(play: GridPlay, kick: GridKick) -> void:
-	play.go_on(AFTER)
+	play.go_on(AFTER if play.flag.is_empty() else GridPlay.SIGNALS_AT + GridSignals.LONG + 0.3)
 	if kick:
 		kick.go_on(AFTER)
 
