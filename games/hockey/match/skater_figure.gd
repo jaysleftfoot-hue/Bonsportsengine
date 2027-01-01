@@ -3185,7 +3185,7 @@ class Footing extends SkeletonModifier3D:
 			var through := minf(_reach_through(shoulder, stick.origin + shaft * apart.x, most), _reach_through(shoulder, stick.origin + shaft * apart.y, most)) > (SHOT_THROUGH if shoots else (THROUGH * 0.4 if _lets_go else THROUGH))
 			_off_since = _off_since + _time if _lets_go else 0.0
 			_crosses = through or _reaches_through
-			_lets_go = not is_down and (frees or one_hand and short > -HOLDS_ANYWAY or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and not shoots and _off_since < OFF_AT_LEAST))
+			_lets_go = not is_down and (frees or one_hand and not shoots and short > -HOLDS_ANYWAY or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and not shoots and _off_since < OFF_AT_LEAST))
 			# His chest comes round to bring that shoulder nearer before he lets go of anything.
 			_turned_to = clampf(_turned_to + (0.0 if frees else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
 		else:
