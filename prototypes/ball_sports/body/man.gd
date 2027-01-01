@@ -35,6 +35,7 @@ static var CARRY_ELBOW := Vector3(1.0, -0.6, -0.3)
 
 
 func make_pose(step: float) -> void:
+	clamps = tucks if pose == "carry" else -1
 	if pose == "carry":
 		var nest := BseOval.tucked(self, tucks)
 		hand_to[tucks] = nest[3]

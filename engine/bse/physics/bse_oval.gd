@@ -245,6 +245,7 @@ func regrip(way: int) -> void:
 ## In the hands of whoever has it. A held ball goes where his hands go: hands first.
 func carried(h := 1.0 / 240) -> void:
 	var man := holder
+	_drawn = Vector3.ZERO
 	var right := man.x[8]
 	match how:
 		1:
@@ -269,6 +270,7 @@ func carried(h := 1.0 / 240) -> void:
 				_point((man.ahead() + Vector3(0, 0.35, 0)).normalized())
 		_:
 			# Under his arm: it lies against his ribs, and his arm goes round it, not the other way about.
+			_hugs(man)
 			var nest := tucked(man, arm)
 			at = nest[0]
 			_point(nest[1])
@@ -278,11 +280,14 @@ func carried(h := 1.0 / 240) -> void:
 				# Somebody pulled his arm away: the ball goes with his hand.
 				if not _led:
 					_moves_on(-lags / far * (far - SLACK * 0.5))
+					_astray = far
 				_led = true
 			if _led:
 				# His hand takes it there: it is never ahead of the hand.
 				if far > SLACK * 1.5:
-					at += lags / far * (far - SLACK * 0.5)
+					# And however it is pulled at, he works it back under his arm.
+					_astray = maxf(_astray - COMES_HOME * h, 0.0)
+					at += lags / far * maxf(minf(far, _astray) - SLACK * 0.5, 0.0)
 				else:
 					_led = false
 					_moves_on(lags / maxf(far, 0.001) * maxf(far - SLACK * 0.5, 0.0))
@@ -290,11 +295,17 @@ func carried(h := 1.0 / 240) -> void:
 	_settles = maxf(_settles - h * 6.0, 0.0)
 	at += _off * _settles
 	if how == 0:
-		_seat(man)
+		for round in 3:
+			_seat(man)
+			if not _lies_on_turf():
+				break
 		if _led or _settles > 0.0:
 			_steadies(man)
 	if how != 1:
 		_wards_off(man)
+	for i in BseAthlete.POINTS:
+		man.x[i] -= _drawn
+	at -= _drawn
 	speed = man.v[7 + arm] if how == 0 else man.v[8]
 
 
@@ -340,7 +351,48 @@ func _keeps(man: BseAthlete, palm: Vector3) -> void:
 	var off := palm - man.x[7 + arm]
 	var far := off.length()
 	if far > SLACK:
-		man.x[7 + arm] += off / far * minf(far - SLACK, GRIPS)
+		_draws(man, 7 + arm, off / far * minf(far - SLACK, GRIPS))
+
+
+## Where the hand of the arm round it may go, from the middle between his shoulders: outwards, up and ahead, the least and the most.
+const HUGS_LEAST := Vector3(0.10, -0.48, 0.04)
+const HUGS_MOST := Vector3(0.52, 0.06, 0.60)
+
+
+## Whoever pulls at him, he keeps that arm at his side and in front of him: it never ends up on his back or over his head with the ball.
+func _hugs(man: BseAthlete) -> void:
+	var aside := (man.x[3 + arm] - man.x[4 - arm]).normalized()
+	var up := man.facing.y.slide(aside).normalized()
+	var ahead := up.cross(aside)
+	if ahead.dot(man.facing.z) < 0.0:
+		ahead = -ahead
+	var own := Basis(aside, up, ahead)
+	var hand := (man.x[7 + arm] - man.chest()) * own
+	var off := hand.clamp(HUGS_LEAST * man.size, HUGS_MOST * man.size) - hand
+	if off.length_squared() > 0.000001:
+		_draws(man, 7 + arm, own * off.limit_length(GRIPS * 2.0))
+
+
+## The turf is as solid for a ball under an arm as for a loose one.
+func _lies_on_turf() -> bool:
+	var low := at.y + edge(Vector3.DOWN).y
+	if low > -0.001:
+		return false
+	at.y -= low
+	return true
+
+
+## How far from its place under his arm it may still be, and how fast he works it back, in m/s.
+var _astray := 0.0
+const COMES_HOME := 0.5
+## What his arms were moved by, as a move of the whole of him.
+var _drawn := Vector3.ZERO
+
+
+## Moves a point of his arms. The rest of him is moved against it: a man can't lift himself by his own hand.
+func _draws(man: BseAthlete, i: int, by: Vector3) -> void:
+	man.x[i] += by
+	_drawn += by * BseAthlete.SHARE[i]
 
 
 ## It goes over from one way of lying to the other, not at once.
@@ -355,7 +407,7 @@ func _steadies(man: BseAthlete) -> void:
 	var hand := man.x[8 - arm]
 	var far := outside(hand) - 0.025
 	if far > 0.0 and far < 0.22:
-		man.x[8 - arm] += (at - hand).normalized() * minf(far, GRIPS)
+		_draws(man, 8 - arm, (at - hand).normalized() * minf(far, GRIPS))
 
 
 ## How much further out his pads and his shirt are than his body.
@@ -386,9 +438,9 @@ func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: 
 			var own := (spot - at) * turn
 			var way := (turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))).normalized()
 			var all := share * share + (1.0 - share) * (1.0 - share)
-			man.x[two] += way * (deep * share / all)
+			_draws(man, two, way * (deep * share / all))
 			if one > 4:
-				man.x[one] += way * (deep * (1.0 - share) / all)
+				_draws(man, one, way * (deep * (1.0 - share) / all))
 
 
 ## It lies on him and not in him: whatever part it would be in pushes it out.

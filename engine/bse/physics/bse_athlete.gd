@@ -1061,7 +1061,14 @@ func _step_to(spot: Vector2, h: float) -> void:
 
 
 ## Going down: he only pulls his limbs in a little, so that he is neither a plank nor a rag.
+## The arm that clamps something to him, 0 left and 1 right, or -1. It keeps its strength when he goes down.
+var clamps := -1
+
+
 func _brace(h: float) -> void:
+	var clamped := PackedVector3Array()
+	if clamps >= 0 and hand_to[clamps].is_finite():
+		clamped = _bend(x[3 + clamps], hand_to[clamps], long[15 + clamps], long[17 + clamps], facing * _elbow_goes(clamps, facing))
 	var over_head := smoothstep(0.0, 0.5, -facing.y.y)
 	var sum := Vector3.ZERO
 	var moved := PackedVector3Array()
@@ -1084,6 +1091,8 @@ func _brace(h: float) -> void:
 				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
 			kick = (to - x[i]) * lerpf(3.0, 8.0, over_head)
 		kick = ((kick + own - v[i]) * lerpf(0.06, 0.12, over_head)).limit_length(60.0 * h)
+		if clamped and i >= 5 and i <= 8 and (i - 5) % 2 == clamps:
+			kick = (((clamped[(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
 		moved[i] = kick
 		sum += kick * SHARE[i]
 	var twist := Vector3.ZERO
