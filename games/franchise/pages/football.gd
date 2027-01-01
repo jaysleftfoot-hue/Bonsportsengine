@@ -78,6 +78,7 @@ static func home(on: Canvas) -> void:
 		Office.summer(on)
 		return
 	var sides: Array[Club] = [game["away"], game["home"]]
+	var shown := Networks.plan(world, game)
 	# The big window: the stadium, and two shields.
 	var bar := Rect2(88, 62, 736, 38)
 	var scene := Rect2(24, 104, 800, 442)
@@ -119,6 +120,7 @@ static func home(on: Canvas) -> void:
 				to.draw_string_outline(look.head, Vector2(368, 268), "AT", HORIZONTAL_ALIGNMENT_LEFT, -1, 42, step[0], step[1])
 			else:
 				to.draw_string(look.head, Vector2(368, 268), "AT", HORIZONTAL_ALIGNMENT_LEFT, -1, 42, step[1])
+		FranchiseBug.sign_on(to, world.sport, shown["network"], Vector2(400, 306), 32)
 		look.say(to, Rect2(24, 366, 300, 30), "WEEK %d" % (game["day"] / 7 + 1), look.head, 25, Color.WHITE)
 		look.say(to, Rect2(24, 394, 300, 28), "REGULAR SEASON", look.strong, 21, Color.WHITE)
 		# How good the two are.
@@ -250,6 +252,9 @@ static func weeks(on: Canvas) -> void:
 	var club := on.club
 	var mine := world.club_games(club)
 	var first: int = int(world.games[-1]["day"]) / 7 + 1
+	var shown := {}
+	for row: Array in Networks.season(world, club):
+		shown[row[0]["day"]] = row[1]
 	on.paint(func(to: Canvas) -> void:
 		var room := look.panel(to, Rect2(24, 104, 1232, 572), "%s schedule" % club.full(), "%s   %s" % [club.record(), world.place_text(club)])
 		var half := ceili(first / 2.0)
@@ -260,16 +265,17 @@ static func weeks(on: Canvas) -> void:
 			var now := number + 1 == world.week
 			to.draw_rect(place, (Color("eef1f4") if world.college else look.chosen) if now else look.stripe)
 			var color := Color("0a0d12") if now else look.ink
-			look.say(to, Rect2(place.position + Vector2(14, 0), Vector2(80, place.size.y)), "Week %d" % (number + 1), look.label, 15, color.lerp(Color.GRAY, 0.4))
+			look.say(to, Rect2(place.position + Vector2(14, 0), Vector2(80, place.size.y if found.is_empty() else place.size.y / 2.0 + 2)), "Week %d" % (number + 1), look.label, 15, color.lerp(Color.GRAY, 0.4))
 			if found.is_empty():
 				look.say(to, Rect2(place.position + Vector2(112, 0), Vector2(200, place.size.y)), "Week off", look.strong, 16, color.lerp(Color.GRAY, 0.4))
 				continue
 			var game: Dictionary = found[0]
 			var home: bool = game["home"] == club
 			var other: Club = game["away"] if home else game["home"]
+			FranchiseBug.sign_on(to, world.sport, shown[game["day"]], place.position + Vector2(40, place.size.y / 2.0 + 11), 19)
 			look.say(to, Rect2(place.position + Vector2(104, 0), Vector2(28, place.size.y)), "vs" if home else "at", look.label, 15, color.lerp(Color.GRAY, 0.4))
 			Emblem.draw(to, other, Rect2(place.position + Vector2(134, 3), Vector2.ONE * (place.size.y - 6)))
-			look.say(to, Rect2(place.position + Vector2(140 + place.size.y, 0), Vector2(240, place.size.y)), ("#%d " % other.rank if other.rank else "") + other.full() + ("  ·  Title game" if game.has("title") else ""), look.strong, 16, color)
+			look.say(to, Rect2(place.position + Vector2(140 + place.size.y, 0), Vector2(252, place.size.y)), ("#%d " % other.rank if other.rank else "") + other.full() + ("  ·  Title game" if game.has("title") else ""), look.strong, 16, color)
 			if game["played"]:
 				var won: bool = (game["home_score"] > game["away_score"]) == home
 				look.say(to, Rect2(place.position, place.size - Vector2(16, 0)), "%s  %d-%d" % ["W" if won else "L", maxi(game["home_score"], game["away_score"]), mini(game["home_score"], game["away_score"])], look.head, 19, Look.GOOD if won else Look.BAD, HORIZONTAL_ALIGNMENT_RIGHT)

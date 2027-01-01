@@ -537,6 +537,9 @@ static func schedule(on: Canvas) -> void:
 	var by := {}
 	for game in world.club_games(club):
 		by[game["day"]] = game
+	var shown := {}
+	for row: Array in Networks.season(world, club):
+		shown[row[0]["day"]] = row[1]
 	var place := _space(on)
 	var low := place.position.y
 	on.paint(func(to: Canvas) -> void:
@@ -564,8 +567,9 @@ static func schedule(on: Canvas) -> void:
 				else:
 					look.say(to, Rect2(cell.position + Vector2(78, tall * 0.38), Vector2(wide - 88, 30)), "Home" if home else "Away", look.label, 18, look.quiet)
 				Emblem.draw(to, other, Rect2(cell.position + Vector2(26, tall * 0.5 - 24), Vector2(46, 46)))
+				FranchiseBug.sign_on(to, world.sport, shown[day], cell.end - Vector2(31, 13), 17)
 				if game.has("cup"):
-					look.say(to, Rect2(cell.position + Vector2(78, tall - 24), Vector2(wide - 88, 18)), "Play-in" if game["cup"] == "play-in" else "Bon Cup", look.label, 13, look.mark)
+					look.say(to, Rect2(cell.position + Vector2(70, tall - 24), Vector2(wide - 132, 18)), "Play-in" if game["cup"] == "play-in" else "Bon Cup", look.label, 13, look.mark)
 				look.say(to, Rect2(cell.position + Vector2(78, 5), Vector2(wide - 88, 22)), ("vs " if home else "at ") + (other.id if not world.college else other.city), look.label, 17, look.ink)
 			look.say(to, Rect2(cell.position + Vector2(6, 3), Vector2(30, 18)), str(i + 1), look.label, 16, look.quiet)
 			if day == world.today:
