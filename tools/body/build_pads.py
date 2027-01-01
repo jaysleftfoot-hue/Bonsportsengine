@@ -177,7 +177,7 @@ def with_pads(figure, how):
     for sign in (1, -1):
         axes = [vec(sign * math.cos(slope), 0, -math.sin(slope)), vec(0, 1, 0), vec(sign * math.sin(slope), 0, math.cos(slope))]
         middle = vec(sign * (shoulder[0] + 0.004 + 0.006 * big), 0.026, shoulder[2] - 0.004)
-        sizes = (0.110 + 0.018 * big, 0.090 + 0.018 * big, 0.052 + 0.013 * big)
+        sizes = (0.088 + 0.014 * big, 0.077 + 0.014 * big, 0.045 + 0.011 * big)
         inside = (p[:, 0] * sign > 0.06) * free
         moved, much = boxed(points, middle, axes, sizes, 5.0, inside)
         points = moved

@@ -200,7 +200,7 @@ void fragment() {
 		wrinkled += 0.0068 * folds(vec2((at.x + 0.30 * (at.y - 1.15)) / 0.040, (at.y - 1.15) / 0.13), 0.13 + luck) * smoothstep(1.225, 1.150, at.y) * (1.0 - on_arm);
 		// Between two pads, and where the sleeve comes out from under one.
 		wrinkled += 0.0022 * on_arm * (1.0 - hard) * folds(vec2(along / 0.035, depth / 0.10), 0.47 + luck) * smoothstep(0.155, 0.120, along);
-		stained = 0.55 * smoothstep(1.30, 1.16, at.y) + 0.50 * on_arm + 0.35 * hard;
+		stained = 0.55 * smoothstep(1.30, 1.16, at.y) + 0.34 * on_arm + 0.25 * hard;
 	}
 	vec2 open = holes(vec2(at.x + depth * 1.3, at.y), 0.0052) * mesh * (1.0 - ink.a);
 	color *= 1.0 - 0.06 * mesh;
