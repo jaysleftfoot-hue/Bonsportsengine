@@ -230,6 +230,25 @@ func set_up(skeleton: Skeleton3D, _rest: Dictionary) -> void:
 		})
 
 
+## The picture has jumped to another moment: nothing of where his limbs were counts any more, and no arm flies there from it.
+func cut() -> void:
+	for i in 2:
+		for one: Array in [_wrists, _slides, _hands, _elbows]:
+			one[i] = BseEase.new()
+		for one: Array in [_ends, _lasts, _joins, _shoved, _lets, _gives, _blades]:
+			one[i] = BseFollow.new()
+		_sides[i] = BseTurn.new()
+		_poles[i] = BseTurn.new()
+		_drawn[i] = {}
+		_aside_ball[i] = Vector3.ZERO
+		solid.aside[i] = Vector3.ZERO
+	for i in _turns.size():
+		_turns[i] = BseTurn.new()
+	ahead = Vector3.ZERO
+	_off_now = Vector3.ZERO
+	_ball_was = Vector3.INF
+
+
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null or figure == null or figure.pose == null or figure.shape() == null:
@@ -818,7 +837,7 @@ func _reach(skeleton: Skeleton3D, i: int, out: Transform3D, into: Transform3D, s
 		# His hand lies on the floor and never goes into it, and nor do his fingers.
 		var least := (into * Vector3(0, figure.high, 0)).y + (0.046 + maxf(-points[i].y, 0.0) * 0.150) / size
 		wrist.y = lerpf(wrist.y, maxf(wrist.y, least), figure.falls)
-	wrist = trunk.origin + held * _ends[i].step(chest_in * (wrist - trunk.origin), _time, HARDEST * _harder, from, a + b)
+	wrist = trunk.origin + held * _ends[i].step(chest_in * (wrist - trunk.origin), _time, 2.0 * HARDEST * _harder, from, a + b)
 	round = clampf(_elbows[i].step(Vector3(round, 0, 0), _time, ELBOW_PUSH, FADES).x, -2.6, 2.6)
 	var arm := can.stopped(BseLimb.solve(start, wrist, a, b, BseArm.round_way(held, wrist - start, round, side), FOLDS), start, wrist, a, b, held, side)
 	arm = _no_faster(i, arm, wrist, start, held, a, b)

@@ -29,7 +29,13 @@ func step(target: Vector3, time: float, most: float, middle := Vector3.ZERO, rea
 	var far := behind.length()
 	var wanted := (target - _was) / time
 	if far > 0.00001:
-		wanted += behind / far * minf(far / time, sqrt(1.4 * most * far))
+		# What it follows may stop any moment, so it doesn't add that pace to its own in full, or it would fly past.
+		var to := behind / far
+		var goes := wanted.dot(to)
+		var closes := sqrt(1.4 * most * far)
+		if goes > 0.0:
+			closes = sqrt(goes * goes + closes * closes) - goes
+		wanted += to * minf(far / time, closes)
 	if reach < INF:
 		var out := at - middle
 		var room := reach - out.length()

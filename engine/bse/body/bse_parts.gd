@@ -20,6 +20,10 @@ const MOVES := {"trunk": 4, "head": 4, "upper arm_L": 4, "upper arm_R": 4, "fore
 const MOST: Array[float] = [0.32, 0.32, 0.16, 0.16, 0.16]
 const FAST := 3.6
 const BACK := 0.5
+## A hand that holds something doesn't take its time: it goes back to it as soon as the way is free.
+const BACK_TO_IT := 2.5
+## And it isn't pushed further off than this.
+const OFF_IT := 0.20
 ## They stay this far from each other.
 const SKIN := 0.05
 ## How far ahead they see each other coming, in seconds, and how much sooner that lets them make room at most.
@@ -226,7 +230,7 @@ func give_way(time: float, holds: Array[bool]) -> void:
 			# As far as it takes, and not further when a picture takes long.
 			want = _out[i] * minf(_deep[i] * 30.0, minf(FAST, _deep[i] / maxf(time, 0.001)))
 		elif time > 0.0:
-			want = (-aside[i] / time).limit_length(minf(-_deep[i] * 16.0, BACK))
+			want = (-aside[i] / time).limit_length(minf(-_deep[i] * 16.0, BACK_TO_IT if i < 2 and holds[i] else BACK))
 		# Pushed, not thrown: no jump when it starts or stops.
 		_speed[i] = _speed[i].move_toward(want, 100.0 * time)
 		if i == 1 and holds[0] and holds[1]:
@@ -235,7 +239,7 @@ func give_way(time: float, holds: Array[bool]) -> void:
 			_speed[1] = _speed[0]
 			aside[0] = (aside[0] + aside[1]) * 0.5
 			aside[1] = aside[0]
-		aside[i] = (aside[i] + _speed[i] * time).limit_length(most[i])
+		aside[i] = (aside[i] + _speed[i] * time).limit_length(OFF_IT if i < 2 and holds[i] else most[i])
 		_deep[i] = -1.0
 
 

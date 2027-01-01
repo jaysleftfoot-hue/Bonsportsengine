@@ -232,6 +232,8 @@ func jump_to(now: LiveFrame.Pose) -> void:
 	wrench = 0.0
 	for spring: BseSpring in [_reeling, _wrenched, _sinking, _dragging]:
 		spring.reset()
+	if body:
+		body.cut()
 	rests = 0.0
 	guards = 0.0
 	guarding = 0.0

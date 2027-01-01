@@ -206,6 +206,8 @@ var _strolled := 0.0
 
 func _stroll() -> void:
 	for man in men:
+		if man.steps and man.steps.on:
+			man.steps.stop()
 		# One after the other, and not all at the same pace.
 		_strolled = _strolled + STEP if man == men[0] else _strolled
 		man.head_for(man.goal if _strolled > 0.3 + 0.45 * ((man.spot * 3 + man.side) % 5) else man.at, 0.30 + 0.03 * (man.spot % 3))
@@ -2067,6 +2069,9 @@ func _choose_fives(all_new: bool) -> void:
 			if holder == old:
 				holder = null
 			old.stop()
+			if old.steps:
+				# His feet walk off with him, and don't stay where he stood last in the game.
+				old.steps.stop()
 			old.goal = Vector2((-7.0 if old.side == 0 else 7.0), -HALF_WIDE - 1.3)
 			if not quick:
 				leaving.append(old)
