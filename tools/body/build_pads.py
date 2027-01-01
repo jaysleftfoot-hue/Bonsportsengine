@@ -63,6 +63,8 @@ def laps(points):
     low = smoothstep(1.260, 1.170, z)
     edge = lambda above, below: above + (below - above) * low
     ahead = smoothstep(edge(0.030, -0.018), edge(-0.030, -0.056), y) * smoothstep(edge(0.215, 0.180), edge(0.145, 0.120), np.abs(x))
+    # The belt holds the end of it, or one could look in over the belt.
+    ahead = ahead * smoothstep(1.132, 1.172, z)
     return {"lap_%d%d" % (r, c): ahead * tent(z, rows, r + 1) * tent(x, columns, c + 1) for r in range(len(LAPS)) for c in range(len(ASIDE))}
 
 
