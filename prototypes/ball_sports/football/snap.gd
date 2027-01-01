@@ -1828,8 +1828,9 @@ func _pulls_up(man: Man, qb: Man) -> void:
 	var aside := gap.normalized().cross(Vector3.UP)
 	if aside.dot(goes) < 0.0:
 		aside = -aside
-	man.low = 0.86
-	man.lean = -0.05
+	man.pose = "loose"
+	man.low = 0.97
+	man.lean = 0.05
 	man.face = atan2(gap.x, gap.z)
 	man.want = (aside * 1.6 - gap.normalized() * 1.2).limit_length(2.0)
 
