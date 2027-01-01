@@ -39,7 +39,7 @@ const THIGH := Vector2(0.115, 0.095)
 const TURNED_IN := 0.5
 
 ## How fast a palm turns over at most, in radians a second: a hand that hangs, and one that holds the stick or is taking hold of it.
-const PALM_PACE := Vector2(11.0, 22.0)
+const PALM_PACE := Vector2(16.0, 22.0)
 const HURRIES := 1.75
 
 ## Which way each elbow was drawn last, on his chest, lower hand first.
@@ -51,9 +51,9 @@ var _thighs: Array[Array] = []
 var top_free := 0.0
 
 
-## How each hand was drawn last, on his chest, and whether that is still good.
+## How each hand was drawn last, told by the stick and by its own forearm, and whether that is still good.
 var _palms: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
-var _stick_was := Quaternion.IDENTITY
+var _hung: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
 var _knows_palms := false
 
 
@@ -97,18 +97,16 @@ func follow(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, li
 
 ## The very last: no palm turns over from one picture to the next. One on the shaft rolls round it, and the fist stays where it is.
 func calm_palms(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, lies: bool, delta: float) -> void:
-	var chest := (skeleton.get_bone_global_pose(footing._chest).basis.orthonormalized() * skeleton.get_bone_global_rest(footing._chest).basis.orthonormalized().inverse()).get_rotation_quaternion()
 	var held := skeleton.get_bone_global_pose(footing._stick)
 	var stick := held.basis.get_rotation_quaternion()
 	for which in 2:
 		var limb := footing._arm if which == 0 else footing._top_arm
-		var off := free if which == 0 else top_free
+		var off := maxf(free, footing.hangs) if which == 0 else top_free
 		var hand := skeleton.get_bone_global_pose(limb[2])
 		var goes := hand.basis.get_rotation_quaternion()
 		if _knows_palms and not lies:
-			var from := chest * _palms[which]
-			# What the stick does, the hand on it does too.
-			from = Quaternion.IDENTITY.slerp(stick * (chest * _stick_was).inverse(), 1.0 - off) * from
+			# What the stick does, the hand on it does too, and one that hangs goes with its forearm.
+			var from := (stick * _palms[which]).slerp(skeleton.get_bone_global_pose(limb[1]).basis.get_rotation_quaternion() * _hung[which], off)
 			var turns := from.angle_to(goes)
 			var most := lerpf(PALM_PACE.y, PALM_PACE.x, off) * delta
 			var fore := skeleton.get_bone_global_pose(limb[1]).origin.direction_to(hand.origin)
@@ -121,10 +119,10 @@ func calm_palms(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float
 				var turned := Basis(goes)
 				BseLimb.move_end(skeleton, limb, hand, (fist - turned.y * SkaterFigure.Footing.FIST - hand.origin) * (1.0 - off))
 				skeleton.set_bone_global_pose(limb[2], Transform3D(turned, skeleton.get_bone_global_pose(limb[2]).origin))
-		_palms[which] = chest.inverse() * goes
+		_palms[which] = stick.inverse() * goes
+		_hung[which] = skeleton.get_bone_global_pose(limb[1]).basis.get_rotation_quaternion().inverse() * goes
 	# It hangs on his top hand, but is where it should be already.
 	skeleton.set_bone_global_pose(footing._stick, held)
-	_stick_was = chest.inverse() * stick
 	_knows_palms = true
 
 
