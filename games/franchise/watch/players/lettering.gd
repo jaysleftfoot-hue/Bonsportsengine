@@ -60,7 +60,8 @@ static func drawn(svg: String, size: Vector2) -> Image:
 ## One line of letters as big as fits into the area. thick is how wide the edge is, for a letter's height of 1.
 static func _line(text: String, font: String, shape: String, area: Rect2, fill: Color, edge: Color, thick: float) -> String:
 	var high: float = glyph(font, "H" if not text.is_valid_int() else "0")[2]
-	var gap := high * (0.0 if font == "script" else 0.07 + thick * 0.8)
+	# Between the edges of two block digits cloth shows, or they would run into one.
+	var gap := high * (0.0 if font == "script" else 0.07 + thick * (2.0 if font == "block" else 0.8))
 	var wide := -gap
 	for letter in text:
 		wide += float(glyph(font, letter)[1]) + gap
