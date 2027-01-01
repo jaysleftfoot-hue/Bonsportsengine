@@ -1,7 +1,7 @@
 class_name GridBug
 extends Control
-## What lies over the picture of a watched football game: the score graphic and the lower third of the network that shows it, the
-## score by quarters, and the buttons. Which network it is comes from Networks, as in every sport. Clubs are counted as in the box
+## What lies over the picture of a watched football game: the score graphic of the network that shows it, the two plays that
+## were called once a play is over, the score by quarters, and the buttons. Which network it is comes from Networks, as in every sport. Clubs are counted as in the box
 ## score here, away first, and the TV graphics have the home team first.
 
 const DARK := Color(0.035, 0.045, 0.065, 0.95)
@@ -21,15 +21,12 @@ var _since_cut := 9.0
 var _idle := 0.0
 var _final := false
 var _card := {}
-## The name of the man who made the play waits until the play has come to rest: it would cover the tackle.
-const NAMES_HIM := 1.1
-var _waits := {}
 var _buttons: Control
 var _presses := {}
 var _look: Look
 var _plan := {}
 var _tv: BseScorebug
-var _third: BseLowerThird
+var _calls: PlayPanel
 var _over: Control
 
 
@@ -96,10 +93,10 @@ func _input(event: InputEvent) -> void:
 func set_up(clubs: Array[Club]) -> void:
 	_clubs = clubs
 	_tv = FranchiseBug.bug(Sport.FOOTBALL, _plan, watch.game)
-	_third = FranchiseBug.third(Sport.FOOTBALL, _plan, watch.game, _tv)
-	for one: Control in [_tv, _third]:
-		one.modulate.a = 1.0
-		add_child(one)
+	_calls = PlayPanel.make(self, _look)
+	_tv.modulate.a = 1.0
+	add_child(_tv)
+	for one: Control in [_tv, _calls]:
 		move_child(one, _over.get_index())
 	match _tv.place:
 		BseScorebug.Place.TOP: _buttons.position.y = _under_tv()
@@ -124,12 +121,14 @@ func _process(delta: float) -> void:
 		return
 	_tv.visible = watch.ready_to_show and not _final and _card.is_empty()
 	if not _tv.visible:
-		_third.clear()
+		_calls.take_off()
+		_calls.modulate.a = 0.0
+		_calls.visible = false
 		return
 	var rate := 0.0 if watch.paused else watch.speed
 	_tv.show_state(state())
 	_tv.advance(delta, rate)
-	_third.advance(delta, rate)
+	_calls.advance(delta, rate)
 
 
 # ---------------------------------------------------------------- words
@@ -185,7 +184,6 @@ func begin(scene: Dictionary) -> void:
 		_since_cut = 0.0
 	_again = again
 	_its = told["now"]
-	_waits = {}
 	_card = {}
 	_over.queue_redraw()
 	queue_redraw()
@@ -205,7 +203,7 @@ func begin(scene: Dictionary) -> void:
 	_big = ""
 	_told = false
 	_tv._news_left = 0.0
-	_third.take_off()
+	_calls.take_off()
 
 
 func tick(scene: Dictionary, delta: float) -> void:
@@ -220,9 +218,6 @@ func tick(scene: Dictionary, delta: float) -> void:
 	if scene["at"] >= scene["whistle"] and not _told:
 		_told = true
 		_tell(told)
-	if not _waits.is_empty() and scene["at"] >= scene["whistle"] + NAMES_HIM:
-		_third.put(_waits)
-		_waits = {}
 
 
 ## The result at the whistle: the numbers, and under whose name it goes.
@@ -235,31 +230,30 @@ func _tell(told: Dictionary) -> void:
 		score[1 - side] += 2 if told["safety"] else 6
 	var gain: int = end["gain"]
 	var yards := "%d yard%s" % [absi(gain), "" if absi(gain) == 1 else "s"]
-	var what := ""
-	var man: Man
+	var what := "Incomplete"
 	match end["how"]:
 		"run":
-			man = end["carrier"]
-			what = "Run for %s" % yards if gain > 0 else ("No gain" if gain == 0 else "Loss of %s" % yards)
+			what = ("%s runs for %s" % [end["carrier"].short(), yards]) if gain > 0 else ("No gain for %s" % end["carrier"].short() if gain == 0 else "%s loses %s" % [end["carrier"].short(), yards])
 		"caught":
-			man = end["target"]
-			what = "%s from %s" % [yards.capitalize() if gain >= 0 else "Loss of " + yards, end["thrower"].last]
+			what = ("%s to %s for %s" if gain >= 0 else "%s to %s, loss of %s") % [end["thrower"].short(), end["target"].short(), yards]
 		"sack":
-			man = end.get("tackler", end["thrower"])
-			what = "Sacks %s for a loss of %s" % [end["thrower"].last, yards]
+			var by: Man = end.get("tackler")
+			what = ("%s sacks %s, loss of %s" % [by.short(), end["thrower"].short(), yards]) if by and by != end["thrower"] else "%s sacked, loss of %s" % [end["thrower"].short(), yards]
 		"stolen":
-			man = end.get("thief")
-			what = "Picks off %s" % end["thrower"].last
+			what = ("%s picks off %s" % [end["thief"].short(), end["thrower"].short()]) if end.get("thief") else "%s is picked off" % end["thrower"].short()
 		"missed":
 			if end.get("defended"):
-				man = end["defended"]
-				what = "Breaks up the pass"
+				what = "%s breaks up the pass" % end["defended"].short()
 			else:
+				if end.get("dropped"):
+					what = "%s drops it" % end["dropped"].short()
 				_tv.tell("DROPPED BY %s" % end["dropped"].last.to_upper() if end.get("dropped") else "INCOMPLETE")
-	var tag := "TOUCHDOWN" if told["points"] >= 6 or told.has("six") else "SAFETY" if told["safety"] else "INTERCEPTION" if end["how"] == "stolen" else "FUMBLE" if end["lost"] else "SACK" if end["how"] == "sack" else "FIRST DOWN" if told["first"] else ""
-	if man:
-		var sums: Dictionary = told["sums"]
-		_waits = ({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": tag if tag != "" else "%s & %d" % [DOWNS[clampi(_its["down"], 1, 4)].to_upper(), _its["need"]], "note": (told["play"] as GridPlay).coverage.name if told["play"] else "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": what, "facts": sums.get(man, [[man.tall(), "HT"], [str(man.weight), "WT"], [str(man.age), "YRS"]])})
+	var tag := "TOUCHDOWN" if told["points"] >= 6 or told.has("six") else "SAFETY" if told["safety"] else "INTERCEPTION" if end["how"] == "stolen" else "FUMBLE" if end["lost"] else ""
+	var play: GridPlay = told["play"]
+	if play and _its.has("card"):
+		var card: Dictionary = _its["card"]
+		var add: String = {"TOUCHDOWN": "Touchdown!", "SAFETY": "Safety!", "FUMBLE": "Fumble!"}.get(tag, "First down" if told["first"] else "")
+		_calls.put({"club": _clubs[side], "play": card["play"], "formation": card["formation"]}, {"club": _clubs[1 - side], "call": play.coverage.name}, what + (". " + add if add != "" else ""), bool(told["first"]) or told["points"] >= 6 or (gain >= 4 and not end["lost"] and end["how"] in ["run", "caught"]))
 	if tag in ["SAFETY", "FUMBLE", "INTERCEPTION"]:
 		_tv.tell(tag)
 

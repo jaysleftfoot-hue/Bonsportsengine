@@ -13,6 +13,8 @@ class Hold:
 	var at := 0.5
 	## The hardest pull it takes, in newtons, and the pull right now.
 	var most := 900.0
+	## An arm round him and not only fingers on him: the first jolt doesn't tear it off, it slides off when he keeps pulling.
+	var wraps := false
 	var pull := 0.0
 	## The pull over the last twentieth of a second: fingers slip open, they don't snap at a single jolt.
 	var steady := 0.0
@@ -121,7 +123,7 @@ func tick(step: float, extra := Callable()) -> void:
 		for thing in things:
 			thing.settle(h)
 		for i in range(holds.size() - 1, -1, -1):
-			holds[i].steady = lerpf(holds[i].steady, holds[i].pull, minf(h * 20.0, 1.0))
+			holds[i].steady = lerpf(holds[i].steady, minf(holds[i].pull, holds[i].most * 1.5) if holds[i].wraps else holds[i].pull, minf(h * (WRAPS_GIVE if holds[i].wraps else 20.0), 1.0))
 			if holds[i].steady > holds[i].most:
 				holds.remove_at(i)
 				torn += 1
@@ -337,8 +339,12 @@ func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float, group := 
 
 # --- Holding on ---
 
+## How fast an arm that is round somebody slides off under a pull it can't hold, a second: about 0.15 s at most.
+const WRAPS_GIVE := 7.0
+
+
 ## A hand takes hold of a part, if it is there. `most` is how hard one can pull before it comes off, in newtons.
-func take_hold(man: BseAthlete, hand: int, on: BseAthlete, most: float, parts: Array[int], reach := 0.10) -> bool:
+func take_hold(man: BseAthlete, hand: int, on: BseAthlete, most: float, parts: Array[int], reach := 0.10, wraps := false) -> bool:
 	for hold in holds:
 		if hold.man == man and hold.hand == hand:
 			return true
@@ -364,6 +370,7 @@ func take_hold(man: BseAthlete, hand: int, on: BseAthlete, most: float, parts: A
 	made.part = found
 	made.at = at
 	made.most = most
+	made.wraps = wraps
 	holds.append(made)
 	return true
 
