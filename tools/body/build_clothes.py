@@ -1,8 +1,9 @@
 """Clothes for the shared body, for every sport that uses it. Each garment starts as a loose copy of the body under it, is
 cut a little too big, and then really falls on the body in Blender's cloth simulation, which is where its folds come from.
 
-blender-launcher --background --factory-startup --python tools/body/build_clothes.py -- <picture folder> [ball | pads ...]
+blender-launcher --background --factory-startup --python tools/body/build_clothes.py -- <picture folder> [ball ...]
 writes engine/bse/body/clothes/<outfit>.glb and <picture folder>/clothes_log.txt.
+Football has its own: build_pads.py, which uses what is here.
 """
 import hashlib
 import inspect
@@ -253,82 +254,6 @@ def trousers(figure, end=0.0, snug=1.0):
     return body.hemmed(points, tris, body.normals_of(points, tris), 0.005, values)
 
 
-def with_pads(figure):
-    """The body with shoulder pads, and pads on thighs and knees: what a football uniform really lies on."""
-    padded = body.Figure()
-    p, normals = figure.points, figure.normals
-    shoulder, hip = figure.bones["upper_arm_L"][1], figure.bones["thigh_L"][1]
-    knee = figure.bones["thigh_L"][2]
-    names = figure.names
-    arms = figure.w[:, [i for i, n in enumerate(names) if n.split("_")[0] in ("forearm", "twist", "hand") + body.FINGERS]].sum(axis=1)
-    x, z = np.abs(p[:, 0]), p[:, 2]
-    along = arm_place(figure, p)
-    # The plates over chest and back end under the breastbone. On top they leave the neck free.
-    plate = smoothstep(shoulder[2] - 0.215, shoulder[2] - 0.135, z) * smoothstep(0.070, 0.105, x + 0.6 * np.maximum(shoulder[2] + 0.045 - z, 0)) * (x < shoulder[0] + 0.03)
-    # The caps over the shoulders stand off furthest and end with an edge over the arm.
-    cap = smoothstep(shoulder[0] - 0.075, shoulder[0] - 0.015, x) * smoothstep(0.215, 0.150, along) * smoothstep(shoulder[2] - 0.115, shoulder[2] - 0.045, z)
-    on_top = smoothstep(0.1, 0.9, normals[:, 2])
-    more = np.maximum(plate * (0.024 + 0.014 * on_top), cap * (0.036 + 0.010 * on_top)) * (1 - arms)
-    # Thigh pads lie in front, a little outside; knee pads on the kneecap.
-    ahead = smoothstep(0.15, 0.75, -normals[:, 1])
-    down = (hip[2] - z) / (hip[2] - knee[2])
-    legs = figure.w[:, [i for i, n in enumerate(names) if n.split("_")[0] in ("thigh", "shin")]].sum(axis=1)
-    thigh = np.exp(-(((down - 0.53) / 0.23) ** 6)) * np.exp(-(((x - hip[0] - 0.022) / 0.056) ** 6))
-    cap_of_knee = np.exp(-(((z - knee[2] - 0.012) / 0.060) ** 6)) * np.exp(-(((x - knee[0]) / 0.045) ** 6))
-    more += (0.013 * thigh + 0.012 * cap_of_knee) * ahead * legs
-    edges = body.edges_of(figure.polygons)
-    padded.points = p + normals * body.eased(np.repeat(more[:, None], 3, axis=1), edges, 3, 0.5, np.ones(len(p), dtype=bool))
-    padded.normals = body.normals_of(padded.points, padded.polygons)
-    padded.tree = BVHTree.FromPolygons([tuple(q) for q in padded.points], padded.polygons)
-    return padded
-
-
-def jersey(figure, sleeve=0.31):
-    """A tight shirt over shoulder pads. The same values as a shirt."""
-    under = with_pads(figure)
-    p = figure.points
-    shoulder = figure.bones["upper_arm_L"][1]
-    waist = figure.bones["pelvis"][1][2] + WAIST
-    column = figure.names.index
-    far = arm_place(figure, p)
-    fore = figure.w[:, [column(n + s) for n in ("hand", "twist") for s in ("_L", "_R")]].sum(axis=1) > 0.02
-    keep = (p[:, 2] > waist - 0.17) & (p[:, 2] < shoulder[2] + 0.125) & ~fore
-    keep &= (np.abs(p[:, 0]) < 0.215) | (far < sleeve + 0.13) & (figure.w[:, [column("upper_arm_L"), column("upper_arm_R"), column("forearm_L"), column("forearm_R")]].sum(axis=1) > 0.02) | (p[:, 2] > shoulder[2] - 0.08)
-    at, faces = piece(figure, keep, 2)
-    points, _ = piece(under, keep, 2)
-    points = loosened(under, points, faces, lambda q: 0.0045 + 0.007 * smoothstep(shoulder[2] - 0.10, waist + 0.10, q[:, 2]) * (np.abs(q[:, 0]) < 0.21), 5, 8)
-    flat = at + 0.0
-    top = smoothstep(shoulder[2] + 0.035, shoulder[2] + 0.060, at[:, 2]) * (np.abs(at[:, 0]) < 0.12)
-    tuck = smoothstep(waist + 0.010, waist - 0.015, at[:, 2]) * np.where(np.abs(at[:, 0]) < 0.215, 1, 0)
-    pulled = under.outside(points - body.normals_of(points, faces) * 0.040, 0.003)
-    points = points * (1 - tuck)[:, None] + pulled * tuck[:, None]
-    # The sleeve is elastic: it holds on to the arm.
-    along = arm_place(figure, flat)
-    on_arm = np.abs(flat[:, 0]) > 0.215
-    cuff = smoothstep(sleeve - 0.030, sleeve - 0.008, along) * on_arm
-    points = drape(under, points, faces, np.maximum(np.maximum(top, tuck), 0.97 * cuff), 0.012, 34, 1.6)
-    points = under.outside(points, 0.0035)
-    tris = body.triangles(faces)
-    outward = neck_line(shoulder, points) - points[:, 2] - 0.010
-    # On top of the pads the opening is round and close to the neck.
-    middle = figure.bones["neck"][1]
-    outward = np.maximum(outward, (np.hypot(points[:, 0] / 0.074, (points[:, 1] - middle[1] + 0.012) / 0.100) - 1) * 0.074)
-    points, tris, flat, along, on_arm = body.clip(points, tris, outward, flat, along, on_arm.astype(float))
-    points, tris, flat, along, on_arm = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, sleeve - along[:, 0], 0.1), flat, along, on_arm)
-    points, tris, flat, along, on_arm = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, 0.1, points[:, 2] - (waist - 0.032)), flat, along, on_arm)
-    ends = points[np.unique(body.border(tris))]
-    neck = ends[(np.abs(ends[:, 0]) < 0.13) & (ends[:, 2] > shoulder[2] - 0.06)]
-    hem = ends[(np.abs(ends[:, 0]) > 0.215)]
-    say("neck edge", len(neck), "sleeve edge", len(hem))
-    values = np.column_stack([body.around(flat), flat[:, 2], flat[:, 1], along[:, 0] * on_arm[:, 0], body.nearest_line(points, neck), body.nearest_line(points, hem)])
-    return body.hemmed(points, tris, body.normals_of(points, tris), 0.006, values)
-
-
-def padded_trousers(figure, end=0.355):
-    """Tight trousers that end under the knee, over thigh and knee pads."""
-    return trousers(with_pads(figure), end, 0.42)
-
-
 def belt(figure, pants):
     """A strip round the top of the trousers. Values: round the body from the buckle, height on it from 0 to 1."""
     points, tris, values = pants
@@ -490,12 +415,7 @@ def dressed(pictures, outfit, above, below, sock, stiff):
     export(outfit, rig)
 
 
-def pads(pictures):
-    """Football: a shirt over shoulder pads, short padded trousers, belt, long socks, and the skin between them."""
-    dressed(pictures, "pads", jersey, [("pants_short", (padded_trousers,))], 0.50, 0.24)
-
-
-GARMENTS = {"shirt": (shirt,), "long": (trousers, 0.004), "crew": (crew,), "short": (trousers, 0.235, 0.85), "jersey": (jersey,), "padded": (padded_trousers,)}
+GARMENTS = {"shirt": (shirt,), "long": (trousers, 0.004), "crew": (crew,), "short": (trousers, 0.235, 0.85)}
 
 if __name__ == "__main__":
     folder, *wanted = sys.argv[sys.argv.index("--") + 1:]
@@ -511,7 +431,7 @@ if __name__ == "__main__":
             make, *given = GARMENTS[name.split(":")[1]]
             kept(make, *given)
         for outfit in [] if only else wanted or ["ball"]:
-            {"ball": ball, "pads": pads}[outfit](folder)
+            {"ball": ball}[outfit](folder)
         print("DONE")
     except BaseException:
         traceback.print_exc()
