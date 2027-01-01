@@ -626,12 +626,17 @@ func _show(dt: float, snap := false) -> void:
 		_ball.lies(holder.holds_by(row["how"]), row["by"] + row["how"], row["how"] == "hand", dt, snap)
 	else:
 		_ball.visible = true
-		var next := plan.taken_soon(_clock, 0.05)
+		# One that lies there he scoops up, which takes longer than one that comes flying in.
+		var rolls := 0.13 if row["row"].has("off") else 0.05
+		var next := plan.taken_soon(_clock, rolls)
 		if not next.is_empty():
 			# Off the ground it rolls up on the leather, and into the pocket.
 			var taker: BallActor = _actors[plan.who[next["by"]]]
-			ball += (taker.held("glove") - plan.ball_at(float(next["at"]) - 0.0001).get("at", taker.held("glove"))).limit_length(0.25) * (1.0 - (float(next["at"]) - _clock) / 0.05)
-			ball = taker.before_glove(ball)
+			ball += (taker.held("glove") - plan.ball_at(float(next["at"]) - 0.0001).get("at", taker.held("glove"))).limit_length(0.25) * (1.0 - (float(next["at"]) - _clock) / rolls)
+			ball = taker.before_glove(ball, rolls > 0.05)
+		elif row["row"].has("off") and _clock - float(row["row"]["at"]) < 0.5:
+			# It came off his glove, so it stays in front of the leather.
+			ball = (_actors[plan.who[row["row"]["off"]]] as BallActor).before_glove(ball)
 		_ball.flies(ball, row["row"], dt)
 	_last_row = row["row"]
 	_ball.position = ball

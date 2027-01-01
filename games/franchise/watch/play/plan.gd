@@ -776,9 +776,10 @@ func _fielders(path: Dictionary) -> void:
 
 func _throw_at(by: String, leaves: float, to_key: String, to: Vector3, move := "catch", tags := "") -> float:
 	var track: ManTrack = men[by]
+	# Who turns two stands on the bag before the ball is there.
 	if to_key != "" and not men[to_key].legs.is_empty():
 		# He holds the ball for a moment when nobody is there yet to take it.
-		var late: float = float(men[to_key].legs[-1]["to"]) - 0.08 - leaves - _throw_time(by, track.place(leaves), to)
+		var late: float = float(men[to_key].legs[-1]["to"]) + (0.16 if move == "turn" else -0.08) - leaves - _throw_time(by, track.place(leaves), to)
 		leaves += clampf(late, 0.0, 1.7)
 	var body := track.place(leaves)
 	var way := flat(to - body).normalized()
@@ -812,7 +813,8 @@ func _throw_at(by: String, leaves: float, to_key: String, to: Vector3, move := "
 			other.face(there + 0.04, to + (men[tags].place(there - 0.5) - to) * Vector3(0.5, 0, 0.5))
 		if move == "tag" and to_key == "C" and _luck(tags) < 0.5:
 			does["as"] = "tag_down"
-		elif move == "catch":
+		elif move in ["catch", "turn"]:
+			move = "catch"
 			does["as"] = "catch_step" if _luck(to_key) < 0.6 else "catch"
 		other.act(there, move, does)
 		ball.append({"at": there, "by": to_key, "how": "glove"})
@@ -893,11 +895,12 @@ func _outcome(path: Dictionary, want: String, on: Array, outs: int) -> void:
 			kicks += 1.1 * (1.0 if across.dot(flat(there) - men[by].place(time)) >= 0.0 else -1.0)
 			var side := across * kicks + ahead * rng.randf_range(1.2, 2.2) + Vector3(0, 1.7, 0)
 			var off := BallFlight.hit(there, side, Vector3.ZERO, 1.1)
-			ball.append({"at": time, "points": off["points"]})
+			ball.append({"at": time, "points": off["points"], "off": by})
 			var lies: Vector3 = off["points"][-1]
 			var got: float = maxf(men[by].go(time + 0.45, PackedVector3Array([flat(lies) - (flat(lies) - men[by].place(time + 0.45)).normalized() * 0.42]), 5.0), time + 1.15)
 			men[by].face(time + 0.3, lies)
-			men[by].act(got, "ground", {"glove": lies, "from": Vector3(0, 0.8, 0.6)})
+			var outward: Vector3 = (flat(lies) - men[by].place(got)).normalized()
+			men[by].act(got, "ground", {"glove": lies, "from": outward * 0.8 + Vector3(0, 0.6, 0), "scoops": outward * 0.20})
 			ball.append({"at": got, "by": by, "how": "glove"})
 			quick = got + 0.8
 		var there := _throw_at(by, quick, covers[1], _take(covers[1], 1, men[by].place(quick), "stretch"), "stretch")
@@ -968,21 +971,28 @@ func _forced(key: String, base: int, there: float, off: float) -> void:
 	if got < there + 0.12:
 		off += there + 0.12 - got
 	if off > 1.1:
+		# So slow a ball: he waits for a moment to see it go through, and isn't in front of it either.
 		off = 1.1
-		fast *= 0.86
+		for round in 20:
+			got = off + ManTrack.time_for(track.home.distance_to(to), fast, false)
+			if got > there + 0.12 or fast < 4.8:
+				break
+			fast *= 0.97
+		off += maxf(there + 0.12 - got, 0.0)
 	track.slide(off, PackedVector3Array([to]), fast, _style(key, 0.0, 0.40))
 
 
 ## Two outs on one ball: second, then first.
 func _two(by: String, quick: float, covers: Dictionary) -> void:
 	var pivot: String = covers[2]
-	var second := quick if pivot == by else _throw_at(by, quick - 0.12, pivot, _take(pivot, 2, men[by].place(quick), "turn"), "catch")
+	var second := quick if pivot == by else _throw_at(by, quick - 0.12, pivot, _take(pivot, 2, men[by].place(quick), "turn"), "turn")
 	turner = pivot
 	turned = second
 	_forced("R1", 2, second, 0.3)
 	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.32)
 	_call(2, second, true)
 	var there := _throw_at(pivot, second + 0.66, covers[1], _take(covers[1], 1, BASES[2], "stretch"), "stretch")
+	_clears(pivot, second)
 	_to_first(there, true)
 	_call(1, there, true)
 	if men.has("R3"):
@@ -993,6 +1003,20 @@ func _two(by: String, quick: float, covers: Dictionary) -> void:
 	ends = there + 2.4
 	if int(step["outs_after"]) >= 3:
 		_leave(there + 1.0)
+
+
+## Who turns two gets out of the way of the man who slides in: with the ball he comes across the bag to its inner side, and when the
+## runner arrives about when he throws, he jumps and lets him through below.
+func _clears(pivot: String, second: float) -> void:
+	var track: ManTrack = men[pivot]
+	var lets: float = track.acts[-1]["at"]
+	var comes := _slid("R1")
+	var inside := Vector3(-0.7071, 0, 0.7071)
+	track.asides.append([second + 0.14, lets - 0.08, ends + 9.0, ends + 10.0, inside * (0.34 if comes > lets - 0.25 else 0.66)])
+	if comes > lets - 0.25 and comes < lets + 0.75:
+		var up := clampf(comes - 0.20, lets - 0.05, lets + 0.45)
+		track.leaps = [up, 0.20 + 0.05 * _luck(pivot)]
+		track.asides.append([up, up + 0.42, ends + 9.0, ends + 10.0, inside * 0.22])
 
 
 func _caught(path: Dictionary, want: String, on: Array, outs: int, time: float, quick: float) -> void:

@@ -23,6 +23,8 @@ var stands: Array = []
 var hidden := false
 ## Steps aside for somebody: [begins, is there, stays until, is back, how far].
 var asides: Array[Array] = []
+## Jumps up: [when he leaves the ground, how high his body goes].
+var leaps: Array[float] = []
 ## No longer there from this time on.
 var gone := INF
 
