@@ -409,6 +409,7 @@ func step() -> void:
 	time += STEP
 	if not snapped and time >= 0.0:
 		snapped = true
+		man_at("C").foot_to = [Vector3.INF, Vector3.INF]
 		var qb := man_at("QB")
 		_snap_goal = qb.chest() + Vector3(0.38, -0.12, 0)
 		_in_snap = true
@@ -432,7 +433,13 @@ func step() -> void:
 		ball.carried()
 	if not snapped:
 		# The center has his hand on it before anybody moves.
-		man_at("C").hand_to[1] = ball.at + Vector3(0, 0.07, 0)
+		var center := man_at("C")
+		center.hand_to[1] = ball.at + Vector3(0, 0.07, 0)
+		# And once he is down over it his feet stay where they are.
+		if time > -0.5:
+			for i in 2:
+				if not center.foot_to[i].is_finite() and center.x[13 + i].y < 0.095:
+					center.foot_to[i] = Vector3(center.x[13 + i].x, 0.09, center.x[13 + i].z)
 	_arms_slide()
 	_hindered()
 	_open_hands()

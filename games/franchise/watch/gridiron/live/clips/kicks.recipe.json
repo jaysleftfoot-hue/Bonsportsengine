@@ -1,0 +1,8 @@
+{"credits": {
+ "cmu": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+},
+ "rate": 60,
+ "moves": [
+  {"out":"kick_ground","name":"runs up and kicks a ball from the ground","for":"kick-off, field goal","credit":"cmu","file":"cmu_more/11_01","from":1.8,"to":4.2,"zero":"foot","ahead":"foot"},
+  {"out":"kick_ground_2","name":"runs up longer and kicks a ball from the ground","for":"kick-off","credit":"cmu","file":"cmu_more/10_03","from":0.03,"to":1.8,"zero":"foot","ahead":"foot"},
+  {"out":"kick_high","name":"two steps and a high swing of the leg","for":"punt","credit":"cmu","file":"cmu_more/74_04","from":0.6,"to":2.1,"zero":"foot","ahead":"foot"}]}
