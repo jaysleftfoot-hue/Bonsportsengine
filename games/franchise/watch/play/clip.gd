@@ -51,8 +51,8 @@ static func pitch(times: PackedFloat32Array, own: Callable, path: String) -> Arr
 
 ## A throw from the field has the trunk and the arms of the recorded one. Its step is shorter, so the legs stay those of our own poses
 ## and the trunk leans less.
-static func throws(times: PackedFloat32Array, own: Callable, path: String) -> Array:
-	return _over(times, own, path, {"body": [-0.44, -0.26, 0.16, 0.50], "arms": [-0.44, -0.20, 0.16, 0.46], "legs": false, "trunk": 0.75, "other_arm": 0.45, "after": 0.12})
+static func throws(times: PackedFloat32Array, own: Callable, path: String, trunk := 0.75) -> Array:
+	return _over(times, own, path, {"body": [-0.44, -0.26, 0.16, 0.50], "arms": [-0.44, -0.20, 0.16, 0.46], "legs": false, "trunk": trunk, "other_arm": 0.45, "after": 0.12})
 
 
 static func _over(times: PackedFloat32Array, own: Callable, path: String, how: Dictionary) -> Array:

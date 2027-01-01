@@ -265,7 +265,8 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var travel: Vector3 = BallMoves.TRAVEL.get(move, Vector3.ZERO)
 	var hopped := travel != Vector3.ZERO and (hops if absf(tau - PlayPlan.HOP) < 0.04 else tau >= PlayPlan.HOP)
 	if move != "":
-		BallMoves.sample(drawn, side, tau, _goal, float(act.get("hard", 1.0)), _own(drawn))
+		BallMoves.sample(drawn, side, tau * _tempo(act, drawn), _goal, float(act.get("hard", 1.0)), _which(act, drawn))
+		_varies(act, drawn, tau, side)
 		if hopped:
 			for i: int in [BodyPose.HIPS, BodyPose.FOOT_L, BodyPose.FOOT_R]:
 				_goal[i + 2] -= travel.z
@@ -365,6 +366,70 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		_off_him = Vector3.ZERO
 	_scrapes(fast, dt)
 	_blinks()
+
+
+## Nobody does a thing twice in exactly the same way. Which way it is this time belongs to what he does, so a replay shows it again.
+func _way(act: Dictionary) -> int:
+	if not act.has("way"):
+		act["way"] = absi(hash([man.id, act["at"], act["move"]]))
+	return act["way"]
+
+
+## Which of the versions of a move it is.
+func _which(act: Dictionary, drawn: String) -> int:
+	if drawn == "throw":
+		return _way(act) % 2 if act.get("short", false) else 0
+	return _way(act) if drawn in ["strike", "out"] else _own(drawn)
+
+
+## One of his ways from -1 to 1, for each thing that can be different.
+func _differs(act: Dictionary, what: int) -> float:
+	return float(absi(hash([_way(act), what])) % 2001) * 0.001 - 1.0
+
+
+## A little quicker or slower. The moment itself stays where it is.
+func _tempo(act: Dictionary, drawn: String) -> float:
+	return 1.0 if drawn in NEVER_VARIES or drawn == "swing" else 1.0 + 0.07 * _differs(act, 0)
+
+
+const NEVER_VARIES := ["bunt"]
+## Where his feet have to be somewhere.
+const STANDS_RIGHT := ["pitch", "throw", "stretch", "slide", "slide_pop", "slide_head", "dive", "take", "regrip", "swing", "tag_down"]
+
+
+func _varies(act: Dictionary, drawn: String, tau: float, from_left: bool) -> void:
+	if drawn in NEVER_VARIES:
+		return
+	var much := 0.5 if drawn in ["pitch", "take", "regrip"] else 1.0
+	# Where the ball leaves his hand, or comes into it, he is where he is needed.
+	var loose := much * (1.0 - 0.85 * exp(-pow(tau / 0.10, 2.0))) if drawn in ["pitch", "throw", "toss"] else much
+	if drawn == "swing":
+		# All of him is at the ball. How he loads and where he ends are his own.
+		much *= 1.0 - exp(-pow(tau / 0.22, 2.0))
+		loose = much
+	_goal[BodyPose.HIPS + 1] -= 0.022 * (1.0 + _differs(act, 1)) * much
+	_goal[BodyPose.HIPS] += 0.025 * _differs(act, 2) * much
+	_goal[BodyPose.TRUNK] += 0.12 * _differs(act, 3) * loose
+	_goal[BodyPose.TRUNK + 1] += 0.08 * _differs(act, 4) * loose
+	_goal[BodyPose.TRUNK + 2] += 0.07 * _differs(act, 5) * loose
+	_goal[BodyPose.HEAD] -= 0.12 * _differs(act, 3) * loose
+	if not drawn in STANDS_RIGHT:
+		var wide := 0.035 * _differs(act, 6)
+		var ahead := 0.05 * _differs(act, 7)
+		_goal[BodyPose.FOOT_L] += wide
+		_goal[BodyPose.FOOT_R] -= wide
+		_goal[BodyPose.FOOT_L + 2] += ahead
+		_goal[BodyPose.FOOT_R + 2] -= ahead
+		_goal[BodyPose.FOOT_L + 3] += 0.10 * _differs(act, 8)
+		_goal[BodyPose.FOOT_R + 3] += 0.10 * _differs(act, 9)
+	for side in 2:
+		var glove_hand := (side == 1) == from_left
+		if drawn in ["take", "regrip", "swing"] or glove_hand and act.has("glove"):
+			continue
+		var share := (0.45 if glove_hand else 1.0) * loose
+		var hand: int = [BodyPose.HAND_L, BodyPose.HAND_R][side]
+		for k in 3:
+			_goal[hand + k] += [0.045, 0.06, 0.05][k] * _differs(act, 10 + side * 3 + k) * share
 
 
 ## The ball is not where his swing goes by itself: he sinks or rises to it, goes out over the plate from the hips, drops the barrel or

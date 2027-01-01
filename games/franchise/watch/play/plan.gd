@@ -791,7 +791,7 @@ func _throw_at(by: String, leaves: float, to_key: String, to: Vector3, move := "
 	var way_there := BallFlight.thrown(from, to, _throws(by), 1700.0)
 	var there: float = leaves + float(way_there["time"])
 	track.face(leaves - 0.55, to)
-	track.act(leaves, "throw", {"hard": clampf(_throws(by) / 37.0, 0.85, 1.15)})
+	track.act(leaves, "throw", {"hard": clampf(_throws(by) / 37.0, 0.85, 1.15), "short": flat(to - body).length() < 34.0})
 	track.hop(leaves + HOP, way * (BallMoves.TRAVEL["throw"] as Vector3).z)
 	ball.append({"at": leaves - 0.42, "by": by, "how": "hand"})
 	ball.append({"at": leaves, "points": way_there["points"]})

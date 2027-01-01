@@ -6,6 +6,7 @@ extends RefCounted
 ## Recorded, and played as what a pitcher's body aims for.
 const PITCH := "res://watch/play/clips/pitch.json"
 ## Who throws from three quarters or from the side has another one: a short kick, and the arm comes round lower.
+const THROW := "res://watch/play/clips/throw.json"
 const PITCH_LOW := "res://watch/play/clips/pitch_low.json"
 ## Two swings: with a stride, and from both feet.
 const SWINGS := ["res://watch/play/clips/swing.json", "res://watch/play/clips/swing_still.json"]
@@ -26,6 +27,19 @@ const TICK := 0.002
 const STYLES := 24
 const AT_BAT := ["bat", "swing", "take", "bunt", "regrip"]
 const OWN_MOVES := {
+	# The fist out to the side, down like a hammer, and a finger to the side.
+	"strike": [
+		{},
+		{-0.10: {"trunk": Vector3(-0.12, 0, 0), "hr": Vector3(-0.30, 1.64, 0.20)}, 0.05: {"trunk": Vector3(0.05, 0.12, 0), "hr": Vector3(-0.26, 1.30, 0.50), "gr": Vector3(0.1, 0.5, 0.85), "pr": Vector3(0.9, 0.1, 0), "grip": Vector2(0.5, 1.4)}, 0.40: {"trunk": Vector3(0.03, 0.08, 0), "hr": Vector3(-0.27, 1.26, 0.46), "gr": Vector3(0.1, 0.5, 0.85), "pr": Vector3(0.9, 0.1, 0)}},
+		{-0.10: {"trunk": Vector3(-0.25, 0, 0), "hr": Vector3(-0.30, 1.40, 0.24)}, 0.05: {"trunk": Vector3(-0.40, 0, 0.06), "hr": Vector3(-0.74, 1.42, 0.16), "gr": Vector3(-1, 0.1, 0.1), "pr": Vector3(0, -1, 0.2)}, 0.40: {"trunk": Vector3(-0.36, 0, 0.05), "hr": Vector3(-0.72, 1.44, 0.16), "gr": Vector3(-1, 0.1, 0.1), "pr": Vector3(0, -1, 0.2)}},
+	],
+	# The fist up, or a punch out before him.
+	"out": [
+		{},
+		{-0.12: {"hr": Vector3(-0.34, 1.52, -0.02), "trunk": Vector3(-0.30, 0, 0)}, 0.0: {"trunk": Vector3(0.18, 0.10, 0), "hr": Vector3(-0.24, 1.42, 0.52), "gr": Vector3(0, 0.45, 0.9), "pr": Vector3(0.9, 0.1, 0)}, 0.35: {"trunk": Vector3(0.14, 0.08, 0), "hr": Vector3(-0.26, 1.38, 0.48), "gr": Vector3(0, 0.45, 0.9), "pr": Vector3(0.9, 0.1, 0)}},
+	],
+	# The long one from the pitch, and a quick one: each has its own recording.
+	"throw": [{}, {}],
 	"pitch": [
 		{},
 		# A high kick, and over the top.
@@ -52,6 +66,23 @@ const OWN_MOVES := {
 		},
 	],
 }
+
+## Nor does everybody wait for the ball the same way.
+const WAITS := {
+	"field": [
+		{},
+		# Higher, one foot ahead, the free hand on his knee.
+		{"hips": Vector3(0.02, -0.15, -0.14), "pelvis": Vector3(0.06, 0.40, 0), "trunk": Vector3(-0.04, 0.22, 0), "fl": Vector3(0.25, 0, 0.13), "fr": Vector3(-0.25, 0, -0.10), "hl": Vector3(0.30, 0.72, 0.36), "hr": Vector3(-0.26, 0.64, 0.24)},
+		# Low and wide, both hands out before him.
+		{"hips": Vector3(-0.02, -0.25, -0.19), "pelvis": Vector3(-0.05, 0.50, 0), "trunk": Vector3(0.04, 0.24, 0), "fl": Vector3(0.32, 0, 0.0), "fr": Vector3(-0.32, 0, 0.05), "hl": Vector3(0.14, 0.58, 0.48), "hr": Vector3(-0.15, 0.62, 0.46)},
+	],
+	"deep": [
+		{},
+		{"hips": Vector3(0.03, -0.08, -0.07), "pelvis": Vector3(0.10, 0.22, 0), "fl": Vector3(0.20, 0, 0.12), "fr": Vector3(-0.19, 0, -0.10), "hl": Vector3(0.30, 0.90, 0.20), "hr": Vector3(-0.29, 0.86, 0.16)},
+		{"hips": Vector3(-0.02, -0.16, -0.14), "pelvis": Vector3(-0.06, 0.40, 0), "fl": Vector3(0.26, 0, 0.0), "fr": Vector3(-0.26, 0, 0.04), "hl": Vector3(0.22, 0.70, 0.32), "hr": Vector3(-0.22, 0.68, 0.32)},
+	],
+}
+const WAITING := ["ready", "ready_deep"]
 
 static var _made := {}
 static var _warps := {}
@@ -217,7 +248,7 @@ const MOVES := {
 
 ## How a man stands, ready to be mixed.
 static func still(name: String, left := false, style := 0) -> PackedFloat32Array:
-	style = style % BattingStances.ALL.size() if name == "bat" else 0
+	style = style % (BattingStances.ALL.size() if name == "bat" else (3 if WAITS.has(name) else 1))
 	var key := name + ("/L" if left else "") + str(style)
 	if not _still.has(key):
 		var made := BodyPose.make(_still_words(name, style))
@@ -226,6 +257,8 @@ static func still(name: String, left := false, style := 0) -> PackedFloat32Array
 
 
 static func _still_words(name: String, style: int) -> Dictionary:
+	if WAITS.has(name):
+		return (STILL[name] as Dictionary).merged(WAITS[name][style], true)
 	return _leans(STILL[name], BattingStances.ALL[style]["still"]) if name == "bat" else STILL[name]
 
 
@@ -241,7 +274,7 @@ static func _leans(words: Dictionary, says: Dictionary) -> Dictionary:
 
 ## [moments, poses] of a move.
 static func move(name: String, left := false, style := 0) -> Array:
-	style = style % BattingStances.ALL.size() if name in AT_BAT else (style % OWN_MOVES[name].size() if OWN_MOVES.has(name) else 0)
+	style = style % BattingStances.ALL.size() if name in AT_BAT else (style % OWN_MOVES[name].size() if OWN_MOVES.has(name) else (style % 3 if name in WAITING else 0))
 	var key := name + ("/L" if left else "") + str(style)
 	var own: Dictionary = OWN_MOVES[name][style] if OWN_MOVES.has(name) else {}
 	if not _made.has(key):
@@ -250,7 +283,7 @@ static func move(name: String, left := false, style := 0) -> Array:
 		var words := {}
 		for step: Array in BattingStances.load_up(style, name == "swing") + MOVES[name] if name in ["swing", "take"] else MOVES[name]:
 			if step[1] != "":
-				var still_words := _still_words(step[1], style if name in AT_BAT else 0)
+				var still_words := _still_words(step[1], style if name in AT_BAT or name in WAITING else 0)
 				words = _by_chest(still_words, still_words)
 			var says: Dictionary = (step[2] as Dictionary).merged(own.get(step[0], {}), true)
 			if says.has("barrel"):
@@ -274,7 +307,7 @@ static func move(name: String, left := false, style := 0) -> Array:
 			elif name == "pitch":
 				rows = BallClip.pitch(times, ours, PITCH if style < 2 else PITCH_LOW)
 			else:
-				rows = BallClip.throws(times, ours, PITCH)
+				rows = BallClip.throws(times, ours, [PITCH, THROW][style], [0.75, 0.40][style])
 			if left:
 				for k in rows[1].size():
 					rows[1][k] = BodyPose.mirrored(rows[1][k])
