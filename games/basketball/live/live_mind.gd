@@ -1163,6 +1163,10 @@ func _meet(man: LiveMan, most: float) -> Array:
 	return []
 
 
+## How far from a loose ball the third man of a side stays.
+const WAITS_OFF := 1.15
+
+
 func _go_for_ball(man: LiveMan, still_up: bool) -> void:
 	var goal := game.hoop(man.side if man.side == game.attack else 1 - man.side)
 	man.low = 0.3
@@ -1205,7 +1209,18 @@ func _go_for_ball(man: LiveMan, still_up: bool) -> void:
 		var meet: Vector3 = man.plan["meet"]
 		var flat := Vector2(meet.x, meet.z)
 		var left := float(man.plan["when"]) - game.time
-		man.head_for(_behind(man, flat), 1.0, left > 0.35)
+		if _closer_to(man, flat) >= 2:
+			# Two of his own are on it already. He waits next to them for it to come loose, and doesn't climb on their backs.
+			var off := man.at - flat
+			if off.length() < WAITS_OFF + 0.8:
+				man.head_for(flat + (off.normalized() if off.length() > 0.1 else -man.face) * WAITS_OFF, 0.8, true)
+				if meet.y < man.tall:
+					hands_out(man)
+					return
+			else:
+				man.head_for(_behind(man, flat), 1.0, left > 0.35)
+		else:
+			man.head_for(_behind(man, flat), 1.0, left > 0.35)
 		var top := man.tall * 0.835 + man.arm
 		if meet.y > top - 0.05 and not man.is_up() and man.at.distance_to(flat) < 0.9:
 			var need := minf(meet.y - top + 0.10, man.leap * 0.95)
@@ -1218,6 +1233,16 @@ func _go_for_ball(man: LiveMan, still_up: bool) -> void:
 	elif man.side != game.attack or not _crash.has(man):
 		_get_back(man)
 	hands_out(man)
+
+
+## How many of his own side are closer to a place.
+func _closer_to(man: LiveMan, to: Vector2) -> int:
+	var far := man.at.distance_squared_to(to)
+	var found := 0
+	for other: LiveMan in game.fives[man.side]:
+		if other != man and other.fall <= 0.0 and other.at.distance_squared_to(to) < far:
+			found += 1
+	return found
 
 
 ## Whether nobody on his side is closer to the ball.

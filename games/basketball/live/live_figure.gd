@@ -52,6 +52,8 @@ var _hand_off: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var ball_at := Vector3.ZERO
 ## How far from there it is drawn, as long as he isn't the one who has it, and how fast it goes.
 var ball_aside := Vector3.ZERO
+## Nobody has the ball, so a hand can knock it away.
+var ball_loose := false
 var ball_speed := Vector3.ZERO
 ## Told how far the ball is from there in his hands, as soon as he knows.
 var takes_ball := Callable()

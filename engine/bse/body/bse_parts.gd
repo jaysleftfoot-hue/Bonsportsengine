@@ -119,6 +119,8 @@ func _felt(what: int, deep: float, out: Vector3) -> void:
 
 ## Finds where two players touch. What is lighter gives way: an arm to a body, and two arms or two bodies each half.
 static func meet(one: BseParts, two: BseParts) -> void:
+	var apart: Vector3 = (one.parts["trunk"][0] as Vector3) - (two.parts["trunk"][0] as Vector3)
+	apart = Vector3(apart.x, 0, apart.z).normalized()
 	for name: String in one.parts:
 		var a: Array = one.parts[name]
 		var mine: int = MOVES[name]
@@ -141,9 +143,17 @@ static func meet(one: BseParts, two: BseParts) -> void:
 			if mine >= 2 and his >= 2:
 				# Bodies and legs give way along the floor.
 				out = Vector3(out.x, 0, out.z).normalized() if absf(out.y) < 0.95 else Vector3((half - there).x, 0, (half - there).z).normalized()
+				if gap.length_squared() < 0.0036 and apart != Vector3.ZERO and out.dot(apart) < 0.5:
+					# They are crossed: out of it is back to his own side.
+					out = (out * 0.3 + apart).normalized()
 			if (mine < 2) == (his < 2):
 				one._felt(mine, deep * 0.5, out)
 				two._felt(his, deep * 0.5, -out)
+				# An upper arm that is out to the side also comes in.
+				if mine == 4 and name.begins_with("upper"):
+					one._felt(0 if name.ends_with("L") else 1, deep, out)
+				if his == 4 and with.begins_with("upper"):
+					two._felt(0 if with.ends_with("L") else 1, deep, -out)
 			elif mine < 2:
 				one._felt(mine, deep, out)
 			else:
@@ -152,7 +162,20 @@ static func meet(one: BseParts, two: BseParts) -> void:
 
 ## How far a forearm with its hand, from elbow to knuckles, has to go to be out of everybody who stands close. A hand that gets to a body
 ## stops there: what a body does by making room comes too late for a quick one. `time` is how long a picture takes, `thick` half an arm.
-func stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, thick: float, time: float) -> Vector3:
+## `shoulder` and `reach`: no further than that from there, so an arm that is too short goes round him instead.
+func stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, thick: float, time: float, shoulder := Vector3.ZERO, reach := INF) -> Vector3:
+	var goes := Vector3.ZERO
+	for turn in 3:
+		var more := _stops(elbow + goes * 0.5, wrist + goes, knuckles + goes, thick, time)
+		goes += more
+		if more.length_squared() < 0.000004:
+			break
+		if reach < INF:
+			goes = shoulder + (wrist + goes - shoulder).limit_length(reach) - wrist
+	return goes.limit_length(0.25)
+
+
+func _stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, thick: float, time: float) -> Vector3:
 	var goes := Vector3.ZERO
 	for other in near:
 		# Who was worked out before him in this picture is where he is, the others will have moved on.
@@ -175,7 +198,7 @@ func stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, thick: float, time
 					# Near the elbow the wrist has further to go for the same way out.
 					var share := 1.0 if turn == 1 else clampf(ends[0].distance_to(from) / maxf(from.distance_to(to), 0.01), 0.4, 1.0)
 					goes += gap.normalized() * deep / share
-	return goes.limit_length(0.20)
+	return goes
 
 
 ## Something round next to him: his legs make room for it.

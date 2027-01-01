@@ -871,7 +871,8 @@ func _bodies_meet() -> void:
 					two.stagger = maxf(two.stagger, 0.10 + closing * (1.0 - share) * 0.07)
 				happened.emit("bump", Vector3(one.at.x, 1.2, one.at.y))
 			if one.side != two.side and phase == Phase.LIVE and restart.is_empty():
-				_judge(one, two, closing, out)
+				# Knees and feet that touch are less of a bump than chests.
+				_judge(one, two, closing * (1.0 - 1.6 * (room - one.wide - two.wide)), out)
 
 
 ## Nobody walks through a man on the floor. He is long, and doesn't move out of the way.

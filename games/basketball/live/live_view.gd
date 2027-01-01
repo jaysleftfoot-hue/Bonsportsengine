@@ -241,6 +241,7 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 	for figure: LiveFigure in _everybody():
 		figure.ball_aside = _ball_off
 		figure.ball_speed = two.pace
+		figure.ball_loose = not one.held and not two.held
 	# Whoever has it moves first: where his hands take the ball, everybody else's hands make room for it in the same picture.
 	var order := figures.keys()
 	for id: int in two.men:
