@@ -676,12 +676,13 @@ func _build_hud() -> void:
 		row.add_child(back)
 
 
-## Numbers, names, both or nothing above the players.
+## On to the next of what OverHeads offers to write above the players.
 func _turn_heads() -> void:
 	OverHeads.turn()
 	_heads_button.text = "Labels: " + OverHeads.word()
 	for figure: SkaterFigure in _figures.values():
 		figure.write_over_head()
+		figure.show_number(true)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

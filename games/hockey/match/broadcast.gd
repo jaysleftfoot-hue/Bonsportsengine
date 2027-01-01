@@ -10,8 +10,8 @@ const END_HEIGHT := 7.0
 ## The main camera never aims closer to the end boards than this.
 const LIMIT := Vector2(22.5, 4.0)
 const ICE_FOV := 42.0
-## Where that one is: how high (below every scoreboard, as it passes under them), how far behind what it looks at, how far behind the end boards at most, how far ahead of the puck it aims,
-## all in metres, how much it goes along across the ice, and how much it sees.
+## Where that one is: how high (it passes under every scoreboard), how far behind what it looks at, how far behind the end boards at most and
+## how far ahead of the puck it aims, all in metres, how much it goes along across the ice, and how much it sees.
 const BEHIND_HIGH := 11.2
 const BEHIND_BACK := 15.0
 const BEHIND_LAST := 5.5

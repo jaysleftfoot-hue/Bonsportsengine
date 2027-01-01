@@ -1036,6 +1036,8 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 	var in_step := _stride_left > 0.0
 	# Players stride while speeding up or holding speed, and glide while slowing down.
 	var rest := 0.0
+	if OverHeads.choice() == "carrier":
+		_label.visible = skater == sim.carrier and not _resting
 	if skater == sim.carrier:
 		# With the puck he keeps his feet under him: never quite still in a glide.
 		rest = 0.3
