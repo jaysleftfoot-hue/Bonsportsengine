@@ -66,60 +66,76 @@ static func _cloth() -> ArrayMesh:
 ## `on` is the wearer that has just laid him; it knows where his thighs are. `speed` is how fast he goes, in metres a second.
 func hang(on: GridironWearer, delta: float, speed: Vector3) -> void:
 	var world := skeleton.global_transform
-	var hips := world * skeleton.get_bone_global_pose(on.pelvis)
-	var ahead := (hips.basis * on.ahead_in_pelvis).normalized()
-	var top := hips * tucked
+	var size := world.basis.y.length()
+	var top := on.hips * tucked
 	# A thigh that comes up over the belt takes it along.
 	for side in 2:
-		top += on.out_of_thigh(side, top, OFF)
-	if _at.is_empty() or _at[0].distance_to(top) > 0.6:
+		top += on.out_of_thigh(side, top, OFF / size)
+	if _at.is_empty() or _at[0].distance_to(world * top) > 0.6:
 		_at.clear()
+		var hung := world * top + (world.basis * (on.hips.basis * on.ahead_in_pelvis)).normalized() * 0.03
 		for i in LINKS + 1:
-			_at.append(top + Vector3.DOWN * LINK * i)
+			_at.append(hung + Vector3.DOWN * LINK * i)
 		_was = _at.duplicate()
-	var h := clampf(delta, 0.001, 0.034)
+		# Let it come to rest before anybody sees it.
+		for i in 10:
+			_step(on, world, top, 0.030, Vector3.ZERO, 0.4)
+	_step(on, world, top, clampf(delta, 0.001, 0.034), speed, 1.0)
+
+
+func _step(on: GridironWearer, world: Transform3D, top: Vector3, h: float, speed: Vector3, lively: float) -> void:
 	# Air takes hold of it: at a sprint it stands a third of the way back.
 	var falls := (Vector3.DOWN * 9.8 - speed * 0.55) * h * h
-	var keeps := exp(-5.0 * h)
+	var keeps := exp(-5.0 * h) * lively
 	for i in range(1, LINKS + 1):
 		var now := _at[i]
 		_at[i] = now + ((now - _was[i]) * keeps).limit_length(0.12) + falls
 		_was[i] = now
-	_at[0] = top
-	_was[0] = top
+	_at[0] = world * top
+	_was[0] = _at[0]
+	# From here in the space of the skeleton, where he was laid.
+	var home := world.affine_inverse()
+	var at := home * _at
+	var size := world.basis.y.length()
+	var link := LINK / size
+	var off := OFF / size
+	var ahead := (on.hips.basis * on.ahead_in_pelvis).normalized()
+	var spine := on.hips.basis.y.normalized()
+	var high := (home.basis * Vector3.UP).normalized()
 	var outward := PackedVector3Array()
 	outward.resize(LINKS + 1)
 	outward.fill(ahead)
-	for round in 5:
+	for round in 3:
 		for i in range(1, LINKS + 1):
-			var line := _at[i] - _at[i - 1]
+			var line := at[i] - at[i - 1]
 			var long := line.length()
-			line = line / long if long > 0.001 else Vector3.DOWN
+			line = line / long if long > 0.001 else -high
 			if i == 1:
-				_at[i] = _at[0] + line * LINK
+				at[i] = at[0] + line * link
 			else:
-				var half := line * (long - LINK) * 0.5
-				_at[i] -= half
-				_at[i - 1] += half
+				var half := line * (long - link) * 0.5
+				at[i] -= half
+				at[i - 1] += half
 		for i in range(1, LINKS + 1):
-			# In front of his hips, outside of both thighs, over the ground.
-			var flat := (_at[i] - top).dot(ahead)
-			var below := (top - _at[i]).dot(hips.basis.y.normalized())
+			# In front of his hips and his shirt, outside of both thighs, over the ground.
+			var point := at[i]
+			var flat := (point - top).dot(ahead)
+			var below := (top - point).dot(spine)
 			if below < 0.10 and flat < 0.0:
-				_at[i] -= ahead * flat
-			if below < 0.0 and round > 2:
-				_at[i] += on.out_of_shirt(_at[i], OFF)
+				point -= ahead * flat
+			if below < 0.0 and round > 0:
+				point += on.out_of_shirt(point, off)
 			for side in 2:
-				var out := on.out_of_thigh(side, _at[i], OFF)
+				var out := on.out_of_thigh(side, point, off)
 				if out != Vector3.ZERO:
-					_at[i] += out
+					point += out
 					outward[i] = out.normalized()
-			_at[i].y = maxf(_at[i].y, world.origin.y + 0.012)
-	var home := world.affine_inverse()
-	var side := hips.basis * on.ahead_in_pelvis.cross(Vector3.UP)
+			at[i] = point + high * maxf(0.012 / size - point.dot(high), 0.0)
+	_at = world * at
+	var aside := on.hips.basis * on.ahead_in_pelvis.cross(Vector3.UP)
 	for i in LINKS + 1:
-		var up := (_at[maxi(i - 1, 0)] - _at[mini(i + 1, LINKS)]).normalized()
+		var up := (at[maxi(i - 1, 0)] - at[mini(i + 1, LINKS)] + high * 0.0001).normalized()
 		var front := (outward[i] + outward[mini(i + 1, LINKS)] + outward[maxi(i - 1, 0)]).slide(up)
-		front = front.normalized() if front.length() > 0.1 else side.cross(up).normalized()
-		var turned := Basis(up.cross(front), up, front)
-		skeleton.set_bone_global_pose(_bones[i], home * Transform3D(turned, _at[i]))
+		front = front.normalized() if front.length() > 0.1 else aside.cross(up).normalized()
+		skeleton.set_bone_pose_position(_bones[i], at[i])
+		skeleton.set_bone_pose_rotation(_bones[i], Basis(up.cross(front), up, front).get_rotation_quaternion())

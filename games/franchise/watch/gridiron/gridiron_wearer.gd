@@ -23,9 +23,17 @@ var ahead_in_pelvis := Vector3.BACK
 var _thighs: Array = []
 ## As they are now, in the space of the skeleton: hip, way to the knee, forward, length.
 var _now: Array = []
-## Each spot: [bone, its rest turn, row, side, and by bone of the trunk [share, where the spot is, where the cloth there is]].
+## Each spot: [bone, row, side, where the spot is, where the cloth there is], both as it was fitted to him.
 var _laps: Array = []
-## Where the spots are now and which way the shirt looks there, in the space of the skeleton.
+## A row has a bone of its own that its spots hang on: [bone, [[bone of the trunk, its share, where that holds the middle of the row]],
+## the middle of the row as it was fitted].
+var _rows: Array = []
+## The rows as they are now, and the spots that a thigh has pushed out.
+var _frames: Array[Transform3D] = []
+var _pushed := PackedInt32Array()
+## Where the pelvis bone is, in the space of the skeleton.
+var hips := Transform3D()
+## Where the spots are now and which way the shirt looks there, in the space of the skeleton. Only worked out when a towel asks.
 var _spots := PackedVector3Array()
 var _looks := PackedVector3Array()
 ## Bones of the trunk and how they are turned at rest.
@@ -49,10 +57,15 @@ static func prepare(on: Skeleton3D, rest: Dictionary, shirt: Skin) -> void:
 			on.set_bone_rest(own, on.get_bone_rest(like))
 			on.reset_bone_pose(own)
 			rest[name + side] = on.get_bone_rest(like)
+	var above := PackedInt32Array()
+	for row in LAPS.size():
+		above.append(on.add_bone("lap_row_%d" % row))
+		rest["lap_row_%d" % row] = Transform3D()
 	for i in shirt.get_bind_count():
 		var name := str(shirt.get_bind_name(i))
 		if name.begins_with("lap_"):
 			var own := on.add_bone(name)
+			on.set_bone_parent(own, above[name.substr(4, 1).to_int()])
 			on.set_bone_rest(own, shirt.get_bind_pose(i).affine_inverse())
 			on.reset_bone_pose(own)
 			rest[name] = on.get_bone_rest(own)
@@ -78,13 +91,20 @@ func dressed(shirt: Mesh, made: Skin, fitted: Skin, trousers: Mesh, legs: Skin, 
 		_trunk[name] = [bone, skeleton.get_bone_global_rest(bone).basis.get_rotation_quaternion().inverse()]
 	var cloth := _cloth_at(shirt, was)
 	for row in LAPS.size():
+		var parts := []
+		for bone: String in LAPS[row]:
+			parts.append([bone, float(LAPS[row][bone]), now[bone]])
+		var still := _blend(parts, func(bone: String) -> Transform3D: return skeleton.get_bone_global_rest(_trunk[bone][0]))
+		var middle := Vector3.ZERO
 		for column in COLUMNS:
 			var name := lap(row, column)
-			var rest: Transform3D = (was[name] as Transform3D).affine_inverse()
-			var parts := []
-			for bone: String in LAPS[row]:
-				parts.append([bone, LAPS[row][bone], (now[bone] as Transform3D) * rest.origin, (now[bone] as Transform3D) * (cloth[name] as Vector3)])
-			_laps.append([skeleton.find_bone(name), rest.basis.get_rotation_quaternion(), row, 0 if column >= COLUMNS / 2 else 1, parts])
+			var spot := (was[name] as Transform3D).affine_inverse().origin
+			middle += spot / COLUMNS
+			_laps.append([skeleton.find_bone(name), row, 0 if column >= COLUMNS / 2 else 1, still * spot, still * (cloth[name] as Vector3)])
+			skeleton.set_bone_pose_position(_laps[-1][0], _laps[-1][3])
+		for part: Array in parts:
+			part[2] = (part[2] as Transform3D) * middle
+		_rows.append([skeleton.find_bone("lap_row_%d" % row), parts, still * middle])
 	was = _binds(legs)
 	now = _binds(legs_fitted)
 	for side in 2:
@@ -94,6 +114,18 @@ func dressed(shirt: Mesh, made: Skin, fitted: Skin, trousers: Mesh, legs: Skin, 
 		for i in front.size():
 			front[i] *= wider
 		_thighs.append([skeleton.find_bone(bone), skeleton.find_bone("shin" + SIDES[side]), skeleton.get_bone_global_rest(skeleton.find_bone(bone)).basis.inverse() * Vector3.BACK, front])
+
+
+## How a row moves what was made for the trunk, when its bones are where `at` says.
+static func _blend(parts: Array, at: Callable) -> Transform3D:
+	var move := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+	for part: Array in parts:
+		var one := (at.call(part[0]) as Transform3D) * (part[2] as Transform3D)
+		move.basis.x += one.basis.x * float(part[1])
+		move.basis.y += one.basis.y * float(part[1])
+		move.basis.z += one.basis.z * float(part[1])
+		move.origin += one.origin * float(part[1])
+	return move
 
 
 static func _binds(skin: Skin) -> Dictionary:
@@ -177,47 +209,61 @@ func _give_way() -> void:
 	for bone: String in _trunk:
 		at[bone] = skeleton.get_bone_global_pose(_trunk[bone][0])
 		turns[bone] = (at[bone] as Transform3D).basis.get_rotation_quaternion() * (_trunk[bone][1] as Quaternion)
-	var rows: Array[Quaternion] = []
-	for row in LAPS:
-		var sum := Quaternion(0, 0, 0, 0)
-		for bone: String in row:
-			var turn: Quaternion = turns[bone]
-			sum += turn * (float(row[bone]) * (-1.0 if sum.dot(turn) < 0.0 else 1.0))
-		rows.append(sum.normalized())
-	var down := (at["chest"] as Transform3D).origin.direction_to((at["pelvis"] as Transform3D).origin)
+	hips = at["pelvis"]
+	_frames.clear()
 	_spots.clear()
-	_looks.clear()
-	for one: Array in _laps:
-		var spot := Vector3.ZERO
-		var cloth := Vector3.ZERO
-		for part: Array in one[4]:
-			var bone: Transform3D = at[part[0]]
-			spot += bone * (part[2] as Vector3) * float(part[1])
-			cloth += bone * (part[3] as Vector3) * float(part[1])
-		var thigh: Array = _now[one[3]]
+	for row: Array in _rows:
+		var sum := Quaternion(0, 0, 0, 0)
+		var middle := Vector3.ZERO
+		for part: Array in row[1]:
+			var turn: Quaternion = turns[part[0]]
+			var share: float = part[1]
+			sum += turn * (share * (-1.0 if sum.dot(turn) < 0.0 else 1.0))
+			middle += (at[part[0]] as Transform3D) * (part[2] as Vector3) * share
+		sum = sum.normalized()
+		middle -= sum * (row[2] as Vector3)
+		_frames.append(Transform3D(Basis(sum), middle))
+		skeleton.set_bone_pose_position(row[0], middle)
+		skeleton.set_bone_pose_rotation(row[0], sum)
+	for i in _pushed:
+		skeleton.set_bone_pose_position(_laps[i][0], _laps[i][3])
+	_pushed.clear()
+	var down := (at["chest"] as Transform3D).origin.direction_to(hips.origin)
+	for side in 2:
+		var thigh: Array = _now[side]
+		var way: Vector3 = thigh[1]
 		# Only a thigh that is well up can reach him.
-		if (thigh[1] as Vector3).dot(down) < 0.75:
-			var off := cloth - (thigh[0] as Vector3)
-			var along := off.dot(thigh[1])
-			if along > -0.04 and along < float(thigh[3]) + 0.06:
-				var front: Vector3 = thigh[2]
-				var aside := off.dot((thigh[1] as Vector3).cross(front))
-				# In the fold of the hip the trousers lie lower than on a straight leg.
-				var out := (_out_at(thigh[4], along) + GAP) * lerpf(0.6, 1.0, smoothstep(0.03, 0.11, along))
-				if absf(aside) < out:
-					var sinks := sqrt(out * out - aside * aside) - off.dot(front)
-					if sinks > 0.0:
-						spot += front * minf(sinks, GIVES)
-		_spots.append(spot)
-		_looks.append(rows[one[2]] * Vector3.BACK)
-		skeleton.set_bone_pose_position(one[0], spot)
-		skeleton.set_bone_pose_rotation(one[0], rows[one[2]] * (one[1] as Quaternion))
+		if way.dot(down) >= 0.75:
+			continue
+		var front: Vector3 = thigh[2]
+		var across := way.cross(front)
+		for i in _laps.size():
+			var one: Array = _laps[i]
+			if one[2] != side:
+				continue
+			var frame := _frames[one[1]]
+			var off := frame * (one[4] as Vector3) - (thigh[0] as Vector3)
+			var along := off.dot(way)
+			if along <= -0.04 or along >= float(thigh[3]) + 0.06:
+				continue
+			var aside := off.dot(across)
+			# In the fold of the hip the trousers lie lower than on a straight leg.
+			var out := (_out_at(thigh[4], along) + GAP) * lerpf(0.6, 1.0, smoothstep(0.03, 0.11, along))
+			if absf(aside) >= out:
+				continue
+			var sinks := sqrt(out * out - aside * aside) - off.dot(front)
+			if sinks > 0.0:
+				skeleton.set_bone_pose_position(one[0], (one[3] as Vector3) + front * minf(sinks, GIVES) * frame.basis)
+				_pushed.append(i)
 
 
-## How a point of the world gets out of the front of his shirt, like out_of_thigh().
-func out_of_shirt(point: Vector3, off: float) -> Vector3:
-	var world := skeleton.global_transform
-	var at := world.affine_inverse() * point
+## How a point gets out of the front of his shirt, in the space of the skeleton; nothing when it is `off` outside of it.
+func out_of_shirt(at: Vector3, off: float) -> Vector3:
+	if _spots.is_empty():
+		_looks.clear()
+		for one: Array in _laps:
+			_spots.append(_frames[one[1]] * skeleton.get_bone_pose_position(one[0]))
+			_looks.append(_frames[one[1]].basis.z)
 	var near := 0.0081
 	var out := Vector3.ZERO
 	for i in _spots.size():
@@ -226,23 +272,22 @@ func out_of_shirt(point: Vector3, off: float) -> Vector3:
 		var aside := from.length_squared() - high * high
 		if aside < near and high > -0.16:
 			near = aside
-			out = _looks[i] * maxf(off / _scale - high, 0.0)
-	return world.basis * out
+			out = _looks[i] * maxf(off - high, 0.0)
+	return out
 
 
-## How a point of the world gets out of his thigh, in metres of the world; nothing when it is `off` outside of it.
-func out_of_thigh(side: int, point: Vector3, off: float) -> Vector3:
+## How a point gets out of his thigh, like out_of_shirt().
+func out_of_thigh(side: int, at: Vector3, off: float) -> Vector3:
 	if _now.is_empty():
 		return Vector3.ZERO
 	var thigh: Array = _now[side]
-	var world := skeleton.global_transform
-	var from := world.affine_inverse() * point - (thigh[0] as Vector3)
+	var from := at - (thigh[0] as Vector3)
 	var along := from.dot(thigh[1])
 	if along < -0.03 or along > float(thigh[3]) + 0.05:
 		return Vector3.ZERO
 	var away := from - (thigh[1] as Vector3) * along
 	var far := away.length()
-	var out := _out_at(thigh[4], along) + off / _scale
+	var out := _out_at(thigh[4], along) + off
 	if far >= out:
 		return Vector3.ZERO
 	# The shortest way, but out at the front when it is deep inside or behind: it hangs in front of him.
@@ -250,5 +295,5 @@ func out_of_thigh(side: int, point: Vector3, off: float) -> Vector3:
 	var ahead := away.dot(front)
 	if far < 0.5 * out or ahead < -0.5 * far:
 		var aside := away - front * ahead
-		return world.basis * (front * (sqrt(maxf(out * out - aside.length_squared(), 0.0)) - ahead))
-	return world.basis * (away * (out / far - 1.0))
+		return front * (sqrt(maxf(out * out - aside.length_squared(), 0.0)) - ahead)
+	return away * (out / far - 1.0)
