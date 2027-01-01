@@ -204,7 +204,11 @@ func _way(footing: SkaterFigure.Footing, shoulder: Vector3, elbow: Vector3, hand
 		var from := wants
 		for i in TRIES + 1:
 			var by := lerpf(-most, most, float(i) / TRIES)
-			var costs := _twisted(shoulder, hand, best.rotated(line, by), thumb, a, b) + absf(by - from) * 0.12 + absf(by - drawn) * 0.12
+			var costs := absf(by - from) * 0.12 + absf(by - drawn) * 0.12
+			if costs >= least:
+				# Too far round to be worth a look.
+				continue
+			costs += _twisted(shoulder, hand, best.rotated(line, by), thumb, a, b)
 			if costs < least:
 				least = costs
 				wants = by
@@ -216,7 +220,10 @@ func _way(footing: SkaterFigure.Footing, shoulder: Vector3, elbow: Vector3, hand
 		if absf(drawn) > most or _strained(shoulder, hand, best.rotated(line, drawn), chest, side, a, b) > 0.0:
 			for i in 9:
 				var by := lerpf(-most, most, i / 8.0)
-				var costs := _strained(shoulder, hand, best.rotated(line, by), chest, side, a, b) + absf(by - from) * 0.12 + absf(by - drawn) * 0.12
+				var costs := absf(by - from) * 0.12 + absf(by - drawn) * 0.12
+				if costs >= least:
+					continue
+				costs += _strained(shoulder, hand, best.rotated(line, by), chest, side, a, b)
 				if costs < least:
 					least = costs
 					ease = by
@@ -234,7 +241,10 @@ func _way(footing: SkaterFigure.Footing, shoulder: Vector3, elbow: Vector3, hand
 		var from := wants
 		for i in TRIES + 1:
 			var by := lerpf(-most, most, float(i) / TRIES)
-			var costs := _wrong(footing, shoulder, hand, best.rotated(line, by), side, a, b, lies) * 40.0 + absf(by - from) * 0.3 + absf(by - drawn) * 0.5
+			var costs := absf(by - from) * 0.3 + absf(by - drawn) * 0.5
+			if costs >= least:
+				continue
+			costs += _wrong(footing, shoulder, hand, best.rotated(line, by), side, a, b, lies) * 40.0
 			if costs < least:
 				least = costs
 				wants = by

@@ -264,9 +264,12 @@ func _best_way(footing: SkaterFigure.Footing, solid: Array[Array], stick: Transf
 			if i < WAYS:
 				var up := lerpf(-0.9, 1.3, float(high) / (HEIGHTS - 1))
 				goes = Vector3(cos(up) * sin(TAU * i / WAYS), sin(up), cos(up) * cos(TAU * i / WAYS))
+			var costs := last.angle_to(goes)
+			if costs >= least:
+				continue
 			var turn := Basis(Quaternion(now, goes)) if now.dot(goes) > -0.999 else Basis(Vector3.UP, PI)
 			var tries := Transform3D(turn * stick.basis, fist + turn * (stick.origin - fist))
-			var costs := maxf(_left_in(footing, solid, tries, fist, into) - GIVES, 0.0) * 40.0 + last.angle_to(goes)
+			costs += maxf(_left_in(footing, solid, tries, fist, into) - GIVES, 0.0) * 40.0
 			if costs < least:
 				least = costs
 				best = tries
