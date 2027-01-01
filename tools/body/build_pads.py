@@ -47,6 +47,25 @@ BUILDS = {
 FOLDS = {"knee_fold": "shin", "hip_fold": "thigh", "arm_fold": "upper_arm"}
 
 
+# Spots on the front of a shirt, each a bone: height and distance from the middle. They hang on the trunk, and where a thigh comes up
+# into the shirt the wearer moves them out of its way. Named lap_ with the row from below and the column from his right.
+LAPS = [(1.135, (0.067, 0.094)), (1.210, (0.063, 0.098)), (1.300, (0.050, 0.100)), (1.410, (0.088, 0.120))]
+ASIDE = (-0.145, -0.055, 0.055, 0.145)
+
+
+def laps(points):
+    """How much of each point of a shirt hangs on each spot: one part for every row and column."""
+    x, y, z = points.T
+    rows = [1.085] + [row[0] for row in LAPS] + [1.500]
+    columns = (-0.215,) + ASIDE + (0.215,)
+    tent = lambda v, at, i: np.clip(np.minimum((v - at[i - 1]) / (at[i] - at[i - 1]), (at[i + 1] - v) / (at[i + 1] - at[i])), 0, 1)
+    # Low down only the very front: at his sides the shirt stays in the belt.
+    low = smoothstep(1.260, 1.170, z)
+    edge = lambda above, below: above + (below - above) * low
+    ahead = smoothstep(edge(0.030, -0.018), edge(-0.030, -0.056), y) * smoothstep(edge(0.215, 0.180), edge(0.145, 0.120), np.abs(x))
+    return {"lap_%d%d" % (r, c): ahead * tent(z, rows, r + 1) * tent(x, columns, c + 1) for r in range(len(LAPS)) for c in range(len(ASIDE))}
+
+
 def with_folds(rig):
     """Adds those bones to the skeleton, lying exactly like the ones they follow. Returns their names."""
     bpy.context.view_layer.objects.active = rig
@@ -58,6 +77,13 @@ def with_folds(rig):
             like, bone = bones[of + side], bones.new(name + side)
             bone.head, bone.tail, bone.roll, bone.parent = like.head, like.tail, like.roll, like.parent
             made.append(name + side)
+    for r, (high, ahead) in enumerate(LAPS):
+        for c, aside in enumerate(ASIDE):
+            bone = bones.new("lap_%d%d" % (r, c))
+            bone.head = (aside, -ahead[1 if abs(aside) < 0.1 else 0], high)
+            bone.tail = bone.head + Vector((0, 0, 0.05))
+            bone.parent = bones["pelvis"]
+            made.append(bone.name)
     bpy.ops.object.mode_set(mode="OBJECT")
     return made
 
@@ -447,7 +473,7 @@ def leg_weights(figure, points, names):
     thigh = smoothstep(between(ahead, 0.075, 0.015, 0.000), between(ahead, 0.140, 0.110, 0.080), -down)
     cap = 1 - shin - thigh
     ahead = np.clip((hip[1] - y) / 0.085, -1, 1)
-    down = hip[2] - between(ahead, 0.052, 0.030, 0.050) - z
+    down = hip[2] - between(ahead, 0.090, 0.040, 0.050) - z
     wide = between(ahead, 0.060, 0.090, 0.130)
     above, below = smoothstep(0, 1, -down / wide), smoothstep(0, 1, down / wide)
     fold = 1 - above - below
@@ -501,7 +527,14 @@ def shirt_weights(own, shirt, names):
     held = smoothstep(1.235, 1.160, points[:, 2])[:, None]
     weights = weights * (1 - held)
     weights[:, column("pelvis")] += held[:, 0]
-    return weights, hard
+    spots = laps(points)
+    weights = weights * (1 - sum(spots.values()))[:, None]
+    for name, much in spots.items():
+        weights[:, column(name)] = much
+    # The picture has four bones for a point. The fifth goes to nothing smoothly, so that no step is seen where it drops out.
+    fifth = -np.sort(-weights, axis=1)[:, 4:5]
+    weights = np.maximum(weights - fifth, 0)
+    return weights / weights.sum(axis=1, keepdims=True), hard
 
 
 def belt(figure, pants, shirt):
@@ -744,7 +777,9 @@ def pads(pictures, wanted):
         own = figures[title]
         end = "" if title == "strong" else "_" + title
         naked = (own.points, own.polygons)
-        v = shirt[2]
+        # What is under the belt is cut off.
+        points, tris, v = body.clip(shirt[0], shirt[1], shirt[0][:, 2] - 1.119, shirt[2])
+        shirt = points, tris, v
         weights, hard = shirt_weights(own, shirt, names)
         put("shirt" + end, shirt, v[:, [0, 1]], v[:, [2, 3]], [v[:, 4] * 10, v[:, 5] * 10, hard], weights, [naked, shirt[:2], legs[:2]], 26000)
         v = legs[2]
@@ -760,8 +795,13 @@ def pads(pictures, wanted):
     detail = build.skin_detail(figure)
     for side, part in zip("LR", sewn.long_sock(figure, detail["uv"][:, 1], 0.600, 1.03)):
         v = part[2]
+        # In the shoe it lies closer and bends like the shoe.
+        inside = smoothstep(0.150, 0.115, part[0][:, 2])[:, None]
+        part = part[0] - body.normals_of(part[0], part[1]) * 0.003 * inside, *part[1:]
         weights = leg_weights(figure, part[0], names)
         foot = np.column_stack([build.cloth_weights(figure, part[0], part[1], [], 1), zero((len(v), len(names) - len(figure.names)))])
+        shoe = np.column_stack([build.shoe_weights(plain, part[0], side), zero((len(v), len(names) - len(plain.names)))])
+        foot = foot * (1 - inside) + shoe * inside
         share = smoothstep(0.30, 0.22, part[0][:, 2])[:, None]
         put("stirrup_" + side, part, v[:, [0, 1]], v[:, [2, 4]], [np.ones(len(v))] * 2, weights * (1 - share) + foot * share, [(figure.points, figure.polygons), legs[:2]], 2200)
     left = cleat(plain)

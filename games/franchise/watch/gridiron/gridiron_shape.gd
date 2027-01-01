@@ -51,12 +51,33 @@ func _weighs(kind: String) -> float:
 func fitted(skin: Skin) -> Skin:
 	var fitting := super(skin)
 	_fold(fitting, skin)
+	_lap(fitting, skin)
 	if belly > 0.0:
 		for i in fitting.get_bind_count():
 			var share: float = {"spine": 1.0, "pelvis": 0.35, "hip_fold_L": 0.18, "hip_fold_R": 0.18, "chest": 0.25}.get(str(fitting.get_bind_name(i)), 0.0)
 			if share > 0.0:
 				fitting.set_bind_pose(i, fitting.get_bind_pose(i) * Transform3D(Basis(), Vector3(0, 0, belly * share)))
 	return fitting
+
+
+## The spots on the front of his shirt are as thick and long as what they hang on.
+static func _lap(fitting: Skin, skin: Skin) -> void:
+	var sizes := {}
+	for i in skin.get_bind_count():
+		var bone := str(skin.get_bind_name(i))
+		if bone in ["pelvis", "spine", "chest"]:
+			sizes[bone] = (skin.get_bind_pose(i).affine_inverse() * fitting.get_bind_pose(i)).basis
+	for i in skin.get_bind_count():
+		var name := str(skin.get_bind_name(i))
+		if not name.begins_with("lap_"):
+			continue
+		var row: Dictionary = GridironWearer.LAPS[name.substr(4, 1).to_int()]
+		var size := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+		for bone: String in row:
+			for k in 3:
+				size[k] += (sizes[bone] as Basis)[k] * float(row[bone])
+		var start := skin.get_bind_pose(i).affine_inverse().origin
+		fitting.set_bind_pose(i, skin.get_bind_pose(i) * Transform3D(size, start - size * start))
 
 
 ## The bones in the folds of his clothes are as thick and long as the two beside them, on average.

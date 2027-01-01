@@ -21,7 +21,7 @@ func _init() -> void:
 	super()
 	mover.free()
 	animations.active = false
-	GridironWearer.prepare(skeleton, _rest)
+	GridironWearer.prepare(skeleton, _rest, _from_wardrobe("shirt")[1])
 	_put("cleats", "cleats", _cleats)
 	for pair: Array in [[_cleats, 0, "leather", 0.14, 0.6], [_strap, 1, "leather", 0.10, 0.5], [_long_socks, 2, "nylon", 0.12, 0.5]]:
 		pair[0].shader = GEAR_SHADER
@@ -144,6 +144,7 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_extras(club, sleeved)
 	_model.position = Vector3.ZERO
 	wearer = GridironWearer.new(skeleton, _model.scale.y)
+	(wearer as GridironWearer).dressed(_parts["shirt"].mesh, _skins["shirt"], _parts["shirt"].skin, _parts["trousers_short"].mesh, _skins["trousers_short"], _parts["trousers_short"].skin)
 
 
 ## How dirty his clothes are, from 0 (just washed) to 1.
@@ -172,75 +173,33 @@ func _extras(club: Team, sleeved: int) -> void:
 		else:
 			_show("wristband_short_" + side, bare[i] and _pick("wrist", 5) in [i, 2] and _role in ["back", "wide", "cover", "backer"])
 	if _pick("towel", 5) < {"passer": 4, "wide": 3, "cover": 3, "back": 3, "line": 1}.get(_role, 1):
-		_towel = _on("pelvis")
-		_towel_side = -1.0 if _pick("towel side", 2) else 1.0
-		var hung := MeshInstance3D.new()
-		hung.mesh = _cloth_strip()
 		var woven := ShaderMaterial.new()
 		woven.shader = TOWEL_SHADER
-		hung.material_override = woven
-		_towel.add_child(hung)
+		_towel = GridironTowel.new(skeleton, _tucked(-1.0 if _pick("towel side", 2) else 1.0), woven)
 
 
-var _towel: BoneAttachment3D
-var _towel_side := 1.0
-var _swings := Vector2.ZERO
-var _swung := Vector2.ZERO
+
+var _towel: GridironTowel
 
 
-## A hand towel folded once, hanging down from where it is tucked in: gathered at the belt, in soft folds below, with a woven border at
-## both ends. The half behind hangs lower, so that one sees it is cloth folded over and not a tag.
-static func _cloth_strip() -> ArrayMesh:
-	var made := SurfaceTool.new()
-	made.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for layer in 2:
-		made.set_smooth_group(layer)
-		var long := 0.215 + 0.040 * layer
-		for row in 10:
-			for col in 9:
-				for k: Vector2i in [Vector2i(col, row), Vector2i(col + 1, row), Vector2i(col + 1, row + 1), Vector2i(col, row), Vector2i(col + 1, row + 1), Vector2i(col, row + 1)]:
-					var down := k.y / 10.0
-					var across := k.x / 9.0 - 0.5
-					var fold := sin(across * 17.0 + layer * 1.3 + down * 0.8)
-					var border := absf(long * (1.0 - down) - 0.022) < 0.012
-					made.set_color(Color.WHITE * ((0.84 if border else 0.96) + 0.08 * fold * (1.0 - 0.5 * down) - 0.10 * layer))
-					made.add_vertex(Vector3(across * lerpf(0.046, 0.098, sqrt(down)) + layer * 0.007 * down, -long * down - 0.006 * across * down, 0.0065 * fold * (0.5 + down * 0.7) - layer * 0.005))
-	made.index()
-	made.generate_normals()
-	return made.commit()
+## In front of his belt on one side, in the space of the pelvis bone.
+func _tucked(side: float) -> Vector3:
+	var skin: Skin = _parts["belt"].skin
+	var spot := Vector3(side * 0.088, 1.126, 0.0)
+	for p: Vector3 in _parts["belt"].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if absf(p.x - spot.x) < 0.02:
+			spot.z = maxf(spot.z, p.z)
+	spot.z += 0.006
+	for i in skin.get_bind_count():
+		if str(skin.get_bind_name(i)) == "pelvis":
+			return skin.get_bind_pose(i) * spot
+	return spot
 
 
-## The towel hangs down, trails behind when he runs, and lies on the thigh that lifts it. Call it after the wearer has laid him.
+## The towel falls and drags by itself. Call it after the wearer has laid him.
 func hang(delta: float, speed: Vector3) -> void:
-	if _towel == null or not is_inside_tree():
-		return
-	var hips := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("pelvis"))
-	var side := "L" if _towel_side > 0.0 else "R"
-	var hip := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + side)).origin
-	var knee := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("shin_" + side)).origin
-	var own := hips.basis.orthonormalized()
-	var pull := own.inverse() * (Vector3.DOWN * 9.8 - speed * 0.9)
-	var leg := own.inverse() * (knee - hip).normalized()
-	# How far it hangs forward and out, in radians, with a little weight of its own.
-	var wants := Vector2(atan2(pull.z, maxf(-pull.y, 0.5)), clampf(atan2(pull.x, maxf(-pull.y, 0.5)), -0.5, 0.5))
-	var least := atan2(leg.z, maxf(-leg.y, 0.05))
-	# A thigh that is up stands higher than the belt, with its pad on top.
-	var lift := 0.085 * smoothstep(0.75, 1.40, least)
-	least += 0.10
-	var h := minf(delta, 0.05)
-	_swung += ((wants - _swings) * 90.0 - _swung * 15.0) * h
-	_swings += _swung * h
-	if _swings.x < least:
-		_swings.x = least
-		_swung.x = maxf(_swung.x, 0.0)
-	_swings = _swings.clamp(Vector2(-0.6, -0.7), Vector2(2.2, 0.7))
-	var hung := _towel.get_child(0) as MeshInstance3D
-	hung.set_instance_shader_parameter("lift", lift)
-	hung.transform = Transform3D(Basis(Vector3.BACK, _swings.y) * Basis(Vector3.RIGHT, -_swings.x), Vector3(_towel_side * 0.085, 0.066, 0.126 + 0.016 * maxf(_shape_heavy(), 0.0)))
-
-
-func _shape_heavy() -> float:
-	return clampf((player.weight / 200.0 - 1.0) * 2.0, -0.5, 1.6)
+	if _towel and is_inside_tree():
+		_towel.hang(wearer, delta, speed)
 
 
 ## Hair and a modelled beard can't be seen inside a helmet, and cost more than all the rest of him. The painted beard stays.
