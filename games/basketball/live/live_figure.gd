@@ -280,12 +280,14 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	pose = after
 	body.passes += time
 	var now := before.at.lerp(after.at, share)
-	_slide = _slide.move_toward(Vector2.ZERO, 2.2 * time)
+	# Off the bench he runs to his place, and is there before anybody hands him the ball.
+	var runs := clampf(_slide.length() * 1.5, 2.2, 6.0)
+	_slide = _slide.move_toward(Vector2.ZERO, runs * time)
 	place = now + _slide
 	high = lerpf(before.high, after.high, share)
 	var speed := before.speed.lerp(after.speed, share)
 	if _slide != Vector2.ZERO:
-		speed -= _slide.normalized() * 1.2
+		speed -= _slide.normalized() * runs
 	var face := before.face.slerp(after.face, share) if before.face.dot(after.face) > -0.98 else after.face
 	hand_at[0] = LiveFrame.between(before.left, before.left_pace, after.left, after.left_pace, share)
 	hand_at[1] = LiveFrame.between(before.right, before.right_pace, after.right, after.right_pace, share)
@@ -345,7 +347,7 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	_loosen(speed, pushing, time, after)
 	if tumble > 0.0:
 		_tumble(after, time)
-	elif before.knows_feet and after.knows_feet and not aloft:
+	elif before.knows_feet and after.knows_feet and not aloft and _slide.length() < 0.25:
 		_follow(before, after, share, speed, time)
 	else:
 		_follows = false

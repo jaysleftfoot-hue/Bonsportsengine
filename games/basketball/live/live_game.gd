@@ -85,8 +85,8 @@ static func play_all(home: Team, away: Team, neutral: bool, game_seed: int, reco
 	var game := LiveGame.new()
 	game.quick = true
 	game.begin(home, away, neutral, game_seed, record)
-	var from := Time.get_ticks_msec()
-	while game.phase != Phase.OVER and game.time < 9000.0 and Time.get_ticks_msec() - from < 60000:
+	# Only its own clock ends a game that never ends: how fast the computer is may not change a result.
+	while game.phase != Phase.OVER and game.time < 9000.0:
 		game.step()
 	return game
 
