@@ -25,7 +25,8 @@ uniform float freckles : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 scar = vec4(0.0);
 // Makes the unevenness of the skin the player's own.
 uniform vec2 luck = vec2(0.0);
-// Football: under the tight shirt the neck gives way, so that nothing of it comes through the collar when he turns his head.
+// Football: a thicker neck, as thick_neck() in tools/body/build_pads.py makes it, and under the tight shirt it gives way, so that nothing
+// of it comes through the collar when he turns his head.
 uniform float collared = 0.0;
 
 varying float behind;
@@ -37,10 +38,15 @@ void vertex() {
 	deep = -VERTEX.z;
 	behind = smoothstep(-0.015, -0.035, VERTEX.z);
 	if (collared > 0.0) {
-		// The edge that tools/body/build_pads.py cuts: round the neck, and down to a point in front.
-		float ahead = 0.055 * cos(chart.x / 0.078) - 0.015;
-		float vee = 1.580 + 1.05 * abs(UV2.x) + 1.6 * max(0.030 - ahead, 0.0);
-		VERTEX -= NORMAL * 0.014 * smoothstep(0.018, 0.040, min(1.676, vee) - 1.0 + UV2.y);
+		float up = 1.0 - UV2.y;
+		float ahead = VERTEX.z;
+		float there = smoothstep(1.735, 1.700, up) * smoothstep(1.575, 1.625, up) * smoothstep(0.135, 0.100, length(vec2(VERTEX.x, VERTEX.z + 0.022)));
+		VERTEX += NORMAL * 0.011 * there * (1.0 - 0.8 * smoothstep(0.015, 0.035, ahead) * smoothstep(1.660, 1.680, up));
+		// The edge of the collar, as collar_line() there cuts it.
+		float falls = clamp(0.020 + ahead, 0.0, 0.065);
+		float ring = 1.700 - 0.80 * falls * smoothstep(0.0, 0.03, falls);
+		float point = 1.628 + 0.80 * abs(VERTEX.x) + 1.6 * max(0.030 - ahead, 0.0);
+		VERTEX -= NORMAL * 0.014 * smoothstep(0.014, 0.034, min(ring, point) - up);
 	}
 }
 
