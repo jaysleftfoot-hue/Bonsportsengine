@@ -27,19 +27,29 @@ func learn() -> void:
 	shaken = 1.45 - rating("Break tackle", rating("Strength", 70.0)) * 0.009
 
 
+var _tucks := false
+## Under which arm he carries it, 0 left and 1 right.
+var tucks := 1
 static var CARRIES := Vector3(-0.08, -0.28, 0.32)
 static var CARRY_ELBOW := Vector3(1.0, -0.6, -0.3)
 
 
 func make_pose(step: float) -> void:
 	if pose == "carry":
-		elbow_ways[1] = facing * Vector3(-CARRY_ELBOW.x, CARRY_ELBOW.y, CARRY_ELBOW.z).normalized()
+		var nest := BseOval.tucked(self, tucks)
+		hand_to[tucks] = nest[3]
+		elbow_ways[tucks] = nest[4]
+		_tucks = true
+	elif _tucks:
+		_tucks = false
+		hand_to[tucks] = Vector3.INF
+		elbow_ways[tucks] = Vector3.INF
 	hand_down = pose in ["three", "four"]
 	super(step)
 
 
 func arm_swings(i: int) -> bool:
-	return pose == "run" or pose == "ready" or pose == "carry" and i == 0
+	return pose == "run" or pose == "ready" or pose == "carry" and i != tucks
 
 
 func foot_set(i: int) -> Vector3:
@@ -71,7 +81,7 @@ func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) ->
 		"block":
 			return from + tips * Vector3(-side * 0.02, -0.26, 0.36)
 		"carry":
-			return from + tips * (CARRIES + Vector3(0, 0.02 * sin(phase * TAU * 2.0), -0.04 * sin(phase * TAU)) if i == 1 else Vector3(0.10, -0.30, 0.02 + 0.22 * sin(phase * TAU)))
+			return from + tips * (CARRIES + Vector3(0, 0.02 * sin(phase * TAU * 2.0), -0.04 * sin(phase * TAU)) if i == tucks else Vector3(side * 0.10, -0.30, 0.02 + 0.22 * sin(phase * TAU)))
 		"hips":
 			# Hands on his hips, the elbows out.
 			return _goal[9 + i] + tips * Vector3(side * (0.10 + 0.05 * wide), 0.10, 0.03)

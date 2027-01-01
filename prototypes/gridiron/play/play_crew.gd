@@ -159,17 +159,17 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 		if body.limp:
 			wearer.shut[i] = 0.3
 			continue
-		if has and (i == 1 or (snap.ball.outside(p[7] - ball_at + snap.ball.at) < 0.07 if snap.ball.how == 0 else p[7].distance_to(ball_at) < 0.42)):
+		if has and (i == (snap.ball.arm if snap.ball.how == 0 else 1) or (snap.ball.outside(p[7 + i] - ball_at + snap.ball.at) < 0.07 if snap.ball.how == 0 else p[7].distance_to(ball_at) < 0.42)):
 			# The palm lies on the skin of the ball, on the side where his hand is.
 			wearer.spots[i] = ball_at + snap.ball.edge((p[7 + i] - ball_at).normalized())
 			wearer.holds[i] = _outside.bind(ball_at)
-		if has and i == 1 and snap.ball.how == 0:
+		if has and i == snap.ball.arm and snap.ball.how == 0:
 			# The palm lies against the front of the ball from below and outside, and the fingers go over its nose.
 			var nose := snap.ball.axis()
-			if nose.dot(p[8] - p[6]) < 0.0:
+			if nose.dot(p[7 + i] - p[5 + i]) < 0.0:
 				nose = -nose
-			var inside := (ball_at - p[6]).slide(nose).normalized()
-			var out := (nose * 0.72 - inside * 0.69).normalized()
+			var inside := -BseOval.tucked(body, i)[2].slide(nose).normalized()
+			var out := (nose * 0.75 - inside * 0.66).normalized()
 			wearer.spots[i] = ball_at + snap.ball.edge(out)
 			wearer.palms[i] = -out
 			wearer.tips[i] = nose * 0.55 + inside * 0.80

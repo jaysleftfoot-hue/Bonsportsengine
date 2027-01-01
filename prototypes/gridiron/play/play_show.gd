@@ -84,8 +84,8 @@ func _process(delta: float) -> void:
 		for turn: String in ["front", "target", "back", "rear"]:
 			# His throwing hand up close, seen from his front, from his man, from behind him or from where the ball is taken back to.
 			if "hand=" + turn in OS.get_cmdline_user_args():
-				_camera.fov = 9.0
-				_camera.position = man.x[8] + Vector3(0, 0.3, 0) + {"front": Vector3(0, 0, 5), "target": Vector3(5, 0, 0), "back": Vector3(0, 0, -5), "rear": Vector3(-5, 0, 0)}[turn]
+				_camera.fov = 34.0
+				_camera.position = man.x[8] + Vector3(0, 0.15, 0) + ({"front": Vector3(0, 0, 5), "target": Vector3(5, 0, 0), "back": Vector3(0, 0, -5), "rear": Vector3(-5, 0, 0)}[turn] as Vector3) * 0.26
 				_camera.look_at(man.x[8] + Vector3(0, 0.02, 0))
 	if _since >= _ends:
 		for one: Array in [["physics step", _physics], ["models", _picture], ["whole frame", _frames]]:

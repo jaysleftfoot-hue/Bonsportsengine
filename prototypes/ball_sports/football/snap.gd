@@ -180,6 +180,7 @@ func _init(seed_used := 1, play := "run") -> void:
 	for man in crowd.men:
 		_stood.append(man.middle)
 	carrier = null
+	_closes = null
 	ball.holder = null
 	ball.at = Vector3(0, OvalBall.WIDE, 0)
 	ball.turn = Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
@@ -332,6 +333,10 @@ func _ball_step(h: float) -> void:
 	var parts := maxi(ceili(ball.speed.length() * h / 0.03), 1)
 	for i in parts:
 		ball.fly(h / parts)
+		if _closes:
+			if _closed():
+				return
+			continue
 		ball.ground()
 		for man in crowd.men:
 			# The center just let go of it and his arms are still round it.
@@ -389,6 +394,30 @@ func _catch(man: Man) -> bool:
 		ball.speed = man.speed + (ball.speed - man.speed) * -0.12 + Vector3(0, 1.4, 0)
 		ball.turning += Vector3(dice.of("hands").randfn(0, 0.02), 0, dice.of("hands").randfn(0, 0.02))
 		return false
+	_closes = man
+	_closes_at = time
+	_closes_far = 9.0
+	return _closed()
+
+
+## Whose hands close on it now: it still flies until it is in them.
+var _closes: Man
+var _closes_at := 0.0
+var _closes_far := 9.0
+
+
+func _closed() -> bool:
+	var man := _closes
+	var one := ball.outside(man.x[7])
+	var two := ball.outside(man.x[8])
+	var far := minf(one, two)
+	var side := man.facing.x * (OvalBall.WIDE + 0.02)
+	man.hand_to[0] = ball.at + ball.speed * 0.02 + side
+	man.hand_to[1] = ball.at + ball.speed * 0.02 - side
+	if far > 0.03 and far < _closes_far and time < _closes_at + 0.08 and not man.limp:
+		_closes_far = far
+		return false
+	_closes = null
 	ball.taken_by(man, 1)
 	if man.place != "QB":
 		_note("%s catches it at %.0f yards" % [man.place, man.middle.x / 0.9144])
@@ -714,12 +743,18 @@ func _offense(man: Man, qb: Man, hb: Man) -> void:
 		if _hand_off < 0.0:
 			if time > 0.28:
 				# He comes to the quarterback's side early and takes the ball already running downfield, not across.
-				var aside := qb.middle.z + 0.72 * by - man.middle.z
-				man.want = Vector3(lerpf(4.6, 1.2, clampf(absf(aside) - 0.15, 0.0, 1.0)), 0, clampf(aside * 5.0, -3.0, 3.0))
+				var aside := qb.middle.z + 0.60 * by - man.middle.z
+				man.want = Vector3(lerpf(4.6, 0.8, clampf((absf(aside) - 0.12) * 2.0, 0.0, 1.0)), 0, clampf(aside * 7.0, -4.2, 4.2))
 				man.face = atan2(4.0, -0.8 * by)
 				if man.middle.distance_to(qb.middle) < 1.4:
-					man.hand_to[0] = man.chest() + man.facing.z * 0.28 + Vector3(0, -0.12, 0) + man.facing.x * 0.10
-					man.hand_to[1] = man.chest() + man.facing.z * 0.28 + Vector3(0, -0.34, 0) - man.facing.x * 0.10
+					# The pocket: the one arm already where it will have the ball, the other over the top of it.
+					# It goes under the arm on the quarterback's side.
+					man.tucks = 1 if by < 0.0 else 0
+					var nest := BseOval.tucked(man, man.tucks)
+					var over := 1 - man.tucks
+					man.hand_to[over] = nest[0] + Vector3(0, 0.16, 0) + man.facing.x * (0.10 - 0.20 * over)
+					man.hand_to[man.tucks] = nest[3]
+					man.elbow_ways[man.tucks] = nest[4]
 	elif man.place in ["WR", "HB"] or man.place == "TE" and kind == "pass":
 		# He runs his route until somebody has the ball, thrown to him or not.
 		if kind == "run" or thrown and man != target and ball.holder:
@@ -820,16 +855,23 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		qb.want = Vector3(-1.5, 0, 1.0)
 		return
 	if kind == "run":
-		var to := hb.chest() + Vector3(0.12, -0.22, 0)
+		# He puts it where the other one will carry it.
+		var nest := BseOval.tucked(hb, hb.tucks)[0]
+		var to := nest + (hb.speed - qb.speed) * 0.03
 		var far := qb.chest().distance_to(to)
 		qb.want = Vector3.ZERO
-		if far < 1.3:
+		if far < 2.2:
 			qb.face = atan2(to.x - qb.middle.x, to.z - qb.middle.z)
+			# He steps to him and gets down to where he will carry it.
+			qb.want = _flat(to - qb.chest()).limit_length(1.0) * (2.2 * smoothstep(0.40, 0.70, _flat(to - qb.chest()).length()))
+			qb.lean = 0.42
+			qb.low = 0.84
 			# A hand on either side of it, until it lies in the other one's arms.
 			var aside := Vector3.UP.cross(_flat(to - qb.chest()).normalized()) * 0.108
 			qb.hand_to[0] = to + aside
 			qb.hand_to[1] = to - aside
-		if ball.at.distance_to(hb.chest()) < 0.48 or far < 0.75:
+		if ball.at.distance_to(nest) < LAID_IN or far < 0.42 or hb.middle.x > qb.middle.x + 0.45:
+			ball.arm = hb.tucks
 			ball.taken_by(hb, 0)
 			carrier = hb
 			_furthest = -99.0
@@ -1244,6 +1286,8 @@ func _turnover(man: Man) -> void:
 		_hands_on(man, other)
 
 
+## How near its place the ball is when the other one has it.
+const LAID_IN := 0.11
 ## How near somebody is when he has the ball in both arms, and when he starts to, in metres.
 const COVERS := Vector2(1.1, 2.6)
 var _tight := 0.0
@@ -1264,10 +1308,13 @@ func _run_with(man: Man) -> void:
 	man.low = lerpf(0.90, 0.85, _tight)
 	if _tight > 0.35:
 		# On the skin of it, from above and from his other side.
-		var side := (man.facing.z * 0.55 + Vector3.UP * 0.55 + man.facing.x * 0.65).normalized()
+		var free := 1 - man.tucks
+		var side := (man.facing.z * 0.55 + Vector3.UP * 0.55 + man.facing.x * (0.65 - 1.30 * free)).normalized()
 		var over := ball.at + ball.edge(side) + side * 0.022
-		man.hand_to[0] = man.x[7].lerp(over, smoothstep(0.35, 0.75, _tight))
-	ball.how = 0
+		man.hand_to[free] = man.x[7 + free].lerp(over, smoothstep(0.35, 0.75, _tight))
+	if ball.how != 0:
+		ball.arm = man.tucks
+		ball.regrip(0)
 	var to_hole := kind == "run" and man.team == 0 and man.middle.x < -0.6
 	var fast := man.top if man.middle.x > 0.0 or man.team == 1 else 6.2 + absf(_gap) * 0.12
 	if _run_to == Vector3.ZERO:

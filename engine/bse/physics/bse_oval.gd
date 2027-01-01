@@ -233,40 +233,77 @@ func carried(h := 1.0 / 240) -> void:
 				at = right + (right - man.x[6]).normalized() * 0.075
 				_point((man.ahead() + Vector3(0, 0.35, 0)).normalized())
 		_:
-			var arm := (right - man.x[6]).normalized()
-			# In the crook of the arm: on the inside of the forearm and a little above it, against his ribs, the nose in his hand.
-			var inside := (man.facing * CROOK).slide(arm).normalized()
-			at = man.x[6].lerp(right, 0.70) + inside * (WIDE + man.thick[7])
-			_point(arm)
+			# Under his arm: it lies against his ribs, and his arm goes round it, not the other way about.
+			var nest := tucked(man, arm)
+			at = nest[0]
+			_point(nest[1])
 	_settles = maxf(_settles - h * 6.0, 0.0)
 	at += _off * _settles
 	if how == 0:
 		_seat(man)
 	if how != 1:
 		_wards_off(man)
-	speed = man.v[8]
+	speed = man.v[7 + arm] if how == 0 else man.v[8]
 
 
-## From his forearm to it, in his own space, and how much further out his pads and his shirt are than his body.
-static var CROOK := Vector3(0.6, 0.6, 0.6)
+## Where it lies under his arm, from the middle between his shoulders: outwards, up and ahead. Then which way its nose points, and where
+## the forearm round it lies, seen from it.
+static var NEST := Vector3(0.212, -0.180, 0.247)
+static var NOSE := Vector3(0.02, 0.35, 1.00)
+static var ROUND := Vector3(1.00, -0.25, 0.22)
+
+
+## Under which arm it is, 0 left and 1 right.
+var arm := 1
+
+
+## The ball under one of his arms: [its middle, its nose, which way the forearm is, the place of his palm, the way from his shoulder to his elbow].
+static func tucked(man: BseAthlete, under := 1) -> Array[Vector3]:
+	var aside := (man.x[3 + under] - man.x[4 - under]).normalized()
+	var up := man.facing.y.slide(aside).normalized()
+	var own := Basis(aside, up, up.cross(aside))
+	if own.z.dot(man.facing.z) < 0.0:
+		own.z = -own.z
+	var middle := man.chest() + own * NEST * man.size
+	var nose := (own * NOSE).normalized()
+	var outer := (own * ROUND).slide(nose).normalized()
+	# His palm is over the front of it from outside, his forearm runs back along it.
+	var on := (nose * 0.75 + outer * 0.66).normalized()
+	var skin := 1.0 / sqrt(pow(on.dot(nose) / LONG, 2) + (1.0 - pow(on.dot(nose), 2)) / (WIDE * WIDE))
+	var palm := middle + on * (skin + 0.025)
+	var along := middle + outer * (WIDE + man.thick[6 + under]) - nose * 0.06
+	var elbow := palm + (along - palm).normalized() * man.long[17 + under]
+	return [middle, nose, outer, palm, (elbow - man.x[3 + under]).normalized()]
+
+
+## How much further out his pads and his shirt are than his body.
 static var PADS := 0.035
 static var gap := Vector3.ZERO
-## The parts of who carries it that it lies against: trunk, shoulders, hips, both upper arms and his right forearm.
-const AGAINST: Array[int] = [0, 1, 2, 4, 5, 7]
+## The parts of who carries it that it lies against: trunk, shoulders and hips. His arms give way to it.
+static var AGAINST: Array[int] = [0, 1, 2]
 
 
-## The other arm swings past it and not through it.
+## His arms go past it and not through it: the other forearm, and under his arm also the two halves of the arm round it.
 func _wards_off(man: BseAthlete) -> void:
+	var other := 1 - arm if how == 0 else 0
+	_wards(man, 5 + other, 7 + other, 0.35, 1.0, man.thick[6 + other])
+	if how == 0:
+		_wards(man, 5 + arm, 7 + arm, 0.0, 0.72, man.thick[6 + arm] + 0.006)
+		_wards(man, 3 + arm, 5 + arm, 0.3, 1.0, man.thick[4 + arm] + 0.006)
+
+
+func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: float) -> void:
 	for q in 5:
-		var share := 0.35 + q * 0.1625
-		var spot := man.x[5].lerp(man.x[7], share)
-		var deep := man.thick[6] - outside(spot)
+		var share := lerpf(from, to, q / 4.0)
+		var spot := man.x[one].lerp(man.x[two], share)
+		var deep := thick - outside(spot)
 		if deep > 0.0:
 			var own := (spot - at) * turn
 			var way := (turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))).normalized()
 			var all := share * share + (1.0 - share) * (1.0 - share)
-			man.x[7] += way * (deep * share / all)
-			man.x[5] += way * (deep * (1.0 - share) / all)
+			man.x[two] += way * (deep * share / all)
+			if one > 4:
+				man.x[one] += way * (deep * (1.0 - share) / all)
 
 
 ## It lies on him and not in him: whatever part it would be in pushes it out.
