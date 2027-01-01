@@ -621,7 +621,7 @@ func _show(dt: float, snap := false) -> void:
 			actor.visible = false
 		else:
 			actor.visible = not (plan.men[key] as ManTrack).hidden and _clock < (plan.men[key] as ManTrack).gone
-			if _shot == "hero" and key != "B" and actor.position.distance_to(camera.position) < 3.5:
+			if _shot == "hero" and key != "B" and actor.position.distance_to(camera.position) < 7.0:
 				actor.visible = false
 	var row: Dictionary = plan.ball_at(_clock)
 	if row.has("by"):
@@ -636,6 +636,7 @@ func _show(dt: float, snap := false) -> void:
 			# Off the ground it rolls up on the leather, and into the pocket.
 			var taker: BallActor = _actors[plan.who[next["by"]]]
 			ball += (taker.held("glove") - plan.ball_at(float(next["at"]) - 0.0001).get("at", taker.held("glove"))).limit_length(0.25) * (1.0 - (float(next["at"]) - _clock) / 0.05)
+			ball = taker.before_glove(ball)
 	_last_row = row["row"]
 	_ball.position = ball
 	if _loose.visible:

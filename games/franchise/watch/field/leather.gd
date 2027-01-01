@@ -15,7 +15,7 @@ static var _looks := {}
 
 ## Where the middle of a ball is that lies in the pocket of each, on the leather and not in it: to the thumb, along the fingers and out
 ## of the palm, in meters from the wrist. Measured on the finished gloves.
-const POCKETS := {"mitt": Vector3(0.004, 0.132, 0.0725), "first": Vector3(0.004, 0.112, 0.0660), "glove": Vector3(0.004, 0.128, 0.0482), "webbed": Vector3(0.004, 0.134, 0.0482)}
+const POCKETS := {"mitt": Vector3(0.004, 0.132, 0.0725), "first": Vector3(0.004, 0.112, 0.0660), "glove": Vector3(0.004, 0.128, 0.0482), "webbed": Vector3(0.004, 0.134, 0.0506)}
 
 
 static func make(kind: String, side: String, color: int) -> MeshInstance3D:

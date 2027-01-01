@@ -884,7 +884,12 @@ func _outcome(path: Dictionary, want: String, on: Array, outs: int) -> void:
 			# It bounces off his glove.
 			var there: Vector3 = path["points"][path["i"]]
 			ball.pop_back()
-			var side := Vector3(rng.randf_range(-0.8, 0.8), 1.7, rng.randf_range(-3.2, -1.8))
+			# In front of him or to his side, never through him.
+			var ahead := -flat(there).normalized()
+			var across := Vector3(-ahead.z, 0, ahead.x)
+			var kicks := rng.randf_range(-1.6, 1.6)
+			kicks += 1.1 * (1.0 if across.dot(flat(there) - men[by].place(time)) >= 0.0 else -1.0)
+			var side := across * kicks + ahead * rng.randf_range(1.2, 2.2) + Vector3(0, 1.7, 0)
 			var off := BallFlight.hit(there, side, Vector3.ZERO, 1.1)
 			ball.append({"at": time, "points": off["points"]})
 			var lies: Vector3 = off["points"][-1]

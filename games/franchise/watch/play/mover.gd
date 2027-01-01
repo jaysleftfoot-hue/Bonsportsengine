@@ -847,7 +847,7 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 				target += _took
 				if has_ball and _taken < 0.20:
 					# Out of the pocket it goes the way it came in, not through the leather.
-					target += (_turned[_bone["hand" + ["_R", "_L"][i]]] * _hand_frame[1 - i]).z * 0.08 * sin(PI * _taken / 0.20)
+					target += (_turned[_bone["hand" + ["_R", "_L"][i]]] * _hand_frame[1 - i]).z * 0.13 * sin(PI * _taken / 0.20)
 			if v[BodyPose.LIES] > 0.01 and not (catches and glove > 0.5):
 				# He leans on the ground with his hand flat, not in it.
 				var room := maxf(target.y - _ground - 0.022, 0.026)

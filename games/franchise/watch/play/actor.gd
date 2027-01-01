@@ -259,7 +259,9 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	BodyPose.mix(_shown, _old, 1.0)
 	BodyPose.mix(_shown, _goal, share)
 	BodyPose.mix(mover.pose, _shown, 1.0)
-	_gathered = gathers if gathers > 0.0 else (0.0 if snap else move_toward(_gathered, 0.0, dt * 7.0))
+	# With the ball in his glove and nothing to do he holds it at his chest: it would fall out of a glove that hangs down.
+	var holds := 0.55 if mover.gloved_ball and move == "" and fast < 2.0 else 0.0
+	_gathered = maxf(gathers, holds if snap else move_toward(_gathered, holds, dt * (7.0 if holds < _gathered else 2.5)))
 	var together := smoothstep(0.0, 0.55, _gathered) if not batting else 0.0
 	if together > 0.0:
 		var chest := BallMoves.still("chest", side, 0)
@@ -304,6 +306,8 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 			var over := smoothstep(0.03, 0.26, tau)
 			mover.glove = maxf(mover.glove, 1.0 - smoothstep(0.50, 0.80, tau))
 			mover.glove_at = mover.glove_at.lerp(act["touch"][0], over)
+			# Round his own knee, not through it.
+			mover.glove_at += (Vector3(act["touch"][0].x - position.x, 0, act["touch"][0].z - position.z)).limit_length(1.0) * 0.28 * sin(PI * over)
 			mover.glove_from = mover.glove_from.lerp(act["touch"][1], over).normalized()
 	if act.has("meets") and batting and (act["meets"] as Vector3).is_finite():
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
@@ -367,6 +371,19 @@ func touched(by: BallActor) -> Array:
 				if room > 0.0:
 					made[0] = spot + off.normalized() * room
 	return made
+
+
+## A ball that comes to his glove is in front of the leather, never in it or behind it.
+func before_glove(ball: Vector3) -> Vector3:
+	var frame := figure.skeleton.global_transform
+	var hand: int = mover._bone["hand_" + mover.glove_side]
+	var front := (frame.basis * (mover._turned[hand] * mover._hand_frame[0 if mover.glove_side == "L" else 1]).z).normalized()
+	var off := ball - held("glove")
+	var ahead := off.dot(front)
+	var beside := (off - front * ahead).length()
+	if beside > 0.20:
+		return ball
+	return ball + front * maxf(beside * 0.55 - ahead, 0.0)
 
 
 ## Every few seconds his lids go down and up again.

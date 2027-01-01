@@ -165,7 +165,7 @@ static func words(text: String) -> String:
 	if all["Knees"] != "Soft knees":
 		said.append(all["Knees"])
 	said.append(all["Hands"])
-	if all["Bat"] in ["Flat", "Straight up"]:
+	if all["Bat"] in ["Laid back", "Straight up"]:
 		said.append("bat " + str(all["Bat"]).to_lower())
 	said.append(all["Timing"])
 	return said[0] + ", " + ", ".join(said.slice(1)).to_lower()
@@ -186,7 +186,7 @@ static func about(text: String) -> Dictionary:
 		"Feet": (wide + " and " + feet) if wide != "" else feet.capitalize(),
 		"Knees": _step(says["crouch"], [[0.14, "Stands tall"], [0.5, "Soft knees"], [0.72, "Crouched"], [9.0, "Deep crouch"]]),
 		"Hands": _step(says["high"], [[1.30, "Hands low"], [1.53, "Hands at the shoulder"], [9.0, "Hands high"]]),
-		"Bat": _step(says["tilt"], [[13.0, "Straight up"], [32.0, "Angled"], [99.0, "Flat"]]),
+		"Bat": _step(says["tilt"], [[13.0, "Straight up"], [32.0, "Angled"], [99.0, "Laid back"]]),
 		"Waggle": _step(says["waggle"], [[3.2, "Still"], [8.0, "Small waggle"], [99.0, "Big waggle"]]),
 		"Timing": TIMING[says["timing"]],
 		"Two strikes": STRIKES[says["strikes"]],
@@ -199,7 +199,7 @@ const CHOICES: Array = [
 	["Width", [["Narrow", {"width": 1.12}], ["Normal", {"width": 1.27}], ["Wide", {"width": 1.60}]]],
 	["Knees", [["Tall", {"crouch": 0.04}], ["Soft", {"crouch": 0.28}], ["Crouched", {"crouch": 0.6}], ["Deep", {"crouch": 0.88}]]],
 	["Hands", [["Low", {"high": 1.22, "back": 0.2}], ["Shoulder", {"high": 1.43, "back": 0.5}], ["High", {"high": 1.60, "back": 0.7}]]],
-	["Bat", [["Straight up", {"tilt": 9.0, "lean": 7.0}], ["Angled", {"tilt": 22.0, "lean": 12.0}], ["Flat", {"tilt": 40.0, "lean": 18.0}]]],
+	["Bat", [["Straight up", {"tilt": 9.0, "lean": 7.0}], ["Angled", {"tilt": 22.0, "lean": 12.0}], ["Laid back", {"tilt": 40.0, "lean": 18.0}]]],
 	["Waggle", [["Still", {"waggle": 2.0}], ["Small", {"waggle": 5.0}], ["Big", {"waggle": 11.0, "oval": 0.8}]]],
 	["Timing", [["No stride", {"timing": 12.0}], ["Toe tap", {"timing": 37.0}], ["Leg kick", {"timing": 62.0}], ["Slide step", {"timing": 87.0}]]],
 	["Two strikes", [["Same", {"strikes": 16.0}], ["Shortens up", {"strikes": 50.0}], ["Spreads out", {"strikes": 83.0}]]],
