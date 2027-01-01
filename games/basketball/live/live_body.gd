@@ -104,8 +104,9 @@ var _arm: Array[Dictionary] = []
 ## How far round each elbow is from where it hangs, and the time since the last picture.
 var _chest_rest := Basis()
 var _round: Array[float] = [0.0, 0.0]
-## How many times faster than life the game runs.
-var pace := 1.0
+## How much of the game went by since he was last bent, in seconds. What he does and how his arms get there keep the same time,
+## however long a picture takes, in a replay and at any speed.
+var passes := 0.0
 ## Where he is solid, and how far he is pushed aside by others.
 var solid: LiveSolid
 var _time := 0.016
@@ -156,15 +157,16 @@ func set_up(skeleton: Skeleton3D, _rest: Dictionary) -> void:
 		})
 
 
-func _process_modification_with_delta(delta: float) -> void:
+func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null or figure == null or figure.pose == null or figure.shape() == null:
 		return
 	var out := skeleton.global_transform
 	var size := figure.shape().even
 	var into := out.affine_inverse()
-	_time = delta * pace
-	_trunk(skeleton, size, delta)
+	_time = passes
+	passes = 0.0
+	_trunk(skeleton, size, _time)
 	if figure.falls > 0.0:
 		_lie_down(skeleton, into)
 	_sink_to_feet(skeleton, size)
@@ -195,8 +197,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	if figure.sits < 1.0 or solid.parts.is_empty():
 		solid.measure()
 		solid.give_way(_time, [figure.hand_ball[0] > 0.5, figure.hand_ball[1] > 0.5])
-	if track:
-		jerks = track.step()
+	if track and _time > 0.0:
+		jerks = track.step(_time)
 
 
 # --- Back, hips and head ---

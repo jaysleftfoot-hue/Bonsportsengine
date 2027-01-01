@@ -104,8 +104,11 @@ var rests := 0.0
 ## A defender's hand on the ball's side is the high one: 1 for his left, -1 for his right.
 var guards := 0.0
 var guarding := 0.0
-var _reel_speed := Vector2.ZERO
-var _wrench_speed := 0.0
+## Springs, each with its own speed: x and y hold how far he is thrown, z how far he is turned. They are exact at any frame time.
+var _reeling := BseSpring.new()
+var _wrenched := BseSpring.new()
+var _sinking := BseSpring.new()
+var _dragging := BseSpring.new()
 var _plants: Array = [null, null]
 var _plant_lift: Array = [0.0, 0.0]
 var _plant_from := 0.0
@@ -119,8 +122,6 @@ var spread := 0.0
 var _since_up := 0.0
 var _steps := false
 var _beat := 0.0
-var _sink_speed := 0.0
-var _drag_speed := Vector2.ZERO
 var _turn_speed := 0.0
 var _fell := -1.0
 var _most_high := 0.0
@@ -190,8 +191,8 @@ func jump_to(now: LiveFrame.Pose) -> void:
 	_slide = Vector2.ZERO
 	reel = Vector2.ZERO
 	wrench = 0.0
-	_reel_speed = Vector2.ZERO
-	_wrench_speed = 0.0
+	for spring: BseSpring in [_reeling, _wrenched, _sinking, _dragging]:
+		spring.reset()
 	rests = 0.0
 	guards = 0.0
 	guarding = 0.0
@@ -227,6 +228,7 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		if sat:
 			_slide = from - place
 	pose = after
+	body.passes += time
 	var now := before.at.lerp(after.at, share)
 	_slide = _slide.move_toward(Vector2.ZERO, 2.2 * time)
 	place = now + _slide
@@ -304,22 +306,20 @@ func _reel(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, time: fl
 	var now := after.knock * minf(time / LiveGame.STEP, 1.0)
 	if after.up:
 		now *= 0.7
-	_reel_speed += now * 1.25
+	_reeling.speed += Vector3(now.x, now.y, 0.0) * 1.25
 	var face := after.face
 	var across := Vector2(-face.y, face.x)
 	var from := -now
 	# It hits him where he is widest that way: 0.12 m in front of his middle, 0.22 m beside it.
 	var touched := face * 0.12 * from.normalized().dot(face) + across * 0.22 * from.normalized().dot(across)
-	_wrench_speed -= touched.cross(now) * 34.0
-	for part in 2:
-		var half := time * 0.5
-		_reel_speed += (-reel * 34.0 - _reel_speed * 6.4) * half
-		reel += _reel_speed * half
-		_wrench_speed += (-wrench * 42.0 - _wrench_speed * 7.5) * half
-		wrench += _wrench_speed * half
-	reel = reel.limit_length(0.42)
-	wrench = clampf(wrench, -0.55, 0.55)
-	reels = move_toward(reels, clampf(reel.length() * 5.5 + _reel_speed.length() * 0.25 - 0.45, 0.0, 1.0), time * 7.0)
+	_wrenched.speed.x -= touched.cross(now) * 34.0
+	_reeling.step(Vector3.ZERO, time, 34.0, 6.4)
+	_reeling.hold_within(0.42)
+	_wrenched.step(Vector3.ZERO, time, 42.0, 7.5)
+	_wrenched.hold_within(0.55)
+	reel = Vector2(_reeling.at.x, _reeling.at.y)
+	wrench = _wrenched.at.x
+	reels = move_toward(reels, clampf(reel.length() * 5.5 + _reeling.speed.length() * 0.25 - 0.45, 0.0, 1.0), time * 7.0)
 	if before.fall > 0.0 and after.fall <= 0.0:
 		tumble = lerpf(before.fall, 3.0, share)
 	else:
@@ -444,18 +444,18 @@ func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose)
 	# Landing: the legs take the fall. A hard stop or start also goes into the knees.
 	if aloft:
 		_fell = high
-		_sink_speed = 0.0
 		sink = move_toward(sink, 0.0, time * 0.8)
+		_sinking.at.x = sink
+		_sinking.speed.x = 0.0
 	else:
 		if _air > 0.6 and _fell >= 0.0:
-			_sink_speed += minf(1.2 + 1.3 * _most_high, 2.6)
+			_sinking.speed.x += minf(1.2 + 1.3 * _most_high, 2.6)
 			_fell = -1.0
 			_most_high = 0.0
 		var rest := lerpf(0.010, 0.030, fmod(id * 0.43, 1.0)) * alert * (1.0 - minf(bend, 1.0)) + pushing.length() * lerpf(0.0055, 0.004, handling)
-		for part in 2:
-			_sink_speed += ((rest - sink) * 260.0 - _sink_speed * 19.0) * time * 0.5
-			sink += _sink_speed * time * 0.5
-		sink = clampf(sink, -0.02, 0.24)
+		_sinking.step(Vector3(rest, 0, 0), time, 260.0, 19.0)
+		_sinking.hold_within(0.24)
+		sink = maxf(_sinking.at.x, -0.02)
 	_most_high = maxf(_most_high, high)
 	strides = move_toward(strides, clampf((fast - 0.4) / 3.2, 0.0, 1.0) if not now.up else 0.0, time * 4.0)
 	swing = sin(TAU * (phase + 0.22))
@@ -463,10 +463,10 @@ func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose)
 	var own := 0.75 + fmod(id * 0.61, 1.0) * 0.6
 	sway = (sin(_clock * own * 1.25 + id) + 0.45 * sin(_clock * own * 2.9 + id * 2.0)) * still * (1.0 - _air)
 	breath = sin(_clock * (2.2 + 1.3 * alert) + id)
-	for part in 2:
-		_drag_speed += ((pushing.limit_length(7.0) * 0.045 - drag) * 95.0 - _drag_speed * 9.0) * time * 0.5
-		drag += _drag_speed * time * 0.5
-	drag = drag.limit_length(0.45)
+	var pushed := pushing.limit_length(7.0) * 0.045
+	_dragging.step(Vector3(pushed.x, pushed.y, 0.0), time, 95.0, 9.0)
+	_dragging.hold_within(0.45)
+	drag = Vector2(_dragging.at.x, _dragging.at.y)
 
 
 ## His body in a shot, a free throw or a layup.
@@ -515,7 +515,7 @@ func _dunk_leg(i: int, now: LiveFrame.Pose, lands_soon: bool, time: float) -> vo
 
 
 ## The last two steps before he jumps off both feet: one after the other comes down under where he will be.
-func _plant(speed: Vector2, leaves: float) -> void:
+func _plant(speed: Vector2, leaves: float, time: float) -> void:
 	if _plants[0] == null:
 		_steps = false
 		_first = 0 if not feet[0].is_down or (feet[1].is_down and feet[0].at.dot(speed) < feet[1].at.dot(speed)) else 1
@@ -533,7 +533,7 @@ func _plant(speed: Vector2, leaves: float) -> void:
 		foot.step = -1.0
 		foot.is_down = share >= 1.0 or share <= 0.0
 		foot.lift = lerpf(_plant_lift[i], 0.0, share) + 0.10 * sin(PI * share)
-		foot.yaw = lerp_angle(foot.yaw, hips, 0.2)
+		foot.yaw = lerp_angle(foot.yaw, hips, 1.0 - exp(-time * 13.4))
 		# Heels first, and up on the toes as he pushes.
 		foot.tip = lerpf(-0.10, 0.0, share) if share < 1.0 else 0.75 * smoothstep(0.09, 0.0, leaves)
 
@@ -665,7 +665,7 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 			foot.lift = move_toward(foot.lift, (-0.125 * sin(foot.tip) if trails else -0.04) * clampf(high * 9.0, 0.0, 1.0), time * 2.0)
 		return
 	if now.feet == 2 and now.leaves > 0.0 and (fast > 1.0 or _plants[0] != null):
-		_plant(speed, now.leaves)
+		_plant(speed, now.leaves, time)
 		return
 	_plants = [null, null]
 	var wide := lerpf(0.15, 0.33, now.low) if fast < 3.0 else lerpf(0.08, 0.14, now.low)
@@ -861,8 +861,9 @@ func sit(where: Vector2, passed: float) -> void:
 	if stays and _turns != id % 5:
 		return
 	var time := _waited
+	body.passes += time
 	if stays:
-		skeleton.advance(time / body.pace)
+		skeleton.advance(time)
 	_waited = 0.0
 	if seat != where:
 		if pose == null:

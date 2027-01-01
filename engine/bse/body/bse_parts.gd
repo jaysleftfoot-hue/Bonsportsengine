@@ -150,7 +150,8 @@ func give_way(time: float, holds: Array[bool]) -> void:
 	for i in 5:
 		var want := Vector3.ZERO
 		if _deep[i] > 0.0:
-			want = _out[i] * minf(_deep[i] * 30.0, FAST)
+			# As far as it takes, and not further when a picture takes long.
+			want = _out[i] * minf(_deep[i] * 30.0, minf(FAST, _deep[i] / maxf(time, 0.001)))
 		elif time > 0.0:
 			want = (-aside[i] / time).limit_length(minf(-_deep[i] * 16.0, BACK))
 		# Pushed, not thrown: no jump when it starts or stops.
