@@ -2392,7 +2392,7 @@ const SLIDES := 1.6
 ## How long a held runner who gains nothing may still fight before the whistle goes, in seconds.
 const WHISTLE := 0.9
 ## And after how long the officials blow it dead even if he still doesn't fall.
-const STOPPED := 3.0
+const STOPPED := 1.8
 static var DIVE_FAR := 0.45
 ## How fast a tackler who has shortened his steps still comes at the runner, in m/s.
 const COMES_ON := 4.6
@@ -2503,6 +2503,8 @@ const STANDS_LEAST := 0.06
 const STANDS_MOST := 1.30
 ## How fast a tackler goes over on top of the man he brought down, in m/s at his middle; an estimate.
 const FALLS_ON := 2.4
+## With his hips lower than this, in metres for a man of normal size, a tackler who is being pulled along hangs on and no longer runs.
+const HANGS_BELOW := 0.54
 
 
 ## Tacklers have the runner. He drives his legs as long as he can; then his feet stop and all of them go over together, the way they
@@ -2518,6 +2520,9 @@ func _is_tackled() -> void:
 				# He had him, so he goes over with him, forward and on top of him.
 				man.swept = _flat(has.middle - man.middle).normalized() * FALLS_ON
 	for hold in crowd.holds:
+		if hold.on == has and hold.man.team != has.team and not hold.man.limp and hold.man.hips().y < HANGS_BELOW * hold.man.size and _flat(has.speed).length() > 1.5:
+			# Pulled down this low he can't run along any more: his legs go and drag behind him, they don't split.
+			hold.man.goes_down(crowd.now)
 		if hold.man.limp and hold.on == has and hold.man.team != has.team:
 			var pulled := _flat(has.hips() - hold.man.hips())
 			if pulled.length() > 0.25 and _flat(has.speed).dot(pulled.normalized()) > 1.2:

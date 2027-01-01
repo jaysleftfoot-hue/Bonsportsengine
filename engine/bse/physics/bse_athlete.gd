@@ -1649,6 +1649,10 @@ func _falls_to(h: float) -> PackedVector3Array:
 			var apart := trails.cross(Vector3.UP) * (0.14 if i == 0 else -0.14) * signf(trails.cross(Vector3.UP).dot(x[9] - x[10]) + 0.001)
 			thigh = (apart - trails - Vector3.UP * lerpf(0.9, 0.25, clampf(1.0 - hips().y / size, 0.0, 1.0))).normalized()
 			shin = (apart - trails * 1.2 - Vector3.UP * (0.25 if i == 0 else 0.10)).normalized()
+			if (x[13 + i] - x[9 + i]).dot(trails) > -0.15 * size:
+				# This leg is still in front of him, and the ground is in its way: it folds first, the foot comes back under him.
+				thigh = (apart + trails * 0.25 - Vector3.UP * 0.5).normalized()
+				shin = (apart - trails + Vector3.UP * 0.25).normalized()
 		to[4 + i] = x[9 + i] + thigh * long[19 + i]
 		to[6 + i] = to[4 + i] + shin * long[21 + i]
 	return to
