@@ -93,6 +93,8 @@ var _in_snap := false
 const STEPS_IN := 0.22
 static var THROW := BseClip.from_file((Snap as Script).resource_path.get_base_dir() + "/clips/throw.json")
 const LETS_GO := 0.48
+## How far across his chest his free hand goes along with the ball before it lets go, in metres from the middle.
+const REACHES_OVER := 0.10
 ## After the ball has left: when his arm has come through and he stands balanced again.
 const RECOVERS := 0.42
 var _tried := {}
@@ -1034,7 +1036,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	var up := Vector3.UP
 	var right := to_him.cross(up)
 	# The other hand stays on the ball until the arm goes back, then reaches to his man and comes in to the chest.
-	_throwing_arm(qb, yaw, since - LETS_GO, smoothstep(0.02, 0.20, since), since > 0.10)
+	_throwing_arm(qb, yaw, since - LETS_GO, smoothstep(0.02, 0.20, since), since > 0.10 or (qb.x[7] - qb.chest()).dot(qb.facing.x) < -REACHES_OVER)
 	_grips(qb, to_him, smoothstep(0.0, 0.16, since), smoothstep(LETS_GO - 0.16, LETS_GO - 0.01, since))
 	if since >= LETS_GO:
 		var leaves := ball.at

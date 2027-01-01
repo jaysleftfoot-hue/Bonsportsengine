@@ -1240,11 +1240,15 @@ func _limits() -> void:
 		_not_past(3 + i, 5 + i, -ahead_of, long[15 + i] * 0.85)
 		_not_past(3 + i, 5 + i, side * (2 * i - 1), long[15 + i] * 0.75)
 		_not_behind(i)
+		_not_inside(5 + i)
+		_not_inside(7 + i)
 
 
 ## How far a thigh rolls in its hip, outwards and inwards, in radians: about what a limber athlete can do.
 const ROLLS_OUT := 0.90
 const ROLLS_IN := 0.70
+## How far a knee that went past that comes back at a time, in metres.
+const ROLLS_BACK := 0.012
 
 
 ## The way a knee bends, brought back to what the hip allows. `side` goes to his left along the hips, `line` from hip to ankle.
@@ -1267,7 +1271,11 @@ func _hip_rolls(i: int) -> void:
 	var may := _rolls_within((x[9] - x[10]).normalized(), line, out, i)
 	if may == out:
 		return
-	var by := (may - out) / (light[11 + i] + (light[9 + i] + light[13 + i]) * 0.25)
+	var turns := may - out
+	if limp:
+		# Of a man who falls it comes back at the pace of a leg, not from one side to the other in an instant.
+		turns = turns.limit_length(ROLLS_BACK * size)
+	var by := turns / (light[11 + i] + (light[9 + i] + light[13 + i]) * 0.25)
 	x[11 + i] += by * light[11 + i]
 	x[9 + i] -= by * (0.5 * light[9 + i])
 	x[13 + i] -= by * (0.5 * light[13 + i])
@@ -1301,6 +1309,25 @@ func _not_behind(i: int) -> void:
 	var by := way * (minf(back if back < 0.13 * size else over, COMES_ROUND) / (light[7 + i] + light[1]))
 	x[7 + i] += by * light[7 + i]
 	x[1] -= by * light[1]
+
+
+## His own arms don't go into his own trunk: how near the line from his back to his breast an elbow or a palm comes, and how far it
+## is moved out of there at a time, in metres.
+const OFF_TRUNK := 0.165
+const COMES_OUT := 0.015
+
+
+func _not_inside(a: int) -> void:
+	var line := x[1] - x[0]
+	var share := clampf((x[a] - x[0]).dot(line) / maxf(line.length_squared(), 0.0001), 0.0, 1.0)
+	var off := x[a] - (x[0] + line * share)
+	var far := off.length()
+	if far >= OFF_TRUNK * size or far < 0.001:
+		return
+	var by := off * (minf(OFF_TRUNK * size - far, COMES_OUT) / (far * (light[a] + (light[0] + light[1]) * 0.25)))
+	x[a] += by * light[a]
+	x[0] -= by * (0.5 * light[0])
+	x[1] -= by * (0.5 * light[1])
 
 
 func _on_side(a: int, one: int, two: int, side: float) -> void:
