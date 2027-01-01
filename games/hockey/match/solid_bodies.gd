@@ -247,7 +247,7 @@ func _left_in(footing: SkaterFigure.Footing, solid: Array[Array], stick: Transfo
 	var blade := stick * _toe(footing)
 	var deep := maxf(_off_walls(footing, stick, fist, into).length(), -footing.blade_height(stick))
 	for part in solid:
-		deep = maxf(deep, maxf(_in_part(stick.origin, heel, part), _in_part(heel, blade, part)))
+		deep = _deeper(_deeper(deep, stick.origin, heel, part), heel, blade, part)
 	return deep
 
 
@@ -299,7 +299,11 @@ func _out_of(footing: SkaterFigure.Footing, solid: Array[Array], stick: Transfor
 		for run in 2:
 			var near := Geometry3D.get_closest_points_between_segments(points[run], points[run + 1], part[0], part[1])
 			var thick: Vector2 = part[2]
-			var deep := BseSolid.thickness(near[1], part[0], part[1], thick) + THICK - near[0].distance_to(near[1])
+			var apart := near[0].distance_to(near[1])
+			if maxf(thick.x, thick.y) + THICK - apart <= deepest:
+				# Nowhere near it, which is how it nearly always is.
+				continue
+			var deep := BseSolid.thickness(near[1], part[0], part[1], thick) + THICK - apart
 			var arm := near[0] - fist
 			if deep <= deepest or arm.length() < 0.15:
 				continue
@@ -428,8 +432,7 @@ func _deep(footing: SkaterFigure.Footing, solid: Array[Array], fist: Vector3, en
 	var blade := fist + turned * ends[2]
 	var deep := -SEES
 	for part in solid:
-		deep = maxf(deep, _in_part(butt, heel, part))
-		deep = maxf(deep, _in_part(heel, blade, part))
+		deep = _deeper(_deeper(deep, butt, heel, part), heel, blade, part)
 	for i in 6:
 		deep = maxf(deep, _in_trunk(footing, butt.lerp(heel, i * 0.14), THICK))
 	if not lone:
@@ -449,6 +452,16 @@ func _deep(footing: SkaterFigure.Footing, solid: Array[Array], fist: Vector3, en
 				var flat := Vector2(there.x, there.z)
 				deep = maxf(deep, flat.distance_to(StickRoom.off_net(Vector2(from.x, from.z), flat, 0.03)))
 	return deep
+
+
+## The deeper of this and how deep that line is in a part. Most parts are too far off for more than one look.
+static func _deeper(deep: float, from: Vector3, to: Vector3, part: Array) -> float:
+	var near := Geometry3D.get_closest_points_between_segments(from, to, part[0], part[1])
+	var thick: Vector2 = part[2]
+	var apart := near[0].distance_to(near[1])
+	if maxf(thick.x, thick.y) + THICK - apart <= deep:
+		return deep
+	return maxf(deep, BseSolid.thickness(near[1], part[0], part[1], thick) + THICK - apart)
 
 
 static func _in_part(from: Vector3, to: Vector3, part: Array) -> float:
