@@ -59,7 +59,10 @@ static func frame(on: Canvas) -> void:
 	elif not app.trail.is_empty():
 		Press.make(on, Rect2(88, 60, 110, 34), "Back", app.back)
 	if app.section != 0 or not app.trail.is_empty() or world.phase != "season":
-		Press.make(on, Rect2(1032, 60, 224, 34), Season.button(world), app.play, "main")
+		var seen := world.alive_now()
+		Press.make(on, Rect2(1032, 60, 148 if seen else 224, 34), Season.button(world), app.play, "main")
+		if seen:
+			Press.make(on, Rect2(1184, 60, 72, 34), "Watch", app.watch, "main")
 		if world.phase in ["season", "playoffs"]:
 			Press.make(on, Rect2(912, 60, 114, 34), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
 
@@ -134,7 +137,8 @@ static func home(on: Canvas) -> void:
 			for k in 3:
 				look.overall(to, Rect2(520 + k * 92, y + 2, 44, 22), [one.overall, one.offense, one.defense][k], 16))
 	on.sheet(scene).paint(func(to: Canvas) -> void: look.window(to, Rect2(Vector2.ZERO, scene.size)))
-	Press.make(on, Rect2(24, 556, 560, 52), Season.button(world), app.play, "main")
+	Press.make(on, Rect2(24, 556, 404, 52), Season.button(world), app.play, "main")
+	Press.make(on, Rect2(438, 556, 146, 52), "Watch", app.watch, "main")
 	Press.make(on, Rect2(594, 556, 230, 52), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "main")
 	_season_strip(on, game)
 	_bars(on.sheet(Rect2(840, 62, 416, 614)), true)

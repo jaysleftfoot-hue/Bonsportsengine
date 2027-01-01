@@ -6,6 +6,7 @@ extends RefCounted
 # --- Words and numbers ---
 
 ## The number next to the score: its name, how the square tiles write it (with the number), and the longest form.
+## Empty if the sport shows nothing but the points.
 var stat_name := "FOULS"
 var stat_tile := "FOULS %d"
 var stat_long := "TEAM FOULS"

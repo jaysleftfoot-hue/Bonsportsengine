@@ -10,13 +10,23 @@ func _init() -> void:
 	place = Place.TOP_LEFT
 
 
+## How much narrower it is without the numbers beside the points.
+var _less := 0.0
+
+
+func _close_up() -> void:
+	_less = 42.0
+	box.x -= _less
+
+
 func _paint() -> void:
 	shadow(Rect2(0, 0, box.x - 8, box.y))
 	_paint_tab()
-	plate(slab(Rect2(270, 0, 96, box.y), 0, 14), dark.lightened(0.12), dark)
+	plate(slab(Rect2(270 - _less, 0, 96, box.y), 0, 14), dark.lightened(0.12), dark)
 	for side: int in [1, 0]:
 		_paint_row(side, 0.0 if side == 1 else ROW + 2.0)
-	_paint_stat()
+	if _less == 0.0:
+		_paint_stat()
 	# The network's block.
 	plate(rect_points(Rect2(0, 0, 80, box.y)), main.lightened(0.07), main.darkened(0.25))
 	plate(PackedVector2Array([Vector2(0, box.y), Vector2(0, 46), Vector2(80, 26), Vector2(80, box.y)]), Color(0, 0, 0, 0.13), Color(0, 0, 0, 0.13))
@@ -55,11 +65,11 @@ func _paint_stat() -> void:
 
 func _paint_clock() -> void:
 	if state.period == "":
-		label(Rect2(276, 0, 90, box.y), state.clock, "bold", 25, Color.WHITE)
+		label(Rect2(276 - _less, 0, 90, box.y), state.clock, "bold", 25, Color.WHITE)
 	else:
-		label(Rect2(278, 5, 92, 38), state.clock, "clock", 28 if state.clock.length() < 6 else 26, Color.WHITE)
-		label(Rect2(276, 45, 88, 24), state.period, "bold", 18, fresh(Color("e3e7ec")))
-	plate(slab(Rect2(272, box.y - 4, 94.5, 4), 0, 0.7), main, main)
+		label(Rect2(278 - _less, 5, 92, 38), state.clock, "clock", 28 if state.clock.length() < 6 else 26, Color.WHITE)
+		label(Rect2(276 - _less, 45, 88, 24), state.period, "bold", 18, fresh(Color("e3e7ec")))
+	plate(slab(Rect2(272 - _less, box.y - 4, 94.5, 4), 0, 0.7), main, main)
 
 
 ## One tab for whoever has something to tell, with the team's name, as the teams are above each other.
@@ -74,7 +84,7 @@ func _paint_tab() -> void:
 			words.clear()
 		words.append(_tab_texts[2])
 	var which := 2 if _tabs[2] > 0.0 and not sport.is_middle_alone else _tabs.find(_tabs.max())
-	alert_tab(which, slab(Rect2(80, box.y - 1, 192, 23), 0, 5), "bold", 15, false, 0.0, "    ".join(words))
+	alert_tab(which, slab(Rect2(80, box.y - 1, 192 - _less, 23), 0, 5), "bold", 15, false, 0.0, "    ".join(words))
 
 
 func _shorter(text: String) -> String:

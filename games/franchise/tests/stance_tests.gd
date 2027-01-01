@@ -11,7 +11,8 @@ func check(good: bool, words: String) -> void:
 
 
 func key(man: Man) -> String:
-	return "%s %s %s" % [man.first, man.last, man.place]
+	# Two men can share a name and a position, so their home and the way they look count too.
+	return "%s %s %s %s %d" % [man.first, man.last, man.place, man.town, man.face]
 
 
 func _initialize() -> void:
@@ -53,7 +54,7 @@ func _initialize() -> void:
 	# College to the pros.
 	var left := {}
 	for row: Dictionary in w.left:
-		left["%s %s %s" % [row["first"], row["last"], row["position"]]] = row["stance"]
+		left["%s %s %s %s %d" % [row["first"], row["last"], row["position"], row["town"], row["face"]]] = row["stance"]
 	var file := DraftClass.write(w, w.left, true)
 	var pro := World.make(Sport.BASEBALL, false, "", 78)
 	DraftClass.bring(pro, DraftClass.read(file))

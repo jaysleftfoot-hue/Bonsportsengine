@@ -165,7 +165,7 @@ func _joints(i: int) -> void:
 ## His own parts against each other, then the ground, then his joints again for the next round.
 func _lands(i: int) -> void:
 	_own_parts(men[i])
-	men[i].land(rough)
+	men[i].land(rough, _step)
 	men[i].hold()
 	men[i].limit()
 

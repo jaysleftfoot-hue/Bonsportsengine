@@ -1,0 +1,7 @@
+{"credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+ "ways": [
+  {"name": "from his belly, over his knees", "file": "140_01", "from": 1.50, "join": 2.20, "to": 4.60, "pace": 1.5},
+  {"name": "from his belly, quick", "file": "139_16", "from": 1.50, "join": 2.00, "to": 3.60, "pace": 1.25},
+  {"name": "from his back, sitting up", "file": "140_09", "from": 1.00, "join": 2.30, "to": 4.70, "pace": 1.6},
+  {"name": "from his back, sitting up again", "file": "140_08", "from": 1.50, "join": 2.90, "to": 5.30, "pace": 1.6},
+  {"name": "from his side, over his hands", "file": "139_18", "from": 1.10, "join": 2.70, "to": 4.60, "pace": 1.5}]}

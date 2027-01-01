@@ -26,7 +26,7 @@ var _worn := ""
 ## What is being played right now: how far, and where it started.
 var _playing := {}
 ## The game on screen, if one is being watched.
-var _watch: BallWatch
+var _watch: Node3D
 ## The draft on its stage or the depth chart on its field, over the pages.
 var _stage: Node3D
 var _sharp := []
@@ -157,13 +157,13 @@ func play(how := "game") -> void:
 
 ## Watches the club's next game. Days without one pass first.
 func watch() -> void:
-	if world.sport == Sport.BASEBALL and world.phase in ["season", "playoffs"] and not world.drafting:
+	if world.sport in [Sport.BASEBALL, Sport.FOOTBALL] and world.phase in ["season", "playoffs"] and not world.drafting:
 		play("eve")
 
 
 func _start_watching(game: Dictionary) -> void:
 	world.live = world.open_play(game, world.phase == "season")
-	_watch = BallWatch.make(world, game)
+	_watch = BallWatch.make(world, game) if world.sport == Sport.BASEBALL else GridWatch.make(world, game)
 	_sharp = [get_viewport().msaa_3d, get_viewport().mesh_lod_threshold]
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	get_viewport().mesh_lod_threshold = 2.0

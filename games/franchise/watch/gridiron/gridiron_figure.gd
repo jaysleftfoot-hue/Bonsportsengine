@@ -186,7 +186,7 @@ var _towel: GridironTowel
 ## In front of his belt on one side, in the space of the pelvis bone.
 func _tucked(side: float) -> Vector3:
 	var skin: Skin = _parts["belt"].skin
-	var spot := Vector3(side * 0.088, 1.126, 0.0)
+	var spot := Vector3(side * 0.088, 1.151, 0.0)
 	for p: Vector3 in _parts["belt"].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		if absf(p.x - spot.x) < 0.02:
 			spot.z = maxf(spot.z, p.z)

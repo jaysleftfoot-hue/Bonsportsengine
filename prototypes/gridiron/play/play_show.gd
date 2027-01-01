@@ -6,6 +6,7 @@ var _snap: Snap
 var _crew: PlayCrew
 var _clock := BseClock.new(1.0 / 60)
 var _slow := 1.0
+var _from := Vector3.ZERO
 var _hold := Vector3.ZERO
 var _view := "side"
 var _ends := 1e9
@@ -20,6 +21,7 @@ var _last := 0
 var _measure := false
 ## The camera runs beside this man instead of the ball.
 var _follow := ""
+var _later := []
 var _over := 0.0
 
 
@@ -35,6 +37,10 @@ func _init(words: PackedStringArray) -> void:
 		elif text.begins_with("seed="): number = int(text.trim_prefix("seed="))
 		elif text.begins_with("slow="): _slow = float(text.trim_prefix("slow="))
 		elif text.begins_with("seconds="): _ends = float(text.trim_prefix("seconds="))
+		elif text.begins_with("from="):
+			# Slow only from this moment of the play on.
+			_later = [_slow, float(text.trim_prefix("from="))]
+			_slow = 1.0
 		elif text.begins_with("follow="): _follow = text.trim_prefix("follow=")
 		elif text == "measure": _measure = true
 	if runs < 0:
@@ -67,6 +73,9 @@ func _process(delta: float) -> void:
 		_frames.append((now - _last) / 1000.0)
 	_last = now
 	_since += delta
+	if _later and _snap.time >= _later[1]:
+		_slow = _later[0]
+		_later = []
 	_clock.add(delta, 1.0 / _slow)
 	while _clock.due():
 		_clock.take()
@@ -116,6 +125,14 @@ func _process(delta: float) -> void:
 			_camera.fov = 26.0
 			_camera.position = man.chest() + _hold * 2.9 + Vector3(0, 0.1, 0)
 			_camera.look_at(man.chest() + Vector3(0, -0.12, 0))
+		if "catch" in OS.get_cmdline_user_args():
+			# Beside him and a little ahead, near enough to see the hands.
+			if _hold == Vector3.ZERO or _later:
+				var ahead := man.ahead()
+				_hold = ahead * 1.7 + Vector3.UP.cross(ahead) * 2.9 * (1.0 if "left" in OS.get_cmdline_user_args() else -1.0) + Vector3.UP * 0.35
+			_camera.fov = 34.0
+			_camera.position = at + _hold
+			_camera.look_at(at + Vector3.UP * 0.3)
 		if "give" in OS.get_cmdline_user_args():
 			# The hand-off: from ahead of him and from the side the quarterback isn't on.
 			var away := signf(at.z - _snap.man_at("QB").hips().z)
@@ -124,6 +141,20 @@ func _process(delta: float) -> void:
 			_camera.fov = 30.0
 			_camera.position = at + _hold
 			_camera.look_at(at + Vector3(0.2, 0.15, 0))
+		if "gives" in OS.get_cmdline_user_args():
+			# The same from beside the quarterback's giving arm; then it stays there and only looks after the ball.
+			var qb := _snap.man_at("QB")
+			if _snap._hand_off < 0.0:
+				var to_him := signf(man.hips().z - qb.hips().z)
+				if _hold == Vector3.ZERO:
+					_hold = Vector3(-3.0 * to_him, 0, 0.5 * to_him)
+				_look = qb.hips() * Vector3(1, 0, 1) + Vector3(0, 0.95, 0.45 * to_him)
+				_from = _look + _hold + Vector3.UP * 0.35
+			else:
+				_look = _look.lerp(at + Vector3.UP * 0.1, 1.0 - exp(-delta * 4.0 / _slow))
+			_camera.fov = 34.0
+			_camera.position = _from
+			_camera.look_at(_look)
 		for turn: String in ["front", "target", "back", "rear"]:
 			# His throwing hand up close, seen from his front, from his man, from behind him or from where the ball is taken back to.
 			if "hand=" + turn in OS.get_cmdline_user_args():

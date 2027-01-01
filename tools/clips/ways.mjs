@@ -27,7 +27,7 @@ function strides(file, want) {
   const lands = i => { const r = []; for (let k = 3; k < soft.length - 3; k++) if (down[i][k] && !down[i][k - 1] && !down[i][k - 2] && down[i][k + 1] && down[i][k + 2] && (!r.length || k - r[r.length - 1] > 0.25 / dt)) r.push(k); return r }
   const res = []
   for (const side of [0, 1]) { const L = lands(side)
-    for (let n = 0; n + 1 < L.length; n++) { const a = L[n], b = L[n + 1], T = (b - a) * dt; if (T > 1.1) continue
+    for (let n = 0; n + 1 < L.length; n++) { const a = L[n], b = L[n + 1], T = (b - a) * dt; if (T > (/W$/.test(kind) ? 1.6 : 1.1)) continue
       // Ahead is where his hips look, over the whole stride.
       let fx = 0, fz = 0; for (let k = a; k < b; k++) { const v = unit(sub(soft[k][9], soft[k][10])); fx += -v[2]; fz += v[0] }
       const yaw = Math.atan2(fx, fz)

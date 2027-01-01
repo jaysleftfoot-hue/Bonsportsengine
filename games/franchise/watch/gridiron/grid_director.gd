@@ -1,0 +1,233 @@
+class_name GridDirector
+extends RefCounted
+## Plays a football game on, one snap ahead of what is shown, and works the plays out on threads of their own.
+##
+## The odds say first how a snap should end, as in every game of the league. Then the bodies play it several times over, each time a
+## little differently, and the one that comes closest is the one that happened: that one is shown, and only that one goes into the
+## books. So a watched game has the averages of the league and still nothing in it is made up.
+
+## How many times a snap is played, each on its own thread.
+const TRIES := 3
+## How many plays are ready before the one on the screen ends.
+const AHEAD := 2
+const AFTER := 3.2
+## What goes wrong on a play that the odds say fails, in points of single ratings.
+const OFF_DAY := {
+	"caught": {"Short accuracy": 20.0, "Deep accuracy": 20.0, "Catching": 20.0, "Man coverage": -12.0, "Pass block": 12.0},
+	"missed": {"Short accuracy": -45.0, "Deep accuracy": -45.0, "Catching": -40.0, "Man coverage": 12.0},
+	"sack": {"Pass block": -45.0, "Footwork": -40.0, "Hand use": -40.0, "Reading defenses": -45.0, "Power moves": 15.0, "First step": 12.0, "Man coverage": 20.0},
+	"stolen": {"Reading defenses": -45.0, "Ball skills": 30.0, "Man coverage": 20.0}}
+
+var game: GridGame
+## What is ready to be shown, in order: what GridGame.settle() told, with "play" if there is a picture and "sums" as they were then.
+var ready: Array[Dictionary] = []
+## Which plays get a picture: (now, odds) -> bool. Everything else is settled by the odds.
+var wanted := Callable()
+## Plays of this side are settled by the odds until the ball changes hands. -1 is nobody.
+var skips := -1
+## What the plays shown so far fell short of the odds by, for each side: yards on the ground, yards through the air, catches. The next choice makes up for it.
+var owed: Array = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+var luck := RandomNumberGenerator.new()
+var _threads: Array[Thread] = []
+var _tries: Array[GridPlay] = []
+var _now := {}
+var _odds := {}
+var _found := false
+var _stop := false
+var _lock := Mutex.new()
+
+
+func _init(its_game: GridGame) -> void:
+	game = its_game
+	luck.randomize()
+
+
+func busy() -> bool:
+	return not _threads.is_empty()
+
+
+## Once per picture. Everything that touches the books happens here, on the main thread.
+func go_on() -> void:
+	if busy():
+		for one in _threads:
+			if one.is_alive():
+				return
+		_collect()
+	var rolled := 0
+	while not busy() and not game.over and ready.size() < AHEAD and rolled < 40:
+		rolled += 1
+		_now = game.call_it()
+		_odds = game.roll(_now)
+		if skips >= 0 and skips != int(_now["side"]):
+			skips = -1
+		if _now["what"] == "play" and skips < 0 and (not wanted.is_valid() or wanted.call(_now, _odds)):
+			_start()
+		else:
+			_settle(_odds, null)
+
+
+func _start() -> void:
+	_found = false
+	_stop = false
+	_tries.clear()
+	var call := GridPlay.plan(_now, game, _odds.get("target"), luck)
+	var forms := lean(_now, _odds)
+	for k in TRIES:
+		_tries.append(null)
+		var one := Thread.new()
+		one.start(_work.bind(k, luck.randi(), call, int(_now["spot"]), forms, _odds, k))
+		_threads.append(one)
+
+
+func _work(k: int, seed_used: int, call: Dictionary, spot: int, forms: Vector2, odds: Dictionary, which: int) -> void:
+	var play := attempt(seed_used, call, spot, forms, odds, which, func() -> bool: return _stop or _found)
+	if play == null:
+		return
+	if off_by(play.ending(), odds) <= 1.0:
+		# As good as it gets: the others needn't go on.
+		_lock.lock()
+		_found = true
+		_lock.unlock()
+	_lock.lock()
+	_tries[k] = play
+	_lock.unlock()
+
+
+## Plays a snap out. Null when it became nothing the game knows, or was stopped.
+static func attempt(seed_used: int, call: Dictionary, spot: int, forms: Vector2, odds: Dictionary, which: int, stop := Callable()) -> GridPlay:
+	var much: float = [1.0, 0.5, 1.5][which % 3]
+	var more := {}
+	for name: String in OFF_DAY.get(odds["how"], {}):
+		more[name] = OFF_DAY[odds["how"]][name] * [1.0, 0.7, 1.3][which % 3]
+	call = call.duplicate()
+	match odds["how"]:
+		"sack": call["waits"] = 5.0
+		"stolen": call["blind"] = true
+	if odds["lost"] and odds["how"] in ["run", "caught"]:
+		call["strips"] = true
+	var play := GridPlay.new(seed_used, call, spot, forms * much, more)
+	play.crowd.spreads = false
+	return play if play.play_out(stop) else null
+
+
+func _collect() -> void:
+	for one in _threads:
+		one.wait_to_finish()
+	_threads.clear()
+	if _stop:
+		return
+	var best: GridPlay
+	var least := INF
+	for play in _tries:
+		if play:
+			var off := off_by(play.ending(), _odds) + _leaves(play.ending())
+			if off < least:
+				least = off
+				best = play
+	_tries.clear()
+	if best:
+		var end := best.ending()
+		var mine: Array = owed[_now["side"]]
+		mine[0 if _now["run"] else 1] += _odds["gain"] - end["gain"]
+		mine[2] += float(_odds["how"] == "caught") - float(end["how"] == "caught")
+	_settle(best.ending() if best else _odds, best)
+
+
+## How far out of step with the odds this ending would leave the game so far.
+func _leaves(end: Dictionary) -> float:
+	var mine: Array = owed[_now["side"]]
+	var yards: float = mine[0 if _now["run"] else 1] + _odds["gain"] - end["gain"]
+	var catches: float = mine[2] + float(_odds["how"] == "caught") - float(end["how"] == "caught")
+	return minf(absf(yards) * 0.3, 9.0) + (minf(absf(catches) * 3.0, 9.0) if not _now["run"] else 0.0)
+
+
+func _settle(end: Dictionary, play: GridPlay) -> void:
+	var told := game.settle(_now, end)
+	told["play"] = play
+	if play:
+		# How they come down from it is worked out while the next one is already on its way.
+		var on := Thread.new()
+		on.start(play.go_on.bind(AFTER))
+		told["thread"] = on
+	told["sums"] = _sums(end)
+	told["yards"] = [int(game.total[0]["pass"]) + int(game.total[0]["run"]), int(game.total[1]["pass"]) + int(game.total[1]["run"])]
+	told["next"] = [game.side, game.spot, game.down, game.need]
+	ready.append(told)
+
+
+## What the men of this play have done so far, for the lower third: man -> [[value, word]...].
+func _sums(end: Dictionary) -> Dictionary:
+	var made := {}
+	for who: String in ["thrower", "carrier", "target", "tackler", "thief"]:
+		var man: Man = end.get(who)
+		if man == null:
+			continue
+		var was: Dictionary = begins.get(man, {})
+		var did := func(what: String) -> int: return int(man.raw.get(what, 0)) - int(was.get(what, 0))
+		match who:
+			"thrower": made[man] = [["%d/%d" % [did.call("cmp"), did.call("att")], "CMP/ATT"], [str(did.call("yds")), "YDS"], [str(did.call("td")), "TD"]]
+			"carrier": made[man] = [[str(did.call("car")), "CAR"], [str(did.call("ryds")), "YDS"], [str(did.call("rtd")), "TD"]]
+			"target": made[man] = [[str(did.call("rec")), "REC"], [str(did.call("cyds")), "YDS"], [str(did.call("ctd")), "TD"]]
+			_: made[man] = [[str(did.call("tkl")), "TKL"], [str(did.call("sack")), "SACKS"], [str(did.call("dint")), "INT"]]
+	return made
+
+
+## The books of every man before the game.
+var begins := {}
+
+
+## How well the play goes for offense and defense, in points of their ratings, so that the bodies come near what the odds say.
+static func lean(now: Dictionary, odds: Dictionary) -> Vector2:
+	var gain: int = odds["gain"]
+	match odds["how"]:
+		"run":
+			var off := gain - 4.0
+			return Vector2(clampf(off * 1.6, -14, 16), clampf(-off * 1.6, -16, 14))
+		"sack": return Vector2(-24, 22)
+		"stolen": return Vector2(-16, 20)
+		"missed": return Vector2(-10, 10)
+	var far: float = gain - {"quick": 6.0, "middle": 12.0, "deep": 24.0, "screen": 5.0, "action": 14.0}[now["card"]["kind"]]
+	return Vector2(clampf(far * 0.8, -8, 14), clampf(-far * 0.8, -14, 8)) + Vector2(4, 0)
+
+
+## How far an ending is from what the odds say, in yards.
+static func off_by(end: Dictionary, odds: Dictionary) -> float:
+	var off := absf(float(end["gain"]) - float(odds["gain"]))
+	if end["how"] == "stolen" and odds["how"] == "stolen":
+		# Where he is brought down afterwards is his own affair.
+		return minf(off * 0.1, 6.0)
+	if off > 12.0:
+		off = 12.0 + (off - 12.0) * 0.4
+	if end["how"] != odds["how"]:
+		off += 9.0 if "stolen" in [end["how"], odds["how"]] else 5.0
+	if end["lost"] != odds["lost"]:
+		off += 12.0
+	return off
+
+
+## The next one to show, or nothing while it isn't ready.
+func take() -> Dictionary:
+	if ready.is_empty() or ready[0].has("thread") and ready[0]["thread"].is_alive():
+		return {}
+	var told: Dictionary = ready.pop_front()
+	if told.has("thread"):
+		told["thread"].wait_to_finish()
+		told.erase("thread")
+	return told
+
+
+## Nobody watches any more: the rest is played by the odds.
+func finish() -> void:
+	_stop = true
+	for one in _threads:
+		one.wait_to_finish()
+	if busy():
+		_threads.clear()
+		_tries.clear()
+		_settle(_odds, null)
+	while not game.over:
+		game.step()
+	for told in ready:
+		if told.has("thread"):
+			told["thread"].wait_to_finish()
+	ready.clear()

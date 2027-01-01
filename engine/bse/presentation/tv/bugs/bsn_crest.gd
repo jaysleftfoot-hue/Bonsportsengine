@@ -52,6 +52,9 @@ func _paint_team(side: int, y: float) -> void:
 			team_label(side, Rect2(80, y, 55, 38), "tall", 32, look["ink"])
 			pips(side, Rect2(138, y + 9, 48, 20), accent)
 	draw_rect(Rect2(190, y, 95, 38), Color(dark, 0.42 if BseInk.luminance(look["ink"]) > 0.5 else 0.78))
+	if sport.stat_name == "":
+		score(side, Rect2(190, y, 95, 38), "tall", 38, Color.WHITE)
+		return
 	score(side, Rect2(192, y, 48, 38), "tall", 38, Color.WHITE)
 	label(Rect2(240, y + 4, 42, 12), sport.stat_name, "narrow", 15, SILVER)
 	label(Rect2(240, y + 16, 42, 20), str(state.stat[side]), "tall", 20, Color.WHITE)

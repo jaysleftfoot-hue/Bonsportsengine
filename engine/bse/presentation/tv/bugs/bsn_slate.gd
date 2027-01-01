@@ -7,6 +7,10 @@ func _init() -> void:
 	place = Place.TOP_LEFT
 
 
+func _close_up() -> void:
+	box.y -= 19.0
+
+
 func _paint() -> void:
 	for side: int in [1, 0]:
 		alert_tab(side, cut(_tab(side), 0, 0, 6, 6), "tall", 16, false, 6.0)
@@ -21,11 +25,12 @@ func _paint() -> void:
 		label(Rect2(160, 2, 96, 27), state.clock, "clock_tall", 25, ink)
 	for side: int in [1, 0]:
 		_paint_team(side, 2.0 if side == 1 else 135.0)
-	label(Rect2(10, 64, 40, 18), str(state.stat[1]), "tall", 18, ink)
-	label(Rect2(60, 64, 148, 18), sport.stat_long, "narrow", 16, SILVER)
-	label(Rect2(218, 64, 40, 18), str(state.stat[0]), "tall", 18, ink)
-	draw_line(Vector2(10, 83), Vector2(box.x - 10, 83), Color(SILVER, 0.3), 1.0)
-	label(Rect2(12, 85, box.x - 24, 16), story() if story() != "" or not sport.is_all_series else str(network["name"]).to_upper(), "narrow", 17, ink)
+	if sport.stat_name != "":
+		label(Rect2(10, 64, 40, 18), str(state.stat[1]), "tall", 18, ink)
+		label(Rect2(60, 64, 148, 18), sport.stat_long, "narrow", 16, SILVER)
+		label(Rect2(218, 64, 40, 18), str(state.stat[0]), "tall", 18, ink)
+		draw_line(Vector2(10, 83), Vector2(box.x - 10, 83), Color(SILVER, 0.3), 1.0)
+	label(Rect2(12, box.y - 19, box.x - 24, 16), story() if story() != "" or not sport.is_all_series else str(network["name"]).to_upper(), "narrow", 17, ink)
 
 
 func _tab(which: int) -> Rect2:

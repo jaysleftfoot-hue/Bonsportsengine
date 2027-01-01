@@ -37,13 +37,15 @@ func _paint_wing(side: int) -> void:
 		gleam(shape, accent)
 	else:
 		crest(side, _at(side, 28, 19, 54, 54))
-		team_label(side, _at(side, 88, 19, 76, 38), "tall", 40, look["ink"])
+		var more := 46.0 if sport.stat_name == "" else 0.0
+		team_label(side, _at(side, 88, 19, 76 + more, 38), "tall", 40, look["ink"])
 		if sport.most_timeouts > 0:
-			timeouts(side, _at(side, 100, 62, 52, 4.0), look["ink"])
+			timeouts(side, _at(side, 100 + more / 2.0, 62, 52, 4.0), look["ink"])
 		else:
 			pips(side, _at(side, 100, 57, 52, 13), accent, side == 0)
-		label(_at(side, 166, 24, 46, 14), sport.stat_name, "narrow", 16, look["ink"])
-		label(_at(side, 166, 39, 46, 26), str(state.stat[side]), "tall", 25, look["ink"])
+		if more == 0.0:
+			label(_at(side, 166, 24, 46, 14), sport.stat_name, "narrow", 16, look["ink"])
+			label(_at(side, 166, 39, 46, 26), str(state.stat[side]), "tall", 25, look["ink"])
 	var card := _at(side, 214, 18, 72, 56)
 	plate(rect_points(card), Color.WHITE, Color("d9d2c0"))
 	score(side, card, "tall", 54, dark)
