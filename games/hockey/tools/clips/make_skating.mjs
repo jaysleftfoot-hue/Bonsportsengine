@@ -36,7 +36,7 @@ function frame(c, t, name) {
   const limbs = [[], []], skates = []; let down = 0
   for (let k = 0; k < 2; k++) {
     const side = k ? -1 : 1, hip = add(add(middle, aside, 0.105 * side), [0, -0.02, 0]); const goal = feet[k].slice(0, 3)
-    let line = sub(goal, hip); const far = Math.min(len(line), 0.985 * LEG); worst[name] = Math.max(worst[name] || 0, len(line) / LEG)
+    let line = sub(goal, hip); const far = Math.min(len(line), 0.97 * LEG); worst[name] = Math.max(worst[name] || 0, len(line) / LEG)
     line = unit(line); const ankle = add(hip, line, far)
     // The knee goes ahead between where his hips and his toes point.
     const turn = (feet[k][3] * RAD + yaw) * 0.5; let pole = [Math.sin(turn), 0, Math.cos(turn)]; pole = unit(sub(pole, line.map(v => v * dot(pole, line))))
@@ -62,3 +62,10 @@ for (const [name, [from, later]] of Object.entries(keys.mirrors)) {
 const turns = Object.fromEntries(Object.entries(keys.turns).map(([name, list]) => [name, [...Array(N + 1)].map((_, k) => r3(at(list, k / N)))]))
 fs.writeFileSync(out, '{"credit":' + JSON.stringify(keys.credit) + ',"gaits":[\n' + gaits.map(g => JSON.stringify(g)).join(',\n') + '\n],"turns":' + JSON.stringify(turns) + '}\n')
 console.log('longest leg asked for, in legs:', Object.entries(worst).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', '))
+// How fast knees fold and open at the quickest pace a clip is played at. A leg that comes back folds at about 600 to 900.
+const QUICKEST = 1.9
+for (const g of gaits) {
+  const folds = [0, 1].map(k => g.frames.map(f => Math.acos(Math.min(1, [0, 1, 2].reduce((a, i) => a + f[3][k * 3 + i] * f[3][6 + k * 3 + i], 0))) / RAD))
+  const pace = folds.flatMap(l => l.map((v, i) => (l[(i + 1) % N] - v) * N * QUICKEST / g.length))
+  console.log(g.name.padEnd(12), 'folds', Math.max(...pace).toFixed(0), 'opens', (-Math.min(...pace)).toFixed(0), 'degrees a second; left knee', folds[0].filter((_, i) => i % 2 === 0).map(v => v.toFixed(0)).join(' '))
+}

@@ -966,7 +966,7 @@ func _crouch_down(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 		if _runs_back:
 			low = maxf(low, 1.0)
 	# The skating clips sit low by themselves. Only standing still takes all of it.
-	low *= lerpf(1.0, CLIPS_SIT, clampf(absf(_motion.y), 0.0, 1.0))
+	low *= lerpf(1.0, CLIPS_SIT, clampf(maxf(absf(_motion.y), _stop), 0.0, 1.0))
 	_balance.crouch = low
 	# A push goes out to the side by itself, and through a crossover his feet go where they have to.
 	_balance.wide = minf(low, 1.0) * (1.0 - 0.6 * _push) * (1.0 - 0.8 * absf(_motion.x)) * (1.0 - _stop)
@@ -1592,7 +1592,7 @@ func _build_animation(model: Node3D) -> void:
 	for loop in LOOPS:
 		if animations.has_animation(loop):
 			animations.get_animation(loop).loop_mode = Animation.LOOP_LINEAR
-	if not _is_goalie and not OS.has_environment("OLD_CLIPS"):
+	if not _is_goalie:
 		SkateClips.lay_into(animations, model.find_children("*", "Skeleton3D", true, false)[0])
 	if animations.has_animation("draw"):
 		FaceoffMotion.mend(animations.get_animation("draw"))
@@ -3057,6 +3057,8 @@ class Footing extends SkeletonModifier3D:
 
 	## How fast a push straightens a knee at most, in radians a second.
 	const STRAIGHTENS := 14.0
+	## And how fast a leg that comes back through the air folds it.
+	const FOLDS := 15.0
 	## How far each knee was folded in the last picture, in radians.
 	var _folds := PackedFloat32Array([0.0, 0.0])
 
@@ -3073,6 +3075,16 @@ class Footing extends SkeletonModifier3D:
 				var far := BseLimb.nearest(hip.distance_to(knee), knee.distance_to(foot.origin), least)
 				move_foot(skeleton, legs[i], foot, line * (far / line.length() - 1.0))
 				fold = least
+			var most := _folds[i] + FOLDS * delta
+			if delta > 0.0 and _folds[i] > 0.0 and fold > most:
+				# He leaves it behind a little longer, as far as it's clear of the ice.
+				var line := foot.origin - hip
+				var by := line * (BseLimb.nearest(hip.distance_to(knee), knee.distance_to(foot.origin), most) / line.length() - 1.0)
+				var room := _lowest(foot, _steel[i])
+				if by.y < 0.0 and room < -by.y:
+					by *= maxf(room, 0.0) / -by.y
+				move_foot(skeleton, legs[i], foot, by)
+				fold = (skeleton.get_bone_global_pose(legs[i][1]).origin - hip).angle_to(skeleton.get_bone_global_pose(legs[i][2]).origin - skeleton.get_bone_global_pose(legs[i][1]).origin)
 			_folds[i] = fold
 
 	## Moves a foot as far as the leg reaches. The knee folds about its own hinge: a leg that is nearly straight points nowhere, and going
