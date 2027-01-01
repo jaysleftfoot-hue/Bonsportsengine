@@ -29,6 +29,17 @@ func _run() -> void:
 	start._sandbox.button_pressed = true
 	await _wait(10)
 	await _keep("start_on")
+	# The button below the conference is on the screen, whatever the conference has to say about itself.
+	var conference := start._conference
+	var lowest := 0.0
+	for index in start._conference_select.item_count:
+		start._conference = start._conference_select.get_item_metadata(index)
+		start._show_card()
+		await _wait(2)
+		lowest = maxf(lowest, start._start.get_global_rect().end.y)
+	print("%s  the start button ends at %d of %d" % ["PASS" if lowest <= start.get_viewport_rect().size.y else "FAIL", lowest, start.get_viewport_rect().size.y])
+	start._conference = conference
+	start._show_card()
 	start._on_start()
 	await _wait(10)
 	var league: League = main._league
