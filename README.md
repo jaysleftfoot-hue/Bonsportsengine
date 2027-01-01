@@ -1,5 +1,13 @@
 # Bon Sports Engine
 
+## Play the games
+
+**[Download the installer](../../releases/latest)**: take `BonSportsSetup.exe` and start it. It installs all seven games and looks for a new version every time you play. Windows may warn about an unknown publisher: choose "More info", then "Run anyway".
+
+Your saves and your own mods survive every update.
+
+## Work on the games
+
 The shared engine of **Bon Sports: Pro Hockey Manager** and **Bon Sports: College Basketball**, with exact copies of both games that use it.
 
 **Start:** double-click `Start.cmd`. After a fresh checkout run `sh tools/link.sh` once, and `sh tools/import.sh` so that Godot knows the files.
