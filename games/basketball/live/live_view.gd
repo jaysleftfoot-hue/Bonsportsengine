@@ -7,11 +7,13 @@ extends Node3D
 signal finished(result: GameResult)
 
 const SPEEDS: Array[int] = [1, 2, 4, 8, 16]
+## A picture that takes longer than this, in seconds of the game, is walked step by step.
+const LONG := 0.09
 ## Pictures until everybody has taken up his stance. Nobody sees the players before that.
 const SETTLES := 14
 const COMES_UP := 0.5
 ## How long skipping works in every picture, in milliseconds.
-const SKIP_SHARE := 60
+const SKIP_SHARE := 100
 ## How much is kept for replays, in seconds of the game, and how long one waits for the next.
 const KEEPS := 22.0
 const AGAIN := 40.0
@@ -143,9 +145,13 @@ func _process(delta: float) -> void:
 		_run_replay(delta)
 		return
 	var passed := 0.0
+	# What is left of it after the steps that were walked one by one.
+	var left := 0.0
+	var walked := 0.0
 	clock.paused = is_paused
 	if sim.phase != LiveGame.Phase.OVER:
 		passed = clock.add(delta, speed)
+		left = passed
 		while clock.due() and sim.phase != LiveGame.Phase.OVER:
 			clock.take()
 			sim.step()
@@ -154,18 +160,40 @@ func _process(delta: float) -> void:
 			_note_big()
 			_after = _picture()
 			_kept.append(_after)
+			if passed > LONG and sim.phase != LiveGame.Phase.OVER:
+				walked += _walk()
 			clock.done()
 		while _kept.size() > KEEPS / LiveGame.STEP:
 			_kept.pop_front()
 		if _replay_now():
 			return
 	_gym.crowd.advance(passed / clampf(speed, 1, 4), _nerves())
-	_draw(passed)
+	if walked > 0.0:
+		left = maxf(left - walked, 0.0005)
+	_draw(left)
 	var way := sim.way(sim.attack) if sim.attack >= 0 else 0.0
 	camera.follow(_ball_wanted, sim.attack, way, delta * clampf(speed, 1, 4))
 	_show_score(delta)
 	if sim.phase == LiveGame.Phase.OVER and not _told:
 		_end()
+
+
+## A long picture, on a slow computer or at high speed: everybody's feet go through every step of it, or they would stay behind him.
+func _walk() -> float:
+	var ball := _after.ball
+	for id: int in _after.men:
+		if figures.has(id):
+			_walk_one(figures[id], _before.men.get(id), _after.men[id], ball)
+	for who in crew.all:
+		_walk_one(who.figure, _before.others.get(who.id), _after.others.get(who.id), ball)
+	return LiveGame.STEP
+
+
+func _walk_one(figure: LiveFigure, before: LiveFrame.Pose, after: LiveFrame.Pose, ball: Vector3) -> void:
+	if before == null or after == null or figure.pose == null or figure.seat != Vector2.INF:
+		return
+	figure.show_between(before, after, 1.0, LiveGame.STEP + figure.waited, ball)
+	figure.waited = 0.0
 
 
 ## The game as it is now, with the officials and the coaches.

@@ -46,6 +46,8 @@ const HARDEST := 86.0
 ## The same for the upper arm and the forearm as they turn, in radians.
 const TURNS_HARD: Array[float] = [90.0, 120.0]
 ## How hard a hand changes the way it goes round a ball, in the same.
+## The longest picture, in seconds of the game, that arms are followed through.
+const LONG := 0.12
 const SIDES_HARD := 220.0
 ## And how hard the last bit of its way to the ball is.
 const JOINS_HARD := 60.0
@@ -262,6 +264,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var into := out.affine_inverse()
 	_time = passes
 	passes = 0.0
+	if _time > LONG:
+		# Nobody saw where his arms went in so long a picture: they are where they belong.
+		cut()
 	# The engine often asks twice in one picture. Nothing has changed by then, so he stands as he was worked out.
 	if _time <= 0.0 and _found_in == Engine.get_process_frames() and _found_at == out and not _found.is_empty():
 		for bone in _found.size():

@@ -350,6 +350,8 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	else:
 		_follows = false
 		_step(speed, time, after)
+	if after.free and not aloft:
+		_behind_line(after.rim)
 	_shoot(after, time)
 	_choose_move(speed, face, after, time)
 	for i in 2:
@@ -891,6 +893,15 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 			foot.yaw = lerp_angle(foot.from_yaw, hips + (0.12 if i == 0 else -0.12), minf(u * 1.4, 1.0))
 			foot.lift = _lifted(swings.y, fast, foot.tip, u)
 			foot.tip = move_toward(foot.tip, clampf(swings.z, -0.25, 1.15), time * 16.0)
+
+
+## A shooter at the line knows where it is: no toe of his is on it.
+func _behind_line(rim: Vector3) -> void:
+	for foot in feet:
+		var toe := foot.at.x + sin(foot.yaw) * 0.19 * player.height * 0.0254 / 1.95
+		var over := LiveGame.LINE + 0.01 - absf(rim.x - toe)
+		if over > 0.0 and over < 0.20:
+			foot.at.x -= signf(rim.x) * over
 
 
 ## Standing: a foot only moves when it is no longer where it belongs, one at a time.
