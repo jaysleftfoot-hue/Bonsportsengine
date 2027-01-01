@@ -141,7 +141,7 @@ func throw_pitch(what: String) -> void:
 	men["P"].face(-over + 0.6, Vector3.INF)
 	men["P"].stand(-over + 0.8, "field")
 	ball.append({"at": starts, "by": "P", "how": "hand"})
-	ball.append({"at": -over, "points": way["points"]})
+	ball.append({"at": -over, "points": way["points"], "rpm": absf(row[1]), "side": (float(row[2]) * -hand) + (PI if float(row[1]) < 0 else 0.0)})
 	for key: String in NEAR + FAR:
 		men[key].stand(-over - 1.2, "field" if key in NEAR else "deep")
 		men[key].act(-0.06 + _luck(key) * 0.08, "ready", {"as": "ready" if key in NEAR else "ready_deep"})

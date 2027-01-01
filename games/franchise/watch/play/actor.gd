@@ -495,3 +495,9 @@ func _bunt_spot() -> Vector3:
 ## Where the ball is when he has it.
 func held(how: String) -> Vector3:
 	return figure.skeleton.global_transform * (mover.in_glove if how == "glove" else mover.in_hand)
+
+
+## How the hand or the glove that has the ball is turned: x across it, y along the fingers, z out of the palm.
+func holds_by(how: String) -> Basis:
+	var left := (mover.glove_side == "L") == (how == "glove")
+	return figure.skeleton.global_basis.orthonormalized() * (mover._turned[mover._bone["hand_L" if left else "hand_R"]] * mover._hand_frame[0 if left else 1])

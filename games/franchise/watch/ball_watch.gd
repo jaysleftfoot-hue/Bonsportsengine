@@ -24,7 +24,7 @@ var camera := Camera3D.new()
 var _actors := {}
 var _umpires: Array[BallActor] = []
 var _teams: Array[Team] = []
-var _ball: MeshInstance3D
+var _ball: SewnBall
 var _loose := Node3D.new()
 var _loose_of: BallActor
 var _scenes: Array[Dictionary] = []
@@ -130,14 +130,7 @@ func _load() -> void:
 		made.dress()
 		_umpires.append(made)
 		await get_tree().process_frame
-	_ball = MeshInstance3D.new()
-	var round := SphereMesh.new()
-	round.radius = BallFlight.ROUND
-	round.height = BallFlight.ROUND * 2.0
-	round.radial_segments = 16
-	round.rings = 8
-	_ball.mesh = round
-	_ball.material_override = Build.paint(Color(0.93, 0.92, 0.88), 0.55, 0.0, 0.10)
+	_ball = SewnBall.new()
 	add_child(_ball)
 	add_child(_loose)
 	bug.set_up(sim.clubs, _teams)
@@ -630,6 +623,7 @@ func _show(dt: float, snap := false) -> void:
 		ball = holder.held(row["how"])
 		_last_held = ball
 		_ball.visible = row["how"] == "glove" or holder.job == "field"
+		_ball.lies(holder.holds_by(row["how"]), row["by"] + row["how"], row["how"] == "hand", dt, snap)
 	else:
 		_ball.visible = true
 		var next := plan.taken_soon(_clock, 0.05)
@@ -638,6 +632,7 @@ func _show(dt: float, snap := false) -> void:
 			var taker: BallActor = _actors[plan.who[next["by"]]]
 			ball += (taker.held("glove") - plan.ball_at(float(next["at"]) - 0.0001).get("at", taker.held("glove"))).limit_length(0.25) * (1.0 - (float(next["at"]) - _clock) / 0.05)
 			ball = taker.before_glove(ball)
+		_ball.flies(ball, row["row"], dt)
 	_last_row = row["row"]
 	_ball.position = ball
 	if _loose.visible:
