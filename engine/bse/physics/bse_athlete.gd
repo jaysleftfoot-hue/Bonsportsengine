@@ -80,6 +80,10 @@ const COILS_BY := 9.0
 var top := 8.5
 ## How hard he can push sideways out of a run, in m/s²: his sharpest cut.
 var cuts := 6.0
+## How hard he stops, in m/s2: short quick steps, not one leg rammed into the ground. Good athletes reach about 0.6 g.
+var brakes := 6.0
+## The share of his lean he keeps at speed: somebody runs with his pads down, 1, or comes up as he gets fast, 0.
+var pads_down := 0.0
 var tau := 0.8
 var push := 8.0
 ## How far from the middle of his feet he can put his weight before he goes over, in metres.
@@ -469,7 +473,7 @@ func make_pose(step: float) -> void:
 	_lean = move_toward(_lean, lean * comes_up, (2.6 if flies < 0.0 else 6.0) * step)
 	_low = move_toward(_low, low, 0.9 * step)
 	# The faster he already is, the more upright he runs. What leans him into a start comes with the push, below.
-	var leans := _lean * (1.0 - UPRIGHT * smoothstep(0.5, 0.95, pace / maxf(top, 1.0)) * float(not drives))
+	var leans := _lean * (1.0 - UPRIGHT * smoothstep(0.5, 0.95, pace / maxf(top, 1.0)) * float(not drives) * (1.0 - pads_down))
 	# Into a start, a stop or a cut, as far as that takes.
 	var own_wish := turn.inverse() * wishes
 	if drives:
@@ -483,8 +487,9 @@ func make_pose(step: float) -> void:
 	_leans_to = _leans_to.lerp(toward, 1.0 - exp(-LEANS_OVER * step))
 	leans *= minf(_leans_to.length(), 1.0)
 	toward = _leans_to.normalized() if _leans_to.length() > 0.05 else Vector3(0, 0, 1)
-	# Whoever stops keeps his chest over his knees and sits down into it: only his feet go ahead of him.
+	# Whoever stops keeps his chest up and sits down into it: only his feet go ahead of him.
 	var stops := maxf(-_into.y, 0.0)
+	leans *= 1.0 - STOPS_UPRIGHT * smoothstep(0.10, 0.45, stops) * float(not drives)
 	var tips := Basis(Vector3.BACK, -_into.x * 0.55) * Basis(Vector3.RIGHT, _into.y * 0.55 if _into.y > 0.0 else stops * BOWS) * Basis(Vector3.UP.cross(toward).normalized(), leans)
 	tips = tips * Basis(Vector3.BACK, -_twist.x) * Basis(Vector3.RIGHT, _twist.y)
 	if tilts != Vector3.ZERO or _tilted != Vector3.ZERO:
@@ -633,6 +638,8 @@ func make_pose(step: float) -> void:
 		_leg(i, _stood(i, foot, turn, step, stands_still, at < stands, clampf((at - stands) / (1.0 - stands), 0.0, 1.0)))
 		if _strides > 0.0 and at >= stands and _shift[i] < 0.0:
 			_folds(i, _sooner((at - stands) / (1.0 - stands), COMES_EARLY * rate / (1.0 - stands)), dir)
+		if at >= stands and _shift[i] < 0.0 and pace > 1.0 and not plant[i].is_finite():
+			_goes_round(i, turn, dir)
 		_steady(i, step, pace, clampf((at - stands) / (1.0 - stands), 0.0, 1.0))
 		_ankle(i, clampf((at - stands) / (1.0 - stands), 0.0, 1.0))
 	_arms(turn, pace, tips)
@@ -869,6 +876,28 @@ func _folds(i: int, share: float, dir: Vector3) -> void:
 	_goal[13 + i] = foot
 
 
+## After a crossed step the other leg stands in the way of the one that comes through: it swings round the outside of it. Straight on, it
+## would get caught behind it, and he would fall over his own feet.
+const PASSES_BY := 0.17
+
+func _goes_round(i: int, turn: Basis, dir: Vector3) -> void:
+	var root := Vector3(hips().x, 0, hips().z)
+	var mine := turn.inverse() * (x[13 + i] - root)
+	var other := turn.inverse() * (x[14 - i] - root)
+	var to_pass := smoothstep(0.22, 0.05, (mine - other).dot(dir))
+	if to_pass <= 0.0:
+		return
+	var aside := Vector3.UP.cross(dir) * (1.0 - 2.0 * i)
+	var foot := _goal[13 + i]
+	var short := PASSES_BY * size - (foot - other).dot(aside)
+	if short <= 0.0:
+		return
+	foot += aside * minf(short * to_pass, 0.45)
+	var knee := _bend(_goal[9 + i], foot, long[19 + i], long[21 + i], _goal[11 + i] - _goal[9 + i] + aside * short * 0.3)
+	_goal[11 + i] = knee[0]
+	_goal[13 + i] = knee[1]
+
+
 ## Where a foot in the air was last meant to be and how fast it went there, in his own space.
 var _foot_goal: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var _foot_goes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -934,8 +963,10 @@ const SHIFT := 0.24
 ## The same for a quick step of somebody whose foot got too far from under him, and how far that is.
 const CATCH_UP := 0.15
 const FAR_OFF := 0.40
-## How far he bows forward while he stops, in radians for each g.
-const BOWS := 0.70
+## How far he bows forward while he stops, in radians for each g, and how much of the lean he ran with he gives up for it: he stops with
+## his chest up and his hips low. Bent over, his weight is ahead of him and his feet have to reach even further out.
+const BOWS := 0.20
+const STOPS_UPRIGHT := 0.55
 ## How much of a planted foot's own way his leg takes out in one short step.
 const STOPS := 0.7
 ## How high the lowest step is, and how soon a foot is up there, as a share of the step: it leaves the ground with a speed a leg can give
@@ -997,6 +1028,11 @@ func _arms(turn: Basis, pace: float, tips: Basis) -> void:
 				var much := _swings * (1.0 if _gait == strides else 0.45) * swings_by(pace)
 				to = to.lerp(from + real, much)
 				out = out.lerp(upper, much)
+			# Who stops or turns back keeps his elbows bent and his hands up in front of him: they help him balance.
+			if arm_swings(i):
+				var up := smoothstep(0.08, 0.30, -_into.y) * smoothstep(4.0, 2.0, pace)
+				to = to.lerp(from + tips * Vector3(side * 0.05, -0.24, 0.30), up)
+				out = out.lerp(_elbow_goes(i, turn), up)
 		# No hand goes behind his own back.
 		var reach := to - from
 		reach.z = maxf(reach.z, -0.30)
@@ -1170,6 +1206,12 @@ func act(h: float, grip: float) -> void:
 		if flat.length() > 3.0 and not drives:
 			var on := going * change.dot(going)
 			change = on + (change - on).limit_length(cuts)
+		along = change.dot(going)
+		if along < -brakes and not drives and flat.length() > 0.5:
+			change -= going * (along + brakes)
+		if not drives:
+			# Who feels himself tip stops pushing until he has himself upright again.
+			change *= 1.0 - CATCHES_HIMSELF * smoothstep(0.26, 0.61, facing.y.angle_to(_trunk_goal.y))
 		wishes = change
 		# Whoever pushes off has to have his weight ahead of his feet, or he would go over backwards. So the push is what the
 		# place of his feet allows: the feet go where the push needs them, and until they are there he can't push that hard.
@@ -1203,6 +1245,8 @@ func act(h: float, grip: float) -> void:
 					feet = (one + two) * 0.5
 					wide_base = maxf(wide_base, one.distance_to(two) * 0.5)
 			var under_him := Vector2(-change.x, -change.z) * (from_feet / rise)
+			if not drives:
+				under_him = _stops_over(under_him, from_feet)
 			var propped := hand_down and minf(x[7].y, x[8].y) < 0.30
 			_step_to(Vector2.ZERO if propped else under_him + Vector2(middle.x - hips().x, middle.z - hips().z), h)
 			var place_at := feet + (under_him - feet).limit_length(wide_base)
@@ -1357,9 +1401,31 @@ func _legs_can(root: Vector3, hip_goal: Vector3) -> PackedVector3Array:
 	return to
 
 
+## Who only wants to stop sets his feet no further ahead than it takes: a body of this height that goes so fast comes to rest just over a
+## foot put down speed * sqrt(height / g) ahead of it. Any further, and he would sit back behind his own feet.
+const COMES_TO_REST := 1.1
+## How much of his push he gives up when his trunk is far from where he wants it.
+const CATCHES_HIMSELF := 0.8
+## So much further, in metres, when he goes back the other way at once.
+const TURNS_BACK := 0.14
+
+func _stops_over(spot: Vector2, tall: float) -> Vector2:
+	var goes := Vector2(speed.x, speed.z)
+	var pace := goes.length()
+	if pace < 0.05:
+		return spot
+	var more := TURNS_BACK if Vector2(want.x, want.z).dot(goes) < 0.0 else 0.0
+	var way := goes / pace
+	var ahead := spot.dot(way)
+	return spot - way * maxf(ahead - pace * sqrt(tall / G) * COMES_TO_REST - more, 0.0)
+
+
 func _step_to(spot: Vector2, h: float) -> void:
 	var own := Vector3(spot.x, 0, spot.y).rotated(Vector3.UP, -_yaw)
-	_feet = _feet.lerp(Vector2(own.x, own.z).limit_length(0.62 * size), 1.0 - exp((-2.0 if dazed > 0.0 else -6.0) * h))
+	var to := Vector2(own.x, own.z).limit_length(0.62 * size)
+	# Back under himself he gets his feet sooner than out to where a push needs them.
+	var soon := 12.0 if to.length() < _feet.length() and to.dot(_feet) >= 0.0 else 6.0
+	_feet = _feet.lerp(to, 1.0 - exp(-(2.0 if dazed > 0.0 else soon) * h))
 
 
 ## Going down: he only pulls his limbs in a little, so that he is neither a plank nor a rag.

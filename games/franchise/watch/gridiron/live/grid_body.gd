@@ -22,6 +22,7 @@ func learn() -> void:
 	# From real splits: 10 yards in 1.55 s and 40 in 4.5 take 0.72 s here, a slow lineman's 1.85 and 5.3 about 0.95.
 	tau = 1.20 - quick * 0.0055
 	cuts = 4.4 + quick * 0.02
+	brakes = 3.6 + quick * 0.018
 	push = 5.0 + rating("Strength", clampf(pounds() * 0.25, 45.0, 85.0)) * 0.045
 	base = 0.17 + 0.0010 * rating("Footwork", rating("Break tackle", rating("Strength", 65.0)))
 	strong = 0.55 + 0.0065 * rating("Strength", clampf(pounds() * 0.25, 45.0, 85.0))

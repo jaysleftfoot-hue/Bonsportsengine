@@ -1058,7 +1058,8 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	qb.face = PI / 2
 	if ball.holder != qb:
 		# Who gave it away gets out of the other one's way.
-		qb.want = Vector3.ZERO if _hand_off < 0.0 else Vector3(-0.8, 0, signf(qb.middle.z - hb.middle.z) * 2.2)
+		# With the ball gone he is in no hurry: he comes out of his way ahead over a few steps and trots off.
+		qb.want = Vector3.ZERO if _hand_off < 0.0 else _flat(qb.speed).move_toward(Vector3(-0.8, 0, signf(qb.middle.z - hb.middle.z) * 2.2), 0.40)
 		if thrown and _threw >= 0.0:
 			_follows_through(qb)
 			return
@@ -1463,7 +1464,7 @@ func _stem(man: Man, turns: float, out_of: float) -> bool:
 		return false
 	var fast := maxf(man.speed.x, 0.0)
 	# His feet have to get ahead of him before they can brake.
-	if fast * fast - out_of * out_of > 2.0 * (4.2 + 0.016 * skill) * maxf(left - fast * 0.28, 0.05):
+	if fast * fast - out_of * out_of > 2.0 * (3.5 + 0.014 * skill) * maxf(left - fast * 0.28, 0.05):
 		_brakes[man.id] = true
 	if _brakes.has(man.id):
 		man.low = 0.86
@@ -1703,8 +1704,9 @@ func _run_with(man: Man) -> void:
 			if to.dot(man.ahead()) > -0.3:
 				tight = maxf(tight, 1.0 - smoothstep(COVERS.x, COVERS.y, to.length()))
 	_tight = move_toward(_tight, tight, 4.0 * STEP)
-	man.lean = lerpf(0.50, 0.70, _tight)
-	man.low = lerpf(0.90, 0.85, _tight)
+	man.lean = lerpf(0.50, 0.72, _tight)
+	man.low = lerpf(0.90, 0.83, _tight)
+	man.pads_down = _tight
 	if man.place == "HB" and _hand_off >= 0.0 and time < _hand_off + CLAMPS:
 		# Just given to him: both arms close on it, and it is his.
 		var low := 1 - man.tucks

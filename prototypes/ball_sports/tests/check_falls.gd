@@ -8,6 +8,7 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.is_empty() or a[0] == "alone":
 		_alone()
+		_stops()
 	else:
 		_plays(a[1], int(a[2]), int(a[3]), int(a[4]) if a.size() > 4 else 0)
 	print("FALLS: %s" % ("ALL GOOD" if wrong == 0 else "%d WRONG" % wrong))
@@ -39,6 +40,31 @@ func _alone() -> void:
 				if not down.is_empty():
 					wrong += down.size()
 					print("FAIL %s, cut of %d degrees to %d m/s: down %s" % [pose, turn, after, ", ".join(down)])
+
+
+## Who stops out of a run keeps his chest up and his hands above his knees; he doesn't sit there bent over with his hands on them.
+func _stops() -> void:
+	for fast: float in [4.5, 7.0]:
+		for back: float in [0.5, -2.0]:
+			var crowd := Crowd.new()
+			var man: Man = crowd.add(Man.new("WR", 72, 195, {"Speed": 90, "Acceleration": 90, "Agility": 80, "Change of direction": 80}))
+			man.stand_at(Vector3.ZERO, 0.0)
+			man.pose = "run"
+			man.lean = 0.2
+			man.low = 0.90
+			var bent := 0.0
+			var low := 9.0
+			for i in 60 * 3:
+				var t := i / 60.0
+				man.want = Vector3(0, 0, fast if t < 1.8 else back)
+				crowd.tick(1.0 / 60)
+				if t > 2.05 and man.speed.z > 0.3:
+					bent = maxf(bent, rad_to_deg(asin(clampf(man.facing.y.z, -1.0, 1.0))))
+					low = minf(low, maxf(man.x[7].y, man.x[8].y) - maxf(man.x[11].y, man.x[12].y))
+			print("stops from %.1f m/s: bent %.0f degrees at most, a hand at least %.2f m above his knees" % [fast, bent, low])
+			if bent > 28.0 or low < 0.12:
+				wrong += 1
+				print("FAIL: bent over as he stops")
 
 
 func _plays(kind: String, from: int, to: int, most: int) -> void:
