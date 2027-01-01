@@ -117,8 +117,8 @@ func sweet() -> Vector3:
 
 ## Where his bat is at contact when he goes for a ball that far from his sweet spot. He really swings: a body on its way is not where
 ## it would stand.
-func _swings_once(off: Vector3) -> Transform3D:
-	for k in 31:
+func _swings_once(off: Vector3, first := 0, last := 31) -> Transform3D:
+	for k in range(first, last):
 		BallMoves.sample("swing", bats_left, (k - 30) / 120.0, mover.pose, 1.0, _own("swing"))
 		reaches_for(off, (k - 30) / 120.0)
 		if k == 0:
@@ -138,6 +138,29 @@ func aims(off: Vector3, meets: Vector3) -> Vector3:
 	mover.put_back(held)
 	BodyPose.mix(mover.pose, had, 1.0)
 	return off + meets - on
+
+
+## The same, a few pictures of it at a time, so that no frame of the game waits for it.
+func _rehearses(act: Dictionary, off: Vector3) -> void:
+	var at: int = act.get("step", 0)
+	var held := mover.keep()
+	var had := mover.pose.duplicate()
+	if at > 0:
+		mover.put_back(act["mind"])
+	mover.runs = 0.0
+	mover.look = 0.0
+	var aim: Vector3 = act.get("aims", off)
+	var bat := _swings_once(aim, at, mini(at + 6, 31))
+	act["step"] = at + 6
+	if at + 6 < 31:
+		act["mind"] = mover.keep()
+	else:
+		var meets: Vector3 = global_transform.affine_inverse() * (act["meets"] as Vector3)
+		act["aims"] = aim + meets - Geometry3D.get_closest_point_to_segment(meets, bat * Vector3(0, 0.58, 0), bat * Vector3(0, 0.78, 0))
+		act["step"] = 0
+		act["tries"] = act.get("tries", 0) + 1
+	mover.put_back(held)
+	BodyPose.mix(mover.pose, had, 1.0)
 
 
 ## Where the ball leaves his hand in his own frame, when he pitches or throws.
@@ -358,8 +381,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
 		if move == "swing":
 			if act.get("tries", 0) < 3 and tau < -0.22:
-				act["tries"] = act.get("tries", 0) + 1
-				act["aims"] = aims(act.get("aims", off), global_transform.affine_inverse() * (act["meets"] as Vector3))
+				_rehearses(act, off)
 			reaches_for(act.get("aims", off), tau)
 		else:
 			mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / 0.35, 2.0))

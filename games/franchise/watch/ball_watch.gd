@@ -476,7 +476,7 @@ func _begin(scene: Dictionary) -> void:
 	bug.replaying(scene.has("replay"))
 	bug.card(scene.get("card", ""), plan, _today)
 	# What each of them does looks a little different every time, and the same again in the replay.
-	var this_one := hash([plan.ends, plan.ball_at(0.2).get("at", Vector3.ZERO)])
+	var this_one := hash([plan.ends, plan.ball_at(-0.1).get("at", Vector3.ZERO), plan.ball_at(0.2).get("at", Vector3.ZERO)])
 	for key: String in plan.men:
 		for act: Dictionary in plan.men[key].acts:
 			act["way"] = absi(hash([this_one, key, act["at"], act["move"]]))
