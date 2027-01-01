@@ -83,6 +83,7 @@ static func _ratings(rng: RandomNumberGenerator, player: Player, wanted: float) 
 		player.ratings[key] = value
 	player.ratings["stamina"] = 68.0 + (wanted - 60.0) * 0.3 + rng.randfn(0, 7)
 	player.ratings["durability"] = 74.0 + rng.randfn(0, 10)
+	player.ratings[Player.DISCIPLINE] = player.calm(rng.randf())
 	# What a longer or shorter body than usual does for him.
 	for key in Player.RATINGS:
 		player.ratings[key] += BodySize.effect(player.position, player.height, player.wingspan, key)

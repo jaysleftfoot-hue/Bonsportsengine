@@ -260,6 +260,10 @@ func mend() -> void:
 		for man: Man in everybody() + portal + recruits + prospects:
 			if not man.ratings.has("Discipline"):
 				Gridder.give_calm(man)
+	elif sport == Sport.BASKETBALL:
+		for man: Man in everybody() + portal + recruits + prospects:
+			if not man.ratings.has("Discipline"):
+				man.ratings["Discipline"] = Hoops.calm(man, float(absi(hash("%d%s%s" % [man.id, man.first, man.last])) % 1000) / 1000.0)
 	Coaches.mend(self)
 	Farm.open(self)
 	if college:

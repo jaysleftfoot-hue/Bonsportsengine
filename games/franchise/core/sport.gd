@@ -42,7 +42,7 @@ const RATINGS := {
 	"corner": {"Coverage": ["Man coverage", "Zone coverage", "Press", "Catching"], "Mental": ["Play recognition", "Awareness", "Discipline"], "Tackling": ["Tackle", "Hit power", "Pursuit"], "Athletic": ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping"], "Body": ["Stamina", "Injury", "Toughness"]},
 	"safety": {"Coverage": ["Zone coverage", "Man coverage", "Catching"], "Mental": ["Play recognition", "Awareness", "Discipline"], "Tackling": ["Tackle", "Hit power", "Pursuit"], "Athletic": ["Speed", "Acceleration", "Agility", "Change of direction", "Jumping"], "Body": ["Stamina", "Injury", "Toughness"]},
 	"kicker": {"Kicking": ["Kick power", "Kick accuracy"], "Mental": ["Awareness", "Discipline"], "Athletic": ["Speed", "Strength"], "Body": ["Stamina", "Injury", "Toughness"]},
-	"hooper": {"Mental": ["Offensive IQ", "Defensive IQ"], "Finishing": ["Layup", "Dunk", "Post moves"], "Shooting": ["Mid-range", "Three-point", "Free throw"], "Playmaking": ["Ball handling", "Passing"], "Defense": ["Perimeter defense", "Interior defense", "Steal", "Block"], "Rebounding": ["Offensive rebound", "Defensive rebound"], "Physicals": ["Speed", "Strength", "Vertical", "Stamina", "Durability"]},
+	"hooper": {"Mental": ["Offensive IQ", "Defensive IQ", "Discipline"], "Finishing": ["Layup", "Dunk", "Post moves"], "Shooting": ["Mid-range", "Three-point", "Free throw"], "Playmaking": ["Ball handling", "Passing"], "Defense": ["Perimeter defense", "Interior defense", "Steal", "Block"], "Rebounding": ["Offensive rebound", "Defensive rebound"], "Physicals": ["Speed", "Strength", "Vertical", "Stamina", "Durability"]},
 }
 ## What a scouting report on somebody in high school is about.
 const REPORT := {

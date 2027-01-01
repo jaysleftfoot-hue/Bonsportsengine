@@ -22,7 +22,7 @@ func _ready() -> void:
 		StatTable.col("REB", 46, {"kind": "one", "tip": "Rebounds a game"}), StatTable.col("AST", 46, {"kind": "one", "tip": "Assists a game"}), StatTable.col("STL", 46, {"kind": "one", "tip": "Steals a game"}),
 		StatTable.col("BLK", 46, {"kind": "one", "tip": "Blocks a game"}), StatTable.col("FG%", 52, {"kind": "share", "tip": "Field goals made of those tried"}), StatTable.col("3P%", 52, {"kind": "share", "tip": "Threes made of those tried"}),
 		StatTable.col("FT%", 52, {"kind": "share", "tip": "Free throws made of those tried"}),
-		StatTable.col("Mental", 62, {"kind": "score", "tip": "Offensive and defensive IQ"}), StatTable.col("Finish", 62, {"kind": "score", "tip": "Finishing at the basket"}), StatTable.col("Shoot", 62, {"kind": "score", "tip": "Shooting"}),
+		StatTable.col("Mental", 62, {"kind": "score", "tip": "Offensive and defensive IQ. Discipline is not in it"}), StatTable.col("Finish", 62, {"kind": "score", "tip": "Finishing at the basket"}), StatTable.col("Shoot", 62, {"kind": "score", "tip": "Shooting"}),
 		StatTable.col("Playmake", 72, {"kind": "score", "tip": "Passing and dribbling"}), StatTable.col("Defend", 62, {"kind": "score", "tip": "Defense"}), StatTable.col("Rebound", 66, {"kind": "score", "tip": "Rebounding"}), StatTable.col("Physical", 66, {"kind": "score", "tip": "Body and legs"})])
 	_table_view.always_pages = true
 	_table_view.row_chosen.connect(func(player: Player) -> void: player_opened.emit(player))

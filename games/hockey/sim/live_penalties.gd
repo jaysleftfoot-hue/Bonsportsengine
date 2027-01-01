@@ -325,6 +325,12 @@ func _serve(game: LiveGame) -> void:
 			_let_out(game, each, true)
 
 
+## Who comes out of the box gets this many seconds to join the play before his team changes: otherwise the tired killers went off in the
+## very moment he stepped out, and he with them.
+const JOINS_FOR := 6.0
+var _joined_at: Array[float] = [-99.0, -99.0]
+
+
 ## Out of the box. In play he joins his team if it may have one more, and otherwise he skates across to his bench.
 func _let_out(game: LiveGame, sentence: Sentence, joins: bool) -> void:
 	var before := skaters(sentence.side)
@@ -344,6 +350,7 @@ func _let_out(game: LiveGame, sentence: Sentence, joins: bool) -> void:
 		man.leaving = false
 		man.role = _missing_role(side)
 		side.on.append(man)
+		_joined_at[sentence.side] = game.clock
 	if joins and skaters(1 - sentence.side) < others:
 		# Overtime: the other team has a man too many now. The one furthest from the puck goes off, and never the centre or
 		# whoever has it: a whole new unit in the middle of play took the puck to the bench with it.
@@ -1062,6 +1069,8 @@ func changes(game: LiveGame, index: int) -> bool:
 	if not _is_special[index]:
 		return false
 	if not pending.is_empty() or game._passer != null or not game._shot.is_empty() or (game.owner and game.owner.doing != ""):
+		return true
+	if game.clock - _joined_at[index] < JOINS_FOR:
 		return true
 	var side := game.sides[index]
 	var full_again := skaters(0) == full and skaters(1) == full

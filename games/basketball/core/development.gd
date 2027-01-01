@@ -4,7 +4,7 @@ extends RefCounted
 
 const SPEED := 0.23
 ## The body is nearly done growing. What a player learns is mostly in his head and hands.
-const PACE := {"offensive_iq": 1.25, "defensive_iq": 1.25, "speed": 0.45, "agility": 0.5, "speed_with_ball": 0.8, "driving_dunk": 0.7, "standing_dunk": 0.7, "vertical": 0.45, "strength": 1.2, "stamina": 0.8, "durability": 0.0, "three_point": 1.1, "free_throw": 0.9}
+const PACE := {"offensive_iq": 1.25, "defensive_iq": 1.25, "speed": 0.45, "agility": 0.5, "speed_with_ball": 0.8, "driving_dunk": 0.7, "standing_dunk": 0.7, "vertical": 0.45, "strength": 1.2, "stamina": 0.8, "durability": 0.0, "discipline": 0.4, "three_point": 1.1, "free_throw": 0.9}
 
 
 static func summer(league: League, team: Team, player: Player) -> void:
@@ -24,7 +24,10 @@ static func summer(league: League, team: Team, player: Player) -> void:
 	var before := player.overall()
 	for key in Player.RATINGS:
 		var change := better * float(PACE.get(key, 1.0)) * Bench.practice(team, key) + rng.randfn(0.0, 1.4)
-		player.ratings[key] = clampi(roundi(float(player.ratings[key]) + change), 25, 99)
+		if key == Player.DISCIPLINE:
+			# That comes with the years.
+			change += 1.0
+		player.ratings[key] = clampi(roundi(player.rating(key) + change), 25, 99)
 	player.forget()
 	# Now and then somebody turns out better, or not as good, as anyone thought.
 	if rng.randf() < 0.09:
