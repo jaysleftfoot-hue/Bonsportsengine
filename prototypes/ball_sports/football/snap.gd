@@ -93,6 +93,8 @@ const LETS_GO := 0.48
 ## After the ball has left: when his arm has come through and he stands balanced again.
 const RECOVERS := 0.42
 var _tried := {}
+## Defenders who have seen where the ball is.
+var _saw := {}
 ## Since when a tackler has hold of the runner, by his id.
 var _has_since := {}
 var _wrapped := {}
@@ -141,17 +143,23 @@ func _init(seed_used := 1, play := "run") -> void:
 				"OL", "DL":
 					_lineman(man)
 				"QB":
-					man.pose = "ready"
-					man.lean = 0.35
-					man.low = 0.88
+					man.pose = "gun"
+					man.lean = 0.24
+					man.low = 0.95
+					man.front = 0
+					man.splits = Vector2(0.06, 0.06)
+					man.wider = 0.07
 				"HB", "LB", "DB":
 					man.pose = "wait"
 					# Those who cover stand higher and on their toes: they have to be off with the receiver.
 					man.lean = 0.60 if group == "DB" else 0.85
 					man.low = 0.88 if group == "DB" else 0.84
+					man.wider = 0.05
+					if place == "CB":
+						_upright(man)
+						man.low = 0.90
 				_:
-					man.lean = 0.35
-					man.low = 0.90
+					_upright(man)
 			man.stand_at(Vector3(row[1] * 0.9144, 0, row[2] * 0.9144), PI / 2 if team == 0 else -PI / 2)
 	for row: Array in [["R", 73, 205, Vector3(-12.5, 0, 4.6)], ["U", 72, 214, Vector3(-12.0, 0, -5.4)], ["DJ", 71, 190, Vector3(0.0, 0, -FIELD - 0.7)], ["LJ", 74, 198, Vector3(0.0, 0, FIELD + 0.7)], ["BJ", 70, 184, Vector3(21.0, 0, 1.5 * strong)]]:
 		var man := crowd.add(Man.new(row[0], row[1], row[2], {"Speed": 55.0}))
@@ -233,6 +241,17 @@ func _lineman(man: Man) -> void:
 		man.pose = "wait"
 		man.lean = 0.78 + deep * 0.06
 		man.low = 0.83 + deep * 0.02
+
+
+## How a receiver or a corner waits: one foot up, the other back on its ball, the weight over the front one, and every man his own way.
+func _upright(man: Man) -> void:
+	var luck := dice.of("upright stances")
+	man.pose = "split"
+	man.front = luck.randi_range(0, 1)
+	man.splits = Vector2(luck.randf_range(0.14, 0.20), luck.randf_range(0.30, 0.42))
+	man.lean = luck.randf_range(0.42, 0.62)
+	man.low = luck.randf_range(0.91, 0.94)
+	man.arms_wait = luck.randi_range(0, 2)
 
 
 func man_at(place: String, which := 0) -> Man:
@@ -338,6 +357,9 @@ func _catch(man: Man) -> bool:
 	var chance := clampf(0.60 + hands * 0.0045 - maxf(hard - 18.0, 0.0) * 0.02 - (0.15 if man.dazed > 0.0 else 0.0), 0.05, 0.99)
 	if one_hand:
 		chance *= 0.45
+	if man.team == 1:
+		# Most balls a defender gets to he knocks away.
+		chance *= 0.62
 	if man.place == "QB":
 		chance = 0.995
 	_tried[man.id] = true
@@ -1193,7 +1215,7 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 	var has := ball.holder
 	var read := 0.62 - man.rating("Play recognition", man.rating("Defensive IQ")) * 0.004
 	# He stays down in his stance until he has read the snap.
-	var waits := time < (0.10 if man.place in ["CB", "SS", "FS"] else read * 0.5) and man.pose == "wait"
+	var waits := time < (0.10 if man.place in ["CB", "SS", "FS"] else read * 0.5) and man.pose in ["wait", "split"]
 	if not waits:
 		man.pose = "ready"
 		man.lean = 0.30
@@ -1202,7 +1224,9 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 	if thrown and has == null:
 		if man.place in ["CB", "FS", "SS", "MLB", "LOLB", "ROLB"]:
 			var left := maxf(arrives - time, 0.05)
-			if man.middle.distance_to(aims) < left * man.top + 3.0:
+			if _plays_ball(man, left):
+				_get_ball(man)
+			elif man.middle.distance_to(aims) < left * man.top + 3.0:
 				_go(man, aims, 99.0)
 			else:
 				# Too far for the ball: he goes where the receiver would run after the catch, and saw the ball leave.
@@ -1260,6 +1284,26 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 		_go(man, to, clampf(mine.speed.x + 0.5, 3.0, 5.5), mine.middle)
 	else:
 		_go(man, to)
+
+
+## Does a defender go for the ball with his hands? He has to have seen it in the air: who has it in his eyes does, and who runs with his
+## back to it looks round for it, sooner with better ball skills and a better eye for the play. And he has to get there as soon as the
+## receiver; otherwise he goes on to the man.
+func _plays_ball(man: Man, left: float) -> bool:
+	var skill := (man.rating("Ball skills", 55.0) + man.rating("Play recognition", man.rating("Defensive IQ", 60.0))) * 0.5
+	if not _saw.has(man.id):
+		if time < _threw + 0.42 - skill * 0.003:
+			return false
+		var to_ball := (ball.at - man.x[2]).normalized()
+		if to_ball.dot(man.facing.z) < 0.15 and left > 0.15 + skill * 0.006:
+			return false
+		_saw[man.id] = true
+	if left > 0.75 or _tried.has(man.id):
+		return false
+	var spot := Vector3(aims.x, 0, aims.z)
+	var mine := (_flat(man.middle + man.speed * left * 0.6) - spot).length()
+	var his := (_flat(target.middle + target.speed * left * 0.6) - spot).length() if target else 9.0
+	return mine < his + 0.1 + skill * 0.004 and mine < 1.2 + left * man.top * 0.5
 
 
 func _deepest_man() -> Man:

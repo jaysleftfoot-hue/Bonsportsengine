@@ -5,6 +5,12 @@ extends BseAthlete
 
 ## Which hand he puts on the ground in a three-point stance: 0 the left, 1 the right. The foot on that side is the one further back.
 var hand := 1
+## How he stands before the snap when he is up: the foot in front (0 the left), how far that one is ahead and the other one behind, how much
+## wider than usual, and what his arms do: 0 they hang, 1 hands up at his belt, 2 one ahead and one back like a sprinter.
+var front := 0
+var splits := Vector2.ZERO
+var wider := 0.0
+var arms_wait := 0
 
 
 ## What his ratings mean for his body. Top speed and time to reach it come from 40-yard times: see tests/check_facts.gd.
@@ -31,6 +37,8 @@ func arm_swings(i: int) -> bool:
 
 
 func foot_set(i: int) -> Vector3:
+	if pose in ["split", "gun", "wait"]:
+		return Vector3((1.0 - 2.0 * i) * wider, 0, splits.x if i == front else -splits.y) * size
 	return Vector3(0, 0, -0.24) if pose == "three" and i == hand else Vector3.ZERO
 
 
@@ -45,6 +53,15 @@ func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) ->
 			var thigh := _goal[11 + i] - _goal[9 + i]
 			var over := Vector3(side * 0.25, 1.0, 0.35).slide(thigh.normalized()).normalized()
 			return _goal[9 + i] + thigh * 0.74 + over * (0.160 * wide)
+		"split":
+			# The arms hang from the shoulders, whatever his trunk does.
+			match arms_wait:
+				1: return from + Vector3(-side * 0.05, -0.34, 0.26)
+				2: return from + (Vector3(side * 0.02, -0.34, -0.20) if i == front else Vector3(-side * 0.05, -0.30, 0.27))
+			return from + Vector3(side * 0.03, -0.51, 0.09)
+		"gun":
+			# Waiting for the snap: hands open in front of his belly.
+			return from + tips * Vector3(-side * 0.07, -0.33, 0.30)
 		"block":
 			return from + tips * Vector3(-side * 0.02, -0.26, 0.36)
 		"carry":
