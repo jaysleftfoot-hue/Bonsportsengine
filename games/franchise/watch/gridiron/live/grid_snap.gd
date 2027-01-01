@@ -124,6 +124,10 @@ var _saw := {}
 ## Since when a tackler has hold of the runner, by his id.
 var _has_since := {}
 var _wrapped := {}
+## How hard each tackler came in, in m/s, and what is left of the runner's stand against all who have him, from 0 to 1.
+var _hit_with := {}
+var _gone := 0.0
+var _stood_for: GridBody = null
 ## When the passer was caught with the ball, in seconds.
 var _caught_at := -1.0
 var nearest_hands := [99.0, 0.0, 0.0]
@@ -134,6 +138,8 @@ var checks := false
 ## How many looks there were, and how many found two men more than 10 and more than 20 mm inside each other.
 var looks := Vector3i.ZERO
 var _stuck := 0.0
+## A catch counts once he has come down in the field with a foot.
+var _foot_in := true
 var _furthest := -99.0
 
 
@@ -397,11 +403,21 @@ func _pays(man: GridBody, other: GridBody) -> float:
 	if other == null:
 		return 0.0
 	var close := 0.0 if kind != "run" else maxf(4.0 - absf(other.middle.z - _gap), 0.0) * 0.5
-	return _cost(man, other) - (7.0 if other.place in ["LE", "DT", "RE"] else 3.5 + close)
+	return _cost(man, other) - ((9.5 if kind == "run" else 7.0) if other.place in ["LE", "DT", "NT", "RE"] or kind == "run" and other.middle.x < ON_LINE else 3.5 + close)
 
 
 func _cost(man: GridBody, other: GridBody) -> float:
-	return absf(other.middle.z - man.middle.z) + maxf(other.middle.x, 0.0) * 0.3
+	var aside := absf(other.middle.z - man.middle.z)
+	# Who stands on the line is in the backfield before a blocker comes from far beside him: the one next to him has to take him.
+	if kind == "run" and other.middle.x < ON_LINE:
+		aside += maxf(aside - 2.0, 0.0) * 3.0
+	return aside + maxf(other.middle.x, 0.0) * 0.3
+
+
+## How far a run blocker keeps his middle on the runner's side of the man he blocks, in metres, when he is good at it.
+const INSIDE := 0.55
+## Nearer to the ball than this, in metres, a defender counts as on the line.
+const ON_LINE := 2.0
 
 
 func step() -> void:
@@ -442,6 +458,7 @@ func step() -> void:
 					center.foot_to[i] = Vector3(center.x[13 + i].x, 0.09, center.x[13 + i].z)
 	_arms_slide()
 	_hindered()
+	_is_tackled()
 	_open_hands()
 	crowd.tick(STEP, _ball_step)
 	_after()
@@ -550,6 +567,7 @@ func _closed() -> bool:
 		carrier = man
 		_furthest = -99.0
 		result = "caught" if man.team == 0 else "intercepted"
+		_foot_in = false
 		_run_to = _flat(man.speed)
 		_lane = 0.0 if man.team == 0 else PI
 	else:
@@ -584,7 +602,14 @@ func _after() -> void:
 		else:
 			_stuck += STEP
 		_furthest = maxf(_furthest, spot * _way())
-		if man.limp or _on_ground(man):
+		if not _foot_in:
+			for i in 2:
+				_foot_in = _foot_in or absf(man.x[13 + i].z) < FIELD - SHOE and man.x[13 + i].y < man.ground[13 + i] + 0.03
+		if not _foot_in and _steps_out(man):
+			over = time
+			_note("%s comes down out of bounds: incomplete" % man.place)
+			result = "incomplete"
+		elif _on_ground(man):
 			over = time
 			_note("%s is down after %.1f yards" % [man.place, spot])
 			if man == man_at("QB") and man.team == 0 and not _sells_run():
@@ -593,11 +618,14 @@ func _after() -> void:
 					if hold.on == man and hold.man.team == 1 and not hold.man.limp and hold.man.speed.length() > 1.0:
 						hold.man.goes_down(crowd.now)
 			result = "fumble, %s has it" % ["the offense", "the defense"][recovered] if recovered >= 0 else _verdict(man, spot)
-		elif _stuck > WHISTLE:
+		elif _stuck > WHISTLE and not man.limp and _stuck < STOPPED:
+			# Held up and going nowhere: all of them together bring him down, and the whistle waits for his knee.
+			man.goes_down(crowd.now)
+		elif _stuck > STOPPED:
 			over = time
 			_note("%s is stopped, forward progress %.1f yards" % [man.place, _furthest * _way()])
 			result = _verdict(man, _furthest * _way())
-		elif absf(ball.at.z) > FIELD or absf(ball.at.x) > 48.0:
+		elif _steps_out(man) or absf(ball.at.x) > 48.0:
 			over = time
 			_note("out of bounds after %.1f yards" % spot)
 			result = "out after %.1f yards" % spot if man.team == 0 else _verdict(man, spot)
@@ -607,6 +635,16 @@ func _after() -> void:
 		result = "incomplete"
 
 
+## A foot that touches the line or what lies beyond it is out, wherever the ball is. In the air over it he is still in.
+const SHOE := 0.05
+func _steps_out(man: GridBody) -> bool:
+	for i in 2:
+		if absf(man.x[13 + i].z) > FIELD - SHOE and man.x[13 + i].y < man.ground[13 + i] + 0.03:
+			return true
+	return false
+
+
+## Down is who touches the ground with a knee, an elbow or his body. Hands and feet don't count.
 func _on_ground(man: GridBody) -> bool:
 	for i in [0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12]:
 		if man.x[i].y < man.ground[i] + 0.012:
@@ -629,7 +667,7 @@ func _think() -> void:
 		if man.limp:
 			man.want = Vector3.ZERO
 			# Nobody stays down who can get up; whoever still holds on to the runner or lies under somebody can't yet.
-			if (man != ball.holder or over >= 0.0 and time > over + 0.9) and time > man.down_at + 0.45 and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
+			if (man != ball.holder or over >= 0.0 and time > over + 0.9) and crowd.now > man.down_at + 0.45 and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
 				man.get_up()
 			continue
 		man.drives = false
@@ -761,7 +799,7 @@ func _falls_on_it(man: GridBody) -> bool:
 			carrier = man
 			_note("%s falls on the loose ball" % man.place)
 			recovered = man.team
-			man.goes_down(time)
+			man.goes_down(crowd.now)
 	return true
 
 
@@ -1063,11 +1101,12 @@ func _block(man: GridBody, other: GridBody) -> void:
 			man.work(other, -_flat(guards - other.middle) if goes == 0.0 else _flat(guards - other.middle), 1.6 if goes == 0.0 else goes)
 	else:
 		var ahead_of := other.middle + other.speed * clampf(far * 0.12, 0.0, 0.5)
-		if far > 1.4:
+		if man.place != "WR" or far > 1.4:
 			# Not to where he is but into his way to the runner, and the better he knows it the more so.
 			var runner := man_at("HB") if ball.holder == null or ball.holder.place == "QB" else ball.holder
 			var his := _flat(runner.middle + _flat(runner.speed) * 0.4 - other.middle)
-			ahead_of += his.normalized() * minf(minf(far * 0.45, his.length() * 0.5), 2.2) * clampf(skill * 0.0125, 0.3, 1.0)
+			# Chest to chest he keeps his own body on that side too, so that the other one has to go through him.
+			ahead_of += his.normalized() * minf(minf(maxf(far * 0.45, INSIDE), his.length() * 0.5), 2.2) * clampf(skill * 0.0125, 0.3, 1.0)
 		# Upright while he has to run there, low when he gets to him.
 		man.lean = lerpf(0.62, 0.30, smoothstep(1.6, 3.5, far))
 		man.low = lerpf(0.98 - skill * 0.0022, 0.92, smoothstep(1.6, 3.5, far))
@@ -2103,6 +2142,9 @@ func _defense(man: GridBody, qb: GridBody, hb: GridBody) -> void:
 		elif _sees_it_gone(man):
 			_pulls_up(man, qb)
 		return
+	if line and time > 0.12 and _sells_run() and (has == qb or has == hb and time < _hand_off + read * 0.5) and _flat(has.middle - man.middle).length() > 2.2:
+		_holds_gap(man)
+		return
 	if has and has != qb or has == qb and line and time > 0.12:
 		if has != qb and time < _hand_off + read * (0.4 if _fires >= 0.0 else 1.0) and not line and result != "caught":
 			# He hasn't seen yet who has the ball, but he sees who comes at him.
@@ -2123,6 +2165,19 @@ func _defense(man: GridBody, qb: GridBody, hb: GridBody) -> void:
 	if time < read * (0.35 if man.id >= 18 else 0.8):
 		return
 	coverage.plays(self, man, qb, hb, read)
+
+
+## The line in front of him fires out low: that is a run. Until he sees who has the ball he stays in his gap, goes into the blocker across
+## from him and a step over the line, and the ends don't let anybody outside. Running at the passer there would open the gap.
+func _holds_gap(man: GridBody) -> void:
+	var at: float = _gap_of.get(man.id, NAN)
+	if is_nan(at):
+		at = man.middle.z + (0.3 * signf(man.middle.z) if absf(man.middle.z) > 2.5 else 0.0)
+		_gap_of[man.id] = at
+	_go(man, Vector3(-0.4, 0, at), 3.2, Vector3(-4.0, 0, at * 0.6))
+	man.lean = 0.42
+	man.low = 0.80
+var _gap_of := {}
 
 
 ## A rusher needs a moment to see that the ball is gone; who reads the game well sees it in the quarterback's arm.
@@ -2358,9 +2413,13 @@ const WRAP := 2.2
 const SLIDES := 1.6
 ## How long a held runner who gains nothing may still fight before the whistle goes, in seconds.
 const WHISTLE := 0.9
+## And after how long the officials blow it dead even if he still doesn't fall.
+const STOPPED := 3.0
 static var DIVE_FAR := 0.45
 ## How fast a tackler who has shortened his steps still comes at the runner, in m/s.
 const COMES_ON := 4.6
+## From how far off he gets his pads down for the hit, in metres.
+const STRIKES := 1.9
 
 
 ## Whoever has him doesn't run along: he sinks, digs his feet in and pulls. If that is not enough he goes down and hangs on with all he
@@ -2371,10 +2430,11 @@ func _drag_down(man: GridBody, has: GridBody) -> void:
 		return
 	if not _has_since.has(man.id):
 		_has_since[man.id] = time
+		_hit_with[man.id] = maxf(_flat(man.speed - has.speed).dot(_flat(has.middle - man.middle).normalized()), 0.0)
 	var sacks := _in_pocket(has)
 	var since: float = time - _has_since[man.id]
 	man.low = 0.70
-	man.lean = 0.62
+	man.lean = 0.62 if sacks else lerpf(0.90, 0.62, smoothstep(0.10, 0.45, since))
 	man.drives = true
 	# He keeps his feet going and runs through him, and pulls the thighs in to his own chest.
 	var through := _flat(has.middle - man.middle).normalized()
@@ -2391,12 +2451,12 @@ func _drag_down(man: GridBody, has: GridBody) -> void:
 					hold.most *= WRAP
 	if sacks:
 		if since > LANDS_ON_HIM - man.rating("Tackling", 55.0) * 0.002:
-			man.goes_down(time)
+			man.goes_down(crowd.now)
 		return
 	# Whoever is dragged along behind him can't run with it: he lets his weight hang.
 	var dragged := _flat(has.speed).dot(through) > 1.5 or crowd.hands_on(man, has) == 1
 	if since > (HANGS_ON if dragged else 1.1) - man.rating("Tackling", 55.0) * 0.003 and has.speed.length() > 1.0:
-		man.goes_down(time)
+		man.goes_down(crowd.now)
 
 
 ## How hard a rusher keeps running through the passer he has, in m/s, and after how long, in seconds, all his weight goes down with him.
@@ -2456,6 +2516,79 @@ func _is_sacked(qb: GridBody) -> void:
 				break
 	qb.low = lerpf(0.88, 0.62, gives)
 	qb.lean = lerpf(0.20, 0.50, gives)
+
+
+## How long an average runner stays up with both arms of one average tackler round him, in seconds, and the least and most of it.
+## Held against Madden 13: 0.6 s from the first touch to the ground, 0.3 to 1.5.
+const STANDS := 0.38
+const STANDS_LEAST := 0.06
+const STANDS_MOST := 1.30
+## How fast a tackler goes over on top of the man he brought down, in m/s at his middle; an estimate.
+const FALLS_ON := 2.4
+
+
+## Tacklers have the runner. He drives his legs as long as he can; then his feet stop and all of them go over together, the way they
+## are going: whoever had the better of the hit falls forward. Both ratings, both weights, how hard the hit was and how many there are decide
+## how long that takes.
+func _is_tackled() -> void:
+	var has: GridBody = ball.holder
+	for man in crowd.men:
+		man.trails = Vector3.ZERO
+		if has and man.team == 1 - has.team:
+			man.swept = Vector3.ZERO
+			if has.limp and not man.limp and not _in_pocket(has) and crowd.hands_on(man, has) == 2 and _lands_with(man, has):
+				# He had him, so he goes over with him, forward and on top of him.
+				man.swept = _flat(has.middle - man.middle).normalized() * FALLS_ON
+	for hold in crowd.holds:
+		if hold.man.limp and hold.on == has and hold.man.team != has.team:
+			var pulled := _flat(has.hips() - hold.man.hips())
+			if pulled.length() > 0.25 and _flat(has.speed).dot(pulled.normalized()) > 1.2:
+				hold.man.trails = pulled.normalized()
+	if has != _stood_for:
+		if _stood_for:
+			_stood_for.swept = Vector3.ZERO
+		_stood_for = has
+		_gone = 0.0
+	if has == null or has.limp or has.flies >= 0.0 or _in_pocket(has):
+		return
+	var all := _flat(has.speed) * has.weight
+	var weighs := has.weight
+	var first: GridBody = null
+	var pulls := 0.0
+	for man in crowd.men:
+		if man.team == has.team or man.team > 1 or not _has_since.has(man.id):
+			continue
+		var arms := crowd.hands_on(man, has)
+		if arms == 0:
+			continue
+		var stays := STANDS + (has.rating("Break tackle", 60.0) - man.rating("Tackling", 55.0)) * 0.008
+		stays += (has.weight - man.weight) * 0.004 - (float(_hit_with.get(man.id, 3.0)) - 3.5) * 0.05
+		pulls += (1.0 if arms == 2 else 0.25) / clampf(stays, STANDS_LEAST, STANDS_MOST)
+		if arms == 2:
+			all += _flat(man.speed) * man.weight
+			weighs += man.weight
+			if first == null or _has_since[man.id] < _has_since[first.id]:
+				first = man
+	_gone = clampf(_gone + (pulls if pulls > 0.0 else -1.5) * STEP, 0.0, 1.0)
+	if _gone < 1.0 or first == null:
+		has.swept = Vector3.ZERO
+		return
+	var goes := all / weighs
+	if goes.length() < 1.2:
+		goes = _flat(has.middle - first.middle).normalized() * lerpf(1.8, 3.0, clampf((first.weight - 80.0) / 60.0, 0.0, 1.0))
+	has.swept = goes
+	has.want = goes
+	has.low = 0.74
+	has.lean = 0.55
+
+
+## The first two who have their arms round him land with him; the others stay up.
+func _lands_with(man: GridBody, has: GridBody) -> bool:
+	var before := 0
+	for mate in crowd.men:
+		if mate != man and mate.team == man.team and _has_since.has(mate.id) and crowd.hands_on(mate, has) == 2 and _has_since[mate.id] <= _has_since.get(man.id, INF):
+			before += 1
+	return before < 2
 
 
 ## How much one arm on a part takes from the stride of who is held: round the trunk or hips little, round a thigh more, round a shin most.
@@ -2557,6 +2690,45 @@ func _chase(man: GridBody, has: GridBody, line: bool) -> void:
 		man.want *= lerpf(0.55, 1.0, goes.dot(Vector3(sin(man.face), 0, cos(man.face))) * 0.5 + 0.5)
 
 
+## The chance, each time he tries with one hand, that he gets off a blocker while the run isn't near him yet: of a lineman and of the
+## others, when both are as good. An even lineman is held for more than two seconds about three times in four.
+const TEARS_OFF := Vector2(0.014, 0.030)
+## So many points better at it make that chance 2.7 times as big.
+const TEARS_EDGE := 16.0
+func _tears_off(blocker: GridBody, man: GridBody, line: bool) -> float:
+	var edge := block_edge(blocker, man, blocker.rating("Run block", 60.0))
+	return (TEARS_OFF.x if line else TEARS_OFF.y) * exp(clampf(-edge, -40.0, 40.0) / TEARS_EDGE)
+
+
+## How hard a defender plans to brake when he crosses in front of a runner, in m/s2: at a high and at a low football IQ. His feet can do about 6.
+const BRAKES_IN := Vector2(3.0, 8.0)
+
+
+## The last man between the runner and the end zone, the last metres: square to him, feet under him, inside his frame. He gives ground in
+## short steps and goes along with every step to the side, never turns his hips, and comes up into him when he is there. Who knows the
+## game less sees the steps later and less well.
+const MIRRORS := Vector2(4.0, 9.0)
+func _mirrors(man: GridBody, has: GridBody, gap: Vector3, far: float, knows: float) -> void:
+	if has.team != 0 or has == man_at("QB") and _in_pocket(has) or not _is_last(man, has) and not _mirroring.has(man.id):
+		return
+	var closing := _flat(has.speed - man.speed).dot(-gap / maxf(far, 0.1))
+	if far > MIRRORS.y or closing < 1.0 or (man.middle.x - has.middle.x) * _way() < 0.3 or absf(gap.z) > far * 0.75:
+		_mirroring.erase(man.id)
+		return
+	_mirroring[man.id] = true
+	var sees := lerpf(0.35, 1.0, smoothstep(0.30, 0.80, knows))
+	var until := clampf(far / maxf(closing, 1.0), 0.15, 1.2)
+	# Where the two would miss each other, and over there with everything short steps have.
+	var miss := gap.z + (has.speed.z - man.speed.z) * until * 0.9
+	var aside := clampf(has.speed.z + (miss / until) * 1.6 * sees, -5.5, 5.5)
+	var gives := clampf(absf(has.speed.x) * 0.42, 0.0, 3.6) * smoothstep(1.8, MIRRORS.x, far) * _way()
+	man.want = Vector3(gives, 0, aside)
+	man.face = atan2(gap.x, gap.z)
+	man.low = 0.82
+	man.lean = 0.42
+var _mirroring := {}
+
+
 func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 	var gap := _flat(has.middle - man.middle)
 	var far := gap.length()
@@ -2614,6 +2786,14 @@ func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 		var goes := _flat(man.speed)
 		man.want = goes + (man.want - goes).limit_length(6.0)
 		man.face = lerp_angle(atan2(gap.x, gap.z), atan2(man.want.x, man.want.z), runs * 0.9) if man.want.length() > 1.0 else atan2(gap.x, gap.z)
+	if not line and (man.middle.x - has.middle.x) * _way() > 2.0:
+		# In front of him he crosses no faster than he can still brake before he is past him: whoever runs by on the inside never tackles
+		# him. Who knows the game less brakes too late.
+		var off := has.middle.z - man.middle.z
+		var most := sqrt(2.0 * lerpf(BRAKES_IN.y, BRAKES_IN.x, smoothstep(0.35, 0.85, knows)) * absf(off)) + 0.6
+		var over := (man.want.z - has.speed.z) * signf(off) - most
+		if over > 0.0:
+			man.want.z -= over * signf(off)
 	_comes_square(man, has, to, knows)
 	if far < 4.5 and _flat(man.speed - has.speed).dot(gap) > 0.0:
 		# Close to him he turns to where the runner will be, not to where he is.
@@ -2628,7 +2808,7 @@ func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 	var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
 	var rusher := has.place == "QB" and has.team == 0 and man.team == 1 and not _sells_run()
 	for hold in crowd.holds:
-		if not rusher and hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0018 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
+		if not rusher and hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < (_tears_off(hold.man, man, line) * 4.0 if line else sheds * (0.0130 if breaks else 0.0040) if far < (2.6 if line else 3.5) else sheds * (0.0060 + 0.0060 * knows) if breaks else _tears_off(hold.man, man, line)):
 			hold.most = 0.0
 			_shed[Vector2i(hold.man.id, man.id)] = time
 	# Whoever is in the way is hit with the hands first.
@@ -2686,9 +2866,17 @@ func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
 		var on_him := _flat(has.speed).dot(gap / far)
 		var along_with := _flat(has.speed) - gap / far * minf(on_him, 0.0)
 		man.want = (along_with * lerpf(0.5, 1.0, knows) + gap / far * 5.0).limit_length(man.top)
+	if far < STRIKES and not _in_pocket(has):
+		# Pads under his pads: he sinks on the last step, back nearly level, and hits him with the shoulder at the belt. Who tackles badly
+		# stays up and hits him high.
+		var sure := smoothstep(35.0, 80.0, man.rating("Tackling", 55.0))
+		var at := smoothstep(STRIKES, 1.0, far)
+		man.lean = lerpf(man.lean, lerpf(0.62, 1.0, sure), at)
+		man.low = lerpf(man.low, lerpf(0.84, 0.72, sure), at)
 	if _in_pocket(has) and far < RUNS_THROUGH:
 		_hits_passer(man, has, gap, far)
 	_steers(man, has, gap, knows)
+	_mirrors(man, has, gap, far, knows)
 	# His arms come up early enough to be there when the two meet.
 	if far < 1.35 + clampf(closing, 0.0, 9.0) * 0.10 and gap.normalized().dot(man.ahead()) > 0.3:
 		var round_him := has.hips() + Vector3(0, -0.10, 0) + gap.normalized() * 0.12
