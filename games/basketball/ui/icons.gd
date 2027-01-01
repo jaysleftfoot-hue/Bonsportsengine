@@ -111,43 +111,4 @@ static func crest(primary: Color, secondary: Color, size: int, letter := "", sty
 
 ## A letter of the heading font as an SVG path that fits in the area.
 static func _glyph(letter: String, area: Rect2) -> String:
-	var text := TextServerManager.get_primary_interface()
-	var font: RID = UiKit.head_font.get_rids()[0]
-	var shape := text.font_get_glyph_contours(font, 64, text.font_get_glyph_index(font, 64, letter.unicode_at(0), 0))
-	if shape.is_empty() or (shape["points"] as PackedVector3Array).is_empty():
-		return ""
-	var points: PackedVector3Array = shape["points"]
-	var bounds := Rect2(points[0].x, points[0].y, 0, 0)
-	for point in points:
-		bounds = bounds.expand(Vector2(point.x, point.y))
-	var zoom := minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
-	var write := func(point: Vector3) -> String:
-		var spot := area.get_center() + (Vector2(point.x, point.y) - bounds.get_center()) * zoom
-		return "%.2f %.2f" % [spot.x, spot.y]
-	var path := ""
-	var first := 0
-	for last: int in shape["contours"]:
-		var count := last - first + 1
-		# Starts on the outline itself. Many round letters begin with a point that only pulls on the curve.
-		var start := 0
-		while start < count - 1 and points[first + start].z != TextServer.CONTOUR_CURVE_TAG_ON:
-			start += 1
-		path += "M" + write.call(points[first + start])
-		var i := 1
-		while i <= count:
-			var point := points[first + (start + i) % count]
-			var next := points[first + (start + i + 1) % count]
-			if point.z == TextServer.CONTOUR_CURVE_TAG_ON:
-				path += "L" + write.call(point)
-				i += 1
-			elif point.z == TextServer.CONTOUR_CURVE_TAG_OFF_CUBIC:
-				path += "C%s %s %s" % [write.call(point), write.call(next), write.call(points[first + (start + i + 2) % count])]
-				i += 3
-			else:
-				# Between two curve points in a row the line goes through the middle.
-				var on := next.z == TextServer.CONTOUR_CURVE_TAG_ON
-				path += "Q%s %s" % [write.call(point), write.call(next if on else (point + next) / 2.0)]
-				i += 2 if on else 1
-		path += "z"
-		first = last + 1
-	return path
+	return BseNetworkMark.outline(UiKit.head_font, letter, area)
