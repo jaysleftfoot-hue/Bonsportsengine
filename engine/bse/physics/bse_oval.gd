@@ -189,7 +189,7 @@ func parts_from(man: BseAthlete) -> void:
 		var k := BseAthlete.PARTS[part * 2 + 1]
 		var a := man.x[i]
 		var b := man.x[k]
-		var thick := man.thick[part] + (PADS if part in AGAINST else 0.0)
+		var thick := man.thick[part] + (PADS if part in AGAINST else 0.0) + (FOLDED if man.limp else 0.0)
 		var u := clampf((at - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0, 1)
 		var way := a.lerp(b, u) - at
 		var far := way.length()
@@ -285,6 +285,7 @@ func pulled_in(lent := 0.0, quick := DRAWS_IN) -> bool:
 func carried(h := 1.0 / 240) -> void:
 	var man := holder
 	_drawn = Vector3.ZERO
+	_folded = move_toward(_folded, float(man.limp), FOLDS_BY * h)
 	var right := man.x[8]
 	match how:
 		1:
@@ -589,6 +590,11 @@ func _steadies(man: BseAthlete) -> void:
 
 ## How much further out his pads and his shirt are than his body.
 static var PADS := 0.046
+## Somebody folded up on the ground bulges further out of his straight bones than one who stands: so much more, in metres, and how fast
+## that comes and goes, as a share a second.
+const FOLDED := 0.018
+const FOLDS_BY := 4.0
+var _folded := 0.0
 ## The parts of who carries it that it lies against: trunk, shoulders, hips and his head. His arms give way to it.
 static var AGAINST: Array[int] = [0, 1, 2, 3]
 
@@ -599,7 +605,7 @@ func _wards_off(man: BseAthlete) -> void:
 	if how == 0:
 		# And his knees come up beside it.
 		for side in 2:
-			_wards(man, 9 + side, 11 + side, 0.0, 1.0, man.thick[8 + side] + PADS * 0.6)
+			_wards(man, 9 + side, 11 + side, 0.0, 1.0, man.thick[8 + side] + PADS * 0.6 + FOLDED * _folded)
 	_wards(man, 5 + other, 7 + other, 0.35, 1.0, man.thick[6 + other])
 	if how == 0:
 		_lies_along(man)
@@ -662,7 +668,7 @@ func _seat(man: BseAthlete) -> void:
 			var way := Vector3.ZERO
 			for q in 6:
 				var spot := a.lerp(b, q / 5.0)
-				var into := man.thick[part] + (PADS if part < 3 else 0.0) - outside(spot)
+				var into := man.thick[part] + (PADS + FOLDED * _folded if part < 3 else 0.0) - outside(spot)
 				if into > deep:
 					var own := (at - spot) * turn
 					var out := turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))
