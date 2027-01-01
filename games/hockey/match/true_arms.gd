@@ -98,7 +98,8 @@ func follow(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, li
 ## The very last: no palm turns over from one picture to the next. One on the shaft rolls round it, and the fist stays where it is.
 func calm_palms(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float, lies: bool, delta: float) -> void:
 	var chest := (skeleton.get_bone_global_pose(footing._chest).basis.orthonormalized() * skeleton.get_bone_global_rest(footing._chest).basis.orthonormalized().inverse()).get_rotation_quaternion()
-	var stick := skeleton.get_bone_global_pose(footing._stick).basis.get_rotation_quaternion()
+	var held := skeleton.get_bone_global_pose(footing._stick)
+	var stick := held.basis.get_rotation_quaternion()
 	for which in 2:
 		var limb := footing._arm if which == 0 else footing._top_arm
 		var off := free if which == 0 else top_free
@@ -121,6 +122,8 @@ func calm_palms(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float
 				BseLimb.move_end(skeleton, limb, hand, (fist - turned.y * SkaterFigure.Footing.FIST - hand.origin) * (1.0 - off))
 				skeleton.set_bone_global_pose(limb[2], Transform3D(turned, skeleton.get_bone_global_pose(limb[2]).origin))
 		_palms[which] = chest.inverse() * goes
+	# It hangs on his top hand, but is where it should be already.
+	skeleton.set_bone_global_pose(footing._stick, held)
 	_stick_was = chest.inverse() * stick
 	_knows_palms = true
 
