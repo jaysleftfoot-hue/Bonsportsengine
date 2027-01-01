@@ -64,10 +64,11 @@ func set_badge(badge: Texture2D, color: Color) -> void:
 	_ice.set_shader_parameter("badge_color", color)
 
 
-## A full-colour picture for centre ice instead of the badge, or null.
+## A full-colour picture for centre ice instead of the badge, or null. Its "feet" are how wide it is painted, 24 without.
 func set_picture(picture: Texture2D) -> void:
 	_ice.set_shader_parameter("picture", picture)
 	_ice.set_shader_parameter("has_picture", picture != null)
+	_ice.set_shader_parameter("picture_feet", float(picture.get_meta("feet", 24.0)) if picture else 24.0)
 
 
 ## The playoff art between the blue lines and at centre ice, or null.

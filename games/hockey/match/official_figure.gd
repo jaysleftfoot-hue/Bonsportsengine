@@ -173,6 +173,13 @@ const RESTS_FROM := 4.2
 var _at_ease := true
 
 
+## How much taller than in the clips he stands, in metres: gliding along, and while he pushes. Nobody with a whistle sits in his knees.
+const STANDS_UP := Vector2(0.075, 0.03)
+
+func _rises_for(official: MatchDirector.Skater) -> float:
+	return lerpf(STANDS_UP.x, STANDS_UP.y, maxf(_push * (1.0 - _easy), _easy_motion.y * 0.6)) * (1.0 - _stop * 0.8) if not _mood in STANDING and official.down <= 0.0 else 0.0
+
+
 ## With nothing to signal he skates along upright with his hands on his hips, as officials do, unless he has to hurry. Now and then, and each at
 ## his own time, he lets them hang.
 func _show_mood(mood: String, time: float) -> void:

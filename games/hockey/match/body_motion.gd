@@ -217,7 +217,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if _sway.length_squared() > STILL or _carries.y > 0.002 or _crouch > 0.01:
 		# Straightening up is leaning back a little from where he faces.
 		var back := skeleton.global_basis.z
-		var bend := _tilt(to_local, _sway * 0.5 + Vector2(back.x, back.z).normalized() * (_carries.y + CROUCH_FOLD * _crouch) * 0.5)
+		var bend := _tilt(to_local, _sway * 0.5 + Vector2(back.x, back.z).normalized() * (CROUCH_FOLD * _crouch - _carries.y) * 0.5)
 		var eyes := skeleton.get_bone_global_pose(_head).basis
 		for bone: int in [_spine, _chest]:
 			var pose := skeleton.get_bone_global_pose(bone)
