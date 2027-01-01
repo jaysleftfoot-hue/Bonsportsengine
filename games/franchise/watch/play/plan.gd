@@ -628,6 +628,30 @@ func _homer(path: Dictionary) -> void:
 	ends = time + 3.6
 
 
+## An infielder throws himself at a ball that goes past him and comes up short. Who that is, or nobody.
+func _misses(path: Dictionary) -> String:
+	var covers: Array = step["covers"].values()
+	for key: String in ["SS", "2B", "3B", "1B"]:
+		if key in covers or _luck(key) > 0.7:
+			continue
+		var track: ManTrack = men[key]
+		var late: float = path["late"]
+		for i in range(int(late / BallFlight.STEP), int(path["i"]), 3):
+			var ball_there: Vector3 = path["points"][i]
+			var way := flat(ball_there) - track.home
+			# It goes by low and to his side.
+			if ball_there.y > 0.9 or way.length() > 7.5 or way.length() < 2.6 or way.normalized().dot(flat(ball_there).normalized()) > 0.6:
+				continue
+			var time := i * BallFlight.STEP
+			for short: float in [1.35, 1.8, 2.4, 3.0]:
+				if track.dive(late, track.home + way.normalized() * (way.length() - short), legs(who[key]) * 0.95, time + 0.05):
+					track.face(late, Vector3.INF)
+					track.act(time + 0.05, "dive")
+					track.stand(time + 1.0, "field")
+					return key
+	return ""
+
+
 ## The first man to the ball, and what the others do meanwhile.
 func _fielders(path: Dictionary) -> void:
 	var by: String = path["by"]
@@ -717,8 +741,9 @@ func _fielders(path: Dictionary) -> void:
 		men[key].go(0.35, PackedVector3Array([at]), legs(who[key]) * 0.88)
 		men[key].face(0.35, there if not path["air"] else Vector3.INF)
 		men[key].stand(0.8, "chest" if base != 4 else "field")
+	var misses := _misses(path) if deep else ""
 	for key: String in SPOTS:
-		if key == by or key in covers.values():
+		if key == by or key in covers.values() or key == misses:
 			continue
 		men[key].face(0.3, Vector3.INF)
 		var to: Vector3 = men[key].home

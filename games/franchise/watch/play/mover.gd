@@ -629,7 +629,9 @@ func _knee_way(i: int, line: Vector3, v: PackedFloat32Array) -> Vector3:
 	return Vector3(sin(yaw), 0.12 + clampf(out - 0.6, 0.0, 1.5) + clampf(out + 0.6, -1.5, 0.0), cos(yaw))
 
 
-func _leg(i: int, ankle: Vector3, heel: Basis, v: PackedFloat32Array) -> void:
+func _leg(i: int, ankle: Vector3, heel: Basis, v: PackedFloat32Array, again := false) -> void:
+	var goal := ankle
+	var stands := heel
 	var side: String = ["_L", "_R"][i]
 	var thigh: int = _bone["thigh" + side]
 	var shin: int = _bone["shin" + side]
@@ -658,7 +660,11 @@ func _leg(i: int, ankle: Vector3, heel: Basis, v: PackedFloat32Array) -> void:
 		var least := INF
 		for corner: Vector3 in SHOE:
 			least = minf(least, (heel * corner).y)
-		_under_shoe[i] = maxf(_under_shoe[i] + _ground + 0.004 - end.y - least, 0.0)
+		var deep := _ground + 0.004 - end.y - least
+		_under_shoe[i] = maxf(_under_shoe[i] + deep, 0.0)
+		if deep > 0.008 and not again:
+			_leg(i, goal, stands, v, true)
+			return
 	else:
 		_under_shoe[i] = 0.0
 	_put(foot, heel * _rest[foot])
@@ -811,6 +817,15 @@ func _hands(high: Basis, own: Transform3D, size: float, v: PackedFloat32Array) -
 					if way.length() <= most * 1.03:
 						break
 					target = (_at[hand] if go == 0 else target) - way * (1.0 - most / way.length())
+					_arm(i, high, target, hint, palm, fingers, bat, 0.0)
+			if v[BodyPose.LIES] > 0.01 or v[BodyPose.LOOSE + i] > 0.01:
+				# Neither his fingers nor his elbow go into the ground.
+				for go in 3:
+					var flat := _turned[hand] * _hand_frame[i]
+					var deep := _ground + 0.012 + absf(flat.x.y) * 0.055 + absf(flat.z.y) * 0.050 - minf(flat.y.y, 0.0) * (0.18 if not catches else 0.24) - _at[hand].y
+					if deep < 0.004:
+						break
+					target = _at[hand] + Vector3(0, deep, 0)
 					_arm(i, high, target, hint, palm, fingers, bat, 0.0)
 			_palms[i] = _at[hand]
 		if batting and turn == 1:
@@ -1005,6 +1020,14 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 		var better := Vector3(x * sqrt(maxf(flat * flat - most * most, 0.0)), from_side.y, -most)
 		aside = high * better - to_hand * (high * better).dot(to_hand)
 		elbow = _joint(shoulder, target, one, two, aside, 0.24)
+	if elbow.y < _ground + 0.045 and _now[BodyPose.LIES] > 0.01:
+		# Lying down he props himself on the elbow, not in the ground.
+		for go in 4:
+			aside = (aside + Vector3.UP * 0.5).normalized()
+			aside = (aside - to_hand * aside.dot(to_hand)).normalized()
+			elbow = _joint(shoulder, target, one, two, aside, 0.24)
+			if elbow.y >= _ground + 0.045:
+				break
 	var end := _end
 	var line := end - shoulder
 	var out := elbow - shoulder - line * ((elbow - shoulder).dot(line) / maxf(line.length_squared(), 0.0001))

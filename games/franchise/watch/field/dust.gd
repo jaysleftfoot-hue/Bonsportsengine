@@ -4,6 +4,8 @@ extends CPUParticles3D
 
 static var _soft: Texture2D
 
+var _rests := 9.0
+
 
 func _init() -> void:
 	top_level = true
@@ -46,6 +48,7 @@ func _init() -> void:
 	look.vertex_color_use_as_albedo = true
 	look.vertex_color_is_srgb = true
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	look.billboard_keep_scale = true
 	look.albedo_texture = _puff()
 	look.disable_receive_shadows = true
 	material_override = look
@@ -76,8 +79,14 @@ static func _puff() -> Texture2D:
 func throws(spot: Vector3, way: float, share: float, rate: float) -> void:
 	speed_scale = rate
 	if share <= 0.02:
-		emitting = false
+		if emitting:
+			emitting = false
+			_rests = 0.0
+		_rests += get_process_delta_time() * rate
+		# What has thinned out is not drawn any more.
+		visible = _rests < lifetime
 		return
+	visible = true
 	global_transform = Transform3D(Basis(Vector3.UP, way), spot + Vector3(0, 0.03, 0))
 	color = Color(1, 1, 1, clampf(share, 0.0, 1.0))
 	emitting = true
