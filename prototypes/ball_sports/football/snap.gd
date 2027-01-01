@@ -1402,7 +1402,10 @@ func _get_ball(man: Man) -> void:
 	# lets pass his shoulder and takes in front of him.
 	var from := _flat(ball.speed).normalized()
 	var along := from.dot(_flat(man.speed).normalized()) * smoothstep(2.0, 5.0, man.speed.length())
-	man.want = (_flat(meets + from * (0.1 - 0.5 * maxf(along, 0.0)) - man.middle) / maxf(left, 0.10)).limit_length(man.top)
+	# One that comes from behind must not come at his back: he runs beside its path, so that it comes past the shoulder he looks over.
+	var past := man.facing.x * (1.0 if (ball.at - man.middle).dot(man.facing.x) > 0.0 else -1.0)
+	past = _flat(past - from * past.dot(from)).normalized() * PAST_SHOULDER * man.size * maxf(along, 0.0)
+	man.want = (_flat(meets + from * (0.1 - 0.5 * maxf(along, 0.0)) - past - man.middle) / maxf(left, 0.10)).limit_length(man.top)
 	var run := atan2(man.speed.x, man.speed.z)
 	var see := _flat(ball.at - man.middle)
 	if man.speed.length() < 2.5:
@@ -1431,6 +1434,10 @@ func _get_ball(man: Man) -> void:
 			line = -line
 		man.hand_to[0] = _in_front(man, to + line)
 		man.hand_to[1] = _in_front(man, to - line)
+
+
+## How far beside the middle of his body one from behind comes past him, in metres for a man of 1.85 m: just outside the shoulder.
+const PAST_SHOULDER := 0.34
 
 
 ## Hands meet a ball in front of him or beside him. One that is still behind his back he waits for: no arm goes through him to it.
