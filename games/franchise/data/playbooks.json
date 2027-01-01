@@ -2200,92 +2200,92 @@
 	},
 	"styles": {
 		"Run and Gun": {
-			"mix": {"inside": 18, "outside": 6, "option": 3, "quarterback": 5, "quick": 17, "middle": 24, "deep": 16, "screen": 6, "action": 5},
+			"mix": {"inside": 18, "outside": 6, "option": 3, "quarterback": 5, "quick": 20.4, "middle": 26.8, "deep": 9.2, "screen": 6.6, "action": 5},
 			"seconds": -4,
 			"about": "Four receivers on every down. They read the defender and change their routes while they run."
 		},
 		"Air Raid": {
-			"mix": {"inside": 15, "outside": 5, "option": 3, "quarterback": 3, "quick": 24, "middle": 25, "deep": 12, "screen": 10, "action": 3},
+			"mix": {"inside": 15, "outside": 5, "option": 3, "quarterback": 3, "quick": 26.1, "middle": 26.5, "deep": 8, "screen": 10.4, "action": 3},
 			"seconds": -4,
 			"about": "A few plays, run over and over until nobody can stop them. Throw first, throw second."
 		},
 		"Spread": {
-			"mix": {"inside": 21, "outside": 11, "option": 7, "quarterback": 4, "quick": 20, "middle": 17, "deep": 9, "screen": 6, "action": 5},
+			"mix": {"inside": 21, "outside": 11, "option": 7, "quarterback": 4, "quick": 21.6, "middle": 18, "deep": 6.1, "screen": 6.3, "action": 5},
 			"seconds": -2,
 			"about": "Pull the defense apart from sideline to sideline, then run or throw into the space."
 		},
 		"Spread Option": {
-			"mix": {"inside": 17, "outside": 12, "option": 19, "quarterback": 9, "quick": 14, "middle": 10, "deep": 6, "screen": 5, "action": 8},
+			"mix": {"inside": 17, "outside": 12, "option": 19, "quarterback": 9, "quick": 15, "middle": 10.6, "deep": 4.3, "screen": 5.1, "action": 8},
 			"seconds": -2,
 			"about": "Spread them out and let the quarterback read one defender. He runs as much as he throws."
 		},
 		"Flexbone Option": {
-			"mix": {"inside": 18, "outside": 15, "option": 36, "quarterback": 4, "quick": 3, "middle": 5, "deep": 7, "screen": 1, "action": 11},
+			"mix": {"inside": 18, "outside": 15, "option": 36, "quarterback": 4, "quick": 4.5, "middle": 6.3, "deep": 3.9, "screen": 1.3, "action": 11},
 			"seconds": 4,
 			"about": "The triple option on almost every down. Slow, patient and awful to get ready for in one week."
 		},
 		"Wishbone": {
-			"mix": {"inside": 26, "outside": 13, "option": 30, "quarterback": 4, "quick": 3, "middle": 5, "deep": 6, "screen": 1, "action": 12},
+			"mix": {"inside": 26, "outside": 13, "option": 30, "quarterback": 4, "quick": 4.2, "middle": 6.1, "deep": 3.5, "screen": 1.2, "action": 12},
 			"seconds": 5,
 			"about": "Three backs behind the quarterback and somebody new to tackle every time."
 		},
 		"Veer": {
-			"mix": {"inside": 20, "outside": 14, "option": 24, "quarterback": 5, "quick": 7, "middle": 10, "deep": 7, "screen": 3, "action": 10},
+			"mix": {"inside": 20, "outside": 14, "option": 24, "quarterback": 5, "quick": 8.3, "middle": 11.1, "deep": 4.4, "screen": 3.2, "action": 10},
 			"seconds": 1,
 			"about": "Leave a man unblocked, read him and run right by him."
 		},
 		"Pistol": {
-			"mix": {"inside": 23, "outside": 14, "option": 11, "quarterback": 3, "quick": 13, "middle": 13, "deep": 8, "screen": 5, "action": 10},
+			"mix": {"inside": 23, "outside": 14, "option": 11, "quarterback": 3, "quick": 14.4, "middle": 14, "deep": 5.4, "screen": 5.2, "action": 10},
 			"seconds": 0,
 			"about": "The back lines up behind the quarterback, so the run can go either way."
 		},
 		"Pro Style": {
-			"mix": {"inside": 26, "outside": 14, "option": 1, "quarterback": 1, "quick": 14, "middle": 18, "deep": 9, "screen": 5, "action": 12},
+			"mix": {"inside": 26, "outside": 14, "option": 1, "quarterback": 1, "quick": 15.5, "middle": 19.2, "deep": 6.1, "screen": 5.2, "action": 12},
 			"seconds": 1,
 			"about": "A bit of everything, under center and out of the gun. The quarterback has to know it all."
 		},
 		"Smashmouth": {
-			"mix": {"inside": 38, "outside": 16, "option": 1, "quarterback": 2, "quick": 9, "middle": 11, "deep": 6, "screen": 3, "action": 14},
+			"mix": {"inside": 38, "outside": 16, "option": 1, "quarterback": 2, "quick": 9.9, "middle": 11.7, "deep": 4.3, "screen": 3.1, "action": 14},
 			"seconds": 4,
 			"about": "Big people moving other big people. Then the play fake, when they've had enough."
 		},
 		"West Coast": {
-			"mix": {"inside": 22, "outside": 13, "option": 0, "quarterback": 1, "quick": 24, "middle": 22, "deep": 5, "screen": 7, "action": 6},
+			"mix": {"inside": 22, "outside": 13, "option": 0, "quarterback": 1, "quick": 24.3, "middle": 22.2, "deep": 4.5, "screen": 7, "action": 6},
 			"seconds": 1,
 			"about": "Short, quick throws in rhythm that work like runs. The passer has to be on time."
 		},
 		"Multiple": {
-			"mix": {"inside": 23, "outside": 14, "option": 5, "quarterback": 3, "quick": 16, "middle": 16, "deep": 9, "screen": 5, "action": 9},
+			"mix": {"inside": 23, "outside": 14, "option": 5, "quarterback": 3, "quick": 17.6, "middle": 17.1, "deep": 6, "screen": 5.3, "action": 9},
 			"seconds": 0,
 			"about": "A new look every down. Hard to prepare for, and hard to learn."
 		},
 		"Wing T": {
-			"mix": {"inside": 28, "outside": 24, "option": 8, "quarterback": 3, "quick": 5, "middle": 8, "deep": 5, "screen": 3, "action": 16},
+			"mix": {"inside": 28, "outside": 24, "option": 8, "quarterback": 3, "quick": 5.7, "middle": 8.6, "deep": 3.6, "screen": 3.1, "action": 16},
 			"seconds": 3,
 			"about": "Fakes on top of fakes. Every play looks like the last one until it's too late."
 		},
 		"Up Tempo": {
-			"mix": {"inside": 24, "outside": 13, "option": 7, "quarterback": 3, "quick": 20, "middle": 13, "deep": 9, "screen": 7, "action": 4},
+			"mix": {"inside": 24, "outside": 13, "option": 7, "quarterback": 3, "quick": 21.8, "middle": 14, "deep": 5.9, "screen": 7.3, "action": 4},
 			"seconds": -8,
 			"about": "Snap it before they are ready. Then do it again."
 		},
 		"Read and Throw": {
-			"mix": {"inside": 22, "outside": 8, "option": 9, "quarterback": 2, "quick": 29, "middle": 12, "deep": 7, "screen": 6, "action": 5},
+			"mix": {"inside": 22, "outside": 8, "option": 9, "quarterback": 2, "quick": 30.1, "middle": 12.5, "deep": 5.3, "screen": 6.1, "action": 5},
 			"seconds": -3,
 			"about": "A run and a pass in the same play. The quarterback picks after the snap."
 		},
 		"Deep Strike": {
-			"mix": {"inside": 24, "outside": 11, "option": 1, "quarterback": 1, "quick": 10, "middle": 17, "deep": 22, "screen": 4, "action": 10},
+			"mix": {"inside": 24, "outside": 11, "option": 1, "quarterback": 1, "quick": 15.3, "middle": 21.8, "deep": 10.9, "screen": 5, "action": 10},
 			"seconds": 1,
 			"about": "Run to bring the safeties up, then throw it over them."
 		},
 		"Wide Zone": {
-			"mix": {"inside": 17, "outside": 29, "option": 1, "quarterback": 1, "quick": 12, "middle": 13, "deep": 6, "screen": 5, "action": 16},
+			"mix": {"inside": 17, "outside": 29, "option": 1, "quarterback": 1, "quick": 12.7, "middle": 13.5, "deep": 4.6, "screen": 5.2, "action": 16},
 			"seconds": 2,
 			"about": "One run to the outside, and a dozen passes that look just like it."
 		},
 		"Throwback": {
-			"mix": {"inside": 29, "outside": 19, "option": 6, "quarterback": 13, "quick": 6, "middle": 7, "deep": 5, "screen": 3, "action": 12},
+			"mix": {"inside": 29, "outside": 19, "option": 6, "quarterback": 13, "quick": 6.8, "middle": 7.6, "deep": 3.4, "screen": 3.2, "action": 12},
 			"seconds": 4,
 			"about": "Football the way grandpa saw it, with a direct snap to whoever runs best."
 		}
@@ -2298,7 +2298,7 @@
 			"team": "MAD",
 			"about": "Cold weather football: run wide until the snow gives, then boot out the back door.",
 			"signature": ["Outside Zone", "Bootleg", "Halfback Screen"],
-			"mix": {"inside": 16.2, "outside": 30.5, "option": 1, "quarterback": 1, "quick": 11.4, "middle": 12.4, "deep": 5.7, "screen": 6.7, "action": 15.2},
+			"mix": {"inside": 16.2, "outside": 30.5, "option": 1, "quarterback": 1, "quick": 12.1, "middle": 12.9, "deep": 4.4, "screen": 6.8, "action": 15.2},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Outside Zone", "Bootleg", "Halfback Screen", "Angle", "Seam and Post", "Counter Wham", "Power", "Play Action Flood", "Flea Flicker", "Wedge", "Toss Sweep", "Naked Bootleg", "Smoke Screen", "Zone Toss", "Dino", "Long Trap", "Slants", "Drive", "Speed Outs", "Veer", "Quarterback Sneak"],
@@ -2325,7 +2325,7 @@
 			"team": "CHI",
 			"about": "The wind eats deep balls, so they don't throw many.",
 			"signature": ["Power", "Isolation", "Play Action Post"],
-			"mix": {"inside": 40.2, "outside": 15.7, "option": 1, "quarterback": 2, "quick": 8.8, "middle": 10.8, "deep": 4.9, "screen": 2.9, "action": 13.7},
+			"mix": {"inside": 40.2, "outside": 15.7, "option": 1, "quarterback": 2, "quick": 9.4, "middle": 11.3, "deep": 3.7, "screen": 3, "action": 13.7},
 			"seconds": 4,
 			"pages": {
 				"I Form Tight": ["Power", "Isolation", "Play Action Post", "Counter Wham", "One Back Power", "Draw", "Counter Trey", "Goal Line Dive", "Smoke Screen", "Fullback Dive", "Belly", "Y Cross", "Sluggo", "Out and Up", "Spacing", "Slant and Flat", "Pin and Pull", "Texas", "Stretch", "Waggle"],
@@ -2350,7 +2350,7 @@
 			"team": "DET",
 			"about": "The best line wins. Trick plays on every other Sunday.",
 			"signature": ["Duo", "Counter", "Play Action Cross"],
-			"mix": {"inside": 28.7, "outside": 13, "option": 0.9, "quarterback": 0.9, "quick": 13, "middle": 16.7, "deep": 8.3, "screen": 4.6, "action": 13.9},
+			"mix": {"inside": 28.7, "outside": 13, "option": 0.9, "quarterback": 0.9, "quick": 14.3, "middle": 17.7, "deep": 5.8, "screen": 4.8, "action": 13.9},
 			"seconds": 2,
 			"pages": {
 				"I Form Pro": ["Duo", "Counter", "Play Action Cross", "Max Protect Deep", "Split Zone", "Bench", "Draw", "Smoke Screen", "Middle Screen", "Fade", "Zone Toss", "Mesh", "Deep Comebacks", "Scissors", "Trap Sweep", "Play Action Dig", "Sail", "Veer"],
@@ -2376,7 +2376,7 @@
 			"team": "MIN",
 			"about": "Sit still for an hour, then one big bite.",
 			"signature": ["Go Routes", "Bootleg", "Post and Dig"],
-			"mix": {"inside": 22.9, "outside": 10.5, "option": 1, "quarterback": 1, "quick": 9.5, "middle": 16.2, "deep": 21.9, "screen": 3.8, "action": 13.3},
+			"mix": {"inside": 22.9, "outside": 10.5, "option": 1, "quarterback": 1, "quick": 14.7, "middle": 21, "deep": 10.9, "screen": 4.8, "action": 13.3},
 			"seconds": 2,
 			"pages": {
 				"Singleback Doubles": ["Go Routes", "Bootleg", "Post and Dig", "Yankee", "Zone Toss", "Power O Weak", "Flea Flicker", "Fullback Dive", "End Around", "Fake Counter Post", "Blast", "Tackle Trap", "Deep Comebacks", "Out and Up", "Mesh", "One Back Power", "Quick Outs", "Double Slants", "Quarterback Sneak"],
@@ -2401,7 +2401,7 @@
 			"team": "TAM",
 			"about": "Throw it far and see who's still standing in the heat.",
 			"signature": ["Four Verticals", "Dagger", "Slip Screen"],
-			"mix": {"inside": 20.2, "outside": 10.6, "option": 1, "quarterback": 1, "quick": 9.6, "middle": 18.3, "deep": 26, "screen": 3.8, "action": 9.6},
+			"mix": {"inside": 20.2, "outside": 10.6, "option": 1, "quarterback": 1, "quick": 16, "middle": 24.4, "deep": 12.3, "screen": 5, "action": 9.6},
 			"seconds": 0,
 			"pages": {
 				"Singleback Doubles": ["Four Verticals", "Dagger", "Slip Screen", "Play Action Corner", "Quarterback Sneak", "Post and Wheel", "Spacing", "Mesh Sit", "Flood", "Split Zone", "Inside Zone Weak", "Fullback Dive", "Double Corner", "Scissors", "Post Curl", "Hitch and Seam", "Flea Flicker", "Pin and Pull", "Power", "Outside Zone Weak"],
@@ -2425,7 +2425,7 @@
 			"team": "ATL",
 			"about": "Stretch the line sideways and the field downward.",
 			"signature": ["Stretch", "Play Action Post", "Deep Cross"],
-			"mix": {"inside": 16.2, "outside": 28.6, "option": 1, "quarterback": 1, "quick": 11.4, "middle": 12.4, "deep": 9.5, "screen": 4.8, "action": 15.2},
+			"mix": {"inside": 16.2, "outside": 28.6, "option": 1, "quarterback": 1, "quick": 13.2, "middle": 13.7, "deep": 6.1, "screen": 5.1, "action": 15.2},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Stretch", "Play Action Post", "Deep Cross", "Fake Counter Post", "Play Action Comeback", "Wedge", "End Around", "Fullback Screen", "Snag", "Angle", "Counter", "Power", "Scissors", "Hitch and Seam", "Mesh Wheel", "Swing Screen"],
@@ -2451,7 +2451,7 @@
 			"team": "NOK",
 			"about": "Everything starts with the back out of the backfield.",
 			"signature": ["Texas", "Option Routes", "Slip Screen"],
-			"mix": {"inside": 20.6, "outside": 12.1, "option": 0, "quarterback": 0.9, "quick": 24.3, "middle": 20.6, "deep": 4.7, "screen": 11.2, "action": 5.6},
+			"mix": {"inside": 20.6, "outside": 12.1, "option": 0, "quarterback": 0.9, "quick": 24.5, "middle": 20.7, "deep": 4.4, "screen": 11.2, "action": 5.6},
 			"seconds": 1,
 			"pages": {
 				"Split Backs": ["Texas", "Slip Screen", "Hitches", "Spot Shallow", "Blast", "Delay", "Draw", "Zone Slice", "Play Action Dig", "Middle Screen", "Sluggo", "Flood", "Snag", "Halfback Power Toss", "Slant and Flat", "Crack Toss", "Fade", "Play Action Comeback", "Out and Up"],
@@ -2478,7 +2478,7 @@
 			"team": "CHA",
 			"about": "Three yards now, three yards later, and it adds up.",
 			"signature": ["Quarterback Power", "Power Read", "Counter"],
-			"mix": {"inside": 34.5, "outside": 14.5, "option": 3.6, "quarterback": 8.2, "quick": 8.2, "middle": 10, "deep": 5.5, "screen": 2.7, "action": 12.7},
+			"mix": {"inside": 34.5, "outside": 14.5, "option": 3.6, "quarterback": 8.2, "quick": 9, "middle": 10.6, "deep": 3.9, "screen": 2.9, "action": 12.7},
 			"seconds": 4,
 			"pages": {
 				"I Form Tight": ["Counter", "Power", "Tight End Leak", "One Back Power", "Fade", "Inside Zone", "Wedge", "Levels", "Fullback Belly", "Zone Toss", "Quick Toss", "Double Corner", "Post and Dig", "Hitches", "Deep Comebacks", "Outside Zone", "Fake Counter Post", "Smash", "Quarterback Keep", "Quarterback Sneak"],
@@ -2503,7 +2503,7 @@
 			"team": "NYS",
 			"about": "Nobody gets anywhere fast, but everybody gets there.",
 			"signature": ["Levels", "Drive", "Draw"],
-			"mix": {"inside": 23.5, "outside": 13.7, "option": 1, "quarterback": 1, "quick": 13.7, "middle": 21.6, "deep": 8.8, "screen": 4.9, "action": 11.8},
+			"mix": {"inside": 23.5, "outside": 13.7, "option": 1, "quarterback": 1, "quick": 15, "middle": 22.7, "deep": 6.2, "screen": 5.1, "action": 11.8},
 			"seconds": 0,
 			"pages": {
 				"I Form Pro": ["Levels", "Drive", "Draw", "Double Slants", "Sprint Out", "Sluggo", "Delay", "Post Curl", "Halfback Screen", "One Back Power", "Tight End Leak", "Tight End Screen", "Buck Sweep", "Quick Toss", "Go Routes", "Snag", "Veer", "Quarterback Sneak"],
@@ -2530,7 +2530,7 @@
 			"team": "PHI",
 			"about": "Short yardage is a matter of principle in this town.",
 			"signature": ["Quarterback Sneak", "Glance Read", "Inside Zone"],
-			"mix": {"inside": 23.2, "outside": 7.1, "option": 8, "quarterback": 8.9, "quick": 25.9, "middle": 10.7, "deep": 6.3, "screen": 5.4, "action": 4.5},
+			"mix": {"inside": 23.2, "outside": 7.1, "option": 8, "quarterback": 8.9, "quick": 26.8, "middle": 11.1, "deep": 4.8, "screen": 5.6, "action": 4.5},
 			"seconds": -2,
 			"pages": {
 				"Gun Trips": ["Glance Read", "Inside Zone", "Scissors", "Dino", "Quick Outs", "Power O Weak", "Mesh", "Halfback Screen", "Fake Jet Shot", "Play Action Flood", "Jet Touch Pass", "Quick Toss", "Outside Veer", "Quarterback Trap", "Read Option Arc", "End Around", "Drive", "Sail", "Quarterback Iso"],
@@ -2557,7 +2557,7 @@
 			"team": "WAS",
 			"about": "The quarterback goes first and everyone clears the road.",
 			"signature": ["Read Option", "Bubble Read", "Tunnel Screen"],
-			"mix": {"inside": 19.1, "outside": 10, "option": 11.8, "quarterback": 7.3, "quick": 18.2, "middle": 15.5, "deep": 8.2, "screen": 5.5, "action": 4.5},
+			"mix": {"inside": 19.1, "outside": 10, "option": 11.8, "quarterback": 7.3, "quick": 19.6, "middle": 16.4, "deep": 5.6, "screen": 5.8, "action": 4.5},
 			"seconds": -1,
 			"pages": {
 				"Gun Doubles": ["Read Option", "Bubble Read", "Tunnel Screen", "Play Action Cross", "Verticals Switch", "Pivot", "Fly Sweep", "Read Seams", "Quarterback Trap", "Quarterback Counter", "Sprint Out", "Stretch", "Sail", "Zone Slice", "Inside Zone Weak"],
@@ -2584,7 +2584,7 @@
 			"team": "DAL",
 			"about": "Big plays for big crowds, and somebody else's fault if it fails.",
 			"signature": ["Post and Dig", "Dagger", "Stretch"],
-			"mix": {"inside": 24.3, "outside": 13.1, "option": 0.9, "quarterback": 0.9, "quick": 13.1, "middle": 19.6, "deep": 12.1, "screen": 4.7, "action": 11.2},
+			"mix": {"inside": 24.3, "outside": 13.1, "option": 0.9, "quarterback": 0.9, "quick": 15.4, "middle": 21.5, "deep": 7.5, "screen": 5.1, "action": 11.2},
 			"seconds": 2,
 			"pages": {
 				"I Form Pro": ["Post and Dig", "Dagger", "Stretch", "Mesh Sit", "Trap", "Play Action Seams", "Yankee", "Play Action Corner", "Texas", "Swing Screen", "Wedge", "Curl and Flat", "Bench", "Long Trap", "Sprint Out", "Lead Zone", "Tight End Screen", "Tight End Sweep", "Fade", "Trap Sweep", "Veer"],
@@ -2609,7 +2609,7 @@
 			"team": "LAS",
 			"about": "Three receivers squeezed in tight, and motion before every snap.",
 			"signature": ["Crack Toss", "Levels", "Play Action Cross"],
-			"mix": {"inside": 16.3, "outside": 22.1, "option": 1, "quarterback": 1, "quick": 14.4, "middle": 19.2, "deep": 5.8, "screen": 4.8, "action": 15.4},
+			"mix": {"inside": 16.3, "outside": 22.1, "option": 1, "quarterback": 1, "quick": 14.9, "middle": 19.6, "deep": 4.8, "screen": 4.9, "action": 15.4},
 			"seconds": 2,
 			"pages": {
 				"Singleback Ace": ["Crack Toss", "Levels", "Play Action Cross", "Smash Return", "Flood", "Delay", "Dino", "End Around", "Counter Wham", "Tight End Screen", "Stretch", "Draw", "Slip Screen", "Slants", "Post and Wheel", "Hitches", "Bootleg", "Quarterback Sneak"],
@@ -2634,7 +2634,7 @@
 			"team": "SFF",
 			"about": "You can't tackle what you can't see.",
 			"signature": ["Outside Zone", "Tight End Leak", "Jet Sweep"],
-			"mix": {"inside": 19.8, "outside": 27.4, "option": 0.9, "quarterback": 0.9, "quick": 11.3, "middle": 12.3, "deep": 3.8, "screen": 4.7, "action": 18.9},
+			"mix": {"inside": 19.8, "outside": 27.4, "option": 0.9, "quarterback": 0.9, "quick": 11.5, "middle": 12.4, "deep": 3.5, "screen": 4.7, "action": 18.9},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Outside Zone", "Tight End Leak", "Zone Toss", "Long Trap", "Fullback Dive", "Blast", "Smash", "Delay", "Smoke Screen", "Play Action Flood", "Play Action Dig", "Fade", "Double Screen", "Curls", "Toss Sweep", "Quick Curls", "Veer"],
@@ -2660,7 +2660,7 @@
 			"team": "SEA",
 			"about": "Run in the rain, then one long throw between two storms.",
 			"signature": ["Inside Zone", "Go Routes", "Bootleg"],
-			"mix": {"inside": 27.1, "outside": 10.3, "option": 0.9, "quarterback": 0.9, "quick": 9.3, "middle": 15.9, "deep": 20.6, "screen": 3.7, "action": 11.2},
+			"mix": {"inside": 27.1, "outside": 10.3, "option": 0.9, "quarterback": 0.9, "quick": 14.2, "middle": 20.4, "deep": 10.3, "screen": 4.6, "action": 11.2},
 			"seconds": 2,
 			"pages": {
 				"Singleback Doubles": ["Inside Zone", "Go Routes", "Bootleg", "Post and Dig", "Fade", "Y Cross", "Double Slants", "Counter Wham", "Counter Trey", "Naked Bootleg", "Four Verticals", "Angle", "Toss Sweep", "Speed Outs", "Curls", "Mesh Wheel", "Out and Up", "Outside Zone", "Quarterback Sneak"],
@@ -2685,7 +2685,7 @@
 			"team": "PHX",
 			"about": "Spread the field and let the thirst do the rest.",
 			"signature": ["Mesh", "Four Verticals", "Quarterback Draw"],
-			"mix": {"inside": 13.9, "outside": 4.6, "option": 5.6, "quarterback": 7.4, "quick": 22.2, "middle": 23.1, "deep": 11.1, "screen": 9.3, "action": 2.8},
+			"mix": {"inside": 13.9, "outside": 4.6, "option": 5.6, "quarterback": 7.4, "quick": 24.1, "middle": 24.5, "deep": 7.4, "screen": 9.7, "action": 2.8},
 			"seconds": -5,
 			"pages": {
 				"Gun Wide Splits": ["Mesh", "Four Verticals", "Quarterback Draw", "Angle", "Post Curl", "Quarterback Power", "Post and Dig", "Slip Screen", "Outside Veer", "Bench", "Lead Option", "Swing Screen", "Fly Sweep", "Zone Slice", "Spacing", "Speed Sweep", "Out and Up", "Yankee", "Dragon", "Lead Zone"],
@@ -2709,7 +2709,7 @@
 			"team": "PIT",
 			"about": "The same ten runs for fifty years, and no complaints.",
 			"signature": ["Trap", "Counter", "Wedge"],
-			"mix": {"inside": 42.3, "outside": 13.5, "option": 1, "quarterback": 1.9, "quick": 8.7, "middle": 10.6, "deep": 5.8, "screen": 2.9, "action": 13.5},
+			"mix": {"inside": 42.3, "outside": 13.5, "option": 1, "quarterback": 1.9, "quick": 9.6, "middle": 11.3, "deep": 4.1, "screen": 3, "action": 13.5},
 			"seconds": 3,
 			"pages": {
 				"I Form Tight": ["Trap", "Counter", "Wedge", "Long Trap", "Post and Dig", "Power O Weak", "Bench", "Outside Zone", "Isolation", "Lead Draw", "Play Action Seams", "Tight End Leak", "Levels", "Texas", "Dino", "Halfback Screen", "Halfback Power Toss", "Snag"],
@@ -2736,7 +2736,7 @@
 			"team": "CLE",
 			"about": "Two backs, one plan: wear them out.",
 			"signature": ["Split Zone", "Pin and Pull", "Bootleg"],
-			"mix": {"inside": 22.7, "outside": 26.4, "option": 0.9, "quarterback": 0.9, "quick": 10.9, "middle": 11.8, "deep": 5.5, "screen": 4.5, "action": 16.4},
+			"mix": {"inside": 22.7, "outside": 26.4, "option": 0.9, "quarterback": 0.9, "quick": 11.5, "middle": 12.3, "deep": 4.3, "screen": 4.6, "action": 16.4},
 			"seconds": 2,
 			"pages": {
 				"Singleback Ace": ["Split Zone", "Pin and Pull", "Bootleg", "Snag", "Halfback Power Toss", "Spot Shallow", "Power O Weak", "Play Action Corner", "Inside Zone Weak", "Four Verticals", "Crack Toss", "Power", "Play Action Cross", "Curl and Flat", "Angle", "Middle Screen", "Double Corner", "Slant and Flat", "Toss Sweep", "Slip Screen", "Quarterback Sneak"],
@@ -2761,7 +2761,7 @@
 			"team": "CIN",
 			"about": "Three good receivers and round and round it goes.",
 			"signature": ["Slants", "Shallow Cross", "Go Routes"],
-			"mix": {"inside": 20, "outside": 10.5, "option": 2.9, "quarterback": 3.8, "quick": 19, "middle": 21.9, "deep": 11.4, "screen": 5.7, "action": 4.8},
+			"mix": {"inside": 20, "outside": 10.5, "option": 2.9, "quarterback": 3.8, "quick": 21.1, "middle": 23.5, "deep": 7.3, "screen": 6.1, "action": 4.8},
 			"seconds": -2,
 			"pages": {
 				"Gun Doubles": ["Slants", "Shallow Cross", "Go Routes", "Lead Draw", "Y Cross", "Angle", "Sprint Out", "Quick Outs", "Play Action Post", "Fly Sweep", "End Around", "Four Verticals", "Max Protect Deep", "Smoke Screen", "Inside Zone Weak", "Tunnel Screen"],
@@ -2787,7 +2787,7 @@
 			"team": "BAL",
 			"about": "Watch both claws. The one you forget gets you.",
 			"signature": ["Power Read", "Quarterback Counter", "Play Action Seams"],
-			"mix": {"inside": 19.4, "outside": 11.1, "option": 17.6, "quarterback": 8.3, "quick": 13, "middle": 9.3, "deep": 5.6, "screen": 4.6, "action": 11.1},
+			"mix": {"inside": 19.4, "outside": 11.1, "option": 17.6, "quarterback": 8.3, "quick": 13.8, "middle": 9.8, "deep": 4.1, "screen": 4.8, "action": 11.1},
 			"seconds": -1,
 			"pages": {
 				"Gun Doubles": ["Power Read", "Quarterback Counter", "Play Action Seams", "Slip Screen", "Duo", "Outside Zone", "Mills", "Fly Sweep", "Slide", "Spot Shallow", "Double Stick", "Speed Sweep", "Speed Option Weak", "Four Verticals", "Spacing", "Flea Flicker", "Quarterback Power", "Slant and Flat", "Power", "Shovel"],
@@ -2811,7 +2811,7 @@
 			"team": "HOU",
 			"about": "Four wide, drill deep, and hope for a gusher.",
 			"signature": ["Option Routes", "Switch", "Draw"],
-			"mix": {"inside": 17.3, "outside": 5.8, "option": 2.9, "quarterback": 4.8, "quick": 16.3, "middle": 23.1, "deep": 17.3, "screen": 7.7, "action": 4.8},
+			"mix": {"inside": 17.3, "outside": 5.8, "option": 2.9, "quarterback": 4.8, "quick": 20, "middle": 26.2, "deep": 9.8, "screen": 8.4, "action": 4.8},
 			"seconds": -3,
 			"pages": {
 				"Shoot Doubles": ["Option Routes", "Switch", "Draw", "Cross Country", "Play Action Dig", "Fade and Stop", "Tosser", "Jet Sweep", "Read Seams", "Mesh", "Halfback Screen", "Delay", "Fly Sweep", "Hitch and Seam", "Quarterback Draw", "Play Action Wheel", "Fake Jet Shot", "Go Routes", "Tackle Trap", "Slip Screen"],
@@ -2835,7 +2835,7 @@
 			"team": "NAS",
 			"about": "Three chords and one tall back.",
 			"signature": ["Stretch", "Toss Sweep", "Play Action Cross"],
-			"mix": {"inside": 35.6, "outside": 20.2, "option": 1, "quarterback": 1.9, "quick": 8.7, "middle": 10.6, "deep": 5.8, "screen": 2.9, "action": 13.5},
+			"mix": {"inside": 35.6, "outside": 20.2, "option": 1, "quarterback": 1.9, "quick": 9.6, "middle": 11.3, "deep": 4.1, "screen": 3, "action": 13.5},
 			"seconds": 3,
 			"pages": {
 				"I Form Tight": ["Stretch", "Toss Sweep", "Play Action Cross", "Inside Zone Weak", "Zone Slice", "Counter", "Slant and Flat", "Post Curl", "Pin and Pull", "Split Zone", "Play Action Seams", "Curls", "Power", "Delay", "Double Screen", "Halfback Power Toss", "Out and Up", "Dino", "Play Action Flood", "Fade"],
@@ -2862,7 +2862,7 @@
 			"team": "IND",
 			"about": "No huddle, no waiting, back out in eleven seconds.",
 			"signature": ["Stick", "Levels", "Outside Zone"],
-			"mix": {"inside": 23.8, "outside": 12.9, "option": 4, "quarterback": 3, "quick": 19.8, "middle": 16.8, "deep": 8.9, "screen": 6.9, "action": 4},
+			"mix": {"inside": 23.8, "outside": 12.9, "option": 4, "quarterback": 3, "quick": 21.4, "middle": 17.8, "deep": 6, "screen": 7.2, "action": 4},
 			"seconds": -8,
 			"pages": {
 				"Gun Spread": ["Stick", "Levels", "Outside Zone", "Fly Sweep", "Lead Zone", "Fade", "Jet Touch Pass", "Option Routes", "Fake Jet Shot", "Fake Counter Post", "Seam and Post", "Power Read", "Power O Weak", "Counter Wham", "Double Corner", "Veer", "Slip Screen"],
@@ -2887,7 +2887,7 @@
 			"team": "JAX",
 			"about": "Stay low, look harmless, snap.",
 			"signature": ["Scissors", "Tight End Screen", "Flood"],
-			"mix": {"inside": 22.4, "outside": 10.3, "option": 0.9, "quarterback": 0.9, "quick": 9.3, "middle": 17.8, "deep": 20.6, "screen": 8.4, "action": 9.3},
+			"mix": {"inside": 22.4, "outside": 10.3, "option": 0.9, "quarterback": 0.9, "quick": 13.7, "middle": 22.1, "deep": 10.6, "screen": 9.7, "action": 9.3},
 			"seconds": 2,
 			"pages": {
 				"Singleback Doubles": ["Scissors", "Tight End Screen", "Flood", "Play Action Corner", "Lead Zone", "Smash", "Y Cross", "Dagger", "Buck Sweep", "Naked Bootleg", "Double Post", "Levels", "Middle Screen", "Counter", "Tight End Leak", "Pin and Pull", "Slants", "Double Slants", "Isolation", "Veer"],
@@ -2914,7 +2914,7 @@
 			"team": "BUF",
 			"about": "The quarterback is the biggest thing on the road.",
 			"signature": ["Quarterback Power", "Four Verticals", "Smash"],
-			"mix": {"inside": 19.6, "outside": 10.3, "option": 6.5, "quarterback": 11.2, "quick": 15, "middle": 15.9, "deep": 11.2, "screen": 5.6, "action": 4.7},
+			"mix": {"inside": 19.6, "outside": 10.3, "option": 6.5, "quarterback": 11.2, "quick": 17.4, "middle": 17.6, "deep": 6.7, "screen": 6, "action": 4.7},
 			"seconds": -1,
 			"pages": {
 				"Gun Doubles": ["Quarterback Power", "Four Verticals", "Smash", "Play Action Cross", "Stick Nod", "Fake Screen Go", "Tackle Trap", "Reverse", "Levels", "Halfback Screen", "Yankee", "Quick Outs", "Halfback Pass", "Jet Sweep", "Speed Option Weak", "Read Option Arc", "Power O Weak", "Quarterback Iso", "Swing Screen", "End Around"],
@@ -2939,7 +2939,7 @@
 			"team": "BOS",
 			"about": "A different team every week, and it never says which.",
 			"signature": ["Option Routes", "Halfback Screen", "Trap"],
-			"mix": {"inside": 21.3, "outside": 13, "option": 4.6, "quarterback": 2.8, "quick": 20.4, "middle": 14.8, "deep": 8.3, "screen": 6.5, "action": 8.3},
+			"mix": {"inside": 21.3, "outside": 13, "option": 4.6, "quarterback": 2.8, "quick": 21.8, "middle": 15.6, "deep": 5.9, "screen": 6.7, "action": 8.3},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Halfback Screen", "Trap", "Outside Zone", "Lead Zone", "Trap Option", "Tight End Leak", "Deep Comebacks", "Power O Weak", "Quick Outs", "Deep Cross", "Counter", "Play Action Cross", "Fullback Screen", "Post Curl", "Smash Return", "Yankee", "Crack Toss", "Veer", "Double Slants", "Sprint Out"],
@@ -2963,7 +2963,7 @@
 			"team": "MIA",
 			"about": "Everybody is in motion and everybody is fast.",
 			"signature": ["Jet Sweep", "Slant and Flat", "Post and Wheel"],
-			"mix": {"inside": 20.6, "outside": 15.9, "option": 8.4, "quarterback": 1.9, "quick": 25.2, "middle": 11.2, "deep": 6.5, "screen": 5.6, "action": 4.7},
+			"mix": {"inside": 20.6, "outside": 15.9, "option": 8.4, "quarterback": 1.9, "quick": 26.2, "middle": 11.7, "deep": 4.9, "screen": 5.7, "action": 4.7},
 			"seconds": -4,
 			"pages": {
 				"Gun Trips": ["Jet Sweep", "Slant and Flat", "Post and Wheel", "Verticals Switch", "Quick Outs", "Delay", "Counter Wham", "Split Zone", "Switch", "Dagger", "Swing Screen", "Play Action Seams", "Sprint Out", "Halfback Screen", "Speed Option Weak", "Outside Zone", "Midline Read", "Mesh Wheel"],
@@ -2990,7 +2990,7 @@
 			"team": "NJT",
 			"about": "Short trips. Tolls apply after ten yards.",
 			"signature": ["Curl and Flat", "Duo", "Spacing"],
-			"mix": {"inside": 25.5, "outside": 12.7, "option": 0, "quarterback": 1, "quick": 23.5, "middle": 19.6, "deep": 4.9, "screen": 6.9, "action": 5.9},
+			"mix": {"inside": 25.5, "outside": 12.7, "option": 0, "quarterback": 1, "quick": 23.8, "middle": 19.8, "deep": 4.3, "screen": 7, "action": 5.9},
 			"seconds": 0,
 			"pages": {
 				"Split Backs": ["Curl and Flat", "Duo", "Spacing", "Lead Zone", "Trap", "Play Action Cross", "Smash", "Belly", "Middle Screen", "Outside Zone", "Tight End Screen", "Sluggo", "Mesh", "Trap Sweep", "Fade", "Double Corner", "Waggle"],
@@ -3016,7 +3016,7 @@
 			"team": "KCP",
 			"about": "Everything takes time, and then it falls off the bone.",
 			"signature": ["Shallow Cross", "Shovel", "Texas"],
-			"mix": {"inside": 20, "outside": 11.8, "option": 2.7, "quarterback": 0.9, "quick": 21.8, "middle": 22.7, "deep": 4.5, "screen": 10, "action": 5.5},
+			"mix": {"inside": 20, "outside": 11.8, "option": 2.7, "quarterback": 0.9, "quick": 22, "middle": 22.8, "deep": 4.2, "screen": 10, "action": 5.5},
 			"seconds": 2,
 			"pages": {
 				"Split Backs": ["Shallow Cross", "Texas", "Crack Toss", "Pin and Pull", "Isolation", "Blast", "Drive", "Long Trap", "Slant and Flat", "Delay", "Hitches", "Deep Cross", "Smoke Screen", "Outside Zone", "Play Action Corner", "Double Corner", "Play Action Flood", "Tight End Screen"],
@@ -3042,7 +3042,7 @@
 			"team": "DEN",
 			"about": "The ball carries further up here, so they let it.",
 			"signature": ["Deep Cross", "Double Post", "Inside Zone"],
-			"mix": {"inside": 18, "outside": 4.5, "option": 2.7, "quarterback": 2.7, "quick": 21.6, "middle": 22.5, "deep": 16.2, "screen": 9, "action": 2.7},
+			"mix": {"inside": 18, "outside": 4.5, "option": 2.7, "quarterback": 2.7, "quick": 25.1, "middle": 25, "deep": 9.5, "screen": 9.7, "action": 2.7},
 			"seconds": -4,
 			"pages": {
 				"Gun Wide Splits": ["Deep Cross", "Double Post", "Inside Zone", "Fade and Stop", "Tosser", "Drive and Dig", "Smash", "Mesh", "Power O Weak", "Sluggo", "Zone Slice", "Mesh Post", "Double Screen", "Go Routes", "Hitch and Seam", "Snag", "Reverse", "Halfback Screen", "Pin and Pull"],
@@ -3069,7 +3069,7 @@
 			"team": "LVH",
 			"about": "Why take three yards when you can bet on thirty?",
 			"signature": ["Go Routes", "Scissors", "End Around"],
-			"mix": {"inside": 17.5, "outside": 5.8, "option": 2.9, "quarterback": 4.9, "quick": 13.6, "middle": 23.3, "deep": 21.4, "screen": 5.8, "action": 4.9},
+			"mix": {"inside": 17.5, "outside": 5.8, "option": 2.9, "quarterback": 4.9, "quick": 18.5, "middle": 27.8, "deep": 11.1, "screen": 6.7, "action": 4.9},
 			"seconds": -3,
 			"pages": {
 				"Shoot Doubles": ["Go Routes", "End Around", "Bubble Read", "Fade and Stop", "Slant and Flat", "Cross Country", "Verticals Switch", "Read Seams", "Trap", "Double Stick", "Jet Sweep", "Smoke Screen", "Choice", "Angle", "Play Action Post", "Bubble Screen", "Mesh Wheel", "Play Action Dig", "Quarterback Draw", "Tackle Trap"],
@@ -3096,7 +3096,7 @@
 			"team": "SDS",
 			"about": "Easy, breezy, and gone before you look up.",
 			"signature": ["Quick Outs", "Post and Wheel", "Draw"],
-			"mix": {"inside": 22.6, "outside": 10.4, "option": 0.9, "quarterback": 0.9, "quick": 13.2, "middle": 16, "deep": 20.8, "screen": 3.8, "action": 11.3},
+			"mix": {"inside": 22.6, "outside": 10.4, "option": 0.9, "quarterback": 0.9, "quick": 18.5, "middle": 20.1, "deep": 10.6, "screen": 4.6, "action": 11.3},
 			"seconds": 1,
 			"pages": {
 				"Singleback Doubles": ["Quick Outs", "Post and Wheel", "Draw", "Drive and Dig", "Tackle Trap", "Cross Country", "Counter Wham", "Slip Screen", "Wedge", "Delay", "One Back Power", "Fullback Screen", "Naked Bootleg", "Play Action Post", "Snag", "Stretch", "Bench", "Out and Up", "Y Cross", "Outside Zone"],
@@ -3123,7 +3123,7 @@
 			"team": "AME",
 			"about": "You hear it coming and still can't see it.",
 			"signature": ["Option Routes", "Hitches", "Draw"],
-			"mix": {"inside": 17.5, "outside": 5.8, "option": 2.9, "quarterback": 4.9, "quick": 19.4, "middle": 23.3, "deep": 15.5, "screen": 5.8, "action": 4.9},
+			"mix": {"inside": 17.5, "outside": 5.8, "option": 2.9, "quarterback": 4.9, "quick": 21.6, "middle": 25, "deep": 11.2, "screen": 6.2, "action": 4.9},
 			"seconds": -3,
 			"pages": {
 				"Shoot Doubles": ["Option Routes", "Hitches", "Draw", "Zone Read Weak", "Mesh Post", "Flood", "Speed Option", "Tackle Trap", "Switch", "Play Action Dig", "Play Action Wheel", "Go Routes", "Hitch and Seam", "Fake Screen Go", "Quarterback Draw", "Hail Mary", "Bubble Screen", "Fly Sweep", "Jet Sweep", "Post and Wheel"],
@@ -3149,7 +3149,7 @@
 			"team": "MOR",
 			"about": "Wave after wave of receivers.",
 			"signature": ["Switch", "Four Verticals", "Halfback Screen"],
-			"mix": {"inside": 17.3, "outside": 5.8, "option": 2.9, "quarterback": 4.8, "quick": 16.3, "middle": 23.1, "deep": 19.2, "screen": 5.8, "action": 4.8},
+			"mix": {"inside": 17.3, "outside": 5.8, "option": 2.9, "quarterback": 4.8, "quick": 19.5, "middle": 25.8, "deep": 12.7, "screen": 6.4, "action": 4.8},
 			"seconds": -5,
 			"pages": {
 				"Shoot Doubles": ["Switch", "Four Verticals", "Halfback Screen", "Choice", "Mesh", "Delay", "Draw", "Smoke Screen", "Seam and Post", "Reverse", "Speed Outs", "Slant and Flat", "Jet Sweep", "Slot Fade", "Play Action Wheel", "Verticals Switch", "Fake Jet Shot", "Quarterback Draw"],
@@ -3174,7 +3174,7 @@
 			"team": "SAN",
 			"about": "Every snap is a countdown.",
 			"signature": ["Go Routes", "Switch", "Quarterback Draw"],
-			"mix": {"inside": 14.6, "outside": 5.8, "option": 2.9, "quarterback": 4.9, "quick": 16.5, "middle": 23.3, "deep": 21.4, "screen": 5.8, "action": 4.9},
+			"mix": {"inside": 14.6, "outside": 5.8, "option": 2.9, "quarterback": 4.9, "quick": 20.3, "middle": 26.4, "deep": 13.8, "screen": 6.5, "action": 4.9},
 			"seconds": -5,
 			"pages": {
 				"Shoot Doubles": ["Go Routes", "Switch", "Quarterback Draw", "Verticals Switch", "Speed Outs", "Swing Screen", "Curls", "Smash", "Cross Country", "Double Stick", "Jet Sweep", "Speed Sweep", "Double Post", "Lead Draw", "Play Action Dig", "Play Action Post", "Smoke Screen", "Slants", "Inside Zone Weak", "Slot Fade"],
@@ -3201,7 +3201,7 @@
 			"team": "PIS",
 			"about": "Flat ground, fast people.",
 			"signature": ["Jet Sweep", "Slants", "Post and Wheel"],
-			"mix": {"inside": 17.5, "outside": 8.7, "option": 2.9, "quarterback": 4.9, "quick": 16.5, "middle": 23.3, "deep": 15.5, "screen": 5.8, "action": 4.9},
+			"mix": {"inside": 17.5, "outside": 8.7, "option": 2.9, "quarterback": 4.9, "quick": 18.7, "middle": 25.2, "deep": 11, "screen": 6.2, "action": 4.9},
 			"seconds": -5,
 			"pages": {
 				"Shoot Doubles": ["Jet Sweep", "Slants", "Post and Wheel", "Hitches", "Mesh Post", "Delay", "Inside Zone", "Draw", "Cross Country", "Play Action Wheel", "Mesh", "Reverse", "Speed Outs", "Pivot", "Play Action Dig", "Swing Screen", "Tunnel Screen", "Trap", "Verticals Switch", "Quarterback Draw"],
@@ -3225,7 +3225,7 @@
 			"team": "BER",
 			"about": "Four wide and nothing to lose.",
 			"signature": ["Slip Screen", "Option Routes", "Four Verticals"],
-			"mix": {"inside": 17.3, "outside": 5.8, "option": 2.9, "quarterback": 4.8, "quick": 16.3, "middle": 23.1, "deep": 15.4, "screen": 9.6, "action": 4.8},
+			"mix": {"inside": 17.3, "outside": 5.8, "option": 2.9, "quarterback": 4.8, "quick": 18.3, "middle": 24.8, "deep": 11.2, "screen": 10.1, "action": 4.8},
 			"seconds": -3,
 			"pages": {
 				"Shoot Doubles": ["Slip Screen", "Option Routes", "Four Verticals", "Slide", "Y Cross", "Read Seams", "Double Post", "Play Action Dig", "Out and Up", "Play Action Wheel", "Lead Draw", "Inside Zone Weak", "Speed Outs", "Tunnel Screen", "Stick", "Reverse", "Slot Fade", "Quarterback Draw", "Tackle Trap", "Speed Sweep"],
@@ -3249,7 +3249,7 @@
 			"team": "BAT",
 			"about": "All the feathers, all the time.",
 			"signature": ["Four Verticals", "Mesh", "Tunnel Screen"],
-			"mix": {"inside": 14.6, "outside": 4.9, "option": 2.9, "quarterback": 2.9, "quick": 23.3, "middle": 24.3, "deep": 14.6, "screen": 9.7, "action": 2.9},
+			"mix": {"inside": 14.6, "outside": 4.9, "option": 2.9, "quarterback": 2.9, "quick": 25.1, "middle": 25.6, "deep": 11.1, "screen": 10.1, "action": 2.9},
 			"seconds": -5,
 			"pages": {
 				"Gun Wide Splits": ["Four Verticals", "Mesh", "Tunnel Screen", "Inside Zone Weak", "Quarterback Iso", "Quarterback Wrap", "Mesh Post", "Lead Zone", "Curl and Flat", "Max Protect Deep", "Fade and Stop", "Drive and Dig", "Option Routes", "Mills", "Fade", "Smoke Screen", "Fly Sweep", "Zone Toss"],
@@ -3275,7 +3275,7 @@
 			"team": "EVA",
 			"about": "Throw it where only the tall ones can get it.",
 			"signature": ["Y Cross", "Smash", "Draw"],
-			"mix": {"inside": 14.4, "outside": 4.8, "option": 2.9, "quarterback": 2.9, "quick": 23.1, "middle": 27.9, "deep": 11.5, "screen": 9.6, "action": 2.9},
+			"mix": {"inside": 14.4, "outside": 4.8, "option": 2.9, "quarterback": 2.9, "quick": 24, "middle": 28.6, "deep": 9.7, "screen": 9.8, "action": 2.9},
 			"seconds": -3,
 			"pages": {
 				"Gun Wide Splits": ["Y Cross", "Smash", "Draw", "Deep Comebacks", "Middle Screen", "Delay", "Slip Screen", "Seam and Post", "Stick Nod", "Outside Zone Weak", "Yankee", "Slants", "Fade and Stop", "Quick Curls", "Fly Sweep"],
@@ -3302,7 +3302,7 @@
 			"team": "SAM",
 			"about": "Many small stings.",
 			"signature": ["Stick", "Slants", "Bubble Screen"],
-			"mix": {"inside": 14.3, "outside": 4.8, "option": 2.9, "quarterback": 2.9, "quick": 27.6, "middle": 23.8, "deep": 11.4, "screen": 9.5, "action": 2.9},
+			"mix": {"inside": 14.3, "outside": 4.8, "option": 2.9, "quarterback": 2.9, "quick": 28.6, "middle": 24.4, "deep": 9.6, "screen": 9.7, "action": 2.9},
 			"seconds": -5,
 			"pages": {
 				"Gun Wide Splits": ["Stick", "Slants", "Bubble Screen", "Delay", "Quick Curls", "Deep Comebacks", "Mills", "Double Stick", "Option Routes", "Pin and Pull", "Counter Wham", "Out and Up", "Shovel", "Speed Sweep", "Slide", "Curls", "Read Option"],
@@ -3328,7 +3328,7 @@
 			"team": "CHH",
 			"about": "It goes down the wire and comes out as points.",
 			"signature": ["Four Verticals", "Shallow Cross", "Tunnel Screen"],
-			"mix": {"inside": 14.7, "outside": 4.9, "option": 2.9, "quarterback": 2.9, "quick": 20.6, "middle": 24.5, "deep": 16.7, "screen": 9.8, "action": 2.9},
+			"mix": {"inside": 14.7, "outside": 4.9, "option": 2.9, "quarterback": 2.9, "quick": 22.9, "middle": 26.3, "deep": 12.1, "screen": 10.3, "action": 2.9},
 			"seconds": -5,
 			"pages": {
 				"Gun Wide Splits": ["Four Verticals", "Shallow Cross", "Tunnel Screen", "Quick Outs", "Slide", "Levels", "Slants", "Quick Curls", "Quarterback Counter", "Hitch and Seam", "Cross Country", "Sluggo", "Scissors", "Double Stick", "Stretch", "Fly Sweep", "Counter Wham", "Delay", "Fake Jet Shot", "Smoke Screen"],
@@ -3353,7 +3353,7 @@
 			"team": "COL",
 			"about": "Sixty throws a game, whatever the weather.",
 			"signature": ["Mesh", "Hitches", "Shovel"],
-			"mix": {"inside": 14.6, "outside": 4.9, "option": 2.9, "quarterback": 2.9, "quick": 23.3, "middle": 24.3, "deep": 11.7, "screen": 12.6, "action": 2.9},
+			"mix": {"inside": 14.6, "outside": 4.9, "option": 2.9, "quarterback": 2.9, "quick": 24.3, "middle": 25, "deep": 9.8, "screen": 12.8, "action": 2.9},
 			"seconds": -3,
 			"pages": {
 				"Gun Wide Splits": ["Mesh", "Hitches", "Shovel", "Double Slants", "Slot Fade", "Fade and Stop", "Lead Option", "Speed Outs", "Drive", "End Around", "Option Routes", "Mills", "Y Cross", "Slip Screen", "Deep Cross", "Duo", "Zone Slice", "Speed Sweep"],
@@ -3378,7 +3378,7 @@
 			"team": "NOR",
 			"about": "Space on top, a ground game underneath.",
 			"signature": ["Inside Zone", "Glance Read", "Four Verticals"],
-			"mix": {"inside": 24, "outside": 10.6, "option": 6.7, "quarterback": 3.8, "quick": 19.2, "middle": 16.3, "deep": 8.7, "screen": 5.8, "action": 4.8},
+			"mix": {"inside": 24, "outside": 10.6, "option": 6.7, "quarterback": 3.8, "quick": 20, "middle": 16.8, "deep": 7.2, "screen": 6, "action": 4.8},
 			"seconds": -2,
 			"pages": {
 				"Gun Doubles": ["Inside Zone", "Glance Read", "Four Verticals", "Quick Curls", "Mesh", "Speed Sweep", "Speed Option", "One Back Power", "Swing Screen", "Reverse", "Play Action Cross", "Mesh Post", "Play Action Dig", "Lead Option", "Read Seams", "Fake Screen Go", "Power Read"],
@@ -3404,7 +3404,7 @@
 			"team": "WEL",
 			"about": "Circle high, then drop on it.",
 			"signature": ["Dagger", "Go Routes", "Outside Zone"],
-			"mix": {"inside": 20.2, "outside": 10.6, "option": 6.7, "quarterback": 3.8, "quick": 19.2, "middle": 16.3, "deep": 12.5, "screen": 5.8, "action": 4.8},
+			"mix": {"inside": 20.2, "outside": 10.6, "option": 6.7, "quarterback": 3.8, "quick": 21, "middle": 17.5, "deep": 9.2, "screen": 6.1, "action": 4.8},
 			"seconds": -2,
 			"pages": {
 				"Gun Doubles": ["Dagger", "Go Routes", "Outside Zone", "Smash", "Snag", "Cross Country", "Halfback Pass", "Slants", "Counter Wham", "Hail Mary", "Slot Fade", "Zone Slice", "Halfback Screen", "Sprint Out", "Stick Nod", "Read Option Arc", "Fake Screen Go", "Zone Bluff", "Outside Zone Weak", "Yankee"],
@@ -3429,7 +3429,7 @@
 			"team": "OXF",
 			"about": "Small, quick and coming from everywhere.",
 			"signature": ["Bubble Screen", "Tunnel Screen", "Stretch"],
-			"mix": {"inside": 19.8, "outside": 10.4, "option": 6.6, "quarterback": 3.8, "quick": 20.8, "middle": 16, "deep": 8.5, "screen": 9.4, "action": 4.7},
+			"mix": {"inside": 19.8, "outside": 10.4, "option": 6.6, "quarterback": 3.8, "quick": 21.5, "middle": 16.4, "deep": 7.3, "screen": 9.5, "action": 4.7},
 			"seconds": -3,
 			"pages": {
 				"Gun Doubles": ["Bubble Screen", "Tunnel Screen", "Stretch", "Fade and Stop", "Stick Nod", "Duo", "Slant and Flat", "Speed Option Weak", "Pivot", "Draw", "Mesh Post", "Curls", "Double Post", "Tackle Trap", "Flea Flicker", "Quick Toss", "Midline Read", "Sprint Out", "Max Protect Deep"],
@@ -3455,7 +3455,7 @@
 			"team": "COM",
 			"about": "A big mouth and short, easy catches.",
 			"signature": ["Levels", "Snag", "Inside Zone"],
-			"mix": {"inside": 20, "outside": 10.5, "option": 6.7, "quarterback": 3.8, "quick": 19, "middle": 21, "deep": 8.6, "screen": 5.7, "action": 4.8},
+			"mix": {"inside": 20, "outside": 10.5, "option": 6.7, "quarterback": 3.8, "quick": 19.6, "middle": 21.5, "deep": 7.4, "screen": 5.8, "action": 4.8},
 			"seconds": -1,
 			"pages": {
 				"Gun Doubles": ["Levels", "Snag", "Inside Zone", "Power", "Y Cross", "Double Stick", "Jet Sweep", "Sluggo", "Halfback Screen", "Fake Jet Shot", "Max Protect Deep", "Quarterback Draw", "Counter Wham", "Swing Screen", "Post and Wheel", "Zone Bluff", "Outside Zone", "Play Action Corner", "Outside Veer"],
@@ -3480,7 +3480,7 @@
 			"team": "LEX",
 			"about": "The first spread book anybody should learn.",
 			"signature": ["Outside Zone", "Smash", "Hitches"],
-			"mix": {"inside": 20.2, "outside": 14.4, "option": 6.7, "quarterback": 3.8, "quick": 19.2, "middle": 16.3, "deep": 8.7, "screen": 5.8, "action": 4.8},
+			"mix": {"inside": 20.2, "outside": 14.4, "option": 6.7, "quarterback": 3.8, "quick": 20, "middle": 16.8, "deep": 7.2, "screen": 6, "action": 4.8},
 			"seconds": -1,
 			"pages": {
 				"Gun Doubles": ["Outside Zone", "Smash", "Hitches", "Play Action Post", "Double Slants", "Drive", "Four Verticals", "Tackle Trap", "Counter Wham", "Fake Screen Go", "Zone Bluff", "Fake Jet Shot", "Veer", "Jet Touch Pass", "Verticals Switch"],
@@ -3506,7 +3506,7 @@
 			"team": "ATH",
 			"about": "Slippery in the open and hard to hold.",
 			"signature": ["Read Option", "Jet Sweep", "Play Action Seams"],
-			"mix": {"inside": 16.5, "outside": 14.6, "option": 18.4, "quarterback": 8.7, "quick": 13.6, "middle": 9.7, "deep": 5.8, "screen": 4.9, "action": 7.8},
+			"mix": {"inside": 16.5, "outside": 14.6, "option": 18.4, "quarterback": 8.7, "quick": 14, "middle": 9.9, "deep": 5.1, "screen": 5, "action": 7.8},
 			"seconds": -1,
 			"pages": {
 				"Gun Doubles": ["Read Option", "Jet Sweep", "Play Action Seams", "Fade and Stop", "Bubble Read", "Speed Option", "Lead Zone", "Quick Curls", "Counter Trey", "Stretch", "Fake Counter Post", "Middle Screen", "Read Seams", "Quarterback Wrap", "Mesh Post", "Halfback Screen", "Smash Return", "Max Protect Deep", "Mesh Sit", "Quarterback Power"],
@@ -3532,7 +3532,7 @@
 			"team": "AUS",
 			"about": "Quiet, quiet, strike.",
 			"signature": ["Power Read", "Zone Bluff", "Bubble Read"],
-			"mix": {"inside": 16.3, "outside": 11.5, "option": 22.1, "quarterback": 8.7, "quick": 13.5, "middle": 9.6, "deep": 5.8, "screen": 4.8, "action": 7.7},
+			"mix": {"inside": 16.3, "outside": 11.5, "option": 22.1, "quarterback": 8.7, "quick": 13.9, "middle": 9.8, "deep": 5.1, "screen": 4.9, "action": 7.7},
 			"seconds": -3,
 			"pages": {
 				"Gun Doubles": ["Power Read", "Zone Bluff", "Bubble Read", "Stick", "Tackle Trap", "Play Action Flood", "Fake Counter Post", "Quarterback Iso", "Read Seams", "Zone Toss", "Reverse", "Shovel", "Counter Trey", "Duo", "Yankee", "Smoke Screen", "Out and Up", "Cross Country", "Quarterback Wrap", "Sail"],
@@ -3556,7 +3556,7 @@
 			"team": "FOC",
 			"about": "He's gone before the end makes up his mind.",
 			"signature": ["Speed Option", "Quarterback Draw", "Slants"],
-			"mix": {"inside": 16, "outside": 15.1, "option": 17.9, "quarterback": 10.4, "quick": 13.2, "middle": 9.4, "deep": 5.7, "screen": 4.7, "action": 7.5},
+			"mix": {"inside": 16, "outside": 15.1, "option": 17.9, "quarterback": 10.4, "quick": 13.6, "middle": 9.6, "deep": 5, "screen": 4.8, "action": 7.5},
 			"seconds": -2,
 			"pages": {
 				"Gun Doubles": ["Speed Option", "Quarterback Draw", "Slants", "Pivot", "Flood", "Lead Draw", "Reverse", "Fake Screen Go", "Yankee", "Verticals Switch", "Counter Wham", "Fake Counter Post", "Shovel", "Play Action Seams", "Outside Zone"],
@@ -3583,7 +3583,7 @@
 			"team": "REN",
 			"about": "Leave one man alone and let him walk into it.",
 			"signature": ["Zone Bluff", "Counter", "Play Action Seams"],
-			"mix": {"inside": 20.2, "outside": 11.5, "option": 18.3, "quarterback": 8.7, "quick": 13.5, "middle": 9.6, "deep": 5.8, "screen": 4.8, "action": 7.7},
+			"mix": {"inside": 20.2, "outside": 11.5, "option": 18.3, "quarterback": 8.7, "quick": 13.9, "middle": 9.8, "deep": 5.1, "screen": 4.9, "action": 7.7},
 			"seconds": -2,
 			"pages": {
 				"Gun Doubles": ["Zone Bluff", "Counter", "Play Action Seams", "Option Pass", "Tight End Screen", "End Around", "Halfback Screen", "Levels", "Max Protect Deep", "Pin and Pull", "Hitches", "Quarterback Sweep", "Sluggo", "Snag", "Switch", "Quarterback Stretch"],
@@ -3610,7 +3610,7 @@
 			"team": "COP",
 			"about": "One defender, one question, no right answer.",
 			"signature": ["Read Option", "Quarterback Power", "Glance Read"],
-			"mix": {"inside": 16.3, "outside": 11.5, "option": 18.3, "quarterback": 12.5, "quick": 13.5, "middle": 9.6, "deep": 5.8, "screen": 4.8, "action": 7.7},
+			"mix": {"inside": 16.3, "outside": 11.5, "option": 18.3, "quarterback": 12.5, "quick": 13.9, "middle": 9.8, "deep": 5.1, "screen": 4.9, "action": 7.7},
 			"seconds": -2,
 			"pages": {
 				"Gun Doubles": ["Read Option", "Quarterback Power", "Glance Read", "Counter Wham", "Mesh Post", "Lead Draw", "Sail", "Play Action Dig", "Halfback Screen", "Jet Touch Pass", "Zone Toss", "Stick Nod", "Yankee", "Reverse", "Quarterback Stretch", "Flea Flicker", "Post and Dig"],
@@ -3635,7 +3635,7 @@
 			"team": "PIT",
 			"about": "One light at a time, all the way down the field.",
 			"signature": ["Triple Option", "Midline Option", "Play Action Wheel"],
-			"mix": {"inside": 17.5, "outside": 14.6, "option": 35, "quarterback": 3.9, "quick": 2.9, "middle": 4.9, "deep": 6.8, "screen": 1, "action": 13.6},
+			"mix": {"inside": 17.5, "outside": 14.6, "option": 35, "quarterback": 3.9, "quick": 3.9, "middle": 5.8, "deep": 4.8, "screen": 1.1, "action": 13.6},
 			"seconds": 3,
 			"pages": {
 				"Flexbone": ["Triple Option", "Midline Option", "Play Action Wheel", "Trap", "Fly Sweep", "Speed Option", "Rocket Toss", "Halfback Pass", "Max Protect Deep", "Belly", "Go Routes", "Curls", "Flood", "Fullback Dive", "Trap Sweep", "Counter"],
@@ -3660,7 +3660,7 @@
 			"team": "DAL",
 			"about": "The fullback, the fullback, and then not the fullback.",
 			"signature": ["Midline Option", "Fullback Dive", "Rocket Toss"],
-			"mix": {"inside": 21.9, "outside": 14.3, "option": 34.3, "quarterback": 3.8, "quick": 2.9, "middle": 4.8, "deep": 6.7, "screen": 1, "action": 10.5},
+			"mix": {"inside": 21.9, "outside": 14.3, "option": 34.3, "quarterback": 3.8, "quick": 3.9, "middle": 5.7, "deep": 4.6, "screen": 1.2, "action": 10.5},
 			"seconds": 5,
 			"pages": {
 				"Flexbone": ["Midline Option", "Fullback Dive", "Rocket Toss", "Fly Sweep", "Long Trap", "Goal Line Dive", "Quarterback Keep", "Veer", "Wedge", "Load Option", "Counter Option", "Speed Option Weak", "Fullback Trap", "Fullback Belly", "Flood", "Go Routes", "Play Action Flood", "Max Protect Deep", "Play Action Wheel", "Curl and Flat"],
@@ -3685,7 +3685,7 @@
 			"team": "ELP",
 			"about": "Nobody enjoys playing them.",
 			"signature": ["Triple Option", "Rocket Toss", "Go Routes"],
-			"mix": {"inside": 17.3, "outside": 18.3, "option": 34.6, "quarterback": 3.8, "quick": 2.9, "middle": 4.8, "deep": 6.7, "screen": 1, "action": 10.6},
+			"mix": {"inside": 17.3, "outside": 18.3, "option": 34.6, "quarterback": 3.8, "quick": 3.9, "middle": 5.7, "deep": 4.6, "screen": 1.2, "action": 10.6},
 			"seconds": 3,
 			"pages": {
 				"Flexbone": ["Triple Option", "Rocket Toss", "Go Routes", "Speed Option Weak", "Curl and Flat", "Sprint Out", "Quick Toss", "Wedge", "Counter", "Belly Option", "Load Option", "Fullback Trap", "Outside Veer", "Trap Sweep", "Waggle", "Max Protect Deep", "Flood", "Long Trap"],
@@ -3712,7 +3712,7 @@
 			"team": "ATL",
 			"about": "Do the same small things right, every single day.",
 			"signature": ["Counter Option", "Triple Option", "Waggle"],
-			"mix": {"inside": 17.3, "outside": 14.4, "option": 38.5, "quarterback": 3.8, "quick": 2.9, "middle": 4.8, "deep": 6.7, "screen": 1, "action": 10.6},
+			"mix": {"inside": 17.3, "outside": 14.4, "option": 38.5, "quarterback": 3.8, "quick": 3.9, "middle": 5.7, "deep": 4.6, "screen": 1.2, "action": 10.6},
 			"seconds": 5,
 			"pages": {
 				"Flexbone": ["Counter Option", "Triple Option", "Waggle", "Counter", "Play Action Flood", "Sprint Out", "Veer", "Fullback Belly", "Fullback Trap", "Curls", "Max Protect Deep", "Trap", "Flood", "Quick Toss", "Go Routes", "Fly Sweep", "Fullback Screen"],
@@ -3737,7 +3737,7 @@
 			"team": "WIN",
 			"about": "Dive, keep or pitch. Pick a door.",
 			"signature": ["Triple Option", "Speed Option", "Go Routes"],
-			"mix": {"inside": 17.5, "outside": 14.6, "option": 35, "quarterback": 3.9, "quick": 2.9, "middle": 4.9, "deep": 9.7, "screen": 1, "action": 10.7},
+			"mix": {"inside": 17.5, "outside": 14.6, "option": 35, "quarterback": 3.9, "quick": 4.7, "middle": 6.5, "deep": 6, "screen": 1.3, "action": 10.7},
 			"seconds": 5,
 			"pages": {
 				"Flexbone": ["Triple Option", "Speed Option", "Go Routes", "Quarterback Trap", "Waggle", "Belly", "Load Option", "Sprint Out", "Max Protect Deep", "Fullback Dive", "Halfback Power Toss", "Blast", "Option Pass", "Flood", "Quarterback Sneak", "Play Action Flood", "Curl and Flat", "Rocket Toss"],
@@ -3762,7 +3762,7 @@
 			"team": "ANA",
 			"about": "Keep pedaling and you don't fall over.",
 			"signature": ["Triple Option", "Toss Sweep", "Fullback Dive"],
-			"mix": {"inside": 25.2, "outside": 15.5, "option": 29.1, "quarterback": 3.9, "quick": 2.9, "middle": 4.9, "deep": 5.8, "screen": 1, "action": 11.7},
+			"mix": {"inside": 25.2, "outside": 15.5, "option": 29.1, "quarterback": 3.9, "quick": 3.7, "middle": 5.6, "deep": 4.2, "screen": 1.1, "action": 11.7},
 			"seconds": 6,
 			"pages": {
 				"Wishbone": ["Triple Option", "Toss Sweep", "Fullback Dive", "Long Trap", "Fullback Belly", "Curls", "Goal Line Dive", "Trap Option", "Veer", "Trap Sweep", "Fly Sweep", "Play Action Wheel", "Go Routes", "Halfback Pass", "Belly Option", "Max Protect Deep", "Student Body", "Flood"],
@@ -3788,7 +3788,7 @@
 			"team": "CSP",
 			"about": "Stubborn on purpose.",
 			"signature": ["Fullback Dive", "Counter Option", "Power"],
-			"mix": {"inside": 30.1, "outside": 12.6, "option": 27.2, "quarterback": 3.9, "quick": 2.9, "middle": 4.9, "deep": 5.8, "screen": 1, "action": 11.7},
+			"mix": {"inside": 30.1, "outside": 12.6, "option": 27.2, "quarterback": 3.9, "quick": 3.7, "middle": 5.6, "deep": 4.2, "screen": 1.1, "action": 11.7},
 			"seconds": 5,
 			"pages": {
 				"Wishbone": ["Fullback Dive", "Counter Option", "Trap Option", "Fullback Trap", "Outside Veer", "Halfback Power Toss", "Play Action Flood", "Go Routes", "Belly Option", "Toss Sweep", "Belly", "Sprint Out", "Curl and Flat", "Blast", "Flood", "Max Protect Deep"],
@@ -3815,7 +3815,7 @@
 			"team": "WEP",
 			"about": "The way the plains used to play it.",
 			"signature": ["Triple Option", "Veer", "Play Action Wheel"],
-			"mix": {"inside": 25, "outside": 12.5, "option": 32.7, "quarterback": 3.8, "quick": 2.9, "middle": 4.8, "deep": 5.8, "screen": 1, "action": 11.5},
+			"mix": {"inside": 25, "outside": 12.5, "option": 32.7, "quarterback": 3.8, "quick": 3.7, "middle": 5.5, "deep": 4.2, "screen": 1.1, "action": 11.5},
 			"seconds": 4,
 			"pages": {
 				"Wishbone": ["Triple Option", "Veer", "Play Action Wheel", "Belly Option", "Midline Option", "Counter", "Load Option", "Go Routes", "Fullback Belly", "Belly", "Max Protect Deep", "Curls", "Option Pass", "Fullback Trap", "Halfback Power Toss", "Curl and Flat", "Fly Sweep", "Fullback Screen"],
@@ -3841,7 +3841,7 @@
 			"team": "LAR",
 			"about": "Older than the stadium, and in better shape.",
 			"signature": ["Wedge", "Counter Option", "Toss Sweep"],
-			"mix": {"inside": 29.4, "outside": 12.7, "option": 29.4, "quarterback": 3.9, "quick": 2.9, "middle": 4.9, "deep": 3.9, "screen": 1, "action": 11.8},
+			"mix": {"inside": 29.4, "outside": 12.7, "option": 29.4, "quarterback": 3.9, "quick": 3.2, "middle": 5.2, "deep": 3.2, "screen": 1.1, "action": 11.8},
 			"seconds": 6,
 			"pages": {
 				"Wishbone": ["Wedge", "Counter Option", "Toss Sweep", "Play Action Wheel", "Counter", "Long Trap", "Load Option", "Triple Option Weak", "Trap", "Belly", "Halfback Power Toss", "Trap Option", "Speed Option", "Belly Option", "Quick Toss", "Curl and Flat", "Play Action Flood", "Flood", "Rocket Toss", "Student Body"],
@@ -3865,7 +3865,7 @@
 			"team": "BLA",
 			"about": "Everybody gets a turn with the ball.",
 			"signature": ["Triple Option", "Trap", "Waggle"],
-			"mix": {"inside": 25.2, "outside": 12.6, "option": 29.1, "quarterback": 3.9, "quick": 2.9, "middle": 4.9, "deep": 5.8, "screen": 1, "action": 14.6},
+			"mix": {"inside": 25.2, "outside": 12.6, "option": 29.1, "quarterback": 3.9, "quick": 3.6, "middle": 5.5, "deep": 4.4, "screen": 1.1, "action": 14.6},
 			"seconds": 4,
 			"pages": {
 				"Wishbone": ["Triple Option", "Trap", "Waggle", "Fullback Belly", "Max Protect Deep", "Halfback Power Toss", "Lead Option", "Fly Sweep", "Toss Sweep", "Hitches", "Triple Option Weak", "Curls", "Go Routes", "Option Pass", "Quarterback Sneak", "Flood", "Goal Line Dive", "Play Action Wheel"],
@@ -3891,7 +3891,7 @@
 			"team": "FOR",
 			"about": "Split one off from the herd and go right past him.",
 			"signature": ["Veer", "Crack Toss", "Go Routes"],
-			"mix": {"inside": 19.4, "outside": 16.5, "option": 23.3, "quarterback": 4.9, "quick": 6.8, "middle": 9.7, "deep": 6.8, "screen": 2.9, "action": 9.7},
+			"mix": {"inside": 19.4, "outside": 16.5, "option": 23.3, "quarterback": 4.9, "quick": 7.5, "middle": 10.3, "deep": 5.3, "screen": 3.1, "action": 9.7},
 			"seconds": 2,
 			"pages": {
 				"Split Backs": ["Veer", "Crack Toss", "Go Routes", "Tackle Trap", "Cross Country", "Out and Up", "Fade", "Trap Sweep", "Split Zone", "Drive", "Play Action Comeback", "Deep Comebacks", "Isolation", "Flea Flicker", "Speed Outs", "Reverse", "Quarterback Sneak", "Quarterback Keep", "Scissors", "Trap Option"],
@@ -3916,7 +3916,7 @@
 			"team": "IOW",
 			"about": "It pulls you in one way and takes you out the other.",
 			"signature": ["Veer", "Quick Outs", "Speed Option"],
-			"mix": {"inside": 19.2, "outside": 13.5, "option": 23.1, "quarterback": 4.8, "quick": 10.6, "middle": 9.6, "deep": 6.7, "screen": 2.9, "action": 9.6},
+			"mix": {"inside": 19.2, "outside": 13.5, "option": 23.1, "quarterback": 4.8, "quick": 11.3, "middle": 10.1, "deep": 5.4, "screen": 3, "action": 9.6},
 			"seconds": 2,
 			"pages": {
 				"Split Backs": ["Veer", "Quick Outs", "Quick Toss", "Stretch", "Smash Return", "Speed Outs", "Smash", "Play Action Comeback", "Fullback Dive", "Quarterback Sneak", "Mills", "Outside Veer", "Scissors", "Quarterback Keep", "Power O Weak", "Flea Flicker"],
@@ -3943,7 +3943,7 @@
 			"team": "HON",
 			"about": "Catch him if you can.",
 			"signature": ["Veer", "Quarterback Counter", "Post and Wheel"],
-			"mix": {"inside": 19.2, "outside": 13.5, "option": 23.1, "quarterback": 8.7, "quick": 6.7, "middle": 9.6, "deep": 6.7, "screen": 2.9, "action": 9.6},
+			"mix": {"inside": 19.2, "outside": 13.5, "option": 23.1, "quarterback": 8.7, "quick": 7.4, "middle": 10.2, "deep": 5.2, "screen": 3.1, "action": 9.6},
 			"seconds": 0,
 			"pages": {
 				"Split Backs": ["Veer", "Post and Wheel", "Toss Sweep", "Trap", "Long Trap", "Trap Option", "Duo", "Four Verticals", "Counter", "Counter Trey", "Quick Curls", "Waggle", "Bootleg", "Fade", "Sail", "Deep Comebacks", "Quarterback Sneak", "Quarterback Keep", "Stretch", "Go Routes"],
@@ -3968,7 +3968,7 @@
 			"team": "LOU",
 			"about": "Hover, then straight down.",
 			"signature": ["Veer", "Inside Zone", "Double Post"],
-			"mix": {"inside": 19.4, "outside": 13.6, "option": 23.3, "quarterback": 4.9, "quick": 6.8, "middle": 9.7, "deep": 9.7, "screen": 2.9, "action": 9.7},
+			"mix": {"inside": 19.4, "outside": 13.6, "option": 23.3, "quarterback": 4.9, "quick": 8.3, "middle": 10.9, "deep": 6.7, "screen": 3.2, "action": 9.7},
 			"seconds": 1,
 			"pages": {
 				"Split Backs": ["Veer", "Inside Zone", "Double Post", "Bootleg", "Zone Slice", "Hitches", "Quarterback Sneak", "Stretch", "Deep Comebacks", "Go Routes", "Quarterback Keep", "Waggle", "Post Curl", "Trap Option", "Texas", "Outside Zone", "Fade"],
@@ -3994,7 +3994,7 @@
 			"team": "BOU",
 			"about": "It gets loud on the edge.",
 			"signature": ["Veer", "Toss Sweep", "Bootleg"],
-			"mix": {"inside": 19, "outside": 18.1, "option": 22.9, "quarterback": 4.8, "quick": 6.7, "middle": 9.5, "deep": 6.7, "screen": 2.9, "action": 9.5},
+			"mix": {"inside": 19, "outside": 18.1, "option": 22.9, "quarterback": 4.8, "quick": 7.4, "middle": 10.1, "deep": 5.2, "screen": 3.1, "action": 9.5},
 			"seconds": 1,
 			"pages": {
 				"Split Backs": ["Veer", "Toss Sweep", "Bootleg", "Quick Toss", "Belly", "Outside Veer", "Double Corner", "Fade", "Sail", "Play Action Cross", "Snag", "Split Zone", "Counter Trey", "Quarterback Keep", "Post and Wheel", "Cross Country", "Spot Shallow", "Quarterback Sneak", "Angle", "Slant and Flat"],
@@ -4019,7 +4019,7 @@
 			"team": "RAL",
 			"about": "First the flash, then the noise.",
 			"signature": ["Inside Zone", "Play Action Post", "Read Option"],
-			"mix": {"inside": 22.1, "outside": 13.5, "option": 10.6, "quarterback": 2.9, "quick": 12.5, "middle": 12.5, "deep": 11.5, "screen": 4.8, "action": 9.6},
+			"mix": {"inside": 22.1, "outside": 13.5, "option": 10.6, "quarterback": 2.9, "quick": 14.2, "middle": 13.7, "deep": 8.3, "screen": 5.1, "action": 9.6},
 			"seconds": 1,
 			"pages": {
 				"Pistol Doubles": ["Inside Zone", "Play Action Post", "Read Option", "Speed Outs", "Flood", "Inside Zone Weak", "Bench", "Play Action Seams", "Post Curl", "Shovel", "Four Verticals", "Pin and Pull", "Seam and Post", "Bubble Screen", "Lead Option", "Jet Sweep", "Veer"],
@@ -4045,7 +4045,7 @@
 			"team": "BOI",
 			"about": "Shake it long enough and something shines.",
 			"signature": ["Power", "Veer", "Play Action Cross"],
-			"mix": {"inside": 26, "outside": 13.5, "option": 10.6, "quarterback": 2.9, "quick": 12.5, "middle": 12.5, "deep": 7.7, "screen": 4.8, "action": 9.6},
+			"mix": {"inside": 26, "outside": 13.5, "option": 10.6, "quarterback": 2.9, "quick": 13.2, "middle": 13, "deep": 6.3, "screen": 5, "action": 9.6},
 			"seconds": 0,
 			"pages": {
 				"Pistol Doubles": ["Power", "Veer", "Play Action Cross", "Texas", "Quick Outs", "Split Zone", "Verticals Switch", "Drive", "Shovel", "Speed Option", "Post and Dig", "Quick Toss", "Jet Sweep", "Hitch and Seam", "Play Action Seams", "Bubble Screen"],
@@ -4072,7 +4072,7 @@
 			"team": "ALB",
 			"about": "This is where the pistol people come to school.",
 			"signature": ["Triple Option", "Read Option", "Glance Read"],
-			"mix": {"inside": 22.3, "outside": 13.6, "option": 13.6, "quarterback": 2.9, "quick": 12.6, "middle": 12.6, "deep": 7.8, "screen": 4.9, "action": 9.7},
+			"mix": {"inside": 22.3, "outside": 13.6, "option": 13.6, "quarterback": 2.9, "quick": 13.3, "middle": 13.1, "deep": 6.4, "screen": 5.1, "action": 9.7},
 			"seconds": -1,
 			"pages": {
 				"Pistol Doubles": ["Triple Option", "Read Option", "Glance Read", "Option Pass", "Mesh", "Power", "Toss Sweep", "Split Zone", "Quick Toss", "Flood", "Swing Screen", "Tight End Screen", "Slants", "Yankee", "Verticals Switch"],
@@ -4099,7 +4099,7 @@
 			"team": "WAC",
 			"about": "Go under it if you can't go over.",
 			"signature": ["Split Zone", "Duo", "Tight End Leak"],
-			"mix": {"inside": 27.4, "outside": 13.2, "option": 10.4, "quarterback": 2.8, "quick": 12.3, "middle": 12.3, "deep": 7.5, "screen": 4.7, "action": 9.4},
+			"mix": {"inside": 27.4, "outside": 13.2, "option": 10.4, "quarterback": 2.8, "quick": 13, "middle": 12.8, "deep": 6.2, "screen": 4.8, "action": 9.4},
 			"seconds": 1,
 			"pages": {
 				"Pistol Doubles": ["Split Zone", "Duo", "Tight End Leak", "Drive and Dig", "Quick Curls", "Fake Counter Post", "Play Action Flood", "Zone Read Weak", "Slant and Wheel", "Halfback Screen", "Four Verticals", "Midline Read", "Tight End Screen", "Slants", "Pin and Pull", "Double Post", "Tight End Sweep", "Mesh Sit"],
@@ -4124,7 +4124,7 @@
 			"team": "EAS",
 			"about": "Downhill and to the point.",
 			"signature": ["Stretch", "Slant and Flat", "Counter"],
-			"mix": {"inside": 22.3, "outside": 13.6, "option": 10.7, "quarterback": 2.9, "quick": 15.5, "middle": 12.6, "deep": 7.8, "screen": 4.9, "action": 9.7},
+			"mix": {"inside": 22.3, "outside": 13.6, "option": 10.7, "quarterback": 2.9, "quick": 16.2, "middle": 13.1, "deep": 6.5, "screen": 5, "action": 9.7},
 			"seconds": 0,
 			"pages": {
 				"Pistol Doubles": ["Stretch", "Slant and Flat", "Counter", "Speed Outs", "Smoke Screen", "Duo", "Play Action Comeback", "Mills", "Angle", "Play Action Seams", "Double Screen", "Curls", "Yankee", "Power Read", "Tight End Sweep", "Load Option"],
@@ -4151,7 +4151,7 @@
 			"team": "COR",
 			"about": "Manners first. Then they take your lunch.",
 			"signature": ["Power", "Post and Dig", "Texas"],
-			"mix": {"inside": 25.2, "outside": 13.6, "option": 1, "quarterback": 1, "quick": 13.6, "middle": 20.4, "deep": 8.7, "screen": 4.9, "action": 11.7},
+			"mix": {"inside": 25.2, "outside": 13.6, "option": 1, "quarterback": 1, "quick": 14.2, "middle": 20.9, "deep": 7.4, "screen": 5.1, "action": 11.7},
 			"seconds": 2,
 			"pages": {
 				"I Form Pro": ["Power", "Post and Dig", "Texas", "Blast", "Out and Up", "Dagger", "Quick Outs", "Waggle", "Halfback Pass", "Smoke Screen", "Halfback Screen", "Speed Outs", "Outside Zone Weak", "Drive", "Quick Toss", "Veer", "Quarterback Sneak"],
@@ -4178,7 +4178,7 @@
 			"team": "COU",
 			"about": "One holds you still.",
 			"signature": ["Isolation", "Duo", "Play Action Post"],
-			"mix": {"inside": 28.8, "outside": 13.5, "option": 1, "quarterback": 1, "quick": 13.5, "middle": 17.3, "deep": 8.7, "screen": 4.8, "action": 11.5},
+			"mix": {"inside": 28.8, "outside": 13.5, "option": 1, "quarterback": 1, "quick": 14.2, "middle": 17.9, "deep": 7.3, "screen": 4.9, "action": 11.5},
 			"seconds": 2,
 			"pages": {
 				"I Form Pro": ["Isolation", "Duo", "Play Action Post", "Inside Zone Weak", "Scissors", "Double Screen", "Shallow Cross", "Levels", "Curl and Flat", "Play Action Cross", "Post and Dig", "Tight End Screen", "Snag", "Slant and Flat", "Student Body", "Pin and Pull"],
@@ -4203,7 +4203,7 @@
 			"team": "TUS",
 			"about": "Five star players and plays that don't get in their way.",
 			"signature": ["Toss Sweep", "Dagger", "Bootleg"],
-			"mix": {"inside": 25.2, "outside": 13.6, "option": 1, "quarterback": 1, "quick": 13.6, "middle": 17.5, "deep": 11.7, "screen": 4.9, "action": 11.7},
+			"mix": {"inside": 25.2, "outside": 13.6, "option": 1, "quarterback": 1, "quick": 15, "middle": 18.6, "deep": 8.9, "screen": 5.2, "action": 11.7},
 			"seconds": 1,
 			"pages": {
 				"I Form Pro": ["Toss Sweep", "Dagger", "Bootleg", "Flea Flicker", "Lead Draw", "Naked Bootleg", "Buck Sweep", "Swing Screen", "Trap", "Hitch and Seam", "Quick Curls", "Inside Zone", "Halfback Screen", "Shallow Cross", "Spot Shallow", "Deep Cross", "Double Post"],
@@ -4229,7 +4229,7 @@
 			"team": "LOS",
 			"about": "Patient, upright and hard to surprise.",
 			"signature": ["Drive", "Outside Zone", "Hitches"],
-			"mix": {"inside": 25.2, "outside": 13.6, "option": 1, "quarterback": 1, "quick": 16.5, "middle": 17.5, "deep": 8.7, "screen": 4.9, "action": 11.7},
+			"mix": {"inside": 25.2, "outside": 13.6, "option": 1, "quarterback": 1, "quick": 17.2, "middle": 18, "deep": 7.4, "screen": 5, "action": 11.7},
 			"seconds": 2,
 			"pages": {
 				"I Form Pro": ["Drive", "Outside Zone", "Hitches", "Post and Dig", "Wedge", "Go Routes", "Bench", "Split Zone", "Cross Country", "Counter", "Power O Weak", "Slip Screen", "Tight End Sweep", "Four Verticals", "Sprint Out", "Mesh Wheel", "Smoke Screen", "Quick Outs", "Naked Bootleg", "Curls"],
@@ -4254,7 +4254,7 @@
 			"team": "CIN",
 			"about": "The book scouts want to see you run.",
 			"signature": ["Curl and Flat", "Power", "Four Verticals"],
-			"mix": {"inside": 25, "outside": 13.5, "option": 1, "quarterback": 1, "quick": 15.4, "middle": 17.3, "deep": 10.6, "screen": 4.8, "action": 11.5},
+			"mix": {"inside": 25, "outside": 13.5, "option": 1, "quarterback": 1, "quick": 16.6, "middle": 18.2, "deep": 8.4, "screen": 4.9, "action": 11.5},
 			"seconds": 0,
 			"pages": {
 				"I Form Pro": ["Curl and Flat", "Power", "Four Verticals", "Quick Outs", "Halfback Power Toss", "Double Post", "Outside Zone Weak", "Lead Draw", "Wedge", "Play Action Corner", "Power O Weak", "Flood", "Fade", "Waggle", "Sluggo", "Tight End Screen", "Angle", "Drive and Dig", "Pin and Pull", "Middle Screen"],
@@ -4279,7 +4279,7 @@
 			"team": "EUG",
 			"about": "Heat, pressure and more pressure.",
 			"signature": ["Power", "Wedge", "Play Action Cross"],
-			"mix": {"inside": 41, "outside": 15.2, "option": 1, "quarterback": 1.9, "quick": 8.6, "middle": 10.5, "deep": 5.7, "screen": 2.9, "action": 13.3},
+			"mix": {"inside": 41, "outside": 15.2, "option": 1, "quarterback": 1.9, "quick": 9, "middle": 10.8, "deep": 5, "screen": 2.9, "action": 13.3},
 			"seconds": 4,
 			"pages": {
 				"I Form Tight": ["Power", "Wedge", "Play Action Cross", "Sprint Out", "Drive", "Isolation", "Texas", "One Back Power", "Spot Shallow", "Shallow Cross", "Hitch and Seam", "Mills", "Play Action Corner", "Outside Zone", "Yankee", "Veer", "Slants", "Y Cross", "Quick Toss", "Speed Outs"],
@@ -4305,7 +4305,7 @@
 			"team": "TEM",
 			"about": "Row by row until the field is empty.",
 			"signature": ["Isolation", "Fullback Dive", "Triple Option"],
-			"mix": {"inside": 36.5, "outside": 15.4, "option": 4.8, "quarterback": 1.9, "quick": 8.7, "middle": 10.6, "deep": 5.8, "screen": 2.9, "action": 13.5},
+			"mix": {"inside": 36.5, "outside": 15.4, "option": 4.8, "quarterback": 1.9, "quick": 9.1, "middle": 10.9, "deep": 5.1, "screen": 2.9, "action": 13.5},
 			"seconds": 3,
 			"pages": {
 				"I Form Tight": ["Isolation", "Fullback Dive", "Draw", "Play Action Dig", "Go Routes", "Play Action Flood", "Sprint Out", "Play Action Corner", "Buck Sweep", "Y Cross", "Post Curl", "Double Corner", "Shallow Cross", "Slants", "Snag", "Trap Option", "Outside Veer", "Stretch"],
@@ -4331,7 +4331,7 @@
 			"team": "CLE",
 			"about": "Lift with the legs.",
 			"signature": ["Counter", "Crack Toss", "Tight End Leak"],
-			"mix": {"inside": 36.5, "outside": 19.2, "option": 1, "quarterback": 1.9, "quick": 8.7, "middle": 10.6, "deep": 5.8, "screen": 2.9, "action": 13.5},
+			"mix": {"inside": 36.5, "outside": 19.2, "option": 1, "quarterback": 1.9, "quick": 9.1, "middle": 10.9, "deep": 5.1, "screen": 2.9, "action": 13.5},
 			"seconds": 3,
 			"pages": {
 				"I Form Tight": ["Counter", "Crack Toss", "Tight End Leak", "Flood", "Zone Toss", "Curls", "Lead Zone", "Tackle Trap", "Outside Zone", "Scissors", "Tight End Screen", "Play Action Seams", "Fade", "Post and Wheel", "Tight End Sweep", "Bench", "Veer"],
@@ -4358,7 +4358,7 @@
 			"team": "STC",
 			"about": "Chop, chop, chop, then yell.",
 			"signature": ["Duo", "Trap", "Go Routes"],
-			"mix": {"inside": 39, "outside": 15.2, "option": 1, "quarterback": 1.9, "quick": 8.6, "middle": 10.5, "deep": 7.6, "screen": 2.9, "action": 13.3},
+			"mix": {"inside": 39, "outside": 15.2, "option": 1, "quarterback": 1.9, "quick": 9.4, "middle": 11.1, "deep": 6, "screen": 3.1, "action": 13.3},
 			"seconds": 5,
 			"pages": {
 				"I Form Tight": ["Duo", "Trap", "Go Routes", "Goal Line Dive", "Wedge", "Slants", "Mesh Sit", "Angle", "Inside Zone", "Blast", "Dino", "Curl and Flat", "Flood", "Waggle", "Hitch and Seam", "Play Action Cross", "Trap Sweep", "Outside Zone Weak", "Veer"],
@@ -4385,7 +4385,7 @@
 			"team": "WES",
 			"about": "The band gets tired before they do.",
 			"signature": ["Power", "Isolation", "Wedge"],
-			"mix": {"inside": 42.1, "outside": 15, "option": 0.9, "quarterback": 1.9, "quick": 8.4, "middle": 10.3, "deep": 5.6, "screen": 2.8, "action": 13.1},
+			"mix": {"inside": 42.1, "outside": 15, "option": 0.9, "quarterback": 1.9, "quick": 8.8, "middle": 10.6, "deep": 4.9, "screen": 2.8, "action": 13.1},
 			"seconds": 5,
 			"pages": {
 				"I Form Tight": ["Power", "Isolation", "Wedge", "Slant and Flat", "Counter", "Counter Trey", "Blast", "Smash Return", "Power O Weak", "Counter Wham", "Waggle", "Speed Outs", "Post and Wheel", "Play Action Flood", "Go Routes", "Stretch", "Texas", "End Around", "Quarterback Sneak"],
@@ -4538,7 +4538,7 @@
 			"team": "NAS",
 			"about": "It lands on its feet somehow.",
 			"signature": ["Read Option", "Four Verticals", "Power"],
-			"mix": {"inside": 22.3, "outside": 13.6, "option": 4.9, "quarterback": 2.9, "quick": 15.5, "middle": 15.5, "deep": 11.7, "screen": 4.9, "action": 8.7},
+			"mix": {"inside": 22.3, "outside": 13.6, "option": 4.9, "quarterback": 2.9, "quick": 17.1, "middle": 16.6, "deep": 8.7, "screen": 5.2, "action": 8.7},
 			"seconds": 0,
 			"pages": {
 				"Singleback Ace": ["Four Verticals", "Power", "Play Action Comeback", "Post and Wheel", "Bootleg", "Halfback Power Toss", "Waggle", "Dagger", "Split Zone", "Slant and Flat", "Tight End Screen", "Trap Option", "Hitches", "Sail", "Outside Veer", "Halfback Screen", "Curls", "Outside Zone"],
@@ -4565,7 +4565,7 @@
 			"team": "ANN",
 			"about": "They stay up late thinking of new ones.",
 			"signature": ["Levels", "Split Zone", "Speed Option"],
-			"mix": {"inside": 22.1, "outside": 13.5, "option": 4.8, "quarterback": 2.9, "quick": 15.4, "middle": 19.2, "deep": 8.7, "screen": 4.8, "action": 8.7},
+			"mix": {"inside": 22.1, "outside": 13.5, "option": 4.8, "quarterback": 2.9, "quick": 16.1, "middle": 19.8, "deep": 7.3, "screen": 4.9, "action": 8.7},
 			"seconds": -1,
 			"pages": {
 				"Singleback Ace": ["Levels", "Split Zone", "Trap", "Counter Wham", "Blast", "Play Action Seams", "Trap Sweep", "Sail", "Double Slants", "Mesh Wheel", "Mesh", "Double Screen", "Scissors", "Halfback Pass", "Slant and Flat", "Swing Screen", "Double Post", "Trap Option", "Outside Veer", "Stretch"],
@@ -4591,7 +4591,7 @@
 			"team": "HOU",
 			"about": "You won't see the same look twice.",
 			"signature": ["Jet Sweep", "Triple Option", "Tunnel Screen"],
-			"mix": {"inside": 22.1, "outside": 17.3, "option": 4.8, "quarterback": 2.9, "quick": 15.4, "middle": 15.4, "deep": 8.7, "screen": 4.8, "action": 8.7},
+			"mix": {"inside": 22.1, "outside": 17.3, "option": 4.8, "quarterback": 2.9, "quick": 16.3, "middle": 16, "deep": 7.1, "screen": 4.9, "action": 8.7},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Flea Flicker", "Belly", "Fullback Belly", "Mesh Sit", "Swing Screen", "Double Corner", "Counter Trey", "Student Body", "Flood", "Quick Curls", "Outside Veer", "Go Routes", "Toss Sweep", "Smash", "Play Action Dig", "Spacing", "Hitches", "Bench", "Veer", "Smoke Screen", "Quarterback Sneak"],
@@ -4615,7 +4615,7 @@
 			"team": "TAL",
 			"about": "Take whatever the other ship is carrying.",
 			"signature": ["Counter Option", "Bootleg", "Post and Wheel"],
-			"mix": {"inside": 22.1, "outside": 13.5, "option": 8.7, "quarterback": 2.9, "quick": 15.4, "middle": 15.4, "deep": 8.7, "screen": 4.8, "action": 8.7},
+			"mix": {"inside": 22.1, "outside": 13.5, "option": 8.7, "quarterback": 2.9, "quick": 16.3, "middle": 16, "deep": 7.1, "screen": 4.9, "action": 8.7},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Bootleg", "Post and Wheel", "Fullback Screen", "Wedge", "Deep Comebacks", "Trap Option", "Power O Weak", "Speed Outs", "Play Action Corner", "Smash", "Belly Option", "Pin and Pull", "Swing Screen", "Stretch", "Bench"],
@@ -4642,7 +4642,7 @@
 			"team": "ORL",
 			"about": "Everything, including that.",
 			"signature": ["End Around", "Mesh", "Veer"],
-			"mix": {"inside": 22.1, "outside": 13.5, "option": 4.8, "quarterback": 4.8, "quick": 15.4, "middle": 15.4, "deep": 8.7, "screen": 6.7, "action": 8.7},
+			"mix": {"inside": 22.1, "outside": 13.5, "option": 4.8, "quarterback": 4.8, "quick": 16.2, "middle": 16, "deep": 7.2, "screen": 6.8, "action": 8.7},
 			"seconds": -1,
 			"pages": {
 				"Singleback Ace": ["End Around", "Mesh", "Veer", "One Back Power", "Quarterback Keep", "Trap Option", "Long Trap", "Halfback Power Toss", "Fullback Belly", "Angle", "Middle Screen", "Swing Screen", "Belly Option", "Flea Flicker", "Max Protect Deep", "Scissors", "Quarterback Sneak", "Play Action Dig", "Hitches", "Spacing"],
@@ -4666,7 +4666,7 @@
 			"team": "KNO",
 			"about": "Fake, fake, fake, and there he goes.",
 			"signature": ["Buck Sweep", "Trap", "Waggle"],
-			"mix": {"inside": 30.8, "outside": 23.1, "option": 7.7, "quarterback": 2.9, "quick": 4.8, "middle": 7.7, "deep": 4.8, "screen": 2.9, "action": 15.4},
+			"mix": {"inside": 30.8, "outside": 23.1, "option": 7.7, "quarterback": 2.9, "quick": 5.1, "middle": 8, "deep": 4.2, "screen": 2.9, "action": 15.4},
 			"seconds": 3,
 			"pages": {
 				"Wing T": ["Buck Sweep", "Trap", "Waggle", "Toss Sweep", "Fullback Trap", "Fake Counter Post", "Fullback Dive", "Power O Weak", "Play Action Corner", "Yankee", "Halfback Power Toss", "Sail", "Hitches", "Go Routes", "Belly Option", "Quick Curls", "Post Curl", "Student Body", "Sprint Out", "Load Option"],
@@ -4690,7 +4690,7 @@
 			"team": "TUC",
 			"about": "It still rolls, just not where you expect.",
 			"signature": ["Buck Sweep", "Rocket Toss", "Counter"],
-			"mix": {"inside": 26.9, "outside": 26.9, "option": 7.7, "quarterback": 2.9, "quick": 4.8, "middle": 7.7, "deep": 4.8, "screen": 2.9, "action": 15.4},
+			"mix": {"inside": 26.9, "outside": 26.9, "option": 7.7, "quarterback": 2.9, "quick": 5.1, "middle": 8, "deep": 4.2, "screen": 2.9, "action": 15.4},
 			"seconds": 4,
 			"pages": {
 				"Wing T": ["Buck Sweep", "Rocket Toss", "Counter", "Quick Toss", "Curl and Flat", "Fullback Trap", "Blast", "Toss Sweep", "Trap Option", "Hitches", "Belly Option", "Counter Trey", "Waggle", "Wedge", "Lead Option", "Post and Wheel", "Halfback Pass", "Curls", "Go Routes", "Fade"],
@@ -4716,7 +4716,7 @@
 			"team": "DEK",
 			"about": "Half the defense chases the wrong man.",
 			"signature": ["Waggle", "Jet Sweep", "Trap"],
-			"mix": {"inside": 26.9, "outside": 23.1, "option": 7.7, "quarterback": 2.9, "quick": 4.8, "middle": 7.7, "deep": 4.8, "screen": 2.9, "action": 19.2},
+			"mix": {"inside": 26.9, "outside": 23.1, "option": 7.7, "quarterback": 2.9, "quick": 5, "middle": 7.9, "deep": 4.4, "screen": 2.9, "action": 19.2},
 			"seconds": 2,
 			"pages": {
 				"Wing T": ["Waggle", "Jet Sweep", "Trap", "Post Curl", "Fullback Belly", "Fake Counter Post", "Yankee", "Trap Sweep", "Outside Veer", "Toss Sweep", "Lead Option", "Counter Trey", "Post and Wheel", "Fade", "Quick Curls", "Sail"],
@@ -4741,7 +4741,7 @@
 			"team": "LAS",
 			"about": "If you see the ball, that isn't it.",
 			"signature": ["Counter Option", "Jet Sweep", "Play Action Wheel"],
-			"mix": {"inside": 26.9, "outside": 23.1, "option": 11.5, "quarterback": 2.9, "quick": 4.8, "middle": 7.7, "deep": 4.8, "screen": 2.9, "action": 15.4},
+			"mix": {"inside": 26.9, "outside": 23.1, "option": 11.5, "quarterback": 2.9, "quick": 5.1, "middle": 8, "deep": 4.2, "screen": 2.9, "action": 15.4},
 			"seconds": 4,
 			"pages": {
 				"Wing T": ["Counter Option", "Jet Sweep", "Play Action Wheel", "Trap Option", "Option Pass", "Long Trap", "Curls", "Quick Toss", "Counter", "Lead Zone", "Goal Line Dive", "Sail", "Fullback Dive", "Tackle Trap", "Go Routes", "Max Protect Deep", "Tight End Sweep", "Fade", "Quick Curls"],
@@ -4765,7 +4765,7 @@
 			"team": "CHR",
 			"about": "Which back has it? Look again.",
 			"signature": ["Buck Sweep", "Fullback Dive", "Waggle"],
-			"mix": {"inside": 28.6, "outside": 22.9, "option": 7.6, "quarterback": 2.9, "quick": 4.8, "middle": 7.6, "deep": 4.8, "screen": 2.9, "action": 18.1},
+			"mix": {"inside": 28.6, "outside": 22.9, "option": 7.6, "quarterback": 2.9, "quick": 5, "middle": 7.8, "deep": 4.4, "screen": 2.9, "action": 18.1},
 			"seconds": 2,
 			"pages": {
 				"Wing T": ["Buck Sweep", "Fullback Dive", "Waggle", "Fake Jet Shot", "Tackle Trap", "Wedge", "Long Trap", "Curls", "Sprint Out", "Jet Sweep", "Fly Sweep", "Post and Wheel", "Fade", "Double Corner", "Naked Bootleg", "Outside Veer", "Sail", "Lead Option", "Quick Curls"],
@@ -4792,7 +4792,7 @@
 			"team": "SLC",
 			"about": "One spark and it's across the county.",
 			"signature": ["Four Verticals", "Inside Zone", "Stick"],
-			"mix": {"inside": 23.1, "outside": 12.5, "option": 6.7, "quarterback": 2.9, "quick": 19.2, "middle": 12.5, "deep": 12.5, "screen": 6.7, "action": 3.8},
+			"mix": {"inside": 23.1, "outside": 12.5, "option": 6.7, "quarterback": 2.9, "quick": 21.2, "middle": 13.6, "deep": 9, "screen": 7.1, "action": 3.8},
 			"seconds": -7,
 			"pages": {
 				"Gun Spread": ["Four Verticals", "Inside Zone", "Stick", "Double Stick", "Quarterback Counter", "Hitches", "Power", "Mesh Wheel", "Read Option", "Switch", "Levels", "Max Protect Deep", "Fake Screen Go", "Quick Toss", "Outside Zone", "Tunnel Screen", "Outside Veer"],
@@ -4817,7 +4817,7 @@
 			"team": "PRO",
 			"about": "Get out of the way.",
 			"signature": ["Inside Zone", "Counter", "Glance Read"],
-			"mix": {"inside": 28.3, "outside": 12.3, "option": 6.6, "quarterback": 2.8, "quick": 18.9, "middle": 12.3, "deep": 8.5, "screen": 6.6, "action": 3.8},
+			"mix": {"inside": 28.3, "outside": 12.3, "option": 6.6, "quarterback": 2.8, "quick": 19.8, "middle": 12.8, "deep": 6.9, "screen": 6.8, "action": 3.8},
 			"seconds": -8,
 			"pages": {
 				"Gun Spread": ["Inside Zone", "Counter", "Glance Read", "Swing Screen", "Hitches", "Curls", "Double Screen", "Play Action Comeback", "Midline Read", "Read Seams", "Outside Zone Weak", "Option Routes", "Lead Option", "End Around", "Quick Outs", "Mills"],
@@ -4843,7 +4843,7 @@
 			"team": "SEA",
 			"about": "No calm spots until the bottom.",
 			"signature": ["Hitches", "Bubble Screen", "Outside Zone"],
-			"mix": {"inside": 23.1, "outside": 12.5, "option": 6.7, "quarterback": 2.9, "quick": 23.1, "middle": 12.5, "deep": 8.7, "screen": 6.7, "action": 3.8},
+			"mix": {"inside": 23.1, "outside": 12.5, "option": 6.7, "quarterback": 2.9, "quick": 24, "middle": 13, "deep": 7.2, "screen": 6.8, "action": 3.8},
 			"seconds": -8,
 			"pages": {
 				"Gun Spread": ["Hitches", "Bubble Screen", "Outside Zone", "Slant and Flat", "Play Action Dig", "Stretch", "Levels", "Out and Up", "Zone Slice", "Fly Sweep", "Slide", "Yankee", "Play Action Flood", "Power Read", "Fake Jet Shot", "Lead Option", "Deep Cross", "Slip Screen", "Inside Zone"],
@@ -4870,7 +4870,7 @@
 			"team": "MIN",
 			"about": "A basketball school that found some helmets.",
 			"signature": ["Tunnel Screen", "Snag", "Stretch"],
-			"mix": {"inside": 23.1, "outside": 12.5, "option": 6.7, "quarterback": 2.9, "quick": 19.2, "middle": 12.5, "deep": 8.7, "screen": 10.6, "action": 3.8},
+			"mix": {"inside": 23.1, "outside": 12.5, "option": 6.7, "quarterback": 2.9, "quick": 20, "middle": 13, "deep": 7.2, "screen": 10.8, "action": 3.8},
 			"seconds": -7,
 			"pages": {
 				"Gun Spread": ["Tunnel Screen", "Snag", "Stretch", "Double Post", "Hitch and Seam", "Post Curl", "Double Slants", "Smash", "Inside Zone", "Tosser", "Power", "Curl and Flat", "Middle Screen", "Lead Option", "Veer", "Glance Read", "Dagger", "Quarterback Draw", "Hail Mary", "Outside Zone Weak"],
@@ -4895,7 +4895,7 @@
 			"team": "LAW",
 			"about": "Their lungs give out before yours do.",
 			"signature": ["Read Option", "Slants", "Go Routes"],
-			"mix": {"inside": 24.8, "outside": 12.4, "option": 9.5, "quarterback": 2.9, "quick": 19, "middle": 12.4, "deep": 8.6, "screen": 6.7, "action": 3.8},
+			"mix": {"inside": 24.8, "outside": 12.4, "option": 9.5, "quarterback": 2.9, "quick": 20, "middle": 13, "deep": 6.9, "screen": 6.8, "action": 3.8},
 			"seconds": -7,
 			"pages": {
 				"Gun Spread": ["Read Option", "Slants", "Go Routes", "Pin and Pull", "Slot Fade", "Power O Weak", "Dagger", "Slide", "Lead Draw", "Deep Cross", "Smash Divide", "Counter", "Jet Sweep", "Shallow Cross", "Speed Option Weak", "Mesh Sit", "Power", "Halfback Screen", "Glance Read", "Smoke Screen"],
@@ -4920,7 +4920,7 @@
 			"team": "GAI",
 			"about": "He waits, he looks, he eats.",
 			"signature": ["Glance Read", "Inside Zone", "Smash"],
-			"mix": {"inside": 25, "outside": 7.7, "option": 8.7, "quarterback": 1.9, "quick": 27.9, "middle": 11.5, "deep": 6.7, "screen": 5.8, "action": 4.8},
+			"mix": {"inside": 25, "outside": 7.7, "option": 8.7, "quarterback": 1.9, "quick": 28.2, "middle": 11.6, "deep": 6.3, "screen": 5.8, "action": 4.8},
 			"seconds": -3,
 			"pages": {
 				"Gun Trips": ["Glance Read", "Inside Zone", "Smash", "Sail", "Speed Option", "Quarterback Power", "Slant and Wheel", "Counter Trey", "Fade and Stop", "Jet Touch Pass", "Yankee", "End Around", "Option Pass", "Switch", "Zone Slice", "Quick Toss", "Swing Screen", "Veer", "Out and Up", "Sprint Out"],
@@ -4946,7 +4946,7 @@
 			"team": "FAR",
 			"about": "A small choice at the top gets big at the bottom.",
 			"signature": ["Bubble Read", "Slant and Flat", "Draw"],
-			"mix": {"inside": 21.4, "outside": 7.8, "option": 8.7, "quarterback": 1.9, "quick": 31.1, "middle": 11.7, "deep": 6.8, "screen": 5.8, "action": 4.9},
+			"mix": {"inside": 21.4, "outside": 7.8, "option": 8.7, "quarterback": 1.9, "quick": 31.3, "middle": 11.8, "deep": 6.5, "screen": 5.8, "action": 4.9},
 			"seconds": -4,
 			"pages": {
 				"Gun Trips": ["Bubble Read", "Slant and Flat", "Draw", "Speed Sweep", "Tight End Screen", "Max Protect Deep", "Lead Option", "Bubble Screen", "Split Zone", "Play Action Comeback", "Zone Toss", "Play Action Seams", "Speed Option", "Mills", "Smash", "Flood", "Choice"],
@@ -4973,7 +4973,7 @@
 			"team": "LUB",
 			"about": "Heads down, then heads up.",
 			"signature": ["Power Read", "Glance Read", "Hitches"],
-			"mix": {"inside": 21.2, "outside": 7.7, "option": 12.5, "quarterback": 1.9, "quick": 27.9, "middle": 11.5, "deep": 6.7, "screen": 5.8, "action": 4.8},
+			"mix": {"inside": 21.2, "outside": 7.7, "option": 12.5, "quarterback": 1.9, "quick": 28.2, "middle": 11.6, "deep": 6.3, "screen": 5.8, "action": 4.8},
 			"seconds": -2,
 			"pages": {
 				"Gun Trips": ["Power Read", "Glance Read", "Hitches", "Smash Return", "Y Cross", "Split Zone", "Counter Trey", "Speed Option", "Power", "Play Action Comeback", "Smash Divide", "Quick Outs", "Speed Sweep", "Jet Touch Pass", "Mills", "Smoke Screen", "Play Action Corner", "Seam and Post", "Stretch"],
@@ -4997,7 +4997,7 @@
 			"team": "PAL",
 			"about": "Whatever you do is wrong, and he saw it.",
 			"signature": ["Bubble Read", "Stick", "Four Verticals"],
-			"mix": {"inside": 21.2, "outside": 7.7, "option": 8.7, "quarterback": 1.9, "quick": 27.9, "middle": 11.5, "deep": 10.6, "screen": 5.8, "action": 4.8},
+			"mix": {"inside": 21.2, "outside": 7.7, "option": 8.7, "quarterback": 1.9, "quick": 29.2, "middle": 12.1, "deep": 8.5, "screen": 6, "action": 4.8},
 			"seconds": -4,
 			"pages": {
 				"Gun Trips": ["Bubble Read", "Stick", "Four Verticals", "Reverse", "Zone Slice", "Seam and Post", "Midline Read", "Fly Sweep", "Swing Screen", "Draw", "Speed Sweep", "Play Action Dig", "Pivot", "Power Read", "Mesh Wheel", "Counter Trey", "Double Screen", "Fake Counter Post"],
@@ -5022,7 +5022,7 @@
 			"team": "MAD",
 			"about": "Nobody wants to be the one to stop it.",
 			"signature": ["Quarterback Power", "Wedge", "Toss Sweep"],
-			"mix": {"inside": 31.7, "outside": 18.3, "option": 5.8, "quarterback": 12.5, "quick": 5.8, "middle": 6.7, "deep": 4.8, "screen": 2.9, "action": 11.5},
+			"mix": {"inside": 31.7, "outside": 18.3, "option": 5.8, "quarterback": 12.5, "quick": 6.2, "middle": 7, "deep": 4.1, "screen": 2.9, "action": 11.5},
 			"seconds": 5,
 			"pages": {
 				"Single Wing": ["Quarterback Power", "Student Body", "Quarterback Counter", "Blast", "Wildcat Pass", "Power", "Quarterback Iso", "Quarterback Sneak", "Goal Line Dive", "Power O Weak", "Speed Sweep", "Quarterback Stretch", "Wildcat Jump Pass", "Quarterback Sweep", "Wildcat Go", "Jet Sweep", "Reverse", "Wildcat Slants", "Wildcat Curls", "Wildcat Screen"],
@@ -5046,7 +5046,7 @@
 			"team": "STA",
 			"about": "Direct snap, no face mask, no regrets.",
 			"signature": ["Quarterback Sweep", "Buck Sweep", "Wildcat Pass"],
-			"mix": {"inside": 27.9, "outside": 18.3, "option": 5.8, "quarterback": 16.3, "quick": 5.8, "middle": 6.7, "deep": 4.8, "screen": 2.9, "action": 11.5},
+			"mix": {"inside": 27.9, "outside": 18.3, "option": 5.8, "quarterback": 16.3, "quick": 6.2, "middle": 7, "deep": 4.1, "screen": 2.9, "action": 11.5},
 			"seconds": 3,
 			"pages": {
 				"Single Wing": ["Quarterback Sweep", "Wildcat Pass", "Power O Weak", "Quarterback Counter", "Wildcat Jump Pass", "Jet Sweep", "Blast", "Quarterback Power", "Quarterback Trap", "Goal Line Dive", "Quarterback Wrap", "Wildcat Go", "Quarterback Iso", "Wildcat Slants", "Power", "Quarterback Sneak", "Speed Sweep", "Wildcat Screen", "Student Body", "Wildcat Curls"],
@@ -5072,7 +5072,7 @@
 			"team": "AUB",
 			"about": "No floaties allowed.",
 			"signature": ["Double Post", "Post and Dig", "Isolation"],
-			"mix": {"inside": 23.1, "outside": 10.6, "option": 1, "quarterback": 1, "quick": 9.6, "middle": 16.3, "deep": 25, "screen": 3.8, "action": 9.6},
+			"mix": {"inside": 23.1, "outside": 10.6, "option": 1, "quarterback": 1, "quick": 14.6, "middle": 20.9, "deep": 14.5, "screen": 4.7, "action": 9.6},
 			"seconds": 2,
 			"pages": {
 				"Singleback Doubles": ["Double Post", "Post and Dig", "Isolation", "Quick Toss", "Dino", "Hitch and Seam", "Fullback Trap", "Wedge", "Trap Sweep", "Drive", "Dagger", "Sail", "Belly Option", "Halfback Power Toss", "Smash", "Long Trap", "Play Action Dig", "Play Action Corner", "Bench"],
@@ -5099,7 +5099,7 @@
 			"team": "MAN",
 			"about": "Two incompletions and a touchdown is a good drive.",
 			"signature": ["Go Routes", "Deep Cross", "Play Action Post"],
-			"mix": {"inside": 23.1, "outside": 10.6, "option": 1, "quarterback": 1, "quick": 9.6, "middle": 13.5, "deep": 27.9, "screen": 3.8, "action": 9.6},
+			"mix": {"inside": 23.1, "outside": 10.6, "option": 1, "quarterback": 1, "quick": 15.7, "middle": 18.6, "deep": 15.5, "screen": 5, "action": 9.6},
 			"seconds": 0,
 			"pages": {
 				"Singleback Doubles": ["Go Routes", "Deep Cross", "Play Action Post", "Sluggo", "Halfback Power Toss", "Goal Line Dive", "Blast", "Waggle", "Play Action Cross", "Sail", "Split Zone", "Snag", "Double Slants", "Student Body", "Fullback Dive", "Double Screen", "Cross Country", "Quarterback Sneak"],
@@ -5124,7 +5124,7 @@
 			"team": "BIR",
 			"about": "Takes up both lanes.",
 			"signature": ["Outside Zone", "Pin and Pull", "Bootleg"],
-			"mix": {"inside": 16.5, "outside": 31.1, "option": 1, "quarterback": 1, "quick": 11.7, "middle": 12.6, "deep": 5.8, "screen": 4.9, "action": 15.5},
+			"mix": {"inside": 16.5, "outside": 31.1, "option": 1, "quarterback": 1, "quick": 11.9, "middle": 12.7, "deep": 5.5, "screen": 4.9, "action": 15.5},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Outside Zone", "Pin and Pull", "Bootleg", "Tight End Screen", "Power", "Yankee", "Curl and Flat", "Quick Outs", "Double Corner", "Play Action Dig", "Deep Comebacks", "Inside Zone Weak", "Drive", "Fake Counter Post", "Slip Screen", "Slant and Flat"],
@@ -5151,7 +5151,7 @@
 			"team": "FAY",
 			"about": "Sideways until it's straight ahead.",
 			"signature": ["Stretch", "Play Action Cross", "Jet Sweep"],
-			"mix": {"inside": 16.5, "outside": 28.2, "option": 1, "quarterback": 1, "quick": 11.7, "middle": 12.6, "deep": 5.8, "screen": 4.9, "action": 18.4},
+			"mix": {"inside": 16.5, "outside": 28.2, "option": 1, "quarterback": 1, "quick": 11.8, "middle": 12.7, "deep": 5.6, "screen": 4.9, "action": 18.4},
 			"seconds": 2,
 			"pages": {
 				"Singleback Ace": ["Stretch", "Play Action Cross", "Y Cross", "Inside Zone Weak", "Isolation", "Pin and Pull", "Play Action Post", "Post and Wheel", "Fullback Trap", "Play Action Corner", "Flood", "Flea Flicker", "Snag", "Zone Slice", "Fake Counter Post", "Bench", "Draw", "Double Corner", "Tight End Screen", "Fullback Screen", "Veer"],

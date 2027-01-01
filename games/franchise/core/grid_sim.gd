@@ -194,7 +194,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					var match_up: float = ([d["man"], 0.0, d["zone"]][guard[4]] as float) * 0.012
 					var watch: float = [0.030, 0.0, -0.022][guard[3]]
 					var worth: float = (a["pass"] - d["cover"] - rust[side]) * reach + edge + throws[side] + 0.35 * trick + (3.6 if lean > 0.0 else 0.9) * lean
-					var caught: float = clampf(0.645 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + float(sort[2]) + watch - match_up + (0.022 if blitz == 2 else 0.0), 0.35, 0.86)
+					var caught: float = clampf(0.635 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + float(sort[2]) + watch - match_up + (0.022 if blitz == 2 else 0.0), 0.35, 0.86)
 					var stolen: float = clampf(0.0235 * exp(-0.22 * worth + 0.18 * depth) * (1.45 if behind > 8 and clock < 600 else 1.0), 0.004, 0.10)
 					var roll := rng.randf()
 					if roll < stolen:
