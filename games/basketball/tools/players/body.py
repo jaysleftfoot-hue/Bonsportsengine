@@ -12,6 +12,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 import heads
+import muscle
 from shapes import blob, fuse, loft, merge, mirror, ring, smoothstep, tube, unit, vec
 
 HEAD_SIZE = 1.04
@@ -203,9 +204,20 @@ class Figure:
         smooth = eased(self.points, edges_of(polygons), 60, 0.5, near > 0.05)
         self.points = self.points * (1 - near)[:, None] + smooth * near[:, None]
         self.final[used] = self.points
+        # As the base model has him, for the finer skin.
+        self.plain = self.points
+        muscle.athletic(self, normals_of, edges_of)
+        self.sculpted = self.points.copy()
         self.normals = normals_of(self.points, polygons)
         self.tris = triangles(polygons)
         self.tree = BVHTree.FromPolygons([tuple(p) for p in self.points], polygons)
+
+    def fine(self, above=9.0):
+        """This body with the finer skin on its arms and legs. Nothing higher up than `above` gets finer."""
+        kinds = ("upper_arm", "forearm", "twist", "thigh", "shin", "clavicle")
+        held = self.w[:, [i for i, n in enumerate(self.names) if n[:-2] in kinds]].sum(axis=1)
+        foot = self.bones["foot_L"][1][2]
+        return muscle.Fine(self, (held > 0.35) & (self.points[:, 2] > foot + 0.06) & (self.points[:, 2] < above), normals_of, edges_of)
 
     def _bones(self):
         """name: [parent, start, end]"""
@@ -409,6 +421,9 @@ def jersey(figure, neck_style):
     keep = (p[:, 2] > waist - 0.19) & (np.abs(p[:, 0]) < shoulder[0] + 0.07) & (p[:, 2] < shoulder[2] + 0.11)
     hand = figure.w[:, [figure.names.index("forearm_L"), figure.names.index("forearm_R")]].sum(axis=1) > 0.05
     keep &= ~hand
+    # Nothing of the arm below the armhole.
+    arms = figure.w[:, [figure.names.index("upper_arm_L"), figure.names.index("upper_arm_R")]].sum(axis=1)
+    keep &= ~((arms > 0.5) & (p[:, 2] < shoulder[2] - 0.10))
     faces = [f for f in figure.polygons if keep[list(f)].all()]
     used = np.unique(np.concatenate([np.array(f) for f in faces]))
     number = np.full(len(p), -1)

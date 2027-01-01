@@ -30,20 +30,20 @@ const LEGGY := 0.022
 const HEAD := 0.90
 ## How far above its joint the head goes.
 const SKULL := 0.200
-## The frame of a basketball player next to the model's: broad shoulders over a narrow waist, hips close together and long, strong limbs.
+## The frame of a basketball player next to the model's: broad shoulders over a narrow waist, and hips close together.
 ## Shoulders and hips in metres for each side, and how much wider and deeper each part is.
 const BROAD := 0.017
 const HIPS_IN := 0.012
 const FRAME := {
-	"pelvis": Vector2(-0.045, -0.030), "spine": Vector2(-0.015, -0.015), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.085, 0.085),
-	"forearm": Vector2(0.105, 0.105), "twist": Vector2(0.115, 0.115), "thigh": Vector2(0.025, 0.025), "shin": Vector2(0.070, 0.070),
+	"pelvis": Vector2(-0.045, -0.030), "spine": Vector2(-0.015, -0.015), "chest": Vector2(-0.010, 0.0), "neck": Vector2(0.070, 0.070),
+	"upper": Vector2(0.040, 0.040), "twist": Vector2(0.020, 0.020),
 }
 const HEAVY_BUILD := 0.075
 const MOST_HEAVY := 2.2
 ## How much wider and deeper a heavy of 1 makes each part of the body.
 const THICKER := {
 	"pelvis": Vector2(0.090, 0.115), "spine": Vector2(0.125, 0.165), "chest": Vector2(0.055, 0.075), "clavicle": Vector2(0.050, 0.050), "upper": Vector2(0.095, 0.095),
-	"forearm": Vector2(0.065, 0.065), "twist": Vector2(0.050, 0.050), "thigh": Vector2(0.090, 0.090), "shin": Vector2(0.065, 0.065),
+	"forearm": Vector2(0.065, 0.065), "twist": Vector2(0.050, 0.050), "thigh": Vector2(0.090, 0.090), "shin": Vector2(0.065, 0.065), "neck": Vector2(0.050, 0.050),
 }
 const WIDER := 0.013
 const HEAVY_WIDER := 0.007
@@ -141,7 +141,9 @@ func fitted(skin: Skin) -> Skin:
 		var size := Basis()
 		var kind := bone.get_slice("_", 0)
 		var thicker: Vector2 = THICKER.get(kind, Vector2.ZERO) * heavy + FRAME.get(kind, Vector2.ZERO) + Vector2.ONE * float(LOOSER.get(kind, 0.0)) * fit
-		if bone in ["pelvis", "spine", "chest"]:
+		if bone == "neck":
+			size = Basis.from_scale(Vector3(1.0 + thicker.x, 1.0, 1.0 + thicker.y))
+		elif bone in ["pelvis", "spine", "chest"]:
 			size = Basis.from_scale(Vector3(1.0 + thicker.x, trunk, 1.0 + thicker.y))
 			if bone == "chest":
 				size = size.scaled(Vector3(1.0 + shoulders / SHOULDER * 0.8, 1.0, 1.0))

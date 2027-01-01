@@ -3,6 +3,8 @@ shader_type spatial;
 // What the model stores is described in tools/players/build_players.py.
 render_mode cull_disabled;
 
+#include "flesh.gdshaderinc"
+
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform vec3 tone : source_color = vec3(0.8, 0.6, 0.5);
 uniform float flush = 0.4;
@@ -52,18 +54,9 @@ float muscle(float down, vec2 spot) {
 	return high;
 }
 
-// Tilts a normal as if the surface were raised by some metres.
-vec3 raised(vec3 normal, vec3 at, float high) {
-	vec3 across = dFdx(at);
-	vec3 down = dFdy(at);
-	vec3 r1 = cross(down, normal);
-	vec3 r2 = cross(normal, across);
-	float area = dot(across, r1);
-	vec3 slope = sign(area) * (dFdx(high) * r1 + dFdy(high) * r2);
-	return normalize(max(abs(area), 1e-12) * normal - slope);
-}
-
 void vertex() {
+	// The exporter turned the second value round. From here on it is (x, how far behind the middle) as the body was modelled.
+	UV2.y = 1.0 - UV2.y;
 	float height = UV.y - 2.0;
 	bool trunk = 1.0 - UV.y < -0.5;
 	covered = -1.0;
@@ -78,11 +71,9 @@ void vertex() {
 		VERTEX -= NORMAL * 0.0015;
 	}
 	if (UV.x >= 0.0) {
-		// Muscles, the thick end of the forearm, a slim wrist, and the bony tip of the elbow.
-		vec3 swell = (vec3(UV.x) - vec3(0.27, 0.60, 0.90)) / vec3(0.085, 0.060, 0.080);
-		vec3 much = exp(-swell * swell);
-		float tip = (UV.x - 0.5) / 0.05;
-		VERTEX += NORMAL * (muscle(UV.x, UV2) + 0.0040 * much.y - 0.0022 * much.z + 0.0045 * COLOR.b * exp(-tip * tip));
+		// In a sleeve the arm gives way: cloth and skin bend a little differently.
+		vec2 worn = UV2.x > 0.0 ? left_arm : right_arm;
+		VERTEX -= NORMAL * 0.0020 * step(worn.x, UV.x) * step(UV.x, worn.y);
 	} else if (!trunk) {
 		float down = 1.0 - UV.y;
 		// The cloth lies on the leg: a thigh that comes up never goes through it.
@@ -91,10 +82,6 @@ void vertex() {
 			// Trousers hang straight down from the knee and end on the shoe.
 			VERTEX += NORMAL * (0.030 * smoothstep(hem - 0.10, hem - 0.06, down) - 0.006 * smoothstep(hem, 0.62, down) + 0.006 * smoothstep(0.70, 0.90, down));
 		}
-		// Kneecap and calf.
-		float calf = (down - 0.66) / 0.08;
-		float cap = (down - 0.5) / 0.06;
-		VERTEX += NORMAL * (0.0045 * COLOR.b * exp(-cap * cap) + 0.0040 * exp(-calf * calf));
 	}
 	covered = max(covered, min(leg, 1.0));
 	VERTEX += NORMAL * 0.0022 * smoothstep(0.0, 0.004, covered);
@@ -105,10 +92,20 @@ void fragment() {
 	vec2 spot = vec2(UV2.x + UV2.y * 0.7, UV.x * 0.62 + UV.y * 0.80);
 	float patches = texture(grain, spot * vec2(3.1, 2.3) + luck).r;
 	float mottle = texture(grain, spot * vec2(17.0, 13.0) + luck.yx).r;
-	float pores = texture(grain, spot * vec2(120.0, 110.0)).r;
+	// Metres along the skin: round the limb by the way it faces, and down it.
+	vec3 fine = texture(pores, vec2(UV2.x + UV2.y, UV.x * 0.62 + UV.y * 0.95 + UV2.y * 0.3) / 0.032).rgb;
+	float veins = texture(grain, spot * vec2(6.0, 3.2) + luck).r;
 	vec3 skin = tone * mix(vec3(0.92, 0.88, 0.87), vec3(1.05, 1.06, 1.07), patches) * mix(vec3(0.97, 0.95, 0.94), vec3(1.02, 1.04, 1.04), mottle);
+	// The sun and the years get to the outside of an arm and the front of a shin, hardly to the inside.
+	float outside = UV.x >= 0.0 ? smoothstep(-0.05, 0.05, UV2.y + (UV.x - 0.5) * 0.36) : 0.5;
+	skin *= mix(vec3(1.05, 1.04, 1.03), vec3(0.93, 0.89, 0.87), outside * (1.0 - COLOR.g));
+	skin *= mix(vec3(1.0), vec3(1.05, 0.90, 0.88), flush * smoothstep(0.52, 0.72, mottle));
+	// Veins stand out on the forearm and the back of the hand of a lean man, and there are hairs.
+	float vein = smoothstep(0.022, 0.004, abs(veins - 0.5)) * smoothstep(0.50, 0.66, UV.x) * (1.0 - COLOR.g) * (1.0 - COLOR.b);
+	skin *= mix(vec3(1.0), vec3(0.88, 0.93, 0.95), vein * 0.7);
+	skin *= mix(0.86, 1.05, fine.b);
 	// Palms are much the same on everyone, and knuckles, elbows and knees darker and redder.
-	skin = mix(skin, mix(tone, vec3(0.62, 0.33, 0.24), 0.55) * 1.08, COLOR.g * 0.85);
+	skin = mix(skin, mix(tone, vec3(0.62, 0.33, 0.24), 0.55) * mix(0.98, 1.10, fine.b), COLOR.g * 0.85);
 	skin *= mix(vec3(1.0), mix(vec3(0.72, 0.66, 0.66), vec3(0.98, 0.76, 0.72), smoothstep(0.15, 0.5, tone.r)), COLOR.b * mix(0.6, 1.0, patches));
 	float open = sqrt(clamp(COLOR.r, 0.0, 1.0));
 	float cloth = smoothstep(0.0, 0.0015, covered);
@@ -133,12 +130,13 @@ void fragment() {
 	}
 	if (UV.x >= 0.0) {
 		float high = muscle(UV.x, UV2);
-		NORMAL = raised(NORMAL, VERTEX, high * 1.3);
-		skin *= 1.0 + 22.0 * min(high, 0.0) + 6.0 * max(high, 0.0);
+		skin *= 1.0 + 14.0 * min(high, 0.0) + 4.0 * max(high, 0.0);
 	}
 	ALBEDO = mix(skin * mix(vec3(0.42, 0.33, 0.31), vec3(1.0), open), over * mix(0.45, 1.0, open), worn);
-	NORMAL = normalize(NORMAL + TANGENT * (pores - 0.5) * 0.10 + BINORMAL * (mottle - 0.5) * 0.08);
-	ROUGHNESS = mix(mix(0.60, 0.68, pores) - 0.24 * sweat * smoothstep(0.30, 0.65, patches), 0.72, worn);
+	vec2 lines = (fine.rg - 0.5) * 0.9 * (1.0 - worn) * mix(1.0, 1.7, COLOR.b);
+	NORMAL = normalize(NORMAL + TANGENT * (lines.x + (patches - 0.5) * 0.06) + BINORMAL * (lines.y + (mottle - 0.5) * 0.10));
+	ROUGHNESS = mix(mix(0.64, 0.46, fine.b) + 0.10 * (mottle - 0.5) - 0.22 * sweat * smoothstep(0.30, 0.65, patches), 0.72, worn);
+	BACKLIGHT = BLOOD * (1.0 - worn) * open;
 	SPECULAR = (0.34 + 0.15 * sweat) * open;
 	SSS_STRENGTH = 0.18 * (1.0 - worn);
 }

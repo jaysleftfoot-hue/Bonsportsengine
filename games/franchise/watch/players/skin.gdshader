@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "hairline.gdshaderinc"
+#include "flesh.gdshaderinc"
 
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail : hint_normal, filter_linear_mipmap_anisotropic;
@@ -187,8 +188,9 @@ void fragment() {
 	float open = sqrt(clamp(COLOR.r, 0.0, 1.0));
 	ALBEDO = skin * mix(vec3(0.42, 0.33, 0.31), vec3(1.0), open) * is_front;
 	vec2 tilt = (texture(detail, UV).rg * 2.0 - 1.0) * mix(0.10, 0.85, age * age);
-	// Pores.
-	tilt += (vec2(hairs, texture(grain, UV * vec2(41.0, 23.0)).r) - 0.5) * 0.09;
+	// Pores, larger on the nose and cheeks.
+	vec3 fine = texture(pores, chart / 0.030).rgb;
+	tilt += (fine.rg - 0.5) * 0.8 * (1.0 - 0.8 * max(beard, cap));
 	tilt += hair_tilt.yz * 0.35;
 	vec3 bent = NORMAL + TANGENT * tilt.x + BINORMAL * tilt.y;
 	// In tight creases such as the lips the directions can cancel out, which would glow white.
@@ -197,8 +199,9 @@ void fragment() {
 	// Skin shines a little more where it's oily and less through a beard. Lips are moist.
 	float oil = texture(grain, UV * vec2(5.0, 9.0)).r;
 	float shine = blot(spot, vec2(0.0, 1.745), vec2(0.012, 0.030)) + 0.6 * blot(spot, vec2(0.0, 1.805), vec2(0.040, 0.016));
-	ROUGHNESS = mix(mix(mix(0.62, 0.50, shine), 0.70, oil), 0.85, max(beard, cap));
+	ROUGHNESS = mix(mix(mix(0.62, 0.44, shine), 0.66, oil) + 0.14 * (0.6 - fine.b), 0.85, max(beard, cap));
 	ROUGHNESS = mix(ROUGHNESS, 0.50, lips);
 	SPECULAR = 0.34 * open * is_front * (1.0 - 0.7 * max(cap, beard));
+	BACKLIGHT = BLOOD * (1.0 - clamp(max(beard, cap), 0.0, 1.0)) * open;
 	SSS_STRENGTH = 0.22 * (1.0 - clamp(max(beard, cap), 0.0, 1.0));
 }

@@ -19,7 +19,7 @@
     -0.03
    ],
    "weight": 0.142,
-   "radius": 0.1174
+   "radius": 0.1129
   },
   "spine": {
    "parent": "pelvis",
@@ -34,7 +34,7 @@
     -0.03
    ],
    "weight": 0.139,
-   "radius": 0.1221
+   "radius": 0.1181
   },
   "chest": {
    "parent": "spine",
@@ -49,7 +49,7 @@
     -0.034
    ],
    "weight": 0.216,
-   "radius": 0.1459
+   "radius": 0.1418
   },
   "neck": {
    "parent": "chest",
@@ -105,7 +105,7 @@
     -0.0173
    ],
    "weight": 0.028,
-   "radius": 0.0464
+   "radius": 0.051
   },
   "forearm_L": {
    "parent": "upper_arm_L",
@@ -120,7 +120,7 @@
     0.1888
    ],
    "weight": 0.016,
-   "radius": 0.038
+   "radius": 0.0445
   },
   "twist_L": {
    "parent": "forearm_L",
@@ -358,7 +358,7 @@
     -0.0152
    ],
    "weight": 0.1,
-   "radius": 0.0754
+   "radius": 0.0808
   },
   "shin_L": {
    "parent": "thigh_L",
@@ -373,7 +373,7 @@
     -0.0335
    ],
    "weight": 0.0465,
-   "radius": 0.0439
+   "radius": 0.0476
   },
   "foot_L": {
    "parent": "shin_L",
@@ -429,7 +429,7 @@
     -0.0173
    ],
    "weight": 0.028,
-   "radius": 0.0464
+   "radius": 0.051
   },
   "forearm_R": {
    "parent": "upper_arm_R",
@@ -444,7 +444,7 @@
     0.1888
    ],
    "weight": 0.016,
-   "radius": 0.038
+   "radius": 0.0445
   },
   "twist_R": {
    "parent": "forearm_R",
@@ -682,7 +682,7 @@
     -0.0152
    ],
    "weight": 0.1,
-   "radius": 0.0751
+   "radius": 0.0804
   },
   "shin_R": {
    "parent": "thigh_R",
@@ -697,7 +697,7 @@
     -0.0335
    ],
    "weight": 0.0465,
-   "radius": 0.0439
+   "radius": 0.0476
   },
   "foot_R": {
    "parent": "shin_R",
