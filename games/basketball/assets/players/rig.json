@@ -105,7 +105,7 @@
     -0.0173
    ],
    "weight": 0.028,
-   "radius": 0.051
+   "radius": 0.0511
   },
   "forearm_L": {
    "parent": "upper_arm_L",
@@ -148,7 +148,7 @@
     0.2889
    ],
    "weight": 0.006,
-   "radius": 0.025
+   "radius": 0.0262
   },
   "thumb_1_L": {
    "parent": "hand_L",
@@ -429,7 +429,7 @@
     -0.0173
    ],
    "weight": 0.028,
-   "radius": 0.051
+   "radius": 0.0511
   },
   "forearm_R": {
    "parent": "upper_arm_R",
@@ -472,7 +472,7 @@
     0.2889
    ],
    "weight": 0.006,
-   "radius": 0.025
+   "radius": 0.0262
   },
   "thumb_1_R": {
    "parent": "hand_R",
@@ -682,7 +682,7 @@
     -0.0152
    ],
    "weight": 0.1,
-   "radius": 0.0804
+   "radius": 0.0805
   },
   "shin_R": {
    "parent": "thigh_R",

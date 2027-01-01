@@ -109,9 +109,13 @@ void fragment() {
 	// Tired skin under the eyes and in their corners.
 	float tired = blot(spot, vec2(0.029, 1.7535), vec2(0.014, 0.0055)) * mix(0.35, 0.75, age);
 	skin *= mix(vec3(1.0), vec3(0.80, 0.72, 0.76), tired);
+	// The hollows of a face: under the brow beside the nose, over the lids, beside the nostrils, under the lower lip and the cheekbones.
+	float hollow = 0.85 * blot(spot, vec2(0.0165, 1.7760), vec2(0.0075, 0.0095)) + 0.50 * blot(spot, vec2(0.033, 1.7790), vec2(0.015, 0.0045))
+			+ 0.45 * blot(spot, vec2(0.0200, 1.7170), vec2(0.0045, 0.0100)) + 0.45 * blot(spot, vec2(0.0, 1.6795), vec2(0.0150, 0.0040)) + 0.30 * blot(spot, vec2(0.052, 1.7130), vec2(0.012, 0.016));
+	skin *= mix(vec3(1.0), vec3(0.66, 0.53, 0.50), clamp(hollow, 0.0, 1.0));
 	// Lips in the pictures are close to painted.
 	float lips = on_lips(spot);
-	skin = mix(skin, mix(vec3(dot(skin, vec3(0.35, 0.5, 0.15))) * vec3(1.18, 0.74, 0.68), skin, 0.45) * vec3(0.98, 0.86, 0.84), lips);
+	skin = mix(skin, mix(vec3(dot(skin, vec3(0.35, 0.5, 0.15))) * vec3(1.18, 0.72, 0.64), tone, 0.55) * vec3(0.86, 0.60, 0.55), lips * 0.85);
 
 	// Freckles over the nose and cheeks, and a mole or two anywhere.
 	if (freckles > 0.0) {
