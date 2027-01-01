@@ -79,7 +79,7 @@ static var ALL: Array[Dictionary] = [
 ]
 
 ## At the plant, for everybody: where the swing takes over, and where the one who lets the ball go by stops.
-const PLANTED := {"hips": Vector3(-0.02, -0.17, -0.03), "pelvis": Vector3(0.20, 0.18, 0), "trunk": Vector3(-0.54, 0.09, 0), "flr": Vector2(0.55, 0.05), "knees": Vector2(0.05, 0.05), "hl": Vector3(-0.23, 1.435, 0.145), "er": Vector3(-0.6, -1.0, -0.4), "bat": Vector3(-0.34, 0.86, -0.38)}
+const PLANTED := {"hips": Vector3(-0.02, -0.17, -0.03), "pelvis": Vector3(0.20, 0.18, 0), "trunk": Vector3(-0.54, 0.09, 0), "flr": Vector2(0.88, 0.05), "knees": Vector2(0.05, 0.05), "hl": Vector3(-0.23, 1.435, 0.145), "er": Vector3(-0.6, -1.0, -0.4), "bat": Vector3(-0.34, 0.86, -0.38)}
 const STOPPED := {"hips": Vector3(-0.045, -0.17, -0.03), "pelvis": Vector3(0.12, 0.18, 0), "trunk": Vector3(-0.45, 0.10, 0), "flr": Vector2(0.5, 0.0), "knees": Vector2(0.05, 0.05), "er": Vector3(-0.6, -1.0, -0.4), "hl": Vector3(-0.22, 1.44, 0.16), "bat": Vector3(-0.30, 0.88, -0.36)}
 
 

@@ -10,9 +10,12 @@ const GRIPS := 99.0
 const WRIST := 1.05
 const WRIST_TURN := 1.45
 ## As far as an ankle bends with the foot flat and to the side, a thigh goes back behind the hips, and an upper arm behind the chest.
-const ANKLE := 0.66
+const ANKLE := 0.55
 const ANKLE_ROLL := 0.36
 const ANKLE_DOWN := 0.88
+const HIP_IN := 0.68 ## How far a thigh rolls in and out in the hip.
+const HIP_OUT := 0.90
+const ARM_ROLLS := 1.72 ## How far an upper arm rolls in the shoulder.
 const HIP_BACK := 0.50
 const ARM_BACK := 0.80
 const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
@@ -657,7 +660,30 @@ func _knee_way(i: int, line: Vector3, v: PackedFloat32Array) -> Vector3:
 	var yaw := v[3] + clampf(foot - v[3], -1.1, 1.1) * lerpf(0.6, 0.15, runs) + float([1.0, -1.0][i]) * v[BodyPose.KNEES + i]
 	# With the leg up in front the knee points up as well, and with the foot up behind him down.
 	var out := (line.x * sin(yaw) + line.z * cos(yaw)) / maxf(-line.y, 0.15)
-	return Vector3(sin(yaw), 0.12 + clampf(out - 0.6, 0.0, 1.5) + clampf(out + 0.6, -1.5, 0.0), cos(yaw))
+	return _within_hip(i, line, Vector3(sin(yaw), 0.12 + clampf(out - 0.6, 0.0, 1.5) + clampf(out + 0.6, -1.5, 0.0), cos(yaw)))
+
+
+## The nearest way for a knee that the hip allows.
+func _within_hip(i: int, line: Vector3, out: Vector3) -> Vector3:
+	var x: float = [1.0, -1.0][i]
+	var one: float = _sizes[[&"thigh_L", &"thigh_R"][i]]
+	var two: float = _sizes[[&"shin_L", &"shin_R"][i]]
+	var pelvis: Basis = _turned[_bone["pelvis"]]
+	for go in 5:
+		var knee := _joint(Vector3.ZERO, line, one, two, out, 0.30)
+		var thigh := knee.normalized()
+		var bends := thigh - (_end - knee).normalized()
+		bends -= thigh * bends.dot(thigh)
+		var seen := pelvis.inverse() * thigh
+		if bends.length_squared() < 0.02 or seen.y > 0.9:
+			break
+		var plain := pelvis * (Quaternion(Vector3.DOWN, seen) * Vector3.BACK)
+		var rolls := -x * plain.signed_angle_to(bends.normalized(), thigh)
+		var over := rolls - clampf(rolls, -HIP_IN, HIP_OUT)
+		if absf(over) < 0.01:
+			break
+		out = out.rotated(line.normalized(), x * over)
+	return out
 
 
 func _leg(i: int, ankle: Vector3, heel: Basis, v: PackedFloat32Array, again := false) -> void:
@@ -686,6 +712,11 @@ func _leg(i: int, ankle: Vector3, heel: Basis, v: PackedFloat32Array, again := f
 	if loose > 0.0:
 		var hangs := _turned[shin] * _rest[shin].inverse() * Basis(Vector3.RIGHT, v[[BodyPose.FOOT_L, BodyPose.FOOT_R][i] + 4])
 		heel = Basis(heel.get_rotation_quaternion().slerp(hangs.get_rotation_quaternion(), minf(loose, 1.0)))
+		# The toes come only so near to the shin.
+		var up_shin := (knee - end).normalized()
+		var near_shin := ANKLE - asin(clampf(heel.z.dot(up_shin), -1.0, 1.0))
+		if near_shin < 0.0 and heel.z.cross(up_shin).length_squared() > 0.01:
+			heel = Basis(heel.z.cross(up_shin).normalized(), near_shin) * heel
 	if loose > 0.0:
 		# However it hangs, no part of the shoe goes into the ground.
 		var least := INF
@@ -1137,7 +1168,7 @@ var steady := false ## Nothing but standing or walking with the bat.
 var _rounds: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO] ## Which way his elbows point off the line from shoulder to hand.
 var _round_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 const ELBOW_SWINGS := 9.0
-const WRIST_SIDE := 0.60 ## How far a wrist goes to the side, with a bat in it.
+const WRIST_SIDE := 0.46 ## How far a wrist goes to the side, with a bat in it.
 const HAND_FAST := 5.6
 const ELBOW_TURNS := 14.0
 const GLOVE_ROLLS := 1.15 ## How far his forearm rolls to open the glove before the elbow helps.
@@ -1201,6 +1232,18 @@ func _arm(i: int, high: Basis, target: Vector3, hint: Vector3, palm: Vector3, fi
 		var most := maxf(flat * sin(ARM_BACK), one * 0.55)
 		var better := Vector3(x * sqrt(maxf(flat * flat - most * most, 0.0)), from_side.y, -most)
 		aside = high * better - to_hand * (high * better).dot(to_hand)
+		elbow = _joint(shoulder, target, one, two, aside, 0.24)
+	for go in 4:
+		# An upper arm rolls only so far in the shoulder: the elbow goes round instead.
+		var fold := (elbow - shoulder).cross(_end - elbow)
+		if fold.length_squared() < 0.0004:
+			break
+		var way := (high.inverse() * (elbow - shoulder)).normalized()
+		var rolls := BseArm.roll_of(way, high.inverse() * fold.normalized(), x)
+		var over := rolls - clampf(rolls, -ARM_ROLLS, ARM_ROLLS)
+		if absf(over) < 0.01:
+			break
+		aside = aside.rotated(to_hand, -x * over)
 		elbow = _joint(shoulder, target, one, two, aside, 0.24)
 	if elbow.y < _ground + 0.045 and _now[BodyPose.LIES] > 0.01:
 		# Lying down he props himself on the elbow, not in the ground.

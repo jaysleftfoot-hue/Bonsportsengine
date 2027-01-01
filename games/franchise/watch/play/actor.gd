@@ -108,14 +108,36 @@ func sweet() -> Vector3:
 	mover.bat_off = Vector3.ZERO
 	mover.runs = 0.0
 	mover.glove = 0.0
-	BallMoves.sample("swing", bats_left, 0.0, mover.pose, 1.0, _own("swing"))
 	mover.look = 0.0
-	mover.advance(0.0)
-	mover.advance(0.0)
-	_sweet = mover.bat_piece.transform * Vector3(0, 0.68, 0)
+	_sweet = _swings_once(Vector3.ZERO) * Vector3(0, 0.68, 0)
 	wear(was)
 	mover.put_back(held)
 	return _sweet
+
+
+## Where his bat is at contact when he goes for a ball that far from his sweet spot. He really swings: a body on its way is not where
+## it would stand.
+func _swings_once(off: Vector3) -> Transform3D:
+	for k in 31:
+		BallMoves.sample("swing", bats_left, (k - 30) / 120.0, mover.pose, 1.0, _own("swing"))
+		reaches_for(off, (k - 30) / 120.0)
+		if k == 0:
+			mover.reset()
+		mover.advance(1.0 / 120.0)
+	return mover.bat_piece.transform
+
+
+## Before he swings he goes through it once in his mind, and aims a little differently the next time. meets in his own frame.
+func aims(off: Vector3, meets: Vector3) -> Vector3:
+	var held := mover.keep()
+	var had := mover.pose.duplicate()
+	mover.runs = 0.0
+	mover.look = 0.0
+	var bat := _swings_once(off)
+	var on := Geometry3D.get_closest_point_to_segment(meets, bat * Vector3(0, 0.58, 0), bat * Vector3(0, 0.78, 0))
+	mover.put_back(held)
+	BodyPose.mix(mover.pose, had, 1.0)
+	return off + meets - on
 
 
 ## Where the ball leaves his hand in his own frame, when he pitches or throws.
@@ -325,7 +347,13 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 			tags = act["runner"]
 	if act.has("meets") and batting and (act["meets"] as Vector3).is_finite():
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
-		mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / (0.085 if move == "swing" else 0.35), 2.0))
+		if move == "swing":
+			if act.get("tries", 0) < 3 and tau < -0.22:
+				act["tries"] = act.get("tries", 0) + 1
+				act["aims"] = aims(act.get("aims", off), global_transform.affine_inverse() * (act["meets"] as Vector3))
+			reaches_for(act.get("aims", off), tau)
+		else:
+			mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / 0.35, 2.0))
 	mover.bats_left = bats_left
 	figure.bats(bats_left)
 	mover.advance(dt)
@@ -337,6 +365,30 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		_off_him = Vector3.ZERO
 	_scrapes(fast, dt)
 	_blinks()
+
+
+## The ball is not where his swing goes by itself: he sinks or rises to it, goes out over the plate from the hips, drops the barrel or
+## keeps it up, and only what is left his arms do.
+func reaches_for(off: Vector3, tau: float) -> void:
+	off = off.limit_length(0.42)
+	var body := exp(-pow(tau / 0.16, 2.0))
+	var arms := exp(-pow(tau / 0.085, 2.0))
+	var pose := mover.pose
+	var down := clampf(off.y * 0.45, -0.07, 0.05)
+	var out := clampf(off.z * (0.75 if off.z > 0.0 else 0.35), -0.05, 0.10)
+	pose[BodyPose.HIPS + 1] += down * body
+	pose[BodyPose.HIPS + 2] += out * body
+	# The barrel goes round his hands.
+	var chest := BodyPose.chest(pose)
+	var bat := chest.basis * BodyPose.read(pose, BodyPose.BAT)
+	var tip := clampf(off.y * 0.40, -0.10, 0.08) * arms
+	bat = (bat.normalized() + Vector3(0, tip / BARREL, 0)).normalized()
+	BodyPose.write(pose, BodyPose.BAT, chest.basis.inverse() * bat)
+	mover.bat_off = (off - Vector3(0, clampf(off.y * 0.40, -0.10, 0.08), 0)) * arms - Vector3(0, down, out) * body
+
+
+## From the hand at the knob to where the barrel is best.
+const BARREL := 0.62
 
 
 ## Off both feet, knees up, and down again into his knees. Up in the air his body goes the way anything thrown goes.
