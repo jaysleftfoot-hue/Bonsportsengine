@@ -51,10 +51,13 @@ func _paint_wing(side: int) -> void:
 	draw_texture_rect(_dots(), Rect2(dots.position, dots.size * Vector2(1 if side == 1 else -1, 1)), false, Color(look["ink"], 0.10))
 	plate(_wing(side, 0, 12, 7, 46), look["trim"], look["trim"])
 	crest(side, _at(side, 18, 14, 42, 42))
-	team_label(side, _at(side, 64, 15, 62, 40), "wide_lean", 25, look["ink"])
-	label(_at(side, 127, 16, 48, 14), sport.stat_name, "narrow", 15, look["ink"])
-	timeouts(side, _at(side, 70, 52, 50, 2.5), look["ink"])
-	label(_at(side, 127, 32, 48, 22), str(state.stat[side]), "wide_lean", 20, look["ink"])
+	var more := 46.0 if sport.stat_name == "" else 0.0
+	team_label(side, _at(side, 64, 15, 62 + more, 40), "wide_lean", 29 if more > 0.0 else 25, look["ink"])
+	if more == 0.0:
+		label(_at(side, 127, 16, 48, 14), sport.stat_name, "narrow", 15, look["ink"])
+	timeouts(side, _at(side, 70 + more / 2.0, 52, 50, 2.5), look["ink"])
+	if more == 0.0:
+		label(_at(side, 127, 32, 48, 22), str(state.stat[side]), "wide_lean", 20, look["ink"])
 	plate(_wing(side, 176, 12, 72, 46), Color.WHITE, Color("d5dbe4"))
 	if is_goal(side):
 		flood(wing, LEAN if side == 1 else -LEAN, side == 1)

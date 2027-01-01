@@ -94,7 +94,10 @@ static func frame(on: Canvas) -> void:
 		x += wide + 4
 	Press.make(on, Rect2(1174, 2, 26, 26), "All teams", app.choose_team, "round", "team")
 	Press.make(on, Rect2(1208, 2, 26, 26), "Save and leave", app.title, "round", "settings")
-	Press.make(on, Rect2(1036, 29, 220, 33), Season.button(world), app.play, "main")
+	var seen := world.alive_now()
+	Press.make(on, Rect2(1036, 29, 144 if seen else 220, 33), Season.button(world), app.play, "main")
+	if seen:
+		Press.make(on, Rect2(1184, 29, 72, 33), "Watch", app.watch, "main")
 	if world.phase in ["season", "playoffs"]:
 		Press.make(on, Rect2(932, 29, 98, 33), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"))
 	if not app.trail.is_empty():
@@ -140,6 +143,9 @@ static func home(on: Canvas) -> void:
 	# The first row: the game, recruiting and the team.
 	var play := _tile(on, Rect2(64, 60, 570, 208), "%s %s%s" % ["vs" if game["home"] == club else "at", "#%d " % foe.rank if foe.rank else "", foe.full()], Season.button(world), "", "", app.play)
 	play.crest = club
+	(func() -> void:
+		if is_instance_valid(play):
+			Press.make(on, Rect2(508, 72, 114, 40), "Watch", app.watch, "main")).call_deferred()
 	_focus(play)
 	on.sheet(Rect2(0, 0, 1280, 720)).paint(func(to: Canvas) -> void:
 		Emblem.draw(to, foe, Rect2(84, 76, 92, 92))

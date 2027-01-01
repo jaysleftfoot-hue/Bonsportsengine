@@ -103,9 +103,10 @@ void fragment() {
 		light = mix(0.55, 1.15, out_of) * mix(0.60, 1.20, smoothstep(0.30, 0.70, strand));
 	}
 	float sharp = lineup * smoothstep(1.735, 1.750, spot.y);
-	cover *= smoothstep(-0.004, mix(0.018, 0.003, sharp), above_hairline(COLOR.b, spot) + 0.012 * (clump - 0.5) * (1.0 - sharp));
+	cover *= smoothstep(mix(-0.004, 0.000, sharp), mix(0.018, 0.006, sharp), above_hairline(COLOR.b, spot) + 0.012 * (clump - 0.5) * (1.0 - sharp));
 	// In a fade there are fewer and fewer hairs, not a last row of them.
-	float left = barbered(spot, smoothstep(-0.050, 0.030, root.z));
+	float back = smoothstep(-0.050, 0.030, root.z);
+	float left = barbered(spot, back) * sideburns(spot, back);
 	cover *= smoothstep(0.0, 0.30, left - 0.55 * (1.0 - left) * texture(grain, spot * vec2(190.0, 90.0) + root.z * 130.0).r) * patterned(spot);
 	ALPHA = clamp(cover, 0.0, 1.0) * 0.9;
 	// What is left keeps its distance, or anything clear behind the player would be painted over it.

@@ -12,11 +12,11 @@ void fragment() {
 	float from = min(distance(UV, vec2(0.7055, 0.2950)), distance(UV, vec2(0.2910, 0.7010)));
 	float iris = smoothstep(0.121, 0.108, from);
 	float grey = dot(look, vec3(0.3, 0.55, 0.15));
-	vec3 white = mix(vec3(grey), look, 0.55) * vec3(0.98, 0.95, 0.93);
+	vec3 white = mix(vec3(grey), look, 0.55) * vec3(0.86, 0.80, 0.77);
 	vec3 colored = mix(vec3(grey), look, strength) * dye;
 	// A dark ring round the iris, and a brighter side away from the light.
 	colored *= mix(0.80, 0.30, smoothstep(0.088, 0.115, from));
-	ALBEDO = mix(white, colored, iris) * mix(0.30, 1.0, sqrt(clamp(COLOR.r, 0.0, 1.0)));
+	ALBEDO = mix(white, colored, iris) * mix(0.18, 1.0, clamp(COLOR.r, 0.0, 1.0));
 	ROUGHNESS = 0.06;
 	SPECULAR = 0.55;
 	// What an eye mirrors: the lamps overhead, as a small bright window near the top, and a faint one below.

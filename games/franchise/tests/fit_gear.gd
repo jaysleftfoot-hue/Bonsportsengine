@@ -58,7 +58,10 @@ func over(arrays: Array, place: Transform3D) -> Array:
 		var out := PackedVector3Array()
 		for p in points:
 			var found := nearest(p)
-			up.append((p - found[0] as Vector3).dot(found[1]))
+			var off: Vector3 = p - found[0]
+			var high := off.dot(found[1])
+			# Past the end of the cloth there is nothing to come up from: the turned hem would only throw it about.
+			up.append(maxf(high, PAD) if (off - found[1] * high).length() > 0.004 else high)
 			out.append(found[1])
 		var need := PackedFloat32Array()
 		for i in points.size():

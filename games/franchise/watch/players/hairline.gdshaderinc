@@ -30,6 +30,14 @@ float barbered(vec2 spot, float back) {
 	return strip > 0.0 ? left * smoothstep(strip + 0.022, strip - 0.004, abs(spot.x)) : left;
 }
 
+// Sideburns are cut off level beside the ear instead of running out in a point, unless a beard takes over there.
+float sideburns(vec2 spot, float back) {
+	if (beard_kind == 6 || beard_kind == 7 || beard_kind == 10) {
+		return 1.0;
+	}
+	return max(smoothstep(1.7655, 1.7725, spot.y + 0.0012 * sin(abs(spot.x) * 900.0)), smoothstep(0.70, 0.88, back));
+}
+
 // 0 where a pattern is shaved into the hair.
 float patterned(vec2 spot) {
 	if (design == 1) {

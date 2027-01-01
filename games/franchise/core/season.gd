@@ -225,9 +225,10 @@ static func todays_game(w: World) -> Dictionary:
 		return {}
 	if w.phase == "season":
 		var game := w.next_game(w.user)
-		return game if not game.is_empty() and int(game["day"]) <= w.today else {}
+		# A football week is played in one go.
+		return game if not game.is_empty() and int(game["day"]) <= w.today + (6 if w.sport == Sport.FOOTBALL else 0) else {}
 	if w.phase == "playoffs":
-		for tie: Dictionary in w.bracket[-1] + (w.other_bracket[-1] if not w.other_bracket.is_empty() else []):
+		for tie: Dictionary in w.bowls + w.bracket[-1] + (w.other_bracket[-1] if not w.other_bracket.is_empty() else []):
 			if tie["winner"] == null and w.user in [tie["a"], tie["b"]]:
 				return tie_game(w, tie)
 	return {}

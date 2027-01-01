@@ -19,23 +19,14 @@ uniform float cut = 0.0;
 // Sleeves: from where to where along the arm or leg.
 uniform vec2 run = vec2(0.0, 1.0);
 
-// A sleeve on an arm: muscles, and a slim end at the wrist like the skin under it.
-uniform bool on_arm = false;
-
 // Pushes it out, for a headband over thick hair.
 uniform float outward = 0.0;
 // Long trousers end on the shoe: what is a sock on a player is the lowest part of them.
 uniform bool trousers = false;
 
 void vertex() {
-	VERTEX += NORMAL * outward;
-	// Off the skin, which bends in its own way.
-	VERTEX += NORMAL * (part == 4 ? 0.0024 : 0.0);
-	if (on_arm) {
-		vec3 swell = (vec3(UV.x) - vec3(0.27, 0.60, 0.92)) / vec3(0.085, 0.060, 0.080);
-		vec3 much = exp(-swell * swell);
-		VERTEX += NORMAL * (0.0050 * much.x + 0.0040 * much.y - 0.0036 * much.z);
-	}
+	// Off the skin, which bends in its own way. A pad on a limb is a close sleeve, 7 mm over the skin and thinner at its ends.
+	VERTEX += NORMAL * (part == 4 ? 0.0024 - 0.0026 * step(0.008, outward) * smoothstep(0.022, 0.0, 1.0 - UV2.y) : outward);
 	if (trousers) {
 		VERTEX += NORMAL * 0.027 * smoothstep(0.040, 0.085, 1.0 - UV.y);
 	}
@@ -122,6 +113,12 @@ void fragment() {
 		}
 		float end = min(at.x - run.x, run.y - at.x);
 		raised = smoothstep(0.012, 0.016, end);
+		// Pads and bands are knitted, with an elastic cuff at both ends.
+		float cuff = 1.0 - UV2.y;
+		float ribs = 0.5 + 0.5 * sin(cuff * 2600.0);
+		float near = smoothstep(0.0012, 0.0004, fwidth(cuff));
+		raised = mix(raised, ribs * near, smoothstep(0.022, 0.020, cuff));
+		dye *= mix(1.0, 0.72, band(cuff, 0.0195, 0.0225)) * mix(0.90, 0.80 + 0.14 * ribs * near, smoothstep(0.022, 0.020, cuff));
 	}
 	if (part == 5) {
 		// The mark over the middle of the forehead.

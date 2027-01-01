@@ -42,8 +42,11 @@ func _paint_wing(side: int) -> void:
 		spaced(_at(side, 14, 20, 124, 52), big_word(), "wide", 29, Color(look["ink"], goal_words()), 5.0)
 	else:
 		crest(side, _at(side, 11, 27, 38, 38))
-		team_label(side, _at(side, 52, 22, 84, 28), "wide", 24, look["ink"])
-		label(_at(side, 52, 49, 84, 16), "%d %s" % [state.stat[side], sport.stat_name], "narrow", 17, look["ink"])
+		if sport.stat_name == "":
+			team_label(side, _at(side, 52, 22, 84, 42), "wide", 26, look["ink"])
+		else:
+			team_label(side, _at(side, 52, 22, 84, 28), "wide", 24, look["ink"])
+			label(_at(side, 52, 49, 84, 16), "%d %s" % [state.stat[side], sport.stat_name], "narrow", 17, look["ink"])
 	if not is_goal(side):
 		timeouts(side, _at(side, 66, 65, 56, 2.0), look["ink"])
 	score(side, _at(side, 143, 20, 50, 52), "bold", 40, Color.WHITE if not is_goal(side) else look["ink"])

@@ -88,14 +88,21 @@ const BROW_PICTURES: Array[int] = [1, 4, 5, 8, 9, 12]
 ## The numbers in Player.looks that push his face one way or the other, by the shape in heads.glb that each belongs to. 50 leaves
 ## the face as it is.
 const FEATURES := {"jaw": "jaw", "chin": "chin", "cheeks": "cheeks", "nose_size": "nose_size", "nose_bridge": "nose_bridge", "nose_width": "nose_width", "mouth_width": "mouth", "eye_size": "eyes", "ears": "ears"}
+## What every face gets on top. The eyes of the model are open 20 mm across and its mouth is 43 mm wide, where men measure about 30
+## and 52: small features on a wide face.
+const EVERYBODY := {"eyes": 1.9, "mouth": 0.9, "cheekbones": 0.35, "brow_height": -0.25}
+## How far a feature goes at 0 and 100. Jaws and cheeks less than the rest, or a man looks squeezed.
+const FURTHEST := {"jaw": 0.95, "cheeks": 0.95, "chin": 1.1, "nose_size": 1.2, "nose_width": 1.3}
+## How much jaw each of the twenty faces is given to be a normal width, from 1 to 20.
+const NARROW: Array[float] = [-0.15, 0.25, 0.0, 0.0, -0.45, 0.20, -0.45, 0.55, -0.10, 0.0, 0.0, -0.30, 0.50, 0.15, 0.0, -0.25, 0.15, 0.10, 0.05, -0.25]
 ## Small differences that his "details" number decides: how strong each usually is.
 const DETAILS := {
 	"cheekbones": 0.45, "nose_tip": 0.45, "nose_ball": 0.55, "lips": 0.50, "mouth_height": 0.45, "eye_gap": 0.50, "eye_slant": 0.45, "eye_fold": 0.45, "brow_height": 0.40,
-	"brow_angle": 0.45, "temples": 0.45, "forehead": 0.45, "ear_lobes": 0.5, "cleft": 0.45, "square": 0.45,
-	"uneven_jaw": 0.55, "uneven_nose": 0.55, "uneven_eyes": 0.45, "uneven_mouth": 0.55, "uneven_ears": 0.5,
+	"brow_angle": 0.45, "temples": 0.45, "forehead": 0.45, "ear_lobes": 0.5, "cleft": 0.45, "square": 0.28,
+	"uneven_jaw": 0.28, "uneven_nose": 0.40, "uneven_eyes": 0.35, "uneven_mouth": 0.25, "uneven_ears": 0.5,
 }
 ## What each expression does to the face without a helmet on. During a game everyone is more serious.
-const EXPRESSIONS := {"relaxed": {}, "slight smile": {"smile": 0.75}, "smile": {"grin": 1.15}, "smirk": {"smirk": 0.85, "smile": 0.2}, "serious": {"stern": 0.85}}
+const EXPRESSIONS := {"relaxed": {}, "slight smile": {"smile": 0.75}, "smile": {"grin": 1.15}, "smirk": {"smirk": 0.55, "smile": 0.35}, "serious": {"stern": 0.85}}
 const CHEERING := {"grin": 1.0, "parted": 0.45}
 ## Both ends of a scar on the first head: across and up.
 const SCARS := {"none": Vector4.ZERO, "cheek": Vector4(0.044, 1.739, 0.054, 1.718), "chin": Vector4(-0.004, 1.667, -0.014, 1.661), "brow": Vector4(-0.032, 1.791, -0.037, 1.774)}
@@ -137,6 +144,7 @@ func _init(skeleton: Skeleton3D) -> void:
 	_beard.set_shader_parameter("picture", load(FACES + "whiskers.png"))
 	for material: ShaderMaterial in [_skin, _fuzz, _beard, _rope]:
 		material.set_shader_parameter("grain", grain())
+		material.set_shader_parameter("pores", load(PlayerFigure.MATERIALS + "pores.png"))
 	head = _add_part("Head", skeleton, true)
 	_hair_mesh = _add_part("Hair", skeleton, false)
 	_beard_mesh = _add_part("Beard", skeleton, false)
@@ -251,11 +259,16 @@ static func shapes_of(player: Player, expression_now := "") -> Dictionary:
 	var looks := player.looks
 	var amounts := {"face_%d" % looks["face"]: 1.0}
 	for feature: String in FEATURES:
-		amounts[FEATURES[feature]] = (float(looks[feature]) - 50.0) / 50.0 * 1.6
+		amounts[FEATURES[feature]] = (float(looks[feature]) - 50.0) / 50.0 * float(FURTHEST.get(feature, 1.4))
 	var luck := RandomNumberGenerator.new()
 	luck.seed = int(looks["details"]) * 7919
 	for detail: String in DETAILS:
 		amounts[detail] = clampf(luck.randfn(0.0, DETAILS[detail]), -1.1, 1.1)
+	for feature: String in EVERYBODY:
+		amounts[feature] = float(amounts.get(feature, 0.0)) + float(EVERYBODY[feature])
+	# A narrow head does not get a pointed jaw on top, nor a square one a jaw like a box.
+	var narrow: float = NARROW[int(looks["face"]) - 1] if int(looks["face"]) <= NARROW.size() else 0.0
+	amounts["jaw"] = clampf(amounts["jaw"] + amounts["square"] * 0.4 + narrow, -0.55, 0.60) - amounts["square"] * 0.4
 	amounts["aged"] = clampf((player.age - 23) / 15.0, 0.0, 1.0) * luck.randf_range(0.6, 1.1)
 	var mood: Dictionary = CHEERING if expression_now == "cheering" else EXPRESSIONS[looks["expression"] if expression_now == "" else expression_now]
 	for name: String in mood:
@@ -288,6 +301,7 @@ func _wear_beard() -> void:
 	# Dark beards are never quite black, or they would be one flat shape in the lights of a rink.
 	color = color.lerp(Color("463c35"), 0.42 * clampf(1.0 - color.get_luminance() / 0.2, 0.0, 1.0))
 	_skin.set_shader_parameter("beard_kind", beard[0])
+	_fuzz.set_shader_parameter("beard_kind", beard[0])
 	_skin.set_shader_parameter("beard_depth", float(beard[1]) * lerpf(0.55, 1.0, density))
 	_skin.set_shader_parameter("beard_color", _greyed(color, _grey() * 1.3))
 	_beard_mesh.visible = WHISKERS.has(kind)

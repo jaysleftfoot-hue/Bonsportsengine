@@ -5,10 +5,13 @@ extends RefCounted
 
 const LINKS := 5
 ## How long one link is, and how far the middle of the cloth stays off what it lies on, in metres.
-const LINK := 0.051
+const LINK := 0.044
 const OFF := 0.016
 ## How far the tucked end can come out of the belt.
 const GIVES := 0.010
+## Cotton is heavy: how much of his speed the air pulls at it with, and how far from straight down it swings by itself, in radians.
+const DRAGS := 0.22
+const SWINGS_OUT := 0.60
 
 var skeleton: Skeleton3D
 ## Where it is tucked in, in the space of the pelvis bone.
@@ -45,7 +48,7 @@ static func _cloth() -> ArrayMesh:
 	made.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for layer in 2:
 		made.set_smooth_group(layer)
-		var long := 0.215 + 0.040 * layer
+		var long := 0.185 + 0.033 * layer
 		for row in 10:
 			for col in 9:
 				for k: Vector2i in [Vector2i(col, row), Vector2i(col + 1, row), Vector2i(col + 1, row + 1), Vector2i(col, row), Vector2i(col + 1, row + 1), Vector2i(col, row + 1)]:
@@ -58,7 +61,7 @@ static func _cloth() -> ArrayMesh:
 					made.set_color(Color.WHITE * ((0.84 if border else 0.96) + 0.08 * fold * (1.0 - 0.5 * down) - 0.10 * layer))
 					made.set_bones(PackedInt32Array([link, link + 1, 0, 0]))
 					made.set_weights(PackedFloat32Array([1.0 - spot + link, spot - link, 0, 0]))
-					made.add_vertex(Vector3(across * lerpf(0.046, 0.090, sqrt(down)) + layer * 0.007 * down, -long * down, 0.0045 * fold * (0.5 + down * 0.7) - layer * 0.004))
+					made.add_vertex(Vector3(across * lerpf(0.046, 0.078, sqrt(down)) + layer * 0.007 * down, -long * down, 0.0045 * fold * (0.5 + down * 0.7) - layer * 0.004))
 	made.index()
 	made.generate_normals()
 	_strip = made.commit()
@@ -88,9 +91,9 @@ func hang(on: GridironWearer, delta: float, speed: Vector3) -> void:
 
 
 func _step(on: GridironWearer, world: Transform3D, top: Vector3, h: float, speed: Vector3, lively: float) -> void:
-	# Air takes hold of it: at a sprint it stands a third of the way back.
-	var falls := (Vector3.DOWN * 9.8 - speed * 0.55) * h * h
-	var keeps := exp(-5.0 * h) * lively
+	# Air takes hold of it: at a sprint it leans back a little.
+	var falls := (Vector3.DOWN * 9.8 - speed * DRAGS) * h * h
+	var keeps := exp(-9.0 * h) * lively
 	for i in range(1, LINKS + 1):
 		var now := _at[i]
 		_at[i] = now + ((now - _was[i]) * keeps).limit_length(0.12) + falls
@@ -114,6 +117,11 @@ func _step(on: GridironWearer, world: Transform3D, top: Vector3, h: float, speed
 			var line := at[i] - at[i - 1]
 			var long := line.length()
 			line = line / long if long > 0.001 else -high
+			# Only a thigh takes it further out than it swings by itself.
+			var tips := line.angle_to(-high)
+			if round == 0 and tips > SWINGS_OUT:
+				line = (-high).slerp(line, SWINGS_OUT / tips).normalized() if tips < 3.1 else -high
+				at[i] = at[i - 1] + line * long
 			if i == 1:
 				at[i] = at[0] + line * link
 			else:
@@ -135,6 +143,9 @@ func _step(on: GridironWearer, world: Transform3D, top: Vector3, h: float, speed
 					point += out
 					outward[i] = out.normalized()
 			at[i] = point + high * maxf(0.012 / size - point.dot(high), 0.0)
+	# Cloth doesn't stretch, whatever pushes at it.
+	for i in range(1, LINKS + 1):
+		at[i] = at[i - 1] + (at[i] - at[i - 1]).limit_length(link * 1.06)
 	_at = world * at
 	var aside := on.hips.basis * on.ahead_in_pelvis.cross(Vector3.UP)
 	for i in LINKS + 1:

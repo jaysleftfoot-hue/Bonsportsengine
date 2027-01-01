@@ -63,8 +63,9 @@ def tree_of(parts):
     return BVHTree.FromPolygons([tuple(p) for p in points], faces)
 
 
-def add(name, points, faces, uv, uv2, color, names, weights, rig):
-    """One part of the player as an object of its own, so that the game can dress him."""
+def add(name, points, faces, uv, uv2, color, names, weights, rig, most=0):
+    """One part of the player as an object of its own, so that the game can dress him. With most it gets no more triangles than that,
+    taken away where the surface is flat."""
     obj = body.make_object(name, points, faces)
     mesh = obj.data
     material = bpy.data.materials.get(name.split("_")[0]) or make_material(name.split("_")[0])
@@ -92,7 +93,15 @@ def add(name, points, faces, uv, uv2, color, names, weights, rig):
                 group.add([int(i)], float(weights[i, index]), "REPLACE")
     obj.parent = rig
     obj.modifiers.new("Skeleton", "ARMATURE").object = rig
-    print("  %-12s %6d triangles" % (name, sum(len(f) - 2 for f in faces)))
+    count = sum(len(f) - 2 for f in faces)
+    if most and count > most:
+        fewer = obj.modifiers.new("Fewer", "DECIMATE")
+        fewer.ratio = most / count
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_move_to_index(modifier="Fewer", index=0)
+        bpy.ops.object.modifier_apply(modifier="Fewer")
+        count = sum(len(f.vertices) - 2 for f in obj.data.polygons)
+    print("  %-12s %6d triangles" % (name, count))
     return obj
 
 
@@ -135,11 +144,12 @@ def build_player(preview):
     print("shapes made")
 
     # What is under cloth is left out, so that it can never come through.
-    covered = np.zeros(len(figure.points), dtype=bool)
+    skin = figure.fine()
+    covered = np.zeros(len(skin.points), dtype=bool)
     for (points, tris, values), margin, columns in ((round_neck, 0.034, (3, 4)), (shorts, 0.075, (3,))):
         tree = BVHTree.FromPolygons([tuple(p) for p in points], [tuple(int(i) for i in t) for t in tris])
         edge = values[:, columns].min(axis=1)
-        for i, (p, n) in enumerate(zip(figure.points, figure.normals)):
+        for i, (p, n) in enumerate(zip(skin.points, skin.normals)):
             hit = tree.ray_cast(Vector(p) - Vector(n) * 0.002, Vector(n), 0.09)
             near = tree.find_nearest(Vector(p))
             if near[0] is not None and near[3] < 0.10:
@@ -147,16 +157,16 @@ def build_player(preview):
                 if edge[corners].min() > margin and (hit[0] is not None or near[3] < 0.012):
                     covered[i] = True
     # Bending opens a gap between jersey and shorts, and skin would show in it.
-    trunk = figure.w[:, [figure.names.index(n) for n in ("pelvis", "spine", "chest", "thigh_L", "thigh_R")]].sum(axis=1)
-    covered |= (trunk > 0.7) & (figure.points[:, 2] > 0.95) & (figure.points[:, 2] < 1.30)
+    trunk = skin.w[:, [figure.names.index(n) for n in ("pelvis", "spine", "chest", "thigh_L", "thigh_R")]].sum(axis=1)
+    covered |= (trunk > 0.7) & (skin.points[:, 2] > 0.95) & (skin.points[:, 2] < 1.30)
     ankle = figure.bones["foot_L"][1]
-    feet = figure.points[:, 2] < ankle[2] + 0.12
+    feet = skin.points[:, 2] < ankle[2] + 0.12
     covered |= feet
-    hidden = [covered[list(f)].all() for f in figure.polygons]
+    hidden = [covered[list(f)].all() for f in skin.polygons]
     # The head is a model of its own. Both have the ring of skin where they meet, and dip under each other at their ends.
-    is_head = np.array([figure.head_face(i) for i in range(len(figure.polygons))])
-    polygons = [f for f, gone, head in zip(figure.polygons, hidden, is_head) if not gone and not head]
-    points = figure.points - figure.normals * figure.seam(False)[:, None]
+    is_head = np.array([skin.head_face(i) for i in range(len(skin.polygons))])
+    polygons = [f for f, gone, head in zip(skin.polygons, hidden, is_head) if not gone and not head]
+    points = skin.points - skin.normals * skin.seam(False)[:, None]
     used = np.unique(np.concatenate([np.array(f) for f in polygons]))
     number = np.full(len(points), -1)
     number[used] = np.arange(len(used))
@@ -171,9 +181,10 @@ def build_player(preview):
     tree = dressed(round_neck, shorts)
     zero = np.zeros
 
+    detail = skin_detail(skin)
+    shade = bake_shading(points[used], skin.normals[used], tree)
+    add("skin", points[used], polygons, detail["uv"][used], detail["uv2"][used], np.column_stack([shade, detail["color"][used]]), names, skin.w[used], rig)
     detail = skin_detail(figure)
-    shade = bake_shading(points[used], figure.normals[used], tree)
-    add("skin", points[used], polygons, detail["uv"][used], detail["uv2"][used], np.column_stack([shade, detail["color"][used]]), names, figure.w[used], rig)
 
     arms = [("%s%s" % (a, s), to % s if "%" in to else to) for s in ("_L", "_R") for a, to in (("forearm", "upper_arm%s"), ("twist", "upper_arm%s"))]
     for title, (points, tris, values) in (("jersey_round", round_neck), ("jersey_vee", vee)):
@@ -189,16 +200,16 @@ def build_player(preview):
     for title, (points, tris, values) in lengths.items():
         shade = bake_shading(points, body.normals_of(points, tris), dressed(round_neck, (points, tris)))
         weights = cloth_weights(figure, points, tris, ([("shin_L", "thigh_L"), ("shin_R", "thigh_R")] if title != "long" else []) + [("spine", "pelvis")], 14)
-        add("shorts_" + title, points, tris, values[:, [0, 1]], np.column_stack([values[:, 2], points[:, 0]]), np.column_stack([shade, values[:, 3] * 10, values[:, 4] * 10]), names, weights, rig)
+        add("shorts_" + title, points, tris, values[:, [0, 1]], np.column_stack([values[:, 2], points[:, 0]]), np.column_stack([shade, values[:, 3] * 10, values[:, 4] * 10]), names, weights, rig, 17000)
 
     for side, (points, tris, values) in zip("LR", both(sock)):
         shade = bake_shading(points, body.normals_of(points, tris), tree)
         weights = cloth_weights(figure, points, tris, [("toe_" + side, "foot_" + side)], 2)
-        add("sock_" + side, points, tris, values[:, [0, 1]], values[:, [2, 3]], np.column_stack([shade] * 3), names, weights, rig)
+        add("sock_" + side, points, tris, values[:, [0, 1]], values[:, [2, 3]], np.column_stack([shade] * 3), names, weights, rig, 3400)
     for title, *part in shoes:
         for side, (points, tris, values) in zip("LR", both(part)):
             shade = bake_shading(points, body.normals_of(points, tris), tree)
-            add("%s_%s" % (title, side), points, tris, values[:, [0, 1]], values[:, [2, 3]], np.column_stack([shade, values[:, 4] * (10 if title == "shoe" else 1), shade]), names, shoe_weights(figure, points, side), rig)
+            add("%s_%s" % (title, side), points, tris, values[:, [0, 1]], values[:, [2, 3]], np.column_stack([shade, values[:, 4] * (10 if title == "shoe" else 1), shade]), names, shoe_weights(figure, points, side), rig, {"shoe": 9600, "lace": 1500}.get(title, 0))
 
     # Name, along which limb, from where to where, and how far off the skin.
     for title, limb, low, high, gap in (("arm_sleeve", 0, 0.15, 0.965, 0.0016), ("leg_sleeve", 1, 0.22, 0.90, 0.0018), ("knee_pad", 1, 0.415, 0.610, 0.0070), ("wristband_short", 0, 0.925, 0.975, 0.0045), ("wristband_medium", 0, 0.885, 0.975, 0.0050), ("wristband_long", 0, 0.780, 0.975, 0.0042), ("ankle_brace", 1, 0.835, 0.955, 0.0060), ("elbow_pad", 0, 0.40, 0.63, 0.0045)):
@@ -224,7 +235,7 @@ def build_player(preview):
     for bone in rig.pose.bones:
         bone.matrix_basis.identity()
     rigging.write_data(figure, os.path.join(OUTPUT, "rig.json"))
-    wanted = [rig] + [o for o in bpy.data.objects if o.parent == rig]
+    wanted = [rig] + [o for o in bpy.data.objects if o.parent == rig and o.name != "PreviewBall"]
     for obj in list(bpy.data.objects):
         if obj not in wanted:
             bpy.data.objects.remove(obj)

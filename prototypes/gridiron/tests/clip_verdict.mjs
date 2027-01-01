@@ -2,8 +2,8 @@
 // Each rule: kind, which rows, worst allowed, column of the share (0: over 5, 1: over 10, 2: over 20; for jumps 50, 100, 200), share allowed in percent, name.
 import fs from 'fs'
 const RULES = [
-  ['IN', /^ball (tucked|two hands|throwing).*\| (shirt|sleeve|upper arm|neck|face|helmet|trouser|belt|forearm)/, 8, 0, 2, 'held ball in his own body or clothes'],
-  ['IN', /^ball (tucked|two hands|throwing).*\| (palm|index|middle|ring|pinky|thumb)/, 8, 0, 3, 'held ball in the hand that holds it'],
+  ['IN', /^ball (tucked|two hands|throwing|held out).*\| (shirt|sleeve|upper arm|neck|face|helmet|trouser|belt|forearm)/, 8, 0, 2, 'held ball in his own body or clothes'],
+  ['IN', /^ball (tucked|two hands|throwing|held out).*\| (palm|index|middle|ring|pinky|thumb)/, 8, 0, 3, 'held ball in the hand that holds it'],
   ['IN', /^ball being taken.*\| (?!in any|OTHER|percent)/, 12, 1, 2, 'ball in him while it is taken'],
   ['IN', /^ball.*percent/, 2, 0, 0, 'ball hidden under cloth, percent of its skin'],
   ['IN', /^ball (?!on the ground, snap).*in any OTHER MAN/, 15, 0, 5, 'ball in another man'],
@@ -18,11 +18,12 @@ const RULES = [
   ['OFF', /^ball after.*palm/, 30, 2, 5, 'from his fall on: air under the palm'],
   ['OFF', /^ball after.*ribs/, 30, 2, 5, 'from his fall on: air between ball and ribs or upper arm'],
   ['OFF', /^ball after.*ball outside/, 30, 2, 0, 'from his fall on: the arm is between him and the ball'],
-  ['OFF', /^ball (tucked|two hands|throwing) \| palm/, 15, 1, 5, 'air under the palm'],
-  ['OFF', /^ball (tucked|two hands|throwing) \| thumb(_|$)/, 15, 1, 5, 'thumb off the ball'],
-  ['OFF', /^ball (tucked|two hands|throwing) \| fingers that/, 20, 1, 5, 'more than one finger off the ball'],
-  ['OFF', /^ball (tucked|two hands|throwing) \| fist/, 10, 0, 2, 'a closed fist beside the ball'],
-  ['OFF', /^ball (tucked|two hands|throwing) \| thumb on/, 20, 1, 5, 'thumb on the side of the fingers'],
+  ['OFF', /^ball (tucked|two hands|throwing|held out) \| palm/, 15, 1, 5, 'air under the palm'],
+  ['OFF', /^ball (tucked|two hands|throwing|held out) \| thumb(_|$)/, 15, 1, 5, 'thumb off the ball'],
+  ['OFF', /^ball (tucked|two hands|throwing|held out) \| fingers that/, 20, 1, 5, 'more than one finger off the ball'],
+  ['OFF', /^ball (tucked|two hands|throwing|held out) \| fist/, 10, 0, 2, 'a closed fist beside the ball'],
+  ['OFF', /^ball (tucked|two hands|throwing|held out) \| thumb on/, 20, 1, 5, 'thumb on the side of the fingers'],
+  ['OFF', /^ball two hands \| hands on its ends/, 1, 0, 0, 'two hands on the ends of the ball'],
   ['IN', /^clothes.*sock through the trousers/, 3, 0, 0, 'sock through the trousers'],
   ['IN', /^clothes.*sock through the shoe/, 8, 0, 2, 'sock through the shoe'],
   ['IN', /^clothes.*arm or neck/, 8, 0, 1, 'arm or neck through the shirt'],

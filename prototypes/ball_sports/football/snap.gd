@@ -107,6 +107,9 @@ var _in_snap := false
 const STEPS_IN := 0.22
 static var THROW := BseClip.from_file((Snap as Script).resource_path.get_base_dir() + "/clips/throw.json")
 const LETS_GO := 0.48
+## Held before this moment of the throw, he can't throw any more.
+const ARM_GOES := 0.20
+var _covers_up := false
 ## How far across his chest his free hand goes along with the ball before it lets go, in metres from the middle.
 const REACHES_OVER := 0.10
 ## After the ball has left: when his arm has come through and he stands balanced again.
@@ -327,7 +330,7 @@ func _assign() -> void:
 		if man.team == 1 and man.middle.x < 6.0 and absf(man.middle.z) < 6.0:
 			free.append(man)
 	for man in crowd.men:
-		if man.team == 0 and (man.place in ["LT", "LG", "C", "RG", "RT"] or man.place == "TE" and kind != "fake"):
+		if man.team == 0 and (man.place in ["LT", "LG", "C", "RG", "RT"] or man.place == "TE" and kind == "run"):
 			var best: Man
 			for other in free:
 				if best == null or _cost(man, other) < _cost(man, best):
@@ -591,6 +594,7 @@ func _think() -> void:
 				man.get_up()
 			continue
 		man.drives = false
+		man.in_both = false
 		man.elbows = Vector3.INF
 		man.elbow_ways = [Vector3.INF, Vector3.INF]
 		man.coils = 0.0
@@ -990,12 +994,12 @@ func _hands_on(man: Man, other: Man) -> void:
 ## When the runner sets off, in seconds after the snap.
 static var STARTS := 0.07
 ## His hands come after what they reach for: so many seconds ahead of the runner he puts the ball.
-static var GIVES_AHEAD := 0.11
+static var GIVES_AHEAD := 0.05
 ## How fast he steps to him, in m/s, and how he gets down to him: his lean and how high he stays.
 static var STEPS_IN_BY := 2.4
-static var BENDS := Vector2(0.60, 0.72)
+static var BENDS := Vector2(0.20, 0.90)
 ## How far beside the quarterback the runner comes by, in metres from middle to middle: shoulder to shoulder, near enough to put it in his arms.
-static var BESIDE := 0.62
+static var BESIDE := 0.60
 ## So long the runner keeps the other hand on a ball he has just been given, in seconds.
 const CLAMPS := 0.40
 
@@ -1018,6 +1022,12 @@ func _quarterback(qb: Man, hb: Man) -> void:
 			qb.hand_to[1] = to + Vector3(0, 0, 0.108)
 		return
 	if _hand_off >= 0.0:
+		# His hand lets go last, and stays out open for a moment.
+		if time < _hand_off + STAYS_ON:
+			qb.hand_to[1] = ball.at + ball.turn * _gave_from
+			_gave_at = (qb.hand_to[1] - qb.chest()).limit_length(REACHES * qb.size * 0.75)
+		elif time < _hand_off + TRAILS:
+			qb.hand_to[1] = qb.chest() + _gave_at
 		# Out of his way first, to the side away from him; then back, and he looks after him.
 		var clear := signf(qb.middle.z - hb.middle.z)
 		qb.want = Vector3(-0.9, 0, 2.6 * clear) if hb.middle.x < qb.middle.x + 0.9 and absf(qb.middle.z - hb.middle.z) < 1.3 else Vector3(-1.5, 0, 0.6 * clear)
@@ -1046,10 +1056,20 @@ func _quarterback(qb: Man, hb: Man) -> void:
 			# He turns to him first: until then it stays in front of his chest.
 			var reach := to - qb.chest()
 			var sees := smoothstep(0.55, 0.90, _flat(reach).normalized().dot(qb.ahead()))
-			to = qb.chest() + (qb.ahead() * 0.34 + Vector3.DOWN * 0.18).lerp(reach.limit_length(0.72), sees)
-			var aside := Vector3.UP.cross(_flat(to - qb.chest()).normalized()) * 0.108
-			qb.hand_to[0] = to + aside
-			qb.hand_to[1] = to - aside
+			to = qb.chest() + (qb.ahead() * 0.34 + Vector3.DOWN * CARRIED_LOW).lerp(reach.limit_length(0.72 if ball.how != 3 else REACHES), sees)
+			# It goes there on one steady way, seen from his chest.
+			if _way_out == Vector3.ZERO:
+				_way_out = ball.at - qb.chest()
+			_way_out = _way_out.move_toward(to - qb.chest(), HOLDS_OUT_BY * STEP)
+			to = qb.chest() + _way_out + qb.speed * STEP
+			if ball.how == 3 or sees > 0.75 and _flat(reach).length() < ONE_HAND:
+				# Then he holds it out in one hand, lying as the other one will carry it, and the other arm stays out of the way.
+				ball.offers()
+				qb.hand_to[1] = to - ball.from_hand()
+				qb.hand_to[0] = qb.chest() + qb.ahead() * 0.16 + qb.facing.x * 0.30 - qb.facing.y * 0.30
+			elif ball.how == 1:
+				for i in 2:
+					qb.hand_to[i] = to + ball.place_of(i) - ball.at
 		if kind == "fake":
 			# He only shows it there.
 			if far < 0.62 or hb.middle.x > qb.middle.x + 0.30:
@@ -1057,6 +1077,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 				_note("play action")
 			return
 		if ball.at.distance_to(nest) < LAID_IN or hb.middle.x > qb.middle.x + 0.45:
+			_gave_from = (qb.x[8] - ball.at) * ball.turn
 			ball.arm = hb.tucks
 			ball.taken_by(hb, 0)
 			carrier = hb
@@ -1066,11 +1087,38 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		return
 	# Passing: three steps back, read, throw. After a fake all of that starts later.
 	var clock := time if _faked < 0.0 else time - _faked + 0.80
+	if not _covers_up and crowd.held(qb) >= 2 and (_wind < 0.0 or time < _wind + ARM_GOES):
+		# Caught before his arm is on its way: now he only keeps the ball.
+		_covers_up = true
+		_note("the quarterback is caught")
+		qb.clip_ends()
+		qb.elbow_ways = [Vector3.INF, Vector3.INF]
+		qb.foot_to = [Vector3.INF, Vector3.INF]
+		ball.arm = qb.tucks
+		ball.regrip(1)
+	if _covers_up:
+		_run_with(qb)
+		qb.want = Vector3.ZERO
+		return
 	_holds_high(qb)
 	var pressed := 99.0
+	# How long until somebody is on him, from what he sees and feels.
+	var soon := 99.0
+	var feels := false
 	for man in crowd.men:
 		if man.team == 1 and not man.limp:
-			pressed = minf(pressed, man.middle.distance_to(qb.middle))
+			var off := man.middle.distance_to(qb.middle)
+			pressed = minf(pressed, off)
+			var his := maxf(off - 0.7, 0.0) / maxf((man.speed - qb.speed).dot((qb.middle - man.middle) / maxf(off, 0.1)), 0.8)
+			soon = minf(soon, his)
+			# He looks downfield: who comes from ahead he sees early, who comes round behind him he only feels when he is there.
+			var seen := smoothstep(-0.35, 0.45, _flat(man.middle - qb.middle).normalized().dot((qb.facing.z + Vector3.RIGHT).normalized()))
+			feels = feels or his < lerpf(0.10, 0.28, seen) + qb.rating("Offensive IQ") * lerpf(0.0018, 0.0042, seen)
+	# He needs a moment to take it in, the less the better he knows the game.
+	_felt = _felt + STEP if feels else 0.0
+	feels = _felt > lerpf(0.42, 0.14, qb.rating("Offensive IQ") * 0.01)
+	if feels and _wind > time + 0.06 and target:
+		_wind = time + 0.06
 	if _wind < 0.0 or time < _wind:
 		# He drops back half sideways, his left shoulder downfield.
 		qb.face = PI / 2 - 0.85
@@ -1109,10 +1157,10 @@ func _quarterback(qb: Man, hb: Man) -> void:
 					if worth > best:
 						best = worth
 						pick = man
-			if pick and (best > 4.4 - (clock - 1.5) * 0.8 or pressed < 1.7 or clock > 3.6):
+			if pick and (best > 4.95 - (clock - 1.5) * lerpf(0.25, 0.60, qb.rating("Reading defenses") * 0.01) or feels or clock > 4.2):
 				target = pick
 				# At the latest then; a rushed one throws with whatever his feet do.
-				_wind = time + (0.45 if pressed > 1.5 else 0.15)
+				_wind = time + (0.45 if pressed > 1.5 and not feels else 0.10)
 		return
 	# The arm: back past the ear, then ahead. The ball leaves the hand in front of the shoulder.
 	var how := _lead(qb, target)
@@ -1133,7 +1181,10 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		how = _lead(qb, target, leaves)
 		# A long one is another skill, and every quarterback misses more of them: where a runner will be in two seconds is a guess.
 		var long := smoothstep(18.0, 34.0, _flat((how["to"] as Vector3) - leaves).length())
-		var off := deg_to_rad((101.0 - lerpf(qb.rating("Short accuracy"), qb.rating("Deep accuracy", 70.0), long)) * 0.04 + 1.5 * long)
+		# The further, the more every small error at release costs, most of all a passer without the arm for it.
+		var off := deg_to_rad((101.0 - lerpf(qb.rating("Short accuracy"), qb.rating("Deep accuracy", 70.0), long)) * (0.04 + 0.04 * long) + 1.3 * long)
+		# Somebody hangs on him.
+		off *= 1.0 + 0.7 * minf(crowd.held(qb), 2)
 		var with: Vector3 = how["with"]
 		with = with.rotated(up, dice.of("throw").randfn(0, off)).rotated(right, dice.of("throw").randfn(0, off * 0.8))
 		var shakes := (100.0 - qb.rating("Short accuracy")) * 0.05
@@ -1410,6 +1461,37 @@ func _pick_route(man: Man) -> Array:
 	return ["", 0.0]
 
 
+## From how near a defender stays with the receiver while the ball is in the air, and how far beside him he runs, in metres.
+const CONTESTS := 4.0
+const AT_HIS_HIP := 0.62
+var _misjudges := {}
+
+
+## He can't get to the ball before the receiver, so he plays the receiver: at his hip on the side the ball comes from, no faster and no
+## slower than he is, and when the man reaches for it he gets a hand in between. He reads that from the receiver's eyes and hands. Who
+## has the skill for it puts the hand where the ball comes, others miss it by a hand's width or more.
+func _contests(man: Man, left: float) -> void:
+	var from := _flat(ball.at - target.middle).normalized()
+	var beside := _flat(man.middle - target.middle)
+	beside = (beside.normalized() + from * 0.8).normalized()
+	var with_him := _flat(target.speed) + _flat(target.middle + beside * AT_HIS_HIP * man.size - man.middle) * 2.5
+	_go(man, man.middle + with_him, with_him.length())
+	if left > 0.45 or _tried.has(man.id):
+		return
+	man.face = atan2((target.middle - man.middle).x, (target.middle - man.middle).z) if man.speed.length() < 3.0 else man.face
+	var by := ball.speed - target.speed
+	var t := (target.chest() + _flat(ball.at - target.middle).normalized() * 0.45 - ball.at).dot(by) / maxf(by.length_squared(), 1.0)
+	if t < 0.0 or t > 0.30:
+		return
+	if not _misjudges.has(man.id):
+		var skill := (man.rating("Ball skills", 55.0) + man.rating("Man coverage", 60.0)) * 0.5
+		var d := dice.of("contests")
+		_misjudges[man.id] = Vector3(d.randfn(0, 1), d.randfn(0, 1), d.randfn(0, 1)) * (100.0 - skill) * 0.0035
+	var to: Vector3 = ball.at + by * t + (_misjudges[man.id] as Vector3)
+	var hand := 0 if to.distance_to(man.x[3]) < to.distance_to(man.x[4]) else 1
+	man.hand_to[hand] = _in_front(man, to)
+
+
 func _get_ball(man: Man) -> void:
 	# Where does it come down to his chest? He sees how it flies, nobody tells him. A slower one judges it later.
 	var high := 1.30
@@ -1446,14 +1528,19 @@ func _get_ball(man: Man) -> void:
 			var t := there.dot(by) / by.length_squared()
 			# Out in front of him, before it can hit his arms or his chest.
 			var gone_by := (there - by * t).length()
-			if gone_by < 0.36:
-				t -= sqrt(0.36 * 0.36 - gone_by * gone_by) / by.length()
+			var out := MEETS_AT * man.size
+			if gone_by < out:
+				t -= sqrt(out * out - gone_by * gone_by) / by.length()
 			to = ball.at + by * clampf(t, 0.0, 0.3)
 		var line := ball.speed.normalized().cross(Vector3.UP).normalized() * 0.09
 		if line.dot(man.facing.x) < 0.0:
 			line = -line
 		man.hand_to[0] = _in_front(man, to + line)
 		man.hand_to[1] = _in_front(man, to - line)
+
+
+## How far from a spot just before his chest hands meet the ball, in metres for a man of 1.85 m: nearly at arm's length, so that the arms can give.
+static var MEETS_AT := 0.50
 
 
 ## How far beside the middle of his body one from behind comes past him, in metres for a man of 1.85 m: just outside the shoulder.
@@ -1519,6 +1606,20 @@ func _turnover(man: Man) -> void:
 
 ## How near its place the ball is when the other one has it.
 const LAID_IN := 0.16
+## From how near he holds it out in one hand, in metres from his chest to where it goes.
+const ONE_HAND := 1.5
+## How fast he brings it there, in m/s, and how far it is from his chest by now.
+static var HOLDS_OUT_BY := 3.2
+## How far under the middle between his shoulders he has it on its way there, in metres.
+static var CARRIED_LOW := 0.36
+## So long his hand stays on it after the other one's arms have closed, and then open where it was, in seconds.
+const STAYS_ON := 0.10
+const TRAILS := 0.35
+var _gave_from := Vector3.ZERO
+var _gave_at := Vector3.ZERO
+var _way_out := Vector3.ZERO
+## And how far out he can hold it then, from his chest.
+static var REACHES := 0.92
 ## How near somebody is when he has the ball in both arms, and when he starts to, in metres.
 const COVERS := Vector2(1.1, 2.6)
 var _tight := 0.0
@@ -1531,15 +1632,22 @@ func _from_below(man: Man, spot: Vector3, hand: int) -> Vector3:
 
 
 ## How far two hands bring a caught ball down in one step, in metres.
-const BRINGS := 0.014
+const BRINGS := 0.008
+## How fast both hands bring it in, in m/s, and where it should be before his chest by now.
+const BRINGS_BY := 2.2
+var _way_in := Vector3.ZERO
 var _brings := -1
 var _brings_in := 0.0
 var _brought := -9.0
+var _takes_over := -9.0
+## How long the passer has felt somebody come, in seconds.
+var _felt := 0.0
 
 
 func _run_with(man: Man) -> void:
 	var goal := 0.0 if man.team == 0 else PI
 	man.pose = "carry"
+	man.in_both = ball.how == 1
 	# In the open he comes up and runs. With somebody in front of him he gets his pads down and puts the other hand over the ball.
 	var tight := 0.0
 	for other in crowd.men:
@@ -1566,10 +1674,26 @@ func _run_with(man: Man) -> void:
 		_brings = man.id
 		_brought = time
 		ball.arm = man.tucks
+		# Straight there before his chest, however he turns meanwhile.
+		var nest := man.facing.transposed() * (OvalBall.tucked(man, man.tucks)[0] - man.chest())
+		if _brings_in == 0.0:
+			_way_in = man.facing.transposed() * (ball.at - man.chest())
+		_way_in = _way_in.move_toward(nest, BRINGS_BY * smoothstep(-0.08, 0.16, _brings_in) * STEP)
+		var to := man.chest() + man.facing * _way_in + man.speed * STEP
 		for i in 2:
-			man.hand_to[i] = man.x[7 + i] + (OvalBall.tucked(man, man.tucks)[0] - ball.at).limit_length(0.05) + man.speed * STEP
-		if ball.pulled_in(0.6 * maxf(_brings_in - 0.30, 0.0), BRINGS):
+			man.hand_to[i] = to + ball.place_of(i) - ball.at
+		if ball.pulled_in(0.6 * maxf(_brings_in - 0.42, 0.0) - 0.05, BRINGS):
 			ball.regrip(0)
+			man.in_both = false
+			_takes_over = time
+	elif ball.how == 0 and time < _takes_over + 0.35 and not man.limp:
+		# The other hand stays on it until the arm is round it.
+		if ball.outside(man.x[7 + man.tucks]) > 0.045:
+			_takes_over = maxf(_takes_over, time - 0.20)
+		var stays := 1 - man.tucks
+		if time < _takes_over + 0.12 or ball.outside(man.x[7 + man.tucks]) > 0.045:
+			var skin := (man.x[7 + stays] - ball.at).normalized()
+			man.hand_to[stays] = ball.at + man.speed * STEP + skin * (ball.at.distance_to(man.x[7 + stays]) - ball.outside(man.x[7 + stays]) + 0.03)
 	elif ball.how == 2:
 		ball.arm = man.tucks
 		ball.regrip(0)
@@ -1664,12 +1788,16 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 				var leads := target.speed.z * lerpf(0.2, 1.0, smoothstep(0.35, 0.85, knows))
 				var over := aims + Vector3(lerpf(3.0, 8.0, smoothstep(0.35, 0.85, knows)), 0, leads)
 				_go(man, over, clampf(_flat(over - man.middle).length() / maxf(left, 0.25), 1.5, 99.0), aims)
+			elif target and _flat(target.middle - man.middle).length() < CONTESTS:
+				_contests(man, left)
 			elif man.middle.distance_to(aims) < left * man.top + 3.0:
 				_go(man, aims, 99.0)
 			else:
 				# Too far for the ball: he goes where the receiver would run after the catch, and saw the ball leave.
 				var after := aims + Vector3(clampf((man.middle.distance_to(aims) - left * man.top) * 0.9, 3.0, 14.0), 0, 0)
 				_go(man, after, 99.0, aims)
+		elif _sees_it_gone(man):
+			_pulls_up(man, qb)
 		return
 	if has and has != qb or has == qb and line and time > 0.12:
 		if has != qb and time < _hand_off + read * (0.4 if _fires >= 0.0 else 1.0) and not line and result != "caught":
@@ -1702,8 +1830,15 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 		var deepest := _deepest_man()
 		var back := maxf(13.0, deepest.middle.x + 5.0 + maxf(deepest.speed.x, 0.0) * 0.6)
 		# Until he has seen that it is a pass he keeps his own half: the other safety has the other one.
-		var across := clampf(deepest.middle.z * 0.35, -7.0, 7.0) if time > 1.25 + read * 0.3 else _stood[man.id].z * 0.9
-		_go(man, Vector3(back, 0, across), clampf(deepest.speed.x + 0.5, 1.2, 9.0), qb.middle)
+		# Who runs past everybody at full speed is his: he gets over to him the earlier, the better he reads the game.
+		var threat := smoothstep(5.0, 12.0, deepest.middle.x + deepest.speed.x * man.rating("Defensive IQ", 60.0) * 0.006) * smoothstep(5.0, 8.0, deepest.speed.x) * float(time > 1.25 + read * 0.3)
+		var across := clampf(deepest.middle.z * lerpf(0.35, 0.65, threat), -12.0, 12.0) if time > 1.25 + read * 0.3 else _stood[man.id].z * 0.9
+		var there := Vector3(back, 0, across)
+		# Backwards nobody keeps up with a sprinter: then he turns his hips and runs, and looks over his shoulder.
+		if threat > 0.3 and _flat(there - man.middle).length() > 2.5:
+			_go(man, there, clampf(deepest.speed.length() + 1.0, 4.0, 99.0))
+		else:
+			_go(man, there, clampf(deepest.speed.x + 0.5, 1.2, 9.0), qb.middle)
 		return
 	if mine == hb and hb.middle.x < 1.0:
 		# The back is still behind the line: he keeps his depth and goes sideways with him until he sees where it goes.
@@ -1724,8 +1859,45 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 			# He stands deep: he waits there for his man instead of coming up to him, and only goes over to him.
 			to.x = maxf(to.x, man.middle.x)
 		_go(man, to, clampf(mine.speed.x + 0.5, 3.0, 5.5), mine.middle)
+	elif mine.speed.length() > 3.0:
+		# Runs with him: as fast as he does, and faster or slower only to close or keep the gap. A spot behind a runner is never
+		# reached by braking for it.
+		var runs_with := _flat(mine.speed) + _flat(to - man.middle) * 1.8
+		_go(man, man.middle + runs_with, runs_with.length())
 	else:
 		_go(man, to)
+
+
+## A rusher needs a moment to see that the ball is gone; who reads the game well sees it in the quarterback's arm.
+func _sees_it_gone(man: Man) -> bool:
+	return time > _threw + 0.30 - man.rating("Play recognition", man.rating("Defensive IQ")) * 0.002
+
+
+## The ball is gone, so the quarterback may not be hit any more: he lets go of him, stops if he can or goes past him, and then trots
+## after the ball.
+func _pulls_up(man: Man, qb: Man) -> void:
+	for hold in crowd.holds:
+		if hold.man == man:
+			hold.most = 0.0
+	man.hand_to = [Vector3.INF, Vector3.INF]
+	man.drives = false
+	var gap := _flat(qb.middle - man.middle)
+	var goes := _flat(man.speed)
+	var closing := goes.dot(gap.normalized())
+	if gap.length() > 2.5 or closing < 0.3 and gap.length() > 0.9:
+		_go(man, aims, 3.5)
+		if gap.length() < 3.0 and man.want.dot(gap) > 0.0:
+			man.want = man.want.slide(gap.normalized())
+		return
+	# In his way: aside on the side he is on already, as hard as his feet brake.
+	var aside := gap.normalized().cross(Vector3.UP)
+	if aside.dot(goes) < 0.0:
+		aside = -aside
+	man.pose = "loose"
+	man.low = 0.97
+	man.lean = 0.05
+	man.face = atan2(gap.x, gap.z)
+	man.want = (aside * 1.6 - gap.normalized() * 1.2).limit_length(2.0)
 
 
 ## He goes up for a run he only expects, or for one he believes he has seen. He finds out with his eyes, like everybody: the quarterback
@@ -1989,6 +2161,15 @@ func _in_my_way(man: Man, by: Man, gap: Vector3, line: bool) -> bool:
 
 
 func _chase(man: Man, has: Man, line: bool) -> void:
+	_runs_down(man, has, line)
+	# Whoever keeps his chest to the runner has to be able to go the other way with the next step, so sideways and backwards he goes no
+	# faster than that allows, however fast his feet could.
+	var goes := man.want.normalized()
+	if goes != Vector3.ZERO:
+		man.want *= lerpf(0.55, 1.0, goes.dot(Vector3(sin(man.face), 0, cos(man.face))) * 0.5 + 0.5)
+
+
+func _runs_down(man: Man, has: Man, line: bool) -> void:
 	var gap := _flat(has.middle - man.middle)
 	var far := gap.length()
 	if man.flies >= 0.0 or _dives(man, has, gap):

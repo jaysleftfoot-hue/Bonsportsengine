@@ -35,8 +35,8 @@ const HIPS_IN := 0.012
 const UPPER_ARM := 0.55
 const MODEL_UPPER := 0.492
 const FRAME := {
-	"pelvis": Vector2(-0.015, 0.015), "spine": Vector2(-0.030, -0.010), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.030, 0.030),
-	"thigh": Vector2(0.035, 0.035), "shin": Vector2(0.050, 0.050),
+	"pelvis": Vector2(-0.015, 0.015), "spine": Vector2(-0.030, -0.010), "chest": Vector2(-0.010, 0.0), "upper": Vector2(0.010, 0.010),
+	"thigh": Vector2(0.025, 0.025), "neck": Vector2(0.060, 0.060),
 }
 const HEAVY_BUILD := 0.075
 const MOST_HEAVY := 6.0

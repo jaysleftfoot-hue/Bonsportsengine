@@ -88,6 +88,26 @@ static func from_file(path: String, way := "") -> BseGait:
 	return own
 
 
+## One set of strides out of several, from slow to fast: each part is a set, which of its gaits, and for what speed it stands here.
+## Nobody changes from a walk to a run bit by bit: he walks, only faster, until he runs. So a walk may stand for two speeds.
+static func joined(name: String, parts: Array) -> BseGait:
+	if not _read.has(name):
+		var made := BseGait.new()
+		for part: Array in parts:
+			var from: BseGait = part[0]
+			var which: int = part[1]
+			made._speeds.append(part[2])
+			made._stands.append(from._stands[which])
+			made._limbs.append(from._limbs[which])
+			made._bobs.append(from._bobs[which])
+			made._middles.append(from._middles[which])
+			made._hands.append(from._hands[which])
+			made._trunks.append(from._trunks[which])
+			made._feet.append(from._feet[which])
+		_read[name] = made
+	return from_file(name)
+
+
 ## `pace` in lengths of the leg a second. Gaits are in the file from slow to fast.
 func pick(pace: float) -> void:
 	_one = 0
