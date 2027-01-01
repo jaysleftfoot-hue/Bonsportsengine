@@ -8,30 +8,40 @@ func _init() -> void:
 	place = Place.TOP
 
 
+## How much shorter it is without the numbers in the middle.
+var _less := 0.0
+
+
+func _close_up() -> void:
+	_less = 70.0
+	box.x -= _less
+
+
 func _paint() -> void:
 	alert_tab(1, cut(Rect2(94, box.y - 6, 126, 28), 0, 0, 6, 6), "tall", 16, false, 6.0)
-	alert_tab(0, cut(Rect2(434, box.y - 6, 126, 28), 0, 0, 6, 6), "tall", 16, false, 6.0)
-	alert_tab(2, cut(Rect2(564, box.y - 6, 110, 28), 0, 0, 6, 6), "tall", 16, false, 6.0)
+	alert_tab(0, cut(Rect2(434 - _less, box.y - 6, 126, 28), 0, 0, 6, 6), "tall", 16, false, 6.0)
+	alert_tab(2, cut(Rect2(564 - _less, box.y - 6, 110, 28), 0, 0, 6, 6), "tall", 16, false, 6.0)
 	_paint_story()
 	frame(Rect2(Vector2.ZERO, box), 10, SILVER)
 	thread(Vector2(8, box.y - 2), Vector2(box.x - 8, box.y - 2), accent, 2.0)
 	mark(Rect2(14, 9, 68, 24))
 	_paint_team(1)
-	label(Rect2(290, 3, 74, 14), sport.stat_name, "narrow", 15, SILVER)
-	label(Rect2(290, 16, 36, 22), str(state.stat[1]), "tall", 20, ink)
-	label(Rect2(328, 16, 36, 22), str(state.stat[0]), "tall", 20, ink)
-	draw_line(Vector2(327, 19), Vector2(327, 36), Color(SILVER, 0.4), 1.0)
+	if _less == 0.0:
+		label(Rect2(290, 3, 74, 14), sport.stat_name, "narrow", 15, SILVER)
+		label(Rect2(290, 16, 36, 22), str(state.stat[1]), "tall", 20, ink)
+		label(Rect2(328, 16, 36, 22), str(state.stat[0]), "tall", 20, ink)
+		draw_line(Vector2(327, 19), Vector2(327, 36), Color(SILVER, 0.4), 1.0)
 	_paint_team(0)
 	if state.period == "":
-		label(Rect2(566, 0, 110, box.y), state.clock, "tall", 25, ink)
+		label(Rect2(566 - _less, 0, 110, box.y), state.clock, "tall", 25, ink)
 	else:
-		label(Rect2(564, 0, 42, box.y), state.period, "tall", 20, fresh(accent))
-		label(Rect2(608, 0, 70, box.y), state.clock, "clock_tall", 28, ink)
+		label(Rect2(564 - _less, 0, 42, box.y), state.period, "tall", 20, fresh(accent))
+		label(Rect2(608 - _less, 0, 70, box.y), state.clock, "clock_tall", 28, ink)
 
 
 func _paint_team(side: int) -> void:
 	var look := looks[side]
-	var left := 94.0 if side == 1 else 364.0
+	var left := 94.0 if side == 1 else 364.0 - _less
 	var area := Rect2(left, 4, 196, 34)
 	var plate_x := left + 150.0 if side == 1 else left
 	var words_x := left if side == 1 else left + 46.0
@@ -54,7 +64,7 @@ func _paint_story() -> void:
 	if line == "":
 		return
 	# In the middle, or to the left of the panel if there is one.
-	var area := Rect2(226 if not sport.has_panel(state) else 124, box.y - 2, 202, 24)
+	var area := Rect2((226 if not sport.has_panel(state) else 124) - _less / 2.0, box.y - 2, 202, 24)
 	plate(cut(area, 0, 0, 8, 8), accent.lightened(0.2), accent.darkened(0.3))
 	plate(cut(area.grow_individual(-1.5, 0, -1.5, -1.5), 0, 0, 7.4, 7.4), main, dark)
 	label(area.grow_individual(-10, -2, -10, 0), line, "narrow", 17, ink)

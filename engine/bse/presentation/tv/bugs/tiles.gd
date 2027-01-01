@@ -39,8 +39,11 @@ func _paint_tile(side: int, x: float) -> void:
 	var look := looks[side]
 	plate(rect_points(Rect2(Vector2(x, 0), TILE)), look["fill"].lightened(0.06), look["deep"])
 	crest(side, Rect2(x + 4, 4, 44, 44))
-	team_label(side, Rect2(x + 49, 4, 50, 25), "tall", 25, look["ink"])
-	label(Rect2(x + 48, 30, 52, 17), sport.stat_tile % state.stat[side], "narrow", 17, look["ink"])
+	if sport.stat_name == "":
+		team_label(side, Rect2(x + 49, 2, 50, 42), "tall", 30, look["ink"])
+	else:
+		team_label(side, Rect2(x + 49, 4, 50, 25), "tall", 25, look["ink"])
+		label(Rect2(x + 48, 30, 52, 17), sport.stat_tile % state.stat[side], "narrow", 17, look["ink"])
 	timeouts(side, Rect2(x + 52, 47, 44, 2.5), look["ink"])
 	var card := Rect2(x + 101, 0, TILE.x - 101, TILE.y)
 	plate(rect_points(card), Color.WHITE, Color("dfe5ee"))
