@@ -972,7 +972,7 @@ func _crouch_down(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 	low *= lerpf(1.0, CLIPS_SIT, clampf(maxf(absf(_motion.y), _stop), 0.0, 1.0))
 	_balance.crouch = low
 	# A push goes out to the side by itself, and through a crossover his feet go where they have to.
-	_balance.wide = minf(low, 1.0) * (1.0 - 0.6 * _push) * (1.0 - 0.8 * absf(_motion.x)) * (1.0 - _stop)
+	_balance.wide = minf(low, 1.0) * _feet_apart * (1.0 - 0.6 * _push) * (1.0 - 0.8 * absf(_motion.x)) * (1.0 - _stop)
 
 
 ## Whether his skates run backwards just now, and how far past straight across he goes before they change over, in radians.
@@ -1439,6 +1439,31 @@ func write_over_head() -> void:
 	_label.font_size = 48 if OverHeads.choice() == "numbers" else 38
 
 
+## How different skaters skate, whatever their age: from short quick strides to long slow ones (how much speed a stride is good for and how
+## long it lasts, as shares either way), how much more bent or upright a back is, in radians, how much lower the lowest sit, in metres, and
+## how far apart they have their feet, as a share of everybody's, at least and at most. Tall ones have the longer strides, mostly.
+const OWN_STRIDE := Vector2(0.20, 0.13)
+const OWN_BACK := 0.10
+const OWN_SEAT := 0.03
+const OWN_FEET := Vector2(0.65, 1.35)
+var _feet_apart := 1.0
+
+
+## Everybody can be told from behind by how he skates: always the same for a player, in every save. Only how it looks.
+func _skates_his_way(player: Player) -> void:
+	_feet_apart = 1.0
+	if player.is_goalie():
+		return
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([player.id, "skates"])
+	var long := clampf((float(player.looks.height) - 185.0) / 14.0, -1.0, 1.0) * 0.5 + own.randf_range(-0.5, 0.5)
+	_carriage.needs *= 1.0 + OWN_STRIDE.x * long
+	_carriage.lasts *= 1.0 + OWN_STRIDE.y * long
+	_carriage.straight += own.randf_range(-OWN_BACK, OWN_BACK)
+	_carriage.sits += own.randf_range(0.0, OWN_SEAT)
+	_feet_apart = own.randf_range(OWN_FEET.x, OWN_FEET.y)
+
+
 func _wear(player: Player) -> void:
 	_player = player
 	if _footing:
@@ -1454,6 +1479,7 @@ func _wear(player: Player) -> void:
 		_jersey.set_shader_parameter("letter", _prints.letter_for(letter, _team))
 	_looks.wear(player)
 	_carriage = AgeLooks.carriage(player)
+	_skates_his_way(player)
 	_footing.lengthen(_looks.shape.stick)
 	_footing.girth = _looks.shape.girth()
 
@@ -3116,25 +3142,34 @@ class Footing extends SkeletonModifier3D:
 
 	## How high an ankle is over the ice whose skate is on its way up, in metres.
 	const IN_AIR := Vector2(0.145, 0.185)
+	## How far the toes of one point down already, as a sine, and how far his heel goes up round them at most, in radians.
+	const TIPPED := Vector2(0.06, 0.18)
+	const HEEL_UP := 0.35
 
 	## A skate in the air hangs its toes as far as it takes for his ankle not to fold further than it does in a boot, and as far as they are clear
-	## of the ice.
+	## of the ice. What is still too much then comes from his heel, which goes up round the toes.
 	func _hang_toes(skeleton: Skeleton3D) -> void:
 		for i in 2:
 			var foot := skeleton.get_bone_global_pose(legs[i][2])
-			var air := smoothstep(IN_AIR.x, IN_AIR.y, foot.origin.y)
-			if air <= 0.0:
-				continue
 			var steel := _steel[i]
 			var toe := foot.basis * (steel[0] - steel[3])
 			var long := toe.length()
 			toe /= long
+			var air := maxf(smoothstep(IN_AIR.x, IN_AIR.y, foot.origin.y), smoothstep(TIPPED.x, TIPPED.y, -toe.y))
+			if air <= 0.0:
+				continue
 			var over := asin(clampf(foot.origin.direction_to(skeleton.get_bone_global_pose(legs[i][1]).origin).dot(toe), -1.0, 1.0)) - BodyMotion.SHIN_OVER
 			if over <= 0.0:
 				continue
-			over = minf(over * air, maxf(_lowest(foot, steel), 0.0) / (long * 0.65))
-			foot.basis = Basis(Vector3.UP.cross(toe).normalized(), over) * foot.basis
+			over *= air
+			var free := minf(over, maxf(_lowest(foot, steel), 0.0) / (long * 0.65))
+			foot.basis = Basis(Vector3.UP.cross(toe).normalized(), free) * foot.basis
 			skeleton.set_bone_global_pose(legs[i][2], foot)
+			var heel := minf(over - free, HEEL_UP)
+			if heel > 0.001:
+				var tip := foot * steel[0]
+				foot.basis = Basis(Vector3.UP.cross(toe).normalized(), heel) * foot.basis
+				move_foot(skeleton, legs[i], foot, tip - foot * steel[0])
 
 	## Moves a foot as far as the leg reaches. The knee folds about its own hinge: a leg that is nearly straight points nowhere, and going
 	## by where its knee happens to be would twist it.

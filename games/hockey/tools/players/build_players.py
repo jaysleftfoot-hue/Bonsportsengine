@@ -99,7 +99,7 @@ def drape_hem(points, faces, bones, weights, pants):
     # In front of and behind an armpit the cloth is pulled over the widest when an arm comes across him or goes back: with a short way
     # from the chest's share to the arm's it stands up in a stiff corner there.
     armpit = (np.abs(points[:, 0]) > 0.11) & (np.abs(points[:, 0]) < 0.36) & (points[:, 2] > 1.16) & (points[:, 2] < 1.52)
-    for step in range(34):
+    for step in range(80):
         # The armpits need it too, though not as much.
         low = everywhere if step < 8 else (follow > 0.01) | armpit if step < 16 else armpit
         total, count = np.zeros_like(combined), np.zeros(len(points))
