@@ -155,7 +155,7 @@ void fragment() {
 	}
 	// Hair starts more suddenly on the neck, where it is cut, than at the front.
 	float sharp = lineup * smoothstep(1.735, 1.750, spot.y);
-	float cap = smoothstep(mix(0.004, 0.000, behind), mix(mix(0.018, 0.010, behind), 0.0055, sharp), height + 0.006 * (mottle - 0.5) * (1.0 - sharp));
+	float cap = smoothstep(mix(mix(0.001, 0.000, behind), -0.0015, sharp), mix(mix(0.014, 0.010, behind), 0.0030, sharp), height + 0.006 * (mottle - 0.5) * (1.0 - sharp));
 	if (height > -0.008 && cap < 1.0 && sharp < 0.5) {
 		// Single hairs come first.
 		float chance = smoothstep(-0.008, 0.008, height + 0.004 * (mottle - 0.5));
@@ -165,6 +165,7 @@ void fragment() {
 	}
 	// 1 on the sides of the head and in front, 0 at the back.
 	float around = smoothstep(0.030, -0.050, deep);
+	cap *= sideburns(spot, 1.0 - around);
 	cap *= scalp * mix(0.05, 1.0, smoothstep(0.0, 0.55, barbered(spot + vec2(0.0, fade_length * 0.35), 1.0 - around))) * mix(0.12, 1.0, patterned(spot));
 	skin = mix(skin, hair_color * 0.50 + skin * mix(0.14, 0.02, smoothstep(0.8, 1.0, scalp)), cap * mix(0.74 + 0.24 * smoothstep(0.8, 1.0, scalp), 0.98, hairs));
 

@@ -285,6 +285,7 @@ func _wear_beard() -> void:
 	# Dark beards are never quite black, or they would be one flat shape in the lights of a rink.
 	color = color.lerp(Color("463c35"), 0.42 * clampf(1.0 - color.get_luminance() / 0.2, 0.0, 1.0))
 	_skin.set_shader_parameter("beard_kind", beard[0])
+	_fuzz.set_shader_parameter("beard_kind", beard[0])
 	_skin.set_shader_parameter("beard_depth", float(beard[1]) * lerpf(0.55, 1.0, density))
 	_skin.set_shader_parameter("beard_color", _greyed(color, _grey() * 1.3))
 	_beard_mesh.visible = WHISKERS.has(kind)

@@ -27,6 +27,9 @@ static func fix(part: MeshInstance3D) -> void:
 		var bone := str(part.skin.get_bind_name(i))
 		binds[bone] = i
 		starts[bone] = part.skin.get_bind_pose(i).affine_inverse().origin
+	# Clothes that were sewn with bones of their own in the joints bend well already.
+	if binds.has("knee_fold_L") and not str(part.name).begins_with("skin"):
+		return
 	for surface in part.mesh.get_surface_count():
 		var points: PackedVector3Array = part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 		var data: PackedByteArray = RenderingServer.mesh_get_surface(part.mesh.get_rid(), surface).get("skin_data", PackedByteArray())
