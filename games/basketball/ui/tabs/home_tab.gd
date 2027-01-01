@@ -75,9 +75,10 @@ func _build_menu(parent: Node) -> void:
 			office.gym_pressed.emit()
 		else:
 			tab_wanted.emit(title))
-	for group: String in HubScreen.SCREENS:
+	var screens := HubScreen.screens_of(league)
+	for group: String in screens:
 		if group != "":
-			stack.add_group(HubScreen.SCREENS[group])
+			stack.add_group(screens[group])
 	stack.add_group({"Visit the gym": [null, "ball"]})
 
 
