@@ -72,7 +72,7 @@ static func put(on: Control, bug: BseScorebug, area: Rect2) -> void:
 
 ## Draws the network's logo on a small plate of its color, in the middle of a place. Returns the plate.
 static func sign_on(to: CanvasItem, sport: String, network: Dictionary, middle: Vector2, high: float) -> Rect2:
-	var picture := logo(sport, network, 64)
+	var picture := logo(sport, network, ceili(high * 0.68))
 	var size := picture.get_size() * high * 0.68 / picture.get_height()
 	size *= minf(1.0, high * 3.2 / size.x)
 	var plate := Rect2(middle - Vector2(size.x + high * 0.5, high) / 2.0, Vector2(size.x + high * 0.5, high))

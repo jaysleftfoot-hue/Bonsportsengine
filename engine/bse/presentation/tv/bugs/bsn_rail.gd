@@ -53,7 +53,8 @@ func _paint_story() -> void:
 	var line := story()
 	if line == "":
 		return
-	var area := Rect2(226, box.y - 2, 202, 24)
+	# In the middle, or to the left of the panel if there is one.
+	var area := Rect2(226 if not sport.has_panel(state) else 124, box.y - 2, 202, 24)
 	plate(cut(area, 0, 0, 8, 8), accent.lightened(0.2), accent.darkened(0.3))
 	plate(cut(area.grow_individual(-1.5, 0, -1.5, -1.5), 0, 0, 7.4, 7.4), main, dark)
 	label(area.grow_individual(-10, -2, -10, 0), line, "narrow", 17, ink)

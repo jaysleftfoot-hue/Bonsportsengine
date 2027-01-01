@@ -149,11 +149,22 @@ static func _weeks(w: World, from: int, to: int, networks: Dictionary) -> Dictio
 	for club in w.clubs:
 		won[club] = 2.5
 		played[club] = 5.0
+	# The big nights of the Bon Cup have the national networks for themselves. Other games are only added to those days once
+	# the groups are over, which would change the choice in the middle of a week.
+	var cup: Array = w.finals.get("days", [])
+	var cup_from := -1
+	var cup_to := -1
+	if not cup.is_empty():
+		var flat: Array = []
+		for day: Variant in cup:
+			flat.append_array(day if day is Array else [day])
+		cup_from = flat.min()
+		cup_to = flat.max()
 	for week in to + 1:
 		var choices: Array[Array] = []
 		for i: int in weeks.get(week, []) if week >= from else []:
 			var game := w.games[i]
-			if game.get("cup", "group") != "group" or game.has("title"):
+			if game.get("cup", "group") != "group" or game.has("title") or game["day"] >= cup_from and game["day"] <= cup_to:
 				continue
 			var home: Club = game["home"]
 			var away: Club = game["away"]
