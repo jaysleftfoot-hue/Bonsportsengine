@@ -289,9 +289,42 @@ func _assign() -> void:
 					best = other
 			_job[man.id] = best
 			free.erase(best)
+	# The line talks it over: two swap when that is better for both together, and nobody takes a far one while a worse one comes free.
+	var line: Array = _job.keys()
+	var better := true
+	var rounds := 0
+	while better and rounds < 20:
+		better = false
+		rounds += 1
+		for i in line.size():
+			var man := crowd.men[line[i]]
+			for j in range(i + 1, line.size()):
+				var mate := crowd.men[line[j]]
+				var now := _pays(man, _job[man.id]) + _pays(mate, _job[mate.id])
+				if _pays(man, _job[mate.id]) + _pays(mate, _job[man.id]) < now - 0.01:
+					var had: Man = _job[man.id]
+					_job[man.id] = _job[mate.id]
+					_job[mate.id] = had
+					better = true
+			for other: Man in free.duplicate():
+				if _pays(man, other) < _pays(man, _job[man.id]) - 0.01:
+					free.erase(other)
+					if _job[man.id]:
+						free.append(_job[man.id])
+					_job[man.id] = other
+					better = true
 	_job[8] = man_at("CB", 0)
 	_job[9] = man_at("SS")
 	_job[10] = man_at("CB", 1)
+
+
+## What it costs to give this blocker that man, less what it is worth to have him blocked: a lineman more than a linebacker, and whoever
+## stands near the hole more than one on the far side.
+func _pays(man: Man, other: Man) -> float:
+	if other == null:
+		return 0.0
+	var close := 0.0 if kind == "pass" else maxf(4.0 - absf(other.middle.z - _gap), 0.0) * 0.5
+	return _cost(man, other) - (7.0 if other.place in ["LE", "DT", "RE"] else 3.5 + close)
 
 
 func _cost(man: Man, other: Man) -> float:
@@ -849,6 +882,12 @@ func _block(man: Man, other: Man) -> void:
 		man.lean = lerpf(0.62, 0.30, smoothstep(1.6, 3.5, far))
 		man.low = lerpf(0.98 - skill * 0.0022, 0.92, smoothstep(1.6, 3.5, far))
 		_go(man, ahead_of, 6.0, other.middle)
+		# In the open field he gathers himself before he gets to him: two men who run into each other at a sprint both go down.
+		var meets := _flat(man.speed - other.speed).dot(way / maxf(far, 0.1))
+		if far < 1.2 + meets * GATHERS and far > 0.9 and meets > 3.0:
+			man.want = _flat(other.speed).limit_length(3.0) * 0.4 + man.want.limit_length(2.2)
+			man.lean = 0.30
+			man.low = 0.84
 		if far < 1.3:
 			# Off the line of the hole, and downfield.
 			var hole := _gap if man_at("HB").middle.x < 0.5 else man_at("HB").middle.z
@@ -865,6 +904,8 @@ func _block(man: Man, other: Man) -> void:
 			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, 500.0 + 13.0 * man.rating("Strength", 60.0))
 
 
+## So many seconds before they meet a blocker in the open field shortens his steps, and so does the defender who sees him coming.
+const GATHERS := 0.42
 ## How far a blocker keeps the other one's chest from his, in metres for a man of 1.85 m; an estimate from pictures.
 const ARMS_OUT := 0.70
 ## Lean and height of a pass blocker who waits for his man.
@@ -1383,7 +1424,7 @@ func _run_with(man: Man) -> void:
 		ball.arm = man.tucks
 		ball.regrip(0)
 	var to_hole := kind == "run" and man.team == 0 and man.middle.x < -0.6
-	var fast := man.top if man.middle.x > 0.0 or man.team == 1 else 6.2 + absf(_gap) * 0.12
+	var fast := man.top * WITH_BALL if man.middle.x > 0.0 or man.team == 1 else 6.2 + absf(_gap) * 0.12
 	if _run_to == Vector3.ZERO:
 		_run_to = _flat(man.speed)
 	if tick % 6 == 0:
@@ -1588,8 +1629,10 @@ func _is_last(man: Man, has: Man) -> bool:
 
 const LAST_WIDE := 7.0
 ## The last man has to be on his way back when the runner gets to him: so many seconds ahead he starts, and at this share of his speed.
-const BACKS_UP := 0.85
-const GOES_BACK := 0.68
+const BACKS_UP := 1.25
+const GOES_BACK := 0.80
+## Nobody runs quite as fast with a ball under his arm and only the other one to swing. An estimate.
+const WITH_BALL := 0.95
 
 
 ## Does he leave his feet for him? Only when he won't get there running, and when a dive reaches him. A good tackler judges that well.
@@ -1622,12 +1665,14 @@ func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 ## How long until a dive arrives, in seconds, and how far beyond his arms it takes him in that time, in metres.
 const DIVE_TAKES := 0.30
 ## How much more two arms closed round a man hold than each hand alone; an estimate.
-const WRAP := 1.5
+const WRAP := 2.2
 ## How fast arms slide down a leg, in lengths of a thigh or shin a second; an estimate.
 const SLIDES := 1.6
 ## How long a held runner who gains nothing may still fight before the whistle goes, in seconds.
 const WHISTLE := 1.8
-const DIVE_FAR := 0.62
+const DIVE_FAR := 1.0
+## How fast a tackler who has shortened his steps still comes at the runner, in m/s.
+const COMES_ON := 4.6
 
 
 ## Whoever has him doesn't run along: he sinks, digs his feet in and pulls. If that is not enough he goes down and hangs on with all he
@@ -1731,7 +1776,7 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		var gives := comes * GOES_BACK if far < 3.0 + comes * BACKS_UP else -1.5 * clampf(1.2 - absf(aside) / 4.0, 0.0, 1.0)
 		# In front of him he goes along sideways in short steps, no faster than he can turn back when the runner cuts.
 		var off := has.middle.z - man.middle.z
-		var along := clampf(has.speed.z * 0.45 + off * 2.0, -2.4, 2.4)
+		var along := clampf(has.speed.z * 0.9 + off * 2.5, -4.5, 4.5)
 		var square := (1.0 - smoothstep(1.2, 3.0, absf(off))) * (1.0 - smoothstep(9.0, 12.0, far))
 		# Across to where he runs, and there slow enough sideways that one cut doesn't beat him.
 		var wide := aside * 1.5 + has.speed.z * 0.4
@@ -1753,7 +1798,7 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 	# Shedding: strong hands tear his grip off.
 	var sheds := man.rating("Shed blocks", man.rating("Power moves", 55.0))
 	for hold in crowd.holds:
-		if hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0032 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
+		if hold.on == man and hold.man.team == has.team and tick % 12 == 0 and dice.of("shed").randf() < sheds * ((0.0018 if line else 0.0130 if breaks else 0.0040) if far < 3.5 else 0.0060 + 0.0060 * knows if breaks else 0.0016 if line else 0.0034):
 			hold.most = 0.0
 			_shed[Vector2i(hold.man.id, man.id)] = time
 	# Whoever is in the way is hit with the hands first.
@@ -1777,6 +1822,16 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		_hands_on(man, by)
 		man.face = atan2(by.middle.x - man.middle.x, by.middle.z - man.middle.z) + (side * -0.3 if far < 4.0 else 0.0)
 		return
+	# A blocker comes at him in the open field: he doesn't run into him but round him, on the side the runner is on, and not at a sprint.
+	# The better he knows the game, the earlier he sees him.
+	if by and by != has and not line and far > 2.5:
+		var to_him := _flat(by.middle - man.middle)
+		var near := to_him.length()
+		var comes_on := _flat(man.speed - by.speed).dot(to_him / maxf(near, 0.1))
+		if near < 1.4 + comes_on * lerpf(0.25, 0.60, knows) and comes_on > 3.0 and to_him.normalized().dot(man.want.normalized()) > 0.5:
+			var round_side := 1.0 if gap.cross(to_him).y < 0.0 else -1.0
+			man.want = man.want.rotated(Vector3.UP, round_side * -0.85 * smoothstep(5.0, 2.0, near)).limit_length(lerpf(3.5, 5.5, smoothstep(1.5, 4.5, near)))
+			man.low = 0.84
 	# The runner comes at him: he shortens his steps, sinks and stays in front, so that a cut doesn't leave him standing. How early and
 	# how well depends on how he knows the game. Whoever doesn't, runs at full speed and flies past.
 	var closing := _flat(man.speed - has.speed).dot(gap) / maxf(far, 0.1)
@@ -1784,7 +1839,7 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 	if far > 2.2 and far < 1.5 + closing * (0.15 + 0.60 * knows) and closing > 5.0 and has.speed.dot(gap) < 0.0:
 		var calm := smoothstep(0.35, 0.90, knows)
 		var aside := _flat(has.speed) - gap / far * _flat(has.speed).dot(gap / far)
-		var steady := (aside * 1.05).limit_length(6.5) + gap / far * 3.0
+		var steady := (aside * 1.05).limit_length(6.5) + gap / far * COMES_ON
 		man.want = man.want.lerp(steady, calm)
 		man.lean = 0.35
 		man.low = 0.82
@@ -1796,7 +1851,8 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		var on_him := _flat(has.speed).dot(gap / far)
 		var along_with := _flat(has.speed) - gap / far * minf(on_him, 0.0)
 		man.want = (along_with * lerpf(0.5, 1.0, knows) + gap / far * 5.0).limit_length(man.top)
-	if far < 1.35 and gap.normalized().dot(man.ahead()) > 0.3:
+	# His arms come up early enough to be there when the two meet.
+	if far < 1.35 + clampf(closing, 0.0, 9.0) * 0.10 and gap.normalized().dot(man.ahead()) > 0.3:
 		var round_him := has.hips() + Vector3(0, -0.10, 0) + gap.normalized() * 0.12
 		var side := man.facing.x * 0.24
 		man.hand_to[0] = round_him + side

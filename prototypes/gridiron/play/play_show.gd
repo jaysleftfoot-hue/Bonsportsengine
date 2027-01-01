@@ -6,6 +6,7 @@ var _snap: Snap
 var _crew: PlayCrew
 var _clock := BseClock.new(1.0 / 60)
 var _slow := 1.0
+var _hold := Vector3.ZERO
 var _view := "side"
 var _ends := 1e9
 var _since := 0.0
@@ -90,6 +91,15 @@ func _process(delta: float) -> void:
 		_over = lerpf(_over, blocked, 1.0 - exp(-delta * 4.0 / _slow))
 		_camera.position = at + Vector3(1.2, 0.25 + 3.3 * _over, 5.2)
 		_camera.look_at(at + (Vector3.UP * 0.45 if "zoom" in OS.get_cmdline_user_args() else Vector3.ZERO))
+		if "hold" in OS.get_cmdline_user_args():
+			# The ball and the arm round it, from the side he carries it on and a little ahead of him.
+			var side := -1.0 if man.tucks == 1 else 1.0
+			var ahead := man.ahead()
+			var out := Vector3.UP.cross(ahead) * side
+			_hold = _hold.lerp((out * 1.5 + ahead * 1.3).normalized(), 1.0 - exp(-delta * 3.0 / _slow)) if _hold != Vector3.ZERO else (out * 1.5 + ahead * 1.3).normalized()
+			_camera.fov = 26.0
+			_camera.position = man.chest() + _hold * 2.9 + Vector3(0, 0.1, 0)
+			_camera.look_at(man.chest() + Vector3(0, -0.12, 0))
 		for turn: String in ["front", "target", "back", "rear"]:
 			# His throwing hand up close, seen from his front, from his man, from behind him or from where the ball is taken back to.
 			if "hand=" + turn in OS.get_cmdline_user_args():
