@@ -24,6 +24,8 @@ uniform float loft = 1.0;
 uniform float loose = 0.0;
 // The player's head size, see PlayerLooks.size_of.
 uniform vec3 size = vec3(1.0);
+// How much his mouth is open from breathing, straining and joy, see HeadShapes.MOVES.
+uniform vec3 opened = vec3(0.0);
 
 // What hair turns to with age.
 const vec3 GREY = vec3(0.27, 0.25, 0.225);
@@ -60,9 +62,12 @@ void vertex() {
 		vec3 share = (CUSTOM0.xyz - number) / 0.98;
 		share /= share.x + share.y + share.z;
 		ivec3 numbers = ivec3(number);
-		int down = textureSize(held_points, 0).y / 2;
+		int down = textureSize(held_points, 0).y / 5;
 		vec3 moved = held(numbers, share, 0);
 		vec3 facing = normalize(held(numbers, share, down));
+		if (opened.x + opened.y + opened.z > 0.01) {
+			moved += held(numbers, share, down * 2) * opened.x + held(numbers, share, down * 3) * opened.y + held(numbers, share, down * 4) * opened.z;
+		}
 		float high = CUSTOM0.w * 0.001 * loft;
 		// The cards come with straight directions, which the neck has turned by now: that tells how he holds his head.
 		mat3 turned = mat3(cross(NORMAL, TANGENT), NORMAL, TANGENT);

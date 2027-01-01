@@ -9,6 +9,11 @@ extends RefCounted
 
 ## What the head is made wider, longer and taller from.
 const EYES := Vector3(0.0, 1.8256, 0.0)
+## What a face can do while he plays, as shapes the graphics card adds: which ones of the model go into each, and how much.
+const MOVES := {"blink": {}, "breath": {"parted": 1.15, "stern": 0.25}, "strain": {"stern": 1.7, "parted": 0.45, "grin": 0.22}, "joy": {"grin": 1.15, "parted": 0.55}}
+## The middle of the left eyeball in the model, and how far from it a lid can be.
+const EYEBALL := Vector3(0.0305, 1.8255, 0.0838)
+const LID := 0.0215
 
 static var _parts: Array[Dictionary] = []
 static var _patches := {}
@@ -87,34 +92,127 @@ static func names() -> Array:
 	return _parts[0]["shapes"].keys()
 
 
+## The lids of a finished head closed over its eyes. Returns what moves: [points, where they go, how the light changes].
+static func _blink(part: Dictionary, points: PackedVector3Array, normals: PackedVector3Array, moved_eye: Vector3, gaps: Array) -> void:
+	var is_lash: bool = part["name"] == "lash"
+	for side in 2:
+		var way := 1.0 if side == 0 else -1.0
+		var middle := Vector3(EYEBALL.x * way, EYEBALL.y, EYEBALL.z) + Vector3(moved_eye.x * way, moved_eye.y, moved_eye.z)
+		if not part.has("lids%d" % side):
+			var which := PackedInt32Array()
+			var model: PackedVector3Array = part["arrays"][Mesh.ARRAY_VERTEX]
+			for i in model.size():
+				var off := model[i] - Vector3(EYEBALL.x * way, EYEBALL.y, EYEBALL.z)
+				if absf(off.x) < 0.021 and off.y > -0.014 and off.y < 0.019 and off.z > 0.002 and (is_lash or Vector2(off.y, off.z).length() < LID + 0.002):
+					which.append(i)
+			part["lids%d" % side] = which
+		var lids: PackedInt32Array = part["lids%d" % side]
+		if gaps.size() <= side:
+			gaps.append(_openings(points, lids, middle))
+		var open: Array = gaps[side]
+		for i in lids:
+			var off := points[i] - middle
+			var at := clampf((off.x / 0.040 + 0.5) * open.size() - 0.5, 0.0, open.size() - 1.001)
+			var gap: Vector2 = open[int(at)].lerp(open[int(at) + 1], at - int(at))
+			var turn := atan2(off.y, off.z)
+			if gap.y - gap.x < 0.02 or turn < (gap.x + gap.y) * 0.5:
+				continue
+			var much := 1.0 if is_lash else smoothstep(0.42, 0.0, turn - gap.y)
+			var down := Basis(Vector3.RIGHT, (gap.y - gap.x) * 0.97 * much)
+			points[i] = middle + down * off
+			normals[i] = down * normals[i]
+
+
+## How far an eye is open along its width: the lower and the upper lid as angles round the eyeball.
+static func _openings(points: PackedVector3Array, lids: PackedInt32Array, middle: Vector3) -> Array:
+	var found := []
+	for bin in 20:
+		var across := ((bin + 0.5) / 20.0 - 0.5) * 0.040
+		var angles := PackedFloat32Array()
+		for i in lids:
+			var off := points[i] - middle
+			if absf(off.x - across) < 0.0019:
+				angles.append(atan2(off.y, off.z))
+		angles.sort()
+		var gap := Vector2.ZERO
+		for k in range(1, angles.size()):
+			if angles[k] - angles[k - 1] > gap.y - gap.x and angles[k] > -0.45 and angles[k - 1] < 0.35:
+				gap = Vector2(angles[k - 1], angles[k])
+		# Between two neighbouring points of a closed corner there is a little room too.
+		found.append(gap if gap.y - gap.x > 0.13 else Vector2(gap.x, gap.x))
+	return found
+
+
+static func _add(part: Dictionary, amounts: Dictionary, points: PackedVector3Array, normals: PackedVector3Array) -> void:
+	var shapes: Dictionary = part["shapes"]
+	for name: String in amounts:
+		var amount: float = amounts[name]
+		if absf(amount) < 0.01 or not shapes.has(name):
+			continue
+		var which: PackedInt32Array = shapes[name][0]
+		var far: PackedVector3Array = shapes[name][1]
+		var turn: PackedVector3Array = shapes[name][2]
+		for i in which.size():
+			var point := which[i]
+			points[point] += far[i] * amount
+			normals[point] += turn[i] * amount
+
+
 ## A head with shapes added: { name: amount }.
 static func made(amounts: Dictionary) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
+	for name: String in MOVES:
+		mesh.add_blend_shape(name)
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	var moved_eye := Vector3.ZERO
 	for part in _parts:
-		if part["name"] == "teeth" and amounts.get("grin", 0.0) + amounts.get("parted", 0.0) < 0.05:
-			continue
+		if part["name"] == "eye":
+			for name: String in amounts:
+				if part["shapes"].has(name):
+					var far: PackedVector3Array = part["shapes"][name][1]
+					var which: PackedInt32Array = part["shapes"][name][0]
+					var sum := Vector3.ZERO
+					for i in far.size():
+						sum += far[i] * Vector3(signf(part["arrays"][Mesh.ARRAY_VERTEX][which[i]].x), 1, 1)
+					moved_eye += sum / part["arrays"][Mesh.ARRAY_VERTEX].size() * amounts[name]
+	var gaps := []
+	for part in _parts:
 		var arrays: Array = part["arrays"].duplicate()
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL].duplicate()
-		var shapes: Dictionary = part["shapes"]
-		for name: String in amounts:
-			var amount: float = amounts[name]
-			if absf(amount) < 0.01 or not shapes.has(name):
-				continue
-			var which: PackedInt32Array = shapes[name][0]
-			var far: PackedVector3Array = shapes[name][1]
-			var turn: PackedVector3Array = shapes[name][2]
-			for i in which.size():
-				var point := which[i]
-				points[point] += far[i] * amount
-				normals[point] += turn[i] * amount
+		_add(part, amounts, points, normals)
+		# Behind shut lips the teeth are out of the way.
+		var back := Vector3.ZERO
+		if part["name"] == "teeth" and amounts.get("grin", 0.0) + amounts.get("parted", 0.0) < 0.05:
+			back.z = 0.012
+			for i in points.size():
+				points[i] -= back
+		var moves: Array[Array] = []
+		for name: String in MOVES:
+			var there := points.duplicate()
+			var facing := normals.duplicate()
+			if name == "blink":
+				if part["name"] in ["skin", "lash"]:
+					_blink(part, there, facing, moved_eye, gaps)
+			else:
+				_add(part, MOVES[name], there, facing)
+				if back.z > 0.0:
+					for i in there.size():
+						there[i] += back
+			var shape := []
+			shape.resize(Mesh.ARRAY_MAX)
+			shape[Mesh.ARRAY_VERTEX] = there
+			shape[Mesh.ARRAY_NORMAL] = facing
+			if arrays[Mesh.ARRAY_TANGENT] != null:
+				shape[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
+			moves.append(shape)
 		if part["name"] == "skin":
 			for i in normals.size():
 				normals[i] = normals[i].normalized()
 		arrays[Mesh.ARRAY_VERTEX] = points
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		var extra := Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if part["name"] == "skin" else 0
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], part["lods"], extra)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, moves, part["lods"], extra)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, part["material"])
 	return mesh
 
@@ -211,14 +309,16 @@ static func beard(model: Mesh, key: String, narrow: bool, on_lip: bool, share: f
 
 ## Where the skin under a beard is on a finished head, as a picture: how far each point moved from the middle face, and below
 ## that the way it faces.
+## Below that comes how far each point goes in every one of MOVES that opens the mouth.
 static func held_points(head: ArrayMesh) -> ImageTexture:
 	var skin := head.surface_get_arrays(0)
+	var moves := head.surface_get_blend_shape_arrays(0)
 	var points: PackedVector3Array = skin[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = skin[Mesh.ARRAY_NORMAL]
 	var middle: PackedVector3Array = _parts[0]["arrays"][Mesh.ARRAY_VERTEX]
 	var rows := ceili(_held.size() / float(HELD_ROW))
 	var values := PackedFloat32Array()
-	values.resize(HELD_ROW * rows * 2 * 3)
+	values.resize(HELD_ROW * rows * (1 + moves.size()) * 3)
 	var at := 0
 	var below := HELD_ROW * rows * 3
 	for point in _held:
@@ -230,8 +330,13 @@ static func held_points(head: ArrayMesh) -> ImageTexture:
 		values[below + at] = normal.x
 		values[below + at + 1] = normal.y
 		values[below + at + 2] = normal.z
+		for i in range(1, moves.size()):
+			var gone: Vector3 = moves[i][Mesh.ARRAY_VERTEX][point] - points[point]
+			values[below * (i + 1) + at] = gone.x
+			values[below * (i + 1) + at + 1] = gone.y
+			values[below * (i + 1) + at + 2] = gone.z
 		at += 3
-	return ImageTexture.create_from_image(Image.create_from_data(HELD_ROW, rows * 2, false, Image.FORMAT_RGBF, values.to_byte_array()))
+	return ImageTexture.create_from_image(Image.create_from_data(HELD_ROW, rows * (1 + moves.size()), false, Image.FORMAT_RGBF, values.to_byte_array()))
 
 
 # --- Layers of short hair ---

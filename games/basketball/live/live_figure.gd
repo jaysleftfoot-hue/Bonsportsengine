@@ -53,6 +53,10 @@ var seat := Vector2.INF
 ## How he sits: what his hands do, how far he leans over, and what he does about a big play, for how long.
 var leans_over := 0.16
 var _cheers := 0
+var _till_blink := 1.0
+var _airs := 0.0
+var _strained := 0.0
+var _glad := 0.0
 var _cheers_for := 0.0
 ## 1 at the height of a jump for a layup, with one knee up.
 var knee := 0.0
@@ -310,6 +314,16 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		watch = ball_now.lerp(Vector3(ahead.x, high + 1.75, ahead.y), eyes)
 	if aims > 0.0:
 		watch = watch.lerp(after.rim, aims)
+	var works := 0.0
+	if after.fall > 0.0:
+		works = 1.0
+	elif after.act in [LiveMan.Do.DUNK, LiveMan.Do.LAYUP]:
+		works = 0.9
+	elif after.up or after.knock.length() > 0.6:
+		works = 0.55
+	elif after.act == LiveMan.Do.SHOOT:
+		works = 0.25
+	_live_face(time, after.tired, works, 0.8 if after.sign in [LiveGesture.CLAP, LiveGesture.CHEER] else 0.0)
 	_stand()
 
 
@@ -960,6 +974,7 @@ func sit(where: Vector2, passed: float) -> void:
 	sits = move_toward(sits, 1.0 if _slide.length() < 0.25 else 0.0, time * 1.8)
 	_clock += time
 	_cheers_for = maxf(_cheers_for - time, 0.0)
+	_live_face(time, 0.0, 0.0, 0.9 if _cheers_for > 0.0 and _cheers in [LiveGesture.CLAP, LiveGesture.CHEER] else 0.0)
 	# Everybody sits in his own way, and not all night.
 	var kind: int = _cheers if _cheers_for > 0.0 else [LiveGesture.NONE, LiveGesture.LEAN, LiveGesture.FOLDED, LiveGesture.BACK, LiveGesture.CHIN, LiveGesture.LAP, LiveGesture.LEAN][(id * 3 + int((_clock + id * 1.7) / 14.0)) % 7]
 	leans_over = lerpf(leans_over, LiveGesture.leans(kind) + 0.05 * sin(id * 1.3), 1.0 - exp(-time * 3.5))
@@ -978,6 +993,20 @@ func sit(where: Vector2, passed: float) -> void:
 		foot.is_down = true
 		foot.step = -1.0
 	_stand()
+
+
+## His face: he blinks, breathes through his mouth when he is tired, strains when he goes up or fights, and is glad.
+func _live_face(time: float, tired: float, strain: float, joy: float) -> void:
+	_till_blink -= time
+	if _till_blink < -0.17:
+		_till_blink = 1.2 + 3.8 * fposmod(sin(_clock * 91.7 + id * 12.9) * 4375.5, 1.0)
+	var shut := clampf(1.9 * sin(PI * clampf(-_till_blink / 0.17, 0.0, 1.0)), 0.0, 1.0) if _till_blink < 0.0 else 0.0
+	_airs += time * lerpf(1.6, 4.4, tired)
+	var puffs := smoothstep(0.22, 0.65, tired) * (0.62 + 0.38 * sin(_airs))
+	var quick := 1.0 - exp(-time * 9.0)
+	_strained = lerpf(_strained, strain, quick)
+	_glad = lerpf(_glad, joy, quick * 0.6)
+	looks.move_face(shut, puffs * (1.0 - maxf(_strained, _glad)), _strained * (1.0 - _glad), _glad)
 
 
 ## The bench likes it, or doesn't.

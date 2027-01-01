@@ -76,6 +76,8 @@ class Pose:
 	## What he shows with his hands (see LiveGesture), for how long he has, and with main_hand.
 	var sign := 0
 	var signed := 0.0
+	## How much the game has taken out of him, from 0 to 1.
+	var tired := 0.0
 
 
 var time := 0.0
@@ -145,6 +147,7 @@ static func take(game: LiveGame) -> LiveFrame:
 				pose.foot_share[i] = foot.share
 				pose.foot_far[i] = foot.from.distance_to(foot.at)
 		pose.up = man.is_up()
+		pose.tired = 1.0 - man.line.energy if man.line else 0.0
 		pose.alert = man in game.men and (game.phase in [LiveGame.Phase.LIVE, LiveGame.Phase.TIP] or (game.phase == LiveGame.Phase.FREE and man.low > 0.5))
 		pose.act = man.act
 		pose.knock = man.knock

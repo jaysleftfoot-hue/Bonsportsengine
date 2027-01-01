@@ -119,6 +119,7 @@ var _skin_binds: Skin
 var _hair_mesh: MeshInstance3D
 var _beard_mesh: MeshInstance3D
 var _headgear := {}
+var _moves := Vector4.ZERO
 
 
 func _init(skeleton: Skeleton3D) -> void:
@@ -177,6 +178,20 @@ func make_face(new_expression: String) -> void:
 
 # --- Face ---
 
+## What his face does now: each of HeadShapes.MOVES from 0 to 1. Nothing is sent that nobody could see.
+func move_face(blink: float, breath: float, strain: float, joy: float) -> void:
+	var now := Vector4(blink, breath, strain, joy)
+	if now.distance_squared_to(_moves) < 0.0004 and now != Vector4.ZERO:
+		return
+	if now == _moves or head.mesh == null or head.mesh.get_blend_shape_count() < 4:
+		return
+	_moves = now
+	for i in 4:
+		head.set_blend_shape_value(i, now[i])
+	if _beard_mesh.visible:
+		_beard.set_shader_parameter("opened", Vector3(breath, strain, joy))
+
+
 ## The colour of his hair, and the share of it that has gone grey.
 func _hair_color() -> Color:
 	return HAIR_COLORS[_player.looks["hair"]]
@@ -222,6 +237,8 @@ func _make_head() -> void:
 	_made_from = from
 	_skin_binds = HeadShapes.sized(_part("face")["skin"], size_of(_player))
 	head.mesh = HeadShapes.made(shapes_of(_player, expression))
+	_moves = Vector4.ZERO
+	_beard.set_shader_parameter("opened", Vector3.ZERO)
 	for part: MeshInstance3D in [head, _hair_mesh, _beard_mesh] + _headgear.values():
 		part.skin = _skin_binds
 	for surface in head.mesh.get_surface_count():

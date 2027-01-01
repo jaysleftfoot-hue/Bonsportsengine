@@ -54,8 +54,8 @@ float between(sampler2D image, vec2 spot, vec2 middle, vec2 size, float way) {
 // How cloth hangs, in metres: long folds that run down and a little round the body, and the pulls across them.
 float drape(vec2 at, float depth) {
 	vec2 spot = vec2(at.x + (depth > 0.012 ? 0.37 : 0.0), at.y);
-	float bends = textureLod(grain, spot * vec2(0.50, 0.38), 2.0).r - 0.5;
-	float other = textureLod(grain, spot * vec2(0.83, 0.61) + 0.31, 2.0).r - 0.5;
+	float bends = 0.42 * sin(spot.x * 7.3 + at.y * 4.1 + 1.0) * sin(at.y * 9.7 - spot.x * 5.3);
+	float other = 0.38 * sin(spot.x * 11.9 - at.y * 6.7) * sin(at.y * 13.1 + spot.x * 8.9 + 2.0);
 	float fall = is_shorts ? smoothstep(1.04, 0.80, at.y) : smoothstep(1.43, 1.25, at.y);
 	// Between the legs there is no room for folds.
 	fall *= is_shorts ? smoothstep(0.27, 0.17, abs(at.x)) : 1.0;

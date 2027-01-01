@@ -314,7 +314,10 @@ func _replay_now() -> bool:
 		_big = {}
 		return false
 	_last_replay = sim.time
-	_replay = {"frames": frames, "at": 0.0, "angle": randi() % 3, "end": _big["end"]}
+	var across := 0.0
+	for frame: LiveFrame in frames:
+		across += frame.ball.z
+	_replay = {"frames": frames, "at": 0.0, "angle": randi() % 3, "end": _big["end"], "side": -1.0 if across < 0.0 else 1.0}
 	_big = {}
 	_word.text = "REPLAY"
 	_word.show()
@@ -334,7 +337,7 @@ func _run_replay(delta: float) -> void:
 		return
 	_gym.crowd.advance(step, _nerves())
 	_draw_between(frames[int(place)], frames[int(place) + 1], fmod(place, 1.0), step)
-	camera.look_again(_ball_wanted, _replay["end"], _replay["angle"])
+	camera.look_again(_ball_wanted, _replay["end"], _replay["angle"], _replay["side"])
 
 
 func end_replay() -> void:

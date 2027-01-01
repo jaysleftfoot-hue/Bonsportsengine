@@ -51,9 +51,10 @@ func place() -> void:
 	look_at_from_position(Vector3(_focus.x * 0.42, HIGH, back), _focus)
 
 
-## A replay: low, from behind the baseline or beside the lane.
-func look_again(ball: Vector3, end: float, angle: int) -> void:
-	var from := Vector3(end * 15.2, 2.5, 6.2) if angle == 0 else (Vector3(end * 6.0, 2.2, 9.4) if angle == 1 else Vector3(end * 15.6, 3.2, -6.0))
+## A replay: low, from beside the basket, the lane or the wing. side is the half of the floor the play was in, so that neither the board
+## nor what it hangs on comes between.
+func look_again(ball: Vector3, end: float, angle: int, side := 1.0) -> void:
+	var from := Vector3(end * 13.0, 2.3, 7.4 * side) if angle == 0 else (Vector3(end * 6.0, 2.2, 8.2 * side) if angle == 1 else Vector3(end * 3.2, 3.1, 4.6 * side))
 	var to := Vector3(end * 12.0, 2.2, 0).lerp(Vector3(ball.x, maxf(ball.y, 1.9), ball.z), 0.35)
 	fov = 46.0
 	look_at_from_position(from, to)
