@@ -965,6 +965,9 @@ func _block(man: GridBody, other: GridBody) -> void:
 			var hole := _gap if man_at("HB").middle.x < 0.5 else man_at("HB").middle.z
 			var away := signf(other.middle.z - hole) * 0.5
 			man.work(other, Vector3(1.0, 0, away), 3.0)
+	if time < _finish.get(Vector2i(man.id, other.id), -9.0) and far < 1.7:
+		_drives_through(man, other, skill)
+		return
 	# Whoever has just been shaken off doesn't have him again at once.
 	if far < 1.35 and time > _shed.get(Vector2i(man.id, other.id), -9.0) + 0.9:
 		_hands_on(man, other)
@@ -973,7 +976,51 @@ func _block(man: GridBody, other: GridBody) -> void:
 			crowd.take_hold(man, k, other, (260.0 + 3.2 * man.rating("Hand use", 50.0)) * (0.6 if man.place == "WR" else 1.0), [0, 1], 0.07)
 		if crowd.hands_on(man, other) == 2 and man.hand_to[0].is_finite():
 			# Elbows in and the arms half out: whoever is strong keeps him at that length, and a stronger one bends them.
-			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, 500.0 + 13.0 * man.rating("Strength", 60.0))
+			crowd.prop_off(man, other, ARMS_OUT * (man.size + other.size) * 0.5, 500.0 + 6.5 * (man.rating("Strength", 60.0) + skill))
+			_finishes(man, other, skill)
+
+
+## How often a blocker looks for the moment to put his man on his back, in ticks, and how long he drives through him then, in seconds.
+const FINISH_EVERY := 12
+const FINISHES_FOR := 0.70
+## The chance each time against an even opponent who stands well, and how much more it is against one who is off balance.
+static var FINISH := Vector2(0.0015, 0.012)
+## So many points better make that chance 2.7 times as big.
+const FINISH_EDGE := 12.0
+## How hard his arms shove then, in newtons: at no strength, for each point of strength and of blocking, and for each point he is better.
+const SHOVES := Vector3(900.0, 14.0, 30.0)
+## How long he has him off balance, in seconds: against an even one, and for each point he is better.
+const ROCKS := Vector2(0.30, 0.008)
+var _finish := {}
+## Every pancake block: { time, by, on }, when he drives through him. Whether the other one goes down the bodies decide.
+var finishes := []
+
+
+## How much better he blocks than the other one gets off blocks, in points: run or pass blocking and strength against shedding and strength.
+func block_edge(man: GridBody, other: GridBody, skill: float) -> float:
+	return 0.6 * skill + 0.4 * man.rating("Strength", 60.0) - 0.5 * other.rating("Shed blocks", other.rating("Power moves", 55.0)) - 0.5 * other.rating("Strength", 60.0)
+
+
+## With both hands inside on a man he is stronger than he looks for the moment that one is off balance, comes up and drives through him.
+func _finishes(man: GridBody, other: GridBody, skill: float) -> void:
+	if tick % FINISH_EVERY != 0 or man.place == "WR" or man.team != 0:
+		return
+	var off := acos(clampf(other.facing.y.dot(other._trunk_goal.y), -1.0, 1.0))
+	var chance := (FINISH.x + FINISH.y * smoothstep(0.12, 0.45, off)) * exp(clampf(block_edge(man, other, skill), -40.0, 40.0) / FINISH_EDGE)
+	if dice.of("finish").randf() < chance:
+		_finish[Vector2i(man.id, other.id)] = time + FINISHES_FOR
+		finishes.append({"time": time, "by": man.id, "on": other.id})
+
+
+func _drives_through(man: GridBody, other: GridBody, skill: float) -> void:
+	man.work(other, _flat(other.middle - man.middle), 4.2)
+	man.lean = 0.50
+	crowd.prop_off(man, other, (ARMS_OUT + 0.30) * (man.size + other.size) * 0.5, maxf(SHOVES.x + SHOVES.y * (man.rating("Strength", 60.0) + skill) + SHOVES.z * block_edge(man, other, skill), 600.0))
+	_hands_on(man, other)
+	# Rocked back onto his heels: for that moment his back and his feet don't have him. The better the blocker, the longer.
+	var began: float = _finish[Vector2i(man.id, other.id)] - FINISHES_FOR
+	if time - began < clampf(ROCKS.x + ROCKS.y * block_edge(man, other, skill), 0.05, FINISHES_FOR):
+		other.dazed = maxf(other.dazed, 0.05)
 
 
 ## So many seconds before they meet a blocker in the open field shortens his steps, and so does the defender who sees him coming.
