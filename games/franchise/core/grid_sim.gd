@@ -46,6 +46,9 @@ const HOME := 0.15
 ## What the heads of both sides are worth on an ordinary play, taken out again so that the averages stay those of the real league: yards a
 ## run, share of passes caught, length of a catch.
 const READ := [0.0, 0.0, 0.0]
+## A team that mostly runs or mostly throws is easier to read, but it also rehearses that more than anything else. What a full lean is
+## worth: yards a run, and the edge of a passing game that leans to the pass.
+const REHEARSED := {false: [1.9, 0.9], true: [2.8, -3.0]}
 
 
 static func play(w: World, game: Dictionary, close := false) -> void:
@@ -168,7 +171,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					carrier = _pick(rng, men[side][about["who"]], [0.5, 0.3, 0.2])
 				var watch: float = [-0.55, 0.0, 0.50][guard[3]]
 				# Doing one thing all day makes a team very good at it, and the other thing a surprise.
-				var mean: float = (4.0 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"] - rust[side]) + edge + runs[side] + watch + float(sort[0]) + 0.13 * strong + 0.22 * trick + 1.9 * maxf(lean, 0.0) + GridMinds.RUN_YARDS * (minds.wrong * (0.8 + 0.4 * (float(carrier.ratings.get("Ball carrier vision", 75)) - 50.0) / 49.0) - minds.right) + READ[0]
+				var mean: float = (4.0 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"] - rust[side]) + edge + runs[side] + watch + float(sort[0]) + 0.13 * strong + 0.22 * trick + REHEARSED[w.college][0] * maxf(lean, 0.0) + GridMinds.RUN_YARDS * (minds.wrong * (0.8 + 0.4 * (float(carrier.ratings.get("Ball carrier vision", 75)) - 50.0) / 49.0) - minds.right) + READ[0]
 				gain = roundi(mean - 1.6 + rng.randfn(0, 2.4) * float(sort[1]) + (-log(maxf(rng.randf(), 0.0001)) * 1.6))
 				if rng.randf() < 0.022 * float(sort[1]):
 					gain += rng.randi_range(8, 45)
@@ -203,7 +206,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					var skill: float = a["run"] if kind == "action" else (a["deep"] if depth > 0 else (a["short"] if depth < 0 else 0.0))
 					var match_up: float = ([d["man"], 0.0, d["zone"]][guard[4]] as float) * 0.012
 					var watch: float = [0.030, 0.0, -0.022][guard[3]]
-					var worth: float = (a["pass"] - d["cover"] - rust[side]) * reach + edge + throws[side] + 0.35 * trick + (3.6 if lean > 0.0 else 0.9) * lean
+					var worth: float = (a["pass"] - d["cover"] - rust[side]) * reach + edge + throws[side] + 0.35 * trick + (3.6 if lean > 0.0 else REHEARSED[w.college][1]) * lean
 					var caught: float = clampf(0.635 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + float(sort[2]) + watch - match_up + (0.022 if blitz == 2 else 0.0) + GridMinds.CAUGHT * (minds.wrong - minds.right) + 0.012 * saw.y + READ[1], 0.35, 0.88)
 					var stolen: float = clampf(0.0235 * exp(-0.22 * worth + 0.18 * depth) * (1.45 if behind > 8 and clock < 600 else 1.0) * (1.0 + 1.6 * minds.right - 0.8 * minf(minds.wrong, 0.6)), 0.004, 0.10)
 					var roll := rng.randf()
