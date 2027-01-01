@@ -14,6 +14,9 @@ const STARS := 20
 ## The share of runs an ordinary book calls.
 const ORDINARY := {false: 0.43, true: 0.50}
 
+## The families of formations.
+const GROUPS: Array[String] = ["under", "gun", "empty", "pistol", "shoot", "bone", "wing", "wild"]
+
 static var data := {}
 static var _books := {}
 static var _pools := {}
@@ -28,6 +31,16 @@ static func read() -> void:
 		for book: Dictionary in data[level]:
 			_ready_book(book)
 			_books[book["id"]] = book
+
+
+## A play that looks like another one: a counter, a reverse, a draw, or a fake run before a pass.
+static func fakes(play: String) -> bool:
+	if data["plays"][play]["kind"] == "action":
+		return true
+	for word: String in ["Counter", "Reverse", "Trap", "Draw", "Delay", "End Around", "Fake", "Flea", "Sluggo", "Out and Up"]:
+		if word in play:
+			return true
+	return false
 
 
 static func _ready_book(book: Dictionary) -> void:
@@ -65,7 +78,8 @@ static func _shuffle_new(book: Dictionary) -> Dictionary:
 			var kind: String = data["plays"][play]["kind"]
 			if not decks.has(kind):
 				decks[kind] = []
-			var card := {"play": play, "formation": formation, "kind": kind, "about": data["plays"][play], "to": _pool(play, formation)}
+			var card := {"play": play, "formation": formation, "kind": kind, "about": data["plays"][play], "to": _pool(play, formation),
+				"cue": data["formations"].keys().find(formation), "group": GROUPS.find(data["formations"][formation]["group"]), "sort": (RUNS + PASSES).find(kind), "fake": fakes(play)}
 			# What the book is known for comes up more often.
 			for i in 2 if play in book["signature"] else 1:
 				decks[kind].append(card)
@@ -213,7 +227,7 @@ static func decks(one: Dictionary, stars: Array) -> Dictionary:
 
 
 ## The next play. shift moves the run share, on the scale of odds.
-static func call_play(rng: RandomNumberGenerator, one: Dictionary, deck: Dictionary, shift: float, down: int, need: int, depth: int) -> Dictionary:
+static func call_play(rng: RandomNumberGenerator, one: Dictionary, deck: Dictionary, shift: float, down: int, need: int, depth: int, bait := 0.0) -> Dictionary:
 	var run: float = one["run"]
 	var odds := run / maxf(1.0 - run, 0.01) * shift
 	var kinds := PASSES
@@ -232,6 +246,9 @@ static func call_play(rng: RandomNumberGenerator, one: Dictionary, deck: Diction
 			much[4] *= 1.3
 	var mix: Dictionary = one["mix"]
 	var sum := 0.0
+	if kinds == PASSES:
+		# Whoever has shown the run often enough fakes it now.
+		much[4] *= 1.0 + bait
 	for i in kinds.size():
 		much[i] *= float(mix.get(kinds[i], 0.0))
 		sum += much[i]

@@ -43,6 +43,9 @@ static func units(club: Club) -> Dictionary:
 
 ## What playing at home is worth on every play, in yards.
 const HOME := 0.15
+## What the heads of both sides are worth on an ordinary play, taken out again so that the averages stay those of the real league: yards a
+## run, share of passes caught, length of a catch.
+const READ := [0.0, 0.0, 0.0]
 
 
 static func play(w: World, game: Dictionary, close := false) -> void:
@@ -79,6 +82,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 			for i in mini(starts, mine[place].size()):
 				(mine[place][i] as Man).add("g", 1)
 		men.append(mine)
+	var minds := GridMinds.new(w, clubs, men, rng.randi())
 	var reach := 0.85 if not w.college else 1.25
 	var score: Array[int] = [0, 0]
 	var quarters: Array = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]
@@ -135,7 +139,11 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 				shift *= 0.31
 			elif behind < -8 and clock < 900:
 				shift *= 2.4
-			var card := Playbook.call_play(rng, books[side], decks[side], shift, down, need, plan[1])
+			# Running it again and again sets up the fake. How much they make of that is the plan's.
+			var bait: float = minds.shown(side) * ([0.0, 0.9, 2.4][plan[6]] if plan.size() > 6 else 0.9)
+			var card := Playbook.call_play(rng, books[side], decks[side], shift, down, need, plan[1], bait)
+			var at := GridMinds.situation(down, need)
+			minds.meet(side, card, at)
 			var kind: String = card["kind"]
 			var about: Dictionary = card["about"]
 			var lean: float = books[side]["run"] - ordinary
@@ -160,7 +168,7 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					carrier = _pick(rng, men[side][about["who"]], [0.5, 0.3, 0.2])
 				var watch: float = [-0.55, 0.0, 0.50][guard[3]]
 				# Doing one thing all day makes a team very good at it, and the other thing a surprise.
-				var mean: float = (4.0 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"] - rust[side]) + edge + runs[side] + watch + float(sort[0]) + 0.13 * strong + 0.22 * trick + 1.9 * maxf(lean, 0.0)
+				var mean: float = (4.0 if not w.college else 4.25) + 0.32 * reach * (a["run"] - d["stop"] - rust[side]) + edge + runs[side] + watch + float(sort[0]) + 0.13 * strong + 0.22 * trick + 1.9 * maxf(lean, 0.0) + GridMinds.RUN_YARDS * (minds.wrong * (0.8 + 0.4 * (float(carrier.ratings.get("Ball carrier vision", 75)) - 50.0) / 49.0) - minds.right) + READ[0]
 				gain = roundi(mean - 1.6 + rng.randfn(0, 2.4) * float(sort[1]) + (-log(maxf(rng.randf(), 0.0001)) * 1.6))
 				if rng.randf() < 0.022 * float(sort[1]):
 					gain += rng.randi_range(8, 45)
@@ -177,9 +185,11 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 				var thrower: Man = men[side]["QB"][0]
 				var sort: Array = PASSES[kind]
 				var blitz: int = guard[5]
+				var saw := minds.reads_defense(side, at, alone, comes)
+				var moves := minds.rushes(side)
 				# A blitz hurts a passer who can't feel it and feeds one who can.
 				var heat: float = [-0.013, 0.0, 0.020][blitz] - (0.010 * a["sense"] - 0.008 * d["blitz"] if blitz == 2 else 0.0)
-				var sacked: float = clampf((0.066 + heat + 0.016 * (d["rush"] - a["block"]) * reach - 0.006 * a["sense"]) * float(sort[1]) - 0.004 * trick, 0.008, 0.2)
+				var sacked: float = clampf((0.066 + heat + 0.016 * (d["rush"] - a["block"]) * reach - 0.006 * a["sense"]) * float(sort[1]) * clampf(1.0 - 0.45 * saw.x + 0.35 * moves + 0.5 * minds.right, 0.4, 1.8) - 0.004 * trick, 0.008, 0.2)
 				if rng.randf() < sacked:
 					gain = -rng.randi_range(4, 10)
 					gain = maxi(gain, 1 - spot)
@@ -194,8 +204,8 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 					var match_up: float = ([d["man"], 0.0, d["zone"]][guard[4]] as float) * 0.012
 					var watch: float = [0.030, 0.0, -0.022][guard[3]]
 					var worth: float = (a["pass"] - d["cover"] - rust[side]) * reach + edge + throws[side] + 0.35 * trick + (3.6 if lean > 0.0 else 0.9) * lean
-					var caught: float = clampf(0.635 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + float(sort[2]) + watch - match_up + (0.022 if blitz == 2 else 0.0), 0.35, 0.86)
-					var stolen: float = clampf(0.0235 * exp(-0.22 * worth + 0.18 * depth) * (1.45 if behind > 8 and clock < 600 else 1.0), 0.004, 0.10)
+					var caught: float = clampf(0.635 + 0.030 * worth - 0.05 * depth + 0.008 * skill * absf(depth) + float(sort[2]) + watch - match_up + (0.022 if blitz == 2 else 0.0) + GridMinds.CAUGHT * (minds.wrong - minds.right) + 0.012 * saw.y + READ[1], 0.35, 0.88)
+					var stolen: float = clampf(0.0235 * exp(-0.22 * worth + 0.18 * depth) * (1.45 if behind > 8 and clock < 600 else 1.0) * (1.0 + 1.6 * minds.right - 0.8 * minf(minds.wrong, 0.6)), 0.004, 0.10)
 					var roll := rng.randf()
 					if roll < stolen:
 						thrower.add("int", 1)
@@ -212,9 +222,11 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 								if man in pool:
 									continue
 								pool.append(man)
-								shares.append(float(one[2]) * exp((float(man.ratings.get("Awareness", 70)) + float(man.ratings.get("Catching", 70)) - Gridder.shape(man.place, "Catching") - 150.0) * 0.012))
+								# Whoever bites leaves the tight end and the crossing men behind him alone.
+								shares.append(float(one[2]) * (1.0 + 2.5 * minds.wrong * float(one[0] == "TE")) * exp((float(man.ratings.get("Awareness", 70)) + float(man.ratings.get("Catching", 70)) - Gridder.shape(man.place, "Catching") - 150.0) * 0.012))
 						var target := _pick(rng, pool, shares) if not pool.is_empty() else men[side]["WR"][0] as Man
 						var long := (11.3 if not w.college else 12.1) + 2.2 * depth + 0.42 * worth
+						long *= 1.0 + GridMinds.LONGER * (minds.wrong - 0.5 * minds.right) + READ[2]
 						if target.place == "HB" and kind != "screen":
 							long *= 0.68
 						gain = clampi(roundi(-log(maxf(rng.randf(), 0.00001)) * long * 0.62 + long * 0.38 + rng.randfn(0, 2.0)), -3, 100 - spot)
@@ -233,6 +245,9 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 						if rng.randf() < 0.07:
 							_pick(rng, men[side]["WR"], [0.4, 0.3, 0.2, 0.1]).add("drop", 1)
 						_defend(rng, men[foe])
+			minds.learn(side, card, at)
+			if close and not lost:
+				minds.note(card, gain, quarter)
 			if clubs[side] == w.user:
 				var line: Array = w.calls.get_or_add(card["play"], [0, 0, 0])
 				line[0] += 1
@@ -296,10 +311,11 @@ static func play(w: World, game: Dictionary, close := false) -> void:
 			spot = 30
 			down = 1
 			need = 10
+	minds.put_away(clubs)
 	game["away_score"] = score[0]
 	game["home_score"] = score[1]
 	if close:
-		game["box"] = {"line": quarters, "extra": extra > 0, "total": total, "big": big}
+		game["box"] = {"line": quarters, "extra": extra > 0, "total": total, "big": big, "heads": minds.told}
 
 
 static func _pick(rng: RandomNumberGenerator, men: Array, shares: Array) -> Man:

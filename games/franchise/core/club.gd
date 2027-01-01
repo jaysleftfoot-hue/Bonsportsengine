@@ -5,6 +5,9 @@ extends RefCounted
 var id := ""
 var city := ""
 var name := ""
+## What a football team has shown in its last games, for who studies film of it (GridMinds), and how often it met whom.
+var shown := PackedFloat32Array()
+var met := {}
 var group := 0
 var division := ""
 var state := ""

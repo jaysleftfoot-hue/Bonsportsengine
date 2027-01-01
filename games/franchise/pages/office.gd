@@ -290,7 +290,23 @@ static func _grid_box(on: Canvas, card: Dictionary, clubs: Array, under: Rect2) 
 				to.draw_rect(Rect2(spot.position, Vector2(4, spot.size.y)), Look.light_enough(clubs[side].primary if clubs[side].primary.get_luminance() > 0.12 else clubs[side].secondary, 2.0))
 				look.say(to, Rect2(spot.position + Vector2(14, 0), Vector2(180, spot.size.y)), "%s  %s" % [man.place, man.short()], look.strong, 15, look.ink)
 				look.say(to, spot.grow_individual(-190, 0, -10, 0), kinds[i][1].call(card["men"][man]), look.label, 14, look.ink, HORIZONTAL_ALIGNMENT_RIGHT)
-		var right := look.panel(to, Rect2(under.position + Vector2(844, 0), Vector2(under.size.x - 844, under.size.y)), "How they scored")
+		# Who had learned something by then, and whom it cost: the ones that mattered the most.
+		var heads: Dictionary = card.get("heads", {})
+		var minds: Array = heads.keys()
+		minds.sort_custom(func(a: Man, b: Man) -> bool: return heads[a][3] > heads[b][3])
+		minds = minds.slice(0, 3)
+		var below := 0.0 if minds.is_empty() else 46.0 + minds.size() * 42.0
+		if below > 0.0:
+			var spots := look.panel(to, Rect2(under.position + Vector2(844, under.size.y - below), Vector2(under.size.x - 844, below)), "What they remembered")
+			for i in minds.size():
+				var at := Rect2(spots.position + Vector2(0, i * 42 - 4), Vector2(spots.size.x, 40))
+				var of := 0 if minds[i] in clubs[0].men else 1
+				to.draw_rect(at, look.stripe)
+				to.draw_rect(Rect2(at.position, Vector2(4, 40)), Look.light_enough(clubs[of].primary if clubs[of].primary.get_luminance() > 0.12 else clubs[of].secondary, 2.0))
+				look.say(to, Rect2(at.position + Vector2(12, 1), Vector2(at.size.x - 16, 20)), "%s  %s" % [heads[minds[i]][5], minds[i].short()], look.strong, 14, look.ink)
+				look.say(to, Rect2(at.position + Vector2(12, 19), Vector2(at.size.x - 16, 20)), heads[minds[i]][2], look.label, 13, look.quiet)
+			below += 10.0
+		var right := look.panel(to, Rect2(under.position + Vector2(844, 0), Vector2(under.size.x - 844, under.size.y - below)), "How they scored")
 		var big: Array = card["big"]
 		var line := minf(38.0, right.size.y / maxf(big.size(), 1))
 		for i in big.size():
