@@ -193,7 +193,7 @@ const MOVES := {
 		[1.10, "stand", {}],
 	],
 	"slide_head": [
-		[-0.72, "stand", {"hips": Vector3(0, -0.22, 0.0), "pelvis": Vector3(0, 0.45, 0), "trunk": Vector3(0, 0.15, 0), "head": Vector2(0, -0.4), "fl": Vector3(0.10, 0, 0.20), "fr": Vector3(-0.10, 0.10, -0.30), "hl": Vector3(0.28, 0.95, 0.30), "hr": Vector3(-0.28, 0.95, 0.20)}],
+		[-0.72, "stand", {"hips": Vector3(0, -0.22, 0.0), "pelvis": Vector3(0, 0.45, 0), "trunk": Vector3(0, 0.15, 0), "head": Vector2(0, -0.4), "fl": Vector3(0.10, 0, 0.20), "fr": Vector3(-0.10, 0.10, -0.30), "frr": Vector2(0.0, 0.8), "hl": Vector3(0.28, 0.95, 0.30), "hr": Vector3(-0.28, 0.95, 0.20)}],
 		[-0.54, "dive", {"lies": 0.0, "loose": Vector2(0.6, 1.0), "hips": Vector3(0, -0.55, -0.20), "pelvis": Vector3(0, 1.15, 0), "trunk": Vector3(0, 0.05, 0), "fl": Vector3(0.13, 0.09, -0.95), "fr": Vector3(-0.14, 0.32, -1.00), "hl": Vector3(0.24, 0.55, 0.75), "hr": Vector3(-0.24, 0.52, 0.72)}],
 		[-0.38, "dive", {"hips": Vector3(0, -0.94, -0.45), "fl": Vector3(0.16, 0.20, -1.46), "fr": Vector3(-0.16, 0.30, -1.38), "hl": Vector3(0.22, 0.10, 0.66), "hr": Vector3(-0.22, 0.09, 0.60)}],
 		[-0.10, "dive", {}],

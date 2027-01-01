@@ -21,7 +21,8 @@ var faces: Array = []
 ## How he stands: [time, name of a still].
 var stands: Array = []
 var hidden := false
-## Steps aside for somebody: [begins, is there, stays until, is back, how far].
+## Steps aside for somebody: [begins, is there, stays until, is back, how far]. A new way starts where he
+## stands by then, so it ends the step: [..., over at].
 var asides: Array[Array] = []
 ## Jumps up: [when he leaves the ground, how high his body goes].
 var leaps: Array[float] = []
@@ -100,7 +101,7 @@ func place(time: float) -> Vector3:
 func _aside(time: float) -> Vector3:
 	var off := Vector3.ZERO
 	for row in asides:
-		if time > row[0] and time < row[3]:
+		if time > row[0] and time < row[3] and (row.size() < 6 or time < row[5]):
 			off += (row[4] as Vector3) * (smoothstep(row[0], row[1], time) - smoothstep(row[2], row[3], time))
 	return off
 
@@ -153,6 +154,9 @@ func go(time: float, over: PackedVector3Array, fast: float, stops := true, keeps
 		lengths.append(lengths[-1] + maxf(points[i].distance_to(points[i - 1]), 0.0001))
 	var way := (points[1] - from).normalized()
 	var first := clampf(pace(time - 0.03).dot(way), 0.0, fast) if not legs.is_empty() else 0.0
+	for row in asides:
+		if row[0] < time and time < row[3] and row.size() < 6:
+			row.append(time)
 	while not legs.is_empty() and legs[-1]["from"] >= time:
 		legs.pop_back()
 	var took := time_for(lengths[-1], fast, stops, first)
