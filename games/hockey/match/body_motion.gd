@@ -45,9 +45,9 @@ const SHOULDER_IN := 0.7
 ## A skater's crouch: how much lower his hips are and how much further back, and how much wider each skate stands, in metres, and how far his
 ## chest goes down over his knees, in radians. His eyes stay up.
 const CROUCH_LOW := 0.065
-const CROUCH_BACK := 0.05
+const CROUCH_BACK := 0.095
 const CROUCH_WIDE := 0.085
-const CROUCH_FOLD := 0.14
+const CROUCH_FOLD := 0.17
 ## The furthest a skate ends up from under the middle of his hips by it, in metres, and how quickly he gets into it, in shares a second.
 const WIDEST := 0.42
 const CROUCHES := 4.0
