@@ -11,7 +11,7 @@ static func show(on: Canvas, man: Man) -> void:
 	on.add_child(stage)
 	stage.position = Vector2(24, 112)
 	stage.size = Vector2(560, 492)
-	stage.set_up(man, club if club else on.world.user)
+	stage.set_up(man, club if club else on.world.user, on.world.college)
 	var side := Press.make(on, Rect2(40, 556, 168, 36), "Turn him", func() -> void: stage.turn())
 	side.tooltip_text = "From the plate, from the pitcher, from behind"
 	on.paint(func(to: Canvas) -> void:
@@ -61,7 +61,7 @@ class Stage extends SubViewportContainer:
 	var _fresh := true
 
 
-	func set_up(man: Man, club: Club) -> void:
+	func set_up(man: Man, club: Club, college: bool) -> void:
 		stretch = true
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_port)
@@ -85,7 +85,7 @@ class Stage extends SubViewportContainer:
 		var ground := PlaneMesh.new()
 		ground.size = Vector2(60, 60)
 		Build.mesh(_port, ground, Vector3.ZERO, Build.paint(Color(0.42, 0.26, 0.17), 0.95))
-		_actor = BallActor.make(man, BallWatch.team_of(club, 0), "home", "field")
+		_actor = BallActor.make(man, BallWatch.team_of(club, 0, college), "home", "field")
 		_port.add_child(_actor)
 		_actor.dress()
 		_actor.wear("bat")

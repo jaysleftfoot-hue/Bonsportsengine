@@ -97,7 +97,7 @@ func _load() -> void:
 	loading = 0.15
 	await get_tree().process_frame
 	for side in 2:
-		_teams.append(team_of(sim.clubs[side], side))
+		_teams.append(team_of(sim.clubs[side], side, world.college))
 	var all: Array = []
 	for side in 2:
 		for row: Array in sim.orders[side]:
@@ -149,9 +149,10 @@ func _load() -> void:
 	ready_to_show = true
 
 
-static func team_of(club: Club, side: int) -> Team:
+static func team_of(club: Club, side: int, college := false) -> Team:
 	var made := Team.new()
 	made.id = club.id
+	made.metal_bats = college
 	made.school = club.city
 	made.name = club.name
 	made.primary = club.primary

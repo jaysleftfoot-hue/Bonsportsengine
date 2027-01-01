@@ -20,6 +20,7 @@ func _initialize() -> void:
 	club.primary = Color("123a72")
 	club.secondary = Color("f0a020")
 	club.uniform = {"home": {"design": "classic", "base": "#f4f4f2", "word": "TAMPA", "lines": 1}}
+	club.metal_bats = o.has("metal")
 	var who := Player.new()
 	who.id = int(o.get("id", "7"))
 	who.first_name = "Joe"
