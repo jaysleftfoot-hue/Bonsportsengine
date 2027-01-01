@@ -5,6 +5,9 @@ extends RefCounted
 
 const STEP := 1.0 / 60
 const FIELD := 24.38
+## How many passes are called short and how many deep, as a share: in the professional league about one in nine goes 20 yards or further.
+const SHORT := 0.64
+const DEEP := 0.17
 ## Position, how many yards back (minus) or ahead, and to the side.
 const OFFENSE: Array = [["LT", -0.9, -3.3], ["LG", -0.7, -1.65], ["C", -0.55, 0.0], ["RG", -0.7, 1.65], ["RT", -0.9, 3.3], ["TE", -0.9, 5.0], ["QB", -5.0, 0.0], ["HB", -5.6, -1.9], ["WR", -0.8, -19.0], ["WR", -1.3, -10.5], ["WR", -0.8, 17.5]]
 const DEFENSE: Array = [["LE", 0.95, 4.4], ["DT", 0.85, 0.9], ["DT", 0.85, -1.2], ["RE", 0.95, -4.4], ["MLB", 4.9, 0.4], ["LOLB", 4.6, 4.0], ["ROLB", 4.6, -4.4], ["CB", 6.5, -19.0], ["SS", 10.0, -8.5], ["CB", 6.5, 17.5], ["FS", 12.0, 5.0]]
@@ -354,9 +357,18 @@ func _catch(man: Man) -> bool:
 		return false
 	var hard := (ball.speed - man.speed).length()
 	var hands := man.rating("Catching", man.rating("Ball skills", 80.0) - 25.0)
-	var chance := clampf(0.60 + hands * 0.0045 - maxf(hard - 18.0, 0.0) * 0.02 - (0.15 if man.dazed > 0.0 else 0.0), 0.05, 0.99)
+	var chance := clampf(0.60 + hands * 0.0045 - maxf(hard - 18.0, 0.0) * 0.012 - (0.15 if man.dazed > 0.0 else 0.0), 0.05, 0.99)
 	if one_hand:
 		chance *= 0.45
+	if man == target and ball.speed.y < 0.0:
+		# Somebody at his shoulder takes his eyes and a hand off it, worst on a long one that comes down over them both.
+		var beside := 9.0
+		var spoils := 0.0
+		for other in crowd.men:
+			if other.team == 1 and not other.limp and other.chest().distance_to(ball.at) < beside:
+				beside = other.chest().distance_to(ball.at)
+				spoils = other.rating("Ball skills", 55.0)
+		chance *= 1.0 - smoothstep(1.9, 0.8, beside) * (0.20 + 0.003 * spoils) * (1.0 + 0.5 * smoothstep(1.2, 2.2, time - _threw))
 	if man.team == 1:
 		# Most balls a defender gets to he knocks away.
 		chance *= 0.62
@@ -804,7 +816,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 			var best := -99.0
 			var pick: Man
 			for man in crowd.men:
-				if man.team == 0 and man.place in ["WR", "TE"]:
+				if man.team == 0 and man.place in ["WR", "TE", "HB"]:
 					var how := _lead(qb, man)
 					if how["short"]:
 						continue
@@ -812,7 +824,7 @@ func _quarterback(qb: Man, hb: Man) -> void:
 					for other in crowd.men:
 						if other.team == 1:
 							open = minf(open, (other.middle + other.speed * how["time"] * 0.7).distance_to(how["to"]))
-					var worth: float = minf(open, 4.0) - absf((how["to"] as Vector3).x - _depth) * 0.10 + (1.2 if man.id == _first else 0.0) + dice.of("reads").randfn(0, (100.0 - qb.rating("Reading defenses")) * 0.02)
+					var worth: float = minf(open, 4.0) - absf((how["to"] as Vector3).x - _depth) * (0.10 if _depth < 20.0 else 0.19) - (maxf((how["to"] as Vector3).x - _depth - 4.0, 0.0) * 0.22 + maxf(how["time"] - 1.1, 0.0) * 2.0 if _depth < 20.0 else 0.0) + (1.2 if man.id == _first else 0.0) + dice.of("reads").randfn(0, (100.0 - qb.rating("Reading defenses")) * 0.02)
 					# He waits for the turn: before it he can't know where the receiver will be. Reading the game well shows him earlier.
 					var turned: float = time - _broke[man.id] if _broke.has(man.id) else -1.0
 					if _routes.has(man.id) and _routes[man.id][0] != "":
@@ -849,7 +861,9 @@ func _quarterback(qb: Man, hb: Man) -> void:
 	if since >= LETS_GO:
 		var leaves := ball.at
 		how = _lead(qb, target, leaves)
-		var off := deg_to_rad((101.0 - qb.rating("Short accuracy")) * 0.04)
+		# A long one is another skill, and every quarterback misses more of them: where a runner will be in two seconds is a guess.
+		var long := smoothstep(18.0, 34.0, _flat((how["to"] as Vector3) - leaves).length())
+		var off := deg_to_rad((101.0 - lerpf(qb.rating("Short accuracy"), qb.rating("Deep accuracy", 70.0), long)) * 0.04 + 1.5 * long)
 		var with: Vector3 = how["with"]
 		with = with.rotated(up, dice.of("throw").randfn(0, off)).rotated(right, dice.of("throw").randfn(0, off * 0.8))
 		var shakes := (100.0 - qb.rating("Short accuracy")) * 0.05
@@ -975,6 +989,10 @@ func _throwing_arm(qb: Man, yaw: float, t: float, into: float, parted: bool) -> 
 		qb.clip_arm(0, into)
 
 
+## How hard a receiver comes out of his turn, in m/s2, as the quarterback knows him.
+const TURNS_BY := 4.0
+
+
 func _lead(qb: Man, to: Man, from := Vector3.INF) -> Dictionary:
 	if not from.is_finite():
 		from = qb.chest() + Vector3(0.2, 0.35, 0)
@@ -990,8 +1008,8 @@ func _lead(qb: Man, to: Man, from := Vector3.INF) -> Dictionary:
 		# He knows the route, so he sees where a turn that has begun leads: to what the receiver wants, as fast as feet can turn him.
 		var turns := (_flat(to.want) if _broke.has(to.id) else _flat(to.speed)) - _flat(to.speed)
 		var left := float(how["time"])
-		var takes := minf(turns.length() / 5.0, left)
-		spot_at = to.middle + _flat(to.speed) * left + turns.normalized() * (2.5 * takes * takes + turns.length() * (left - takes))
+		var takes := minf(turns.length() / TURNS_BY, left)
+		spot_at = to.middle + _flat(to.speed) * left + turns.normalized() * (0.5 * TURNS_BY * takes * takes + turns.length() * (left - takes))
 	how["to"] = Vector3(aimed.x, 1.25, aimed.z)
 	return how
 
@@ -1022,7 +1040,7 @@ func _route(man: Man) -> void:
 		if _stem(man, turns, {"slant": 4.4, "out": 4.4, "curl": 2.6}[_routes[man.id][0]]):
 			return
 		match _routes[man.id][0]:
-			"slant": _go(man, man.middle + Vector3(1.7, 0, -out * 4.5))
+			"slant": _go(man, man.middle + Vector3(1.7 if turns > 3.0 else 0.7, 0, -out * 4.5))
 			"out": _go(man, man.middle + (Vector3(0.3, 0, out * 5.0) if absf(man.middle.z) < FIELD - 4.0 else Vector3(4, 0, 0)))
 			"curl":
 				# Stops, turns round to the quarterback and comes back a step.
@@ -1040,6 +1058,7 @@ func _route(man: Man) -> void:
 	_go(man, man.middle + goes)
 
 
+## On a short route he never gets up to a sprint: he would only coast past his turn.
 ## Straight ahead at full speed up to `turns`, where he is down to `out_of` metres a second, for nobody turns sharply out of a sprint. He
 ## sinks and brakes on his last steps; who runs routes well does it later and comes out faster. False once he has turned.
 func _stem(man: Man, turns: float, out_of: float) -> bool:
@@ -1057,7 +1076,7 @@ func _stem(man: Man, turns: float, out_of: float) -> bool:
 		_brakes[man.id] = true
 	if _brakes.has(man.id):
 		man.low = 0.86
-	_go(man, man.middle + Vector3(5, 0, 0), maxf(out_of - 2.5, 0.5) if _brakes.has(man.id) and man.speed.x > out_of else out_of if _brakes.has(man.id) else 99.0)
+	_go(man, man.middle + Vector3(5, 0, 0), maxf(out_of - 2.5, 0.5) if _brakes.has(man.id) and man.speed.x > out_of else out_of if _brakes.has(man.id) else 99.0 if turns > 6.0 else 4.8)
 	return true
 
 
@@ -1065,7 +1084,7 @@ func _stem(man: Man, turns: float, out_of: float) -> bool:
 func _pick_route(man: Man) -> Array:
 	if _first < 0:
 		var call := dice.of("call").randf()
-		_depth = 6.0 if call < 0.48 else 13.0 if call < 0.82 else 26.0
+		_depth = 5.0 if call < SHORT else 13.0 if call < 1.0 - DEEP else 26.0
 		# Deep it goes to a receiver, short and in the middle the tight end is asked as well.
 		_first = [8, 9, 10, man_at("TE").id][dice.of("call").randi_range(0, 2 if _depth > 20.0 else 3)]
 	var luck := dice.of("routes").randf()
@@ -1075,8 +1094,14 @@ func _pick_route(man: Man) -> Array:
 			return ["go", 12.0]
 		if _depth < 10.0:
 			return [["slant", 1.6], ["curl", 4.0 + 1.5 * more], ["out", 2.6 + 1.6 * more]][int(luck * 2.99)]
-	elif man.place == "WR" and luck > 0.88:
+	elif man.place == "WR" and luck > 0.92:
 		return ["go", 12.0]
+	if man.place == "HB":
+		# Into the flat, where he is the short way out when nobody else is open.
+		return ["out", 0.8 + 2.0 * more]
+	if _depth < 10.0 and luck < 0.80:
+		# A short call is short for everybody: the ball has to be out quickly.
+		return ["slant", 1.8 + more] if luck < 0.28 else ["curl", 3.4 + 2.2 * more] if luck < 0.56 else ["out", 2.4 + 2.4 * more]
 	if luck < 0.26:
 		return ["slant", 2.6]
 	if luck < 0.50:
@@ -1094,9 +1119,11 @@ func _get_ball(man: Man) -> void:
 	left = maxf(left, 0.0)
 	var meets := ball.at + ball.speed * left * (1.0 - 0.02 * left)
 	meets.y = high
-	# He doesn't stand on the spot, he has it come to him: hands are half a metre ahead of his middle.
+	# He doesn't stand on the spot, he has it come to him: hands are half a metre ahead of his middle. One that comes from behind he
+	# lets pass his shoulder and takes in front of him.
 	var from := _flat(ball.speed).normalized()
-	man.want = (_flat(meets - from * -0.1 - man.middle) / maxf(left, 0.10)).limit_length(man.top)
+	var along := from.dot(_flat(man.speed).normalized()) * smoothstep(2.0, 5.0, man.speed.length())
+	man.want = (_flat(meets + from * (0.1 - 0.5 * maxf(along, 0.0)) - man.middle) / maxf(left, 0.10)).limit_length(man.top)
 	var run := atan2(man.speed.x, man.speed.z)
 	var see := _flat(ball.at - man.middle)
 	if man.speed.length() < 2.5:

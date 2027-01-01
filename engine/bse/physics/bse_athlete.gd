@@ -143,6 +143,7 @@ var _feet := Vector2.ZERO
 var _goal_high := 1.0
 var _trunk_goal := Basis.IDENTITY
 ## Which way he leans, in his own space.
+var _leant := Vector3.ZERO
 var _leans_to := Vector3(0, 0, 1)
 var _yaw := 0.0
 var _into := Vector2.ZERO
@@ -201,6 +202,7 @@ func stand_at(spot: Vector3, yaw: float) -> void:
 		v[i] = Vector3.ZERO
 	look()
 	_feet = Vector2.ZERO
+	_leant = Vector3.ZERO
 	# Both feet go straight to their places.
 	_shift = [1.0, 1.0]
 	make_pose(1.0 / 60.0)
@@ -305,6 +307,14 @@ func goes_down(now: float) -> void:
 ## and then over the front leg. ZERO for most of them.
 var tilts := Vector3.ZERO
 var _tilted := Vector3.ZERO
+## What share of his lean a man gives up while he turns round; an estimate.
+const COMES_UP := 0.65
+## Above this speed, in m/s, nobody turns his back to where he runs, and so far he opens his hips instead, in radians; estimates.
+const SPINS_BELOW := 3.5
+const OPENS := 0.7
+## How far his feet may turn ahead of his chest, in radians, and how fast he can take his chest from one lean to another, in radians a second.
+const FEET_LEAD := 1.0
+const LEANS_BY := 3.0
 ## How fast a trunk tips over like that, in radians a second; an estimate.
 const TILTS_BY := 4.5
 
@@ -401,6 +411,7 @@ func _clip_leg(i: int, turn: Basis) -> void:
 
 func make_pose(step: float) -> void:
 	if limp:
+		_leant = facing.y
 		clip_ends()
 		_coil(step)
 		return
@@ -416,12 +427,28 @@ func make_pose(step: float) -> void:
 		# Whoever came sideways or backwards and already looks where he wants to go doesn't turn away from it first.
 		if absf(angle_difference(_yaw, face)) < absf(angle_difference(turns_to, face)):
 			turns_to = _yaw
-	_yaw = wrapf(_yaw + clampf(angle_difference(_yaw, turns_to), -most, most), -PI, PI)
+	# At a run nobody spins round and goes on backwards: until he is slow enough he only opens his hips that way.
+	if speed.length() > SPINS_BELOW and whips == 0.0 and flies < 0.0 and want.dot(speed) > 0.0:
+		var goes := atan2(speed.x, speed.z)
+		if absf(angle_difference(goes, _yaw)) < OPENS + 0.2 and absf(angle_difference(goes, turns_to)) > 1.9:
+			turns_to = goes + clampf(angle_difference(goes, turns_to), -OPENS, OPENS)
+	var turned := clampf(angle_difference(_yaw, turns_to), -most, most)
+	# His feet don't turn away from under a chest that can't follow as fast.
+	var looks := facing.y + facing.z
+	if whips == 0.0 and Vector2(looks.x, looks.z).length() > 0.3:
+		var ahead_by := angle_difference(atan2(looks.x, looks.z), _yaw)
+		if turned > 0.0:
+			turned = clampf(FEET_LEAD - ahead_by, 0.0, turned)
+		else:
+			turned = -clampf(FEET_LEAD + ahead_by, 0.0, -turned)
+	_yaw = wrapf(_yaw + turned, -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
 	var pace := way.length()
 	_coil(step)
-	_lean = move_toward(_lean, lean, (2.6 if flies < 0.0 else 6.0) * step)
+	# Whoever turns round comes up first and goes down again on the other side.
+	var comes_up := 1.0 - COMES_UP * smoothstep(0.7, 1.8, absf(angle_difference(_yaw, turns_to))) * float(flies < 0.0 and not drives)
+	_lean = move_toward(_lean, lean * comes_up, (2.6 if flies < 0.0 else 6.0) * step)
 	_low = move_toward(_low, low, 0.9 * step)
 	# The faster he already is, the more upright he runs. What leans him into a start comes with the push, below.
 	var leans := _lean * (1.0 - UPRIGHT * smoothstep(0.5, 0.95, pace / maxf(top, 1.0)) * float(not drives))
@@ -448,6 +475,15 @@ func make_pose(step: float) -> void:
 	if clip:
 		var ups := (turn.inverse() * Basis(Vector3.UP, clip_way) * clip.up(clip_at + CLIP_AHEAD)).normalized()
 		tips = Basis(tips.get_rotation_quaternion().slerp(Quaternion(Vector3.UP, ups), clip_share))
+	# A chest is heavy: it goes from one lean to the other no faster than his back can take it there.
+	var leant := turn * tips.y
+	if _leant != Vector3.ZERO and whips == 0.0 and flies < 0.0 and not clip and tilts == Vector3.ZERO:
+		var apart := _leant.angle_to(leant)
+		if apart > LEANS_BY * step:
+			var slower := _leant.slerp(leant, LEANS_BY * step / apart).normalized()
+			tips = turn.inverse() * (Basis(Quaternion(leant, slower)) * (turn * tips))
+			leant = slower
+	_leant = leant
 	# To start, stop or cut hard he sinks, or his feet wouldn't reach far enough from under him.
 	var high := 1.06 * _low * size * (1.0 - minf(_into.length() * 0.26 + stops * 0.04, 0.15 + stops * 0.04))
 	# A long step takes him down: his hips are never higher than both legs reach the ground.
