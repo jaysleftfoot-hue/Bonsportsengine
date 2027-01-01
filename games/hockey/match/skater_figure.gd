@@ -12,6 +12,7 @@ const MASK_SHADER := preload("res://match/mask.gdshader")
 ## Real surfaces for the gear. Each has a picture, the width of one repeat in metres, and how bumpy it is.
 const MATERIALS := {
 	"leather": [preload("res://assets/players/materials/leather.png"), 0.26, 1.5],
+	"hide": [preload("res://assets/players/materials/leather.png"), 0.12, 0.7],
 	"nylon": [preload("res://assets/players/materials/nylon.png"), 0.30, 1.0],
 	"mesh": [preload("res://assets/players/materials/mesh.png"), 0.15, 1.3],
 	"plastic": [preload("res://assets/players/materials/plastic.png"), 0.30, 0.35],
@@ -20,7 +21,7 @@ const MATERIALS := {
 ## What each part is made of.
 const MADE_OF := {
 	"jersey": "mesh", "sock": "mesh", "pants": "nylon", "base": "nylon", "strap": "nylon", "lace": "nylon",
-	"glove": "leather", "glove_trim": "leather", "pad": "leather", "pad_trim": "leather",
+	"glove": "hide", "glove_trim": "leather", "pad": "leather", "pad_trim": "leather",
 	"boot": "plastic", "toe": "plastic", "holder": "plastic", "helmet": "plastic", "fitting": "rubber", "tape": "nylon",
 }
 
@@ -1498,7 +1499,11 @@ func _dress(model: Node3D, team: Team, is_home: bool) -> Dictionary:
 	var helmet := _gear(main, 0.35)
 	helmet.set_shader_parameter("gloss", 0.8)
 	var pants := _gear(dark, 0.6, 0.0, 0.004)
-	pants.set_shader_parameter("seams", true)
+	pants.set_shader_parameter("seams", 2)
+	if team.jersey != Team.JERSEYS[0]:
+		pants.set_shader_parameter("side_stripe", 0.024)
+		pants.set_shader_parameter("stripe_color", white if dark.get_luminance() < 0.5 else accent)
+		pants.set_shader_parameter("edge_color", team.secondary)
 	pants.set_shader_parameter("thread_color", dark.lightened(0.25))
 	# Skates and sticks are mostly black, so their artwork uses whichever team colour shows up on it.
 	var bright := team.primary if team.primary.get_luminance() > 0.08 else team.secondary
@@ -1527,11 +1532,15 @@ func _dress(model: Node3D, team: Team, is_home: bool) -> Dictionary:
 	var trim := _decorated(2, bright, Color(0.032, 0.032, 0.035), 0.42)
 	trim.set_shader_parameter("gloss", 0.35)
 
+	var glove := _gear(team.primary.darkened(0.35), 0.45, 0.0, 0.0)
+	glove.set_shader_parameter("pieced", true)
+	glove.set_shader_parameter("stripe_color", accent)
+
 	var materials := {
 		"mask": mask, "strap": _gear(Color(0.80, 0.73, 0.58), 0.95, 0.0, 0.003),
 		"jersey": _jersey, "sock": sock, "visor": visor,
 		"pants": pants, "helmet": helmet, "base": _gear(Color(0.02, 0.02, 0.022), 0.8, 0.0, 0.004),
-		"glove": _gear(dark.lightened(0.05), 0.5, 0.0, 0.004), "glove_trim": _gear(accent, 0.5, 0.0, 0.004),
+		"glove": glove, "glove_trim": _gear(accent, 0.5, 0.0, 0.004),
 		"boot": boot, "toe": trim,
 		"holder": _decorated(3, bright, Color(0.88, 0.88, 0.88), 0.35), "steel": _decorated(4, bright, Color(0.75, 0.77, 0.8), 0.25, 0.9),
 		"lace": _gear(Color(0.85, 0.85, 0.82), 0.9), "fitting": _gear(Color(0.03, 0.03, 0.03), 0.6),
@@ -1835,7 +1844,7 @@ class Arm:
 	## forearm twists from thumb up to either side, all in radians. A stick lies slanted across the palm, which adds to the
 	## bend towards the little finger.
 	const FLEX := 0.75
-	const ASIDE := Vector2(0.1, 0.85)
+	const ASIDE := Vector2(0.1, 0.7)
 	const TWIST := 1.2
 	## No wrist ever goes further than this, whatever the rest of him is doing.
 	const FURTHEST := 0.95
@@ -1951,7 +1960,7 @@ class Arm:
 	func joints(turn: float, swing: float, turned: Basis, blade: Vector3) -> Vector4:
 		var shaft := turned * along
 		var out := turned * own.rotated(along, turn)
-		var wrist := blade + turned * (fist - blade) - out * Footing.FIST
+		var wrist := blade + turned * (fist - blade) - out * Footing.FIST - shaft * TrueArms.LEANS
 		var elbow := elbow_at(wrist, swing)
 		var fore := (wrist - elbow).normalized()
 		var flex := atan2(fore.dot(out.cross(shaft)), fore.dot(out))
@@ -1995,7 +2004,7 @@ class Arm:
 		var tilt := at.y - 0.45
 		var over := maxf(absf(at.x) - FLEX, 0.0) + maxf(at.y - ASIDE.y, 0.0) + maxf(-at.y - ASIDE.x, 0.0)
 		var wrung := maxf(at.z - TWIST, 0.0)
-		return at.x * at.x * 0.6 + tilt * tilt * 0.5 + at.z * at.z * 0.5 + swing * swing * LAZY + (over * over + wrung * wrung) * 8.0 + at.w * at.w * 4.0
+		return at.x * at.x * 0.6 + tilt * tilt * 2.5 + at.z * at.z * 0.5 + swing * swing * LAZY + (over * over + wrung * wrung) * 8.0 + at.w * at.w * 4.0
 
 
 
@@ -2260,6 +2269,8 @@ class Footing extends SkeletonModifier3D:
 	var _turns_now := 0.0
 	const TURNS_TO := 20.0
 	const MOST_TURNED := 0.6
+	## How far round to the side of his lower hand he likes the blade to be from where his chest faces, in radians.
+	const BLADE_ASIDE := 0.72
 	## He has one hand on his stick because he wants to.
 	var frees := false
 	## How far apart he wants his hands for a shot, in metres, and how much of the way there they are.
@@ -3042,6 +3053,8 @@ class Footing extends SkeletonModifier3D:
 		if not _is_goalie:
 			_flex_shaft(skeleton, delta, firm * (1.0 - let_go) if empty < 1.0 and not is_down else 0.0)
 		_work_fingers(skeleton, delta)
+		if not _is_goalie:
+			_true.meet_wrists(skeleton, self, 1.0 - firm * (1.0 - let_go))
 		_look_round(skeleton)
 
 	## Leaning on it for a shot, his lower hand pushes the shaft out of line, and it goes along with the hand.
@@ -3314,8 +3327,12 @@ class Footing extends SkeletonModifier3D:
 			_off_since = _off_since + _time if _lets_go else 0.0
 			_crosses = through or _reaches_through
 			_lets_go = not is_down and (frees or one_hand and not shoots and short > -HOLDS_ANYWAY or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and not shoots and _off_since < OFF_AT_LEAST))
-			# His chest comes round to bring that shoulder nearer before he lets go of anything.
-			_turned_to = clampf(_turned_to + (0.0 if frees else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
+			# His chest comes round to bring that shoulder nearer before he lets go of anything, and as far as his top forearm would
+			# be wrung right over with the blade straight in front of him.
+			var off_front := blade - _ribs
+			var round_side := atan2(-off_front.dot(level_aside), off_front.dot(level))
+			var wrung := (BLADE_ASIDE - round_side) * 0.35 * smoothstep(0.0, 0.3, round_side)
+			_turned_to = clampf(_turned_to + (0.0 if frees else clampf(maxf(short + 0.02, wrung), -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
 		else:
 			_turned_to = move_toward(_turned_to, 0.0, _time)
 		return stick

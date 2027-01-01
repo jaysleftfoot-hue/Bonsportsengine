@@ -54,6 +54,11 @@ const BOYISH := 0.08
 ## A skater's arms compared with the model's, which are short for a man of his height: 57.6 cm from shoulder to wrist, where
 ## real ones of 186 cm have about 62. A little more than that reaches round all the padding.
 const LONGER_ARMS := 1.10
+## The elbow sits a little high on the model. Real arms are 56 parts above it to 44 below, for the same length altogether.
+const ABOVE_ELBOW := 1.05
+const BELOW_ELBOW := 0.9444
+## A goalie's arms on the model are shorter than any real man's. Like own_arms this is only drawn, nothing in the game knows it.
+const GOALIE_ARMS := 1.06
 ## Men of one height don't reach equally far. This much of the length of an arm is an ordinary difference, and nobody's is more than twice that.
 const OWN_ARMS := 0.022
 const BACKBONE: Array[String] = ["spine", "chest", "neck"]
@@ -90,8 +95,8 @@ func _init(player: Player) -> void:
 	legs = bones * (1.0 + LEG_RANGE * _swing(looks["legs"]))
 	# What the legs gain, the back loses.
 	trunk = bones - (legs - bones) * LEG / BACK
-	own_arms = 1.0 if player.is_goalie() else 1.0 + OWN_ARMS * _own(looks)
-	arms = bones if player.is_goalie() else bones * LONGER_ARMS * own_arms
+	own_arms = GOALIE_ARMS if player.is_goalie() else 1.0 + OWN_ARMS * _own(looks)
+	arms = bones * (1.0 if player.is_goalie() else LONGER_ARMS) * own_arms
 	stick = STICK * (bones - 1.0)
 	var build := AgeCurve.weight(player) / pow(float(looks["height"]) / 100.0, 2.0) / MODEL_BUILD - 1.0
 	heavy = build / HEAVY_BUILD
@@ -125,8 +130,10 @@ func apply(model: Node3D, skeleton: Skeleton3D, rest: Dictionary) -> void:
 		elif bone.begins_with("upper_arm"):
 			start.y *= trunk
 			start.x += signf(start.x) * shoulders
-		elif bone.begins_with("forearm") or bone.begins_with("hand"):
-			start *= arms
+		elif bone.begins_with("forearm"):
+			start *= arms * ABOVE_ELBOW
+		elif bone.begins_with("hand"):
+			start *= arms * BELOW_ELBOW
 		elif bone.begins_with("shin") or bone.begins_with("foot"):
 			start *= legs
 		var index := skeleton.find_bone(bone)
@@ -164,7 +171,7 @@ func fitted(skin: Skin, is_pads := false) -> Skin:
 				size = size.scaled(Vector3(1.0 + shoulders / SHOULDER * 0.8, 1.0, 1.0))
 		elif NEXT.has(bone.left(-2)):
 			var end: Vector3 = starts[NEXT[bone.left(-2)] + bone.right(2)]
-			size = _stretched((end - start).normalized(), legs if kind in ["thigh", "shin"] else arms, 1.0 + thicker.x)
+			size = _stretched((end - start).normalized(), legs if kind in ["thigh", "shin"] else arms * (ABOVE_ELBOW if kind == "upper_arm" else BELOW_ELBOW), 1.0 + thicker.x)
 		elif kind == "hand" or (is_pads and kind == "foot"):
 			size = Basis.from_scale(Vector3.ONE * gear)
 		else:

@@ -8,7 +8,8 @@ Mesh data the game's shaders rely on:
                 On the goalie mask the first value is 1 on the inside of the shell.
                 On pads, blocker and catching glove both are measured on the piece itself, and the first value of UV2 is a
                 tenth of the panel's number in goalie_gear.py.
-    color     = soft shading baked from nearby gear blocking the light
+    color     = soft shading baked from nearby gear blocking the light, in red. On gloves green and blue say what the piece is made
+                of, see PIECES.
 The heads are ordinary textured models instead, see build_heads.py.
 """
 import math
@@ -39,6 +40,9 @@ SHADE_RAYS = 20
 SHADE_DISTANCE = 0.35
 # Kept crisp instead of smoothly shaded.
 HARD = {"steel", "holder", "toe", "stick", "tape", "pad_trim"}
+
+# How the pieces of a glove are marked in the green and blue of their points. gear.gdshader gives each its colour.
+PIECES = {"": (0, 0), "palm": (1, 0), "trim": (0, 1), "lining": (1, 1)}
 
 PREVIEW_COLORS = {
     "jersey": (0.05, 0.16, 0.42), "pants": (0.03, 0.05, 0.12), "sock": (0.05, 0.16, 0.42), "helmet": (0.04, 0.10, 0.30), "mask": (0.04, 0.10, 0.30), "strap": (0.75, 0.68, 0.52), "glove": (0.04, 0.10, 0.30),
@@ -92,9 +96,12 @@ def drape_hem(points, faces, bones, weights, pants):
     # Even it out so the cloth stretches between the legs instead of splitting.
     edges = np.array([(f[i], f[(i + 1) % len(f)]) for f in faces for i in range(len(f))])
     everywhere = np.ones(len(points), dtype=bool)
-    for step in range(16):
+    # In front of and behind an armpit the cloth is pulled over the widest when an arm comes across him or goes back: with a short way
+    # from the chest's share to the arm's it stands up in a stiff corner there.
+    armpit = (np.abs(points[:, 0]) > 0.11) & (np.abs(points[:, 0]) < 0.36) & (points[:, 2] > 1.16) & (points[:, 2] < 1.52)
+    for step in range(34):
         # The armpits need it too, though not as much.
-        low = everywhere if step < 8 else follow > 0.01
+        low = everywhere if step < 8 else (follow > 0.01) | armpit if step < 16 else armpit
         total, count = np.zeros_like(combined), np.zeros(len(points))
         for a, b in ((0, 1), (1, 0)):
             np.add.at(total, edges[:, a], combined[edges[:, b]])
@@ -214,6 +221,7 @@ def make_model(name, parts, rig, tree):
     """Joins parts into one object with soft shading, places for the shaders and bones."""
     objects, triangles = [], 0
     for material_name, verts, faces, bones, *extra in parts:
+        material_name, _, piece = material_name.partition(":")
         mesh = bpy.data.meshes.new(material_name)
         mesh.from_pydata([tuple(v) for v in verts], [], faces)
         mesh.materials.append(bpy.data.materials.get(material_name) or make_material(material_name))
@@ -225,7 +233,8 @@ def make_model(name, parts, rig, tree):
         normals = np.array([n.vector for n in mesh.vertex_normals])
         shading = np.ones(len(verts)) if bones == ["stick"] or material_name == "visor" else bake_shading(verts, normals, tree)
         color = mesh.color_attributes.new("shade", "BYTE_COLOR", "POINT")
-        color.data.foreach_set("color_srgb", np.column_stack([shading, shading, shading, np.ones(len(verts))]).ravel())
+        marks = [np.full(len(verts), float(mark)) for mark in PIECES[piece]] if material_name == "glove" else [shading, shading]
+        color.data.foreach_set("color_srgb", np.column_stack([shading, *marks, np.ones(len(verts))]).ravel())
 
         # Prints and stripes are placed on cloth as it was before it creased, so they crease with it.
         flat = extra[0] if extra else verts
