@@ -44,6 +44,11 @@ func _run() -> void:
 				for fixture in league.games_of(league.user_team):
 					if fixture.result:
 						about = fixture
+			"Settings":
+				main.show_settings()
+				await _wait(10)
+				await _keep(args[0], stage + "_Settings")
+				continue
 			"Gym":
 				main.show_gym()
 				await _wait(40)

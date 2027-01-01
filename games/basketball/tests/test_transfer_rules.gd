@@ -29,4 +29,26 @@ func _init() -> void:
 			_check(same.teams.all(func(team: Team) -> bool: return team.roster.size() >= 10), "%s: every school has a team next year (the smallest %d)" % [rule[0], same.teams.map(func(team: Team) -> int: return team.roster.size()).min()])
 	_check(counts["off"] == 0, "nobody leaves when it is off")
 	_check(counts["wild"] > counts["normal"] * 1.5 and counts["limit"] < counts["wild"], "wild is more than normal, and the limit holds it down")
+	_slide()
 	_finish()
+
+
+## The slider in the settings, held with the mouse and moved with the keys.
+func _slide() -> void:
+	var got: Array = []
+	var row := OptionRow.slide(root, "Transfers", range(11), 5, func(at: int) -> void: got.append(at))
+	row.size = Vector2(600, 40)
+	for x: float in [0.0, 0.5, 1.0]:
+		var track := row._track()
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = Vector2(track.position.x + track.size.x * x, 20)
+		for down: bool in [true, false]:
+			click.pressed = down
+			row._gui_input(click)
+	var key := InputEventAction.new()
+	key.action = "ui_left"
+	key.pressed = true
+	row._gui_input(key)
+	_check(got == [0, 5, 10, 9], "the slider follows the mouse and the keys %s" % [got])
+	row.free()

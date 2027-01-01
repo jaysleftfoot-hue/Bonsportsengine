@@ -6,7 +6,7 @@ extends Control
 ##
 ## A screen makes a list with `list`, lines with `choice`, `toggle` and `action`, and one `explainer`.
 
-enum Kind { CHOICE, TOGGLE, ACTION }
+enum Kind { CHOICE, TOGGLE, ACTION, SLIDE }
 
 const TALL := 40.0
 ## The room for the value and its arrows.
@@ -23,6 +23,8 @@ var explanation: Variant = ""
 
 var _on_changed := Callable()
 var _over := false
+## For a slider: what one step is worth, and whether the mouse holds it.
+var _held := false
 
 
 ## A panel with a heading for the lines.
@@ -53,6 +55,13 @@ static func toggle(parent: Node, new_title: String, is_on: bool, on_changed: Cal
 static func action(parent: Node, new_title: String, on_pressed: Callable, new_explanation: Variant = "", value := "") -> OptionRow:
 	var row := choice(parent, new_title, [value], 0, func(_index: int) -> void: on_pressed.call(), new_explanation)
 	row.kind = Kind.ACTION
+	return row
+
+
+## A slider with a value for every step. `on_moved` takes the index of the step; the items are the words for each.
+static func slide(parent: Node, new_title: String, new_items: Array, now: int, on_moved: Callable, new_explanation: Variant = "") -> OptionRow:
+	var row := choice(parent, new_title, new_items, now, on_moved, new_explanation)
+	row.kind = Kind.SLIDE
 	return row
 
 
@@ -96,6 +105,19 @@ func _explain() -> void:
 		(board.get_meta("words") as Label).text = words
 
 
+func _slide_to(x: float) -> void:
+	var track := _track()
+	var at := roundi(clampf((x - track.position.x) / track.size.x, 0.0, 1.0) * (items.size() - 1))
+	if at != chosen:
+		chosen = at
+		_on_changed.call(chosen)
+		_explain()
+
+
+func _track() -> Rect2:
+	return Rect2(size.x - ZONE, size.y - 11, ZONE - 16, 5)
+
+
 ## Moves the value one on or back, round the ends, and tells the screen.
 func step(by: int) -> void:
 	if kind != Kind.ACTION:
@@ -105,6 +127,21 @@ func step(by: int) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if kind == Kind.SLIDE:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			_held = event.pressed and event.position.x >= size.x - ZONE - 8
+			if _held:
+				_slide_to(event.position.x)
+			accept_event()
+		elif event is InputEventMouseMotion and _held:
+			_slide_to(event.position.x)
+			accept_event()
+		elif event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
+			var to := clampi(chosen + (-1 if event.is_action_pressed("ui_left", true) else 1), 0, items.size() - 1)
+			if to != chosen:
+				step(to - chosen)
+			accept_event()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var zone := size.x - ZONE - 8
 		step(-1 if kind == Kind.CHOICE and event.position.x >= zone and event.position.x < zone + ZONE / 2 else 1)
@@ -135,6 +172,13 @@ func _draw() -> void:
 			_draw_choice(zone, lit)
 		Kind.TOGGLE:
 			_draw_switch(zone)
+		Kind.SLIDE:
+			_write(str(items[chosen]), Rect2(zone.position.x, -8, ZONE, size.y), UiKit.head_font, UiKit.TITLE, UiKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+			var track := _track()
+			var x := track.position.x + track.size.x * chosen / maxf(items.size() - 1, 1.0)
+			draw_rect(track, Color(UiKit.BACKGROUND, 0.7))
+			draw_rect(Rect2(track.position, Vector2(x - track.position.x, track.size.y)), UiKit.TEAM_SECOND)
+			draw_rect(Rect2(x - 5, track.position.y - 4, 10, 13), UiKit.TEXT)
 		Kind.ACTION:
 			_write(str(items[0]), Rect2(zone.position.x, 0, ZONE - ARROW, size.y), UiKit.plain_font, UiKit.SMALL, UiKit.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 			_arrow("forward", zone.end.x - ARROW, UiKit.TEXT if lit else UiKit.MUTED)
