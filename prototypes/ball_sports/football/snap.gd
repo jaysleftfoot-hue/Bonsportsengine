@@ -2558,7 +2558,8 @@ func _is_tackled() -> void:
 			first = man
 	_gone = clampf(_gone + (pulls if pulls > 0.0 else -1.5) * STEP, 0.0, 1.0)
 	if _gone < 1.0 or first == null:
-		has.swept = Vector3.ZERO
+		if not passes:
+			has.swept = Vector3.ZERO
 		return
 	var goes := all / weighs
 	if goes.length() < 1.2:
