@@ -190,40 +190,166 @@ func step() -> void:
 	crowd.tick(STEP, _ball_step)
 
 
-## Whoever has caught it and doesn't run upfield yet plants a foot: he brakes the old way and pushes off the new way at the same time, the
+## Whoever wants to go another way than he runs plants a foot: he brakes the old way and pushes off the new way at the same time, the
 ## sharper the better he changes direction. Without this he would swing round in a wide arc.
 const TURNS_FROM := 0.35
 ## How far from under himself he sets that foot, in metres for a man of 1.93 m, and how fast it gets there (a tenth of a second is fast).
 const PLANTS_OUT := 0.55
 const PLANTS_FAST := 12.0
+## From this angle on he turns back: he gets rid of his speed before he turns round.
+const TURNS_BACK := 1.95
 static var plants := true
+static var all_plant := true
 var _feet := {}
+
+
+func _think() -> void:
+	# A foot is planted for one moment only, so everybody starts from his usual legs.
+	for id: int in _feet:
+		_firm(crowd.men[id], 0.0)
+	super()
 
 
 func _run_with(man: GridBody) -> void:
 	super(man)
 	if not plants or result != "caught" and result != "intercepted":
 		return
-	if not _feet.has(man.id):
-		_feet[man.id] = [man.cuts, man.brakes, man.base]
+	var to := Vector3(cos(_lane), 0, sin(_lane)) * man.top * WITH_BALL
+	var turns := _turns(man, to)
+	_firm(man, turns)
+	if turns > 0.0:
+		man.want = man.want.lerp(to, turns)
+		man.face = atan2(man.want.x, man.want.z)
+		_plant(man, turns)
+		_run_to = _run_to.lerp(_flat(man.speed).move_toward(to, 1.5), turns)
+
+
+## Everybody without the ball: routes, pursuit, coverage.
+func _brakes_first(man: GridBody) -> void:
+	_sticks_to_it(man)
+	if plants and all_plant and man.team != 2 and man != ball.holder and man.want.length() > 1.0 and man.flies < 0.0:
+		var turns := _turns(man, man.want)
+		if turns > 0.0:
+			_firm(man, turns)
+			_plant(man, turns)
+			if absf(_flat(man.speed).signed_angle_to(man.want, Vector3.UP)) < TURNS_BACK:
+				return
+	super(man)
+
+
+## A defender in coverage who has turned one way stays with that for a moment: he used to change his mind ten times a second and drifted.
+const STICKS_FOR := 0.28
+var _ways := {}
+
+
+func _sticks_to_it(man: GridBody) -> void:
+	if man.team != 1 or thrown or man.place not in ["CB", "SS", "FS", "LOLB", "ROLB", "MLB"] or man.want.length() < 1.0:
+		return
+	var way := man.want.normalized()
+	var last: Array = _ways.get(man.id, [way, -9.0])
+	if way.angle_to(last[0]) < 1.0:
+		_ways[man.id] = [way, last[1]]
+	elif time - float(last[1]) > STICKS_FOR:
+		_ways[man.id] = [way, time]
+	else:
+		if absf(angle_difference(man.face, atan2(way.x, way.z))) < 0.1:
+			man.face = atan2(last[0].x, last[0].z)
+		man.want = (last[0] as Vector3) * man.want.length()
+
+
+## On a short route he runs, too, and brakes for his turn.
+func _stem(man: GridBody, turns: float, out_of: float) -> bool:
+	var goes_on := super(man, turns, out_of)
+	if goes_on and plants and all_plant and turns <= 6.0 and not _brakes.has(man.id):
+		man.want = man.want.normalized() * minf(SHORT_STEM, man.top)
+	return goes_on
+
+
+const SHORT_STEM := 6.2
+
+
+## His man has stopped and turned to the ball: he sees it, plants and closes on him. Who covers well sees it earlier.
+func _defense(man: GridBody, qb: GridBody, hb: GridBody) -> void:
+	var mine: GridBody = {18: crowd.men[8], 20: crowd.men[10], 19: crowd.men[9]}.get(man.id)
+	if mine and plants and all_plant and not thrown and ball.holder == qb and _broke.has(mine.id) and _routes.has(mine.id) and _routes[mine.id][0] == "curl":
+		if time - float(_broke[mine.id]) > 0.55 - man.rating("Man coverage", 60.0) * 0.003:
+			man.pose = "ready"
+			man.lean = 0.30
+			man.low = 0.90
+			var to := mine.middle + Vector3(1.3, 0, -signf(mine.middle.z) * 0.4)
+			var far := _flat(to - man.middle).length()
+			_go(man, to, sqrt(8.0 * far) + 0.3, mine.middle if far < 2.5 else null)
+			return
+	super(man, qb, hb)
+
+
+## In the pocket he never stands like a post: small steps up, away from whoever comes, and up past one who comes round the end. And when
+## the man who had him has fallen off, he plays on.
+var _free_for := 0.0
+
+
+func _quarterback(qb: GridBody, hb: GridBody) -> void:
+	if _covers_up and plants and all_plant:
+		_free_for = _free_for + STEP if crowd.held(qb) == 0 and not qb.limp else 0.0
+		if _free_for > 0.30:
+			_covers_up = false
+			_free_for = 0.0
+			_note("he is free again")
+	super(qb, hb)
+	if not plants or not all_plant or kind == "run" or ball.holder != qb or thrown or _wind >= 0.0 or _covers_up or qb.limp or crowd.held(qb) > 0:
+		return
+	var clock := time if _faked < 0.0 else time - _faked + 0.80
+	if clock < 1.30 or kind == "fake" and _faked < 0.0:
+		return
+	var sees := 2.4 + qb.rating("Offensive IQ") * 0.018
+	var near: GridBody
+	var ahead_free := 9.0
+	for man in crowd.men:
+		if man.team == 1 and not man.limp:
+			var off := _flat(man.middle - qb.middle)
+			if off.x > 0.0 and absf(off.z) < 1.2:
+				ahead_free = minf(ahead_free, off.x)
+			if off.length() < sees and (near == null or off.length() < _flat(near.middle - qb.middle).length()):
+				near = man
+	var goes := Vector3(0.35 if ahead_free > 2.5 and qb.middle.x < -4.5 else 0.0, 0, 0)
+	if near:
+		var from := _flat(qb.middle - near.middle)
+		var side := signf(from.z) if absf(from.z) > 0.15 else -signf(qb.middle.z + 0.01)
+		if near.middle.x < qb.middle.x + 0.6 and ahead_free > 1.8:
+			goes = Vector3(1.9, 0, side * 0.5)
+		else:
+			goes = Vector3(-0.3, 0, side * 2.0)
+	if absf(qb.middle.z + goes.z * 0.5) > 5.0:
+		goes.z = 0.0
+	if qb.middle.x > -2.0:
+		goes.x = minf(goes.x, 0.0)
+	qb.want = goes
+
+
+## How much of a turn it is, from 0 to 1.
+func _turns(man: GridBody, to: Vector3) -> float:
 	var goes := _flat(man.speed)
-	var off := absf(angle_difference(atan2(goes.z, goes.x), _lane))
-	var turns := smoothstep(TURNS_FROM, TURNS_FROM + 0.35, off) * smoothstep(1.5, 3.0, goes.length())
-	if man.limp or crowd.held(man) > 0:
-		turns = 0.0
+	if man.limp or goes.length() < 1.5 or crowd.held(man) > 0:
+		return 0.0
+	return smoothstep(TURNS_FROM, TURNS_FROM + 0.35, goes.angle_to(_flat(to))) * smoothstep(1.5, 3.0, goes.length())
+
+
+## The outside foot goes out to where the push needs it, and quickly.
+func _plant(man: GridBody, turns: float) -> void:
+	var push := (_flat(man.want) - _flat(man.speed)).limit_length(man.cuts) * (PLANTS_OUT * man.size / man.cuts)
+	var out := Vector3(-push.x, 0, -push.z).rotated(Vector3.UP, -man._yaw)
+	man._feet = man._feet.lerp(Vector2(out.x, out.z), turns * (1.0 - exp(-PLANTS_FAST * STEP)))
+
+
+func _firm(man: GridBody, turns: float) -> void:
+	if not _feet.has(man.id):
+		if turns <= 0.0:
+			return
+		_feet[man.id] = [man.cuts, man.brakes, man.base]
 	var sharp := clampf((man.rating("Change of direction", man.rating("Agility", 75.0)) - 50.0) / 49.0, 0.0, 1.0)
 	man.cuts = lerpf(_feet[man.id][0], lerpf(7.0, 9.3, sharp), turns)
 	man.brakes = lerpf(_feet[man.id][1], lerpf(5.6, 7.6, sharp), turns)
-	# The outside foot goes out to where the push needs it, and quickly.
 	man.base = lerpf(_feet[man.id][2], PLANTS_OUT * man.size, turns)
-	if turns > 0.0:
-		var to := Vector3(cos(_lane), 0, sin(_lane)) * man.top * WITH_BALL
-		man.want = man.want.lerp(to, turns)
-		man.face = atan2(man.want.x, man.want.z)
-		var push := (_flat(man.want) - goes).limit_length(man.cuts) * (PLANTS_OUT * man.size / man.cuts)
-		var out := Vector3(-push.x, 0, -push.z).rotated(Vector3.UP, -man._yaw)
-		man._feet = man._feet.lerp(Vector2(out.x, out.z), turns * (1.0 - exp(-PLANTS_FAST * STEP)))
-		_run_to = _run_to.lerp(goes.move_toward(to, 1.5), turns)
 
 
 func _sets_off(man: GridBody, since: float) -> void:
