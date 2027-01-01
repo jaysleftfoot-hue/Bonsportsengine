@@ -68,6 +68,7 @@ func _ready() -> void:
 	for one: Array in _waiting:
 		for k in one[0].size():
 			one[0][k].wearer.lay(one[2][k], false, 0.0)
+			one[0][k].hang(0.03, Vector3.ZERO)
 	for k in 2:
 		await get_tree().process_frame
 	for one: Array in _waiting:

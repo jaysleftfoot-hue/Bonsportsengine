@@ -6,6 +6,8 @@ extends BallFigure
 const HELMET := Vector3(0, 0.108, 0.004)
 const WARDROBE := "res://bse/body/clothes/pads.glb"
 const GEAR_SHADER := preload("res://watch/gridiron/gear.gdshader")
+const TOWEL_SHADER := preload("res://watch/gridiron/towel.gdshader")
+const CLOTH_SHADER := preload("res://watch/gridiron/gridiron_cloth.gdshader")
 ## Whose clothes each job wears: they are sewn for four different bodies. The others wear those of the plain strong one.
 const SEWN := {"line": "_line", "back": "_back", "backer": "_back", "wide": "_lean", "cover": "_lean"}
 ## The shoes and socks of the basketball player he is made from.
@@ -19,6 +21,7 @@ func _init() -> void:
 	super()
 	mover.free()
 	animations.active = false
+	GridironWearer.prepare(skeleton, _rest, _from_wardrobe("shirt")[1])
 	_put("cleats", "cleats", _cleats)
 	for pair: Array in [[_cleats, 0, "leather", 0.14, 0.6], [_strap, 1, "leather", 0.10, 0.5], [_long_socks, 2, "nylon", 0.12, 0.5]]:
 		pair[0].shader = GEAR_SHADER
@@ -38,12 +41,8 @@ static func _from_wardrobe(what: String) -> Array:
 	if _hung_up.is_empty():
 		var made: Node3D = load(WARDROBE).instantiate()
 		for part: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
-			var name := str(part.name)
-			JointSkin.fix(part)
-			if name.begins_with("pants"):
-				part.name = "trousers"
-			_belt(part)
-			_hung_up[name] = [part.mesh, part.skin]
+			# They were hung on his bones with care in build_pads.py.
+			_hung_up[str(part.name)] = [part.mesh, part.skin]
 		made.free()
 	return _hung_up[what]
 
@@ -72,6 +71,10 @@ func _sewn_for(job_: String) -> void:
 	_put("shirt" + build, "shirt", _jersey)
 	_put("pants_short" + build, "trousers_short", _shorts)
 	_put("belt" + build, "belt", _strap)
+	for side: String in ["_L", "_R"]:
+		_put("stirrup" + side, "stirrup" + side, _long_socks)
+	for part: ShaderMaterial in [_jersey, _shorts]:
+		part.shader = CLOTH_SHADER
 
 
 func _shape() -> BodyShape:
@@ -92,6 +95,10 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 		part.set_shader_parameter("lines", 0)
 		part.set_shader_parameter("design", 0)
 		_covered(part, "nylon", 0.09, 1.0)
+	# How much of the field is on him, and where.
+	soil({"line": 0.55, "end": 0.55, "back": 0.5, "backer": 0.45}.get(job_, 0.25) * (0.4 + 0.2 * _pick("dirt", 4)))
+	for part: ShaderMaterial in [_jersey, _shorts]:
+		part.set_shader_parameter("luck", fmod(who.id * 0.377, 1.0))
 	_jersey.set_shader_parameter("piped", false)
 	_shorts.set_shader_parameter("piped", true)
 	for name: String in _parts:
@@ -99,6 +106,7 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 			_show(name, false)
 	_show("trousers_short", true)
 	_under.albedo_color = BLACK if who.id % 3 else club.primary
+	_strap.set_shader_parameter("accent", kit["shorts"])
 	_strap.set_shader_parameter("color", WHITE if (kit["shorts"] as Color).get_luminance() < 0.04 else BLACK)
 	for side: String in ["_L", "_R"]:
 		_parts["stirrup" + side].material_override = _long_socks
@@ -109,10 +117,9 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_skin_material.set_shader_parameter("shirt", -1.0)
 	_skin_material.set_shader_parameter("sock", 2.0)
 	_skin_material.set_shader_parameter("strong", {"passer": 0.5, "line": 0.55, "wide": 0.8, "cover": 0.9}.get(job_, 1.0))
-	_skin_material.set_shader_parameter("under_sleeve", 0.285)
+	_skin_material.set_shader_parameter("under_sleeve", 0.245)
 	_worn["elbow"].set_shader_parameter("outward", 0.0100)
 	_worn["wristband"].set_shader_parameter("outward", 0.0015)
-	_show("crew", false)
 	var dark := _pick("cleats", 3) > 0
 	_cleats.set_shader_parameter("color", BLACK if dark else WHITE)
 	_cleats.set_shader_parameter("accent", [club.primary, WHITE if dark else BLACK, club.primary][_pick("overlay", 3)])
@@ -136,7 +143,14 @@ func dress(who: Player, club: Team, which: String, job_: String) -> void:
 	_under_helmet()
 	_extras(club, sleeved)
 	_model.position = Vector3.ZERO
-	wearer = BseWearer.new(skeleton, _model.scale.y)
+	wearer = GridironWearer.new(skeleton, _model.scale.y)
+	(wearer as GridironWearer).dressed(_parts["shirt"].mesh, _skins["shirt"], _parts["shirt"].skin, _parts["trousers_short"].mesh, _skins["trousers_short"], _parts["trousers_short"].skin)
+
+
+## How dirty his clothes are, from 0 (just washed) to 1.
+func soil(much: float) -> void:
+	for part: ShaderMaterial in [_jersey, _shorts]:
+		part.set_shader_parameter("dirt", much)
 
 
 ## One of `many` choices that stays the same for this player, and has nothing to do with his other choices.
@@ -158,68 +172,40 @@ func _extras(club: Team, sleeved: int) -> void:
 			_show("wristband_long_" + side, i == 0 and bare[i])
 		else:
 			_show("wristband_short_" + side, bare[i] and _pick("wrist", 5) in [i, 2] and _role in ["back", "wide", "cover", "backer"])
-	if _pick("towel", 5) < {"passer": 4, "wide": 3, "cover": 3, "back": 3, "line": 1}.get(_role, 1):
-		_towel = _on("pelvis")
-		_towel_side = -1.0 if _pick("towel side", 2) else 1.0
-		var hung := MeshInstance3D.new()
-		hung.mesh = _cloth_strip()
-		hung.material_override = cloth(Color("e9e8e2"), 0.95)
-		_towel.add_child(hung)
+	# An official has none.
+	if not self is GridironOfficial and _pick("towel", 5) < {"passer": 4, "wide": 3, "cover": 3, "back": 3, "line": 1}.get(_role, 1):
+		var woven := ShaderMaterial.new()
+		woven.shader = TOWEL_SHADER
+		_towel = GridironTowel.new(skeleton, _tucked(-1.0 if _pick("towel side", 2) else 1.0), woven)
 
 
-var _towel: BoneAttachment3D
-var _towel_side := 1.0
-var _swings := Vector2.ZERO
-var _swung := Vector2.ZERO
+
+var _towel: GridironTowel
 
 
-## A folded hand towel, hanging down from where it is tucked in.
-static func _cloth_strip() -> ArrayMesh:
-	var made := SurfaceTool.new()
-	made.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in 8:
-		for col in 6:
-			for k: Vector2i in [Vector2i(col, row), Vector2i(col + 1, row), Vector2i(col + 1, row + 1), Vector2i(col, row), Vector2i(col + 1, row + 1), Vector2i(col, row + 1)]:
-				var down := k.y / 8.0
-				var across := k.x / 6.0 - 0.5
-				# Gathered at the belt, wider and in folds below.
-				made.add_vertex(Vector3(across * lerpf(0.060, 0.115, sqrt(down)), -0.24 * down, 0.007 * sin(across * 15.0) * (0.4 + down)))
-	made.index()
-	made.generate_normals()
-	return made.commit()
+## In front of his belt on one side, in the space of the pelvis bone.
+func _tucked(side: float) -> Vector3:
+	var skin: Skin = _parts["belt"].skin
+	var spot := Vector3(side * 0.088, 1.126, 0.0)
+	for p: Vector3 in _parts["belt"].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if absf(p.x - spot.x) < 0.02:
+			spot.z = maxf(spot.z, p.z)
+	spot.z += 0.006
+	for i in skin.get_bind_count():
+		if str(skin.get_bind_name(i)) == "pelvis":
+			return skin.get_bind_pose(i) * spot
+	return spot
 
 
-## The towel hangs down, trails behind when he runs, and lies on the thigh that lifts it. Call it after the wearer has laid him.
+## The towel falls and drags by itself. Call it after the wearer has laid him.
 func hang(delta: float, speed: Vector3) -> void:
-	if _towel == null or not is_inside_tree():
-		return
-	var hips := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("pelvis"))
-	var side := "L" if _towel_side > 0.0 else "R"
-	var hip := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + side)).origin
-	var knee := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("shin_" + side)).origin
-	var own := hips.basis.orthonormalized()
-	var pull := own.inverse() * (Vector3.DOWN * 9.8 - speed * 0.9)
-	var leg := own.inverse() * (knee - hip).normalized()
-	# How far it hangs forward and out, in radians, with a little weight of its own.
-	var wants := Vector2(atan2(pull.z, maxf(-pull.y, 0.5)), clampf(atan2(pull.x, maxf(-pull.y, 0.5)), -0.5, 0.5))
-	var least := atan2(leg.z, maxf(-leg.y, 0.05)) + 0.10
-	var h := minf(delta, 0.05)
-	_swung += ((wants - _swings) * 90.0 - _swung * 9.0) * h
-	_swings += _swung * h
-	if _swings.x < least:
-		_swings.x = least
-		_swung.x = maxf(_swung.x, 0.0)
-	_swings = _swings.clamp(Vector2(-0.6, -0.7), Vector2(2.2, 0.7))
-	var hung := _towel.get_child(0) as MeshInstance3D
-	hung.transform = Transform3D(Basis(Vector3.BACK, _swings.y) * Basis(Vector3.RIGHT, -_swings.x), Vector3(_towel_side * 0.085, 0.066, 0.126 + 0.016 * maxf(_shape_heavy(), 0.0)))
-
-
-func _shape_heavy() -> float:
-	return clampf((player.weight / 200.0 - 1.0) * 2.0, -0.5, 1.6)
+	if _towel and is_inside_tree():
+		_towel.hang(wearer, delta, speed)
 
 
 ## Hair and a modelled beard can't be seen inside a helmet, and cost more than all the rest of him. The painted beard stays.
 func _under_helmet() -> void:
+	looks._skin.set_shader_parameter("collared", 1.0)
 	for hidden: MeshInstance3D in [looks._hair_mesh, looks._beard_mesh]:
 		if hidden:
 			hidden.visible = false

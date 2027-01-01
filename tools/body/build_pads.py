@@ -36,10 +36,58 @@ SHELF = ""
 #   muscles, inner: the inside of the thighs, and pad: how big his shoulder pads are from 0 to 1.
 BUILDS = {
     "strong": dict(belly=0.000, love=0.000, lats=0.012, chest=0.008, waist=0.006, seat=0.004, quad=0.80, inner=0.000, pad=0.72),
-    "line": dict(belly=0.050, love=0.020, lats=0.010, chest=0.012, waist=-0.006, seat=0.012, quad=0.45, inner=0.010, pad=1.00),
+    "line": dict(belly=0.027, love=0.012, lats=0.010, chest=0.012, waist=-0.006, seat=0.012, quad=0.45, inner=0.010, pad=1.00),
     "back": dict(belly=0.000, love=0.002, lats=0.009, chest=0.007, waist=0.002, seat=0.015, quad=1.25, inner=0.004, pad=0.75),
     "lean": dict(belly=0.000, love=-0.003, lats=0.006, chest=0.000, waist=0.010, seat=0.000, quad=0.65, inner=-0.004, pad=0.60),
 }
+
+
+# Bones that only the clothes hang on. Each one sits in a joint and turns half as far as the bone it is named after, so that cloth goes
+# round a bent knee, hip or shoulder in an arc instead of collapsing. watch/gridiron/gridiron_wearer.gd turns them.
+FOLDS = {"knee_fold": "shin", "hip_fold": "thigh", "arm_fold": "upper_arm"}
+
+
+# Spots on the front of a shirt, each a bone: height and distance from the middle. They hang on the trunk, and where a thigh comes up
+# into the shirt the wearer moves them out of its way. Named lap_ with the row from below and the column from his right.
+LAPS = [(1.135, (0.067, 0.094)), (1.210, (0.063, 0.098)), (1.300, (0.050, 0.100)), (1.410, (0.088, 0.120))]
+ASIDE = (-0.145, -0.055, 0.055, 0.145)
+
+
+def laps(points):
+    """How much of each point of a shirt hangs on each spot: one part for every row and column."""
+    x, y, z = points.T
+    rows = [1.085] + [row[0] for row in LAPS] + [1.500]
+    columns = (-0.215,) + ASIDE + (0.215,)
+    tent = lambda v, at, i: np.clip(np.minimum((v - at[i - 1]) / (at[i] - at[i - 1]), (at[i + 1] - v) / (at[i + 1] - at[i])), 0, 1)
+    # Low down only the very front: at his sides the shirt stays in the belt.
+    low = smoothstep(1.260, 1.170, z)
+    edge = lambda above, below: above + (below - above) * low
+    ahead = smoothstep(edge(0.030, -0.018), edge(-0.030, -0.056), y) * smoothstep(edge(0.215, 0.180), edge(0.145, 0.120), np.abs(x))
+    # The belt holds the end of it, or one could look in over the belt.
+    ahead = ahead * smoothstep(1.132, 1.172, z)
+    return {"lap_%d%d" % (r, c): ahead * tent(z, rows, r + 1) * tent(x, columns, c + 1) for r in range(len(LAPS)) for c in range(len(ASIDE))}
+
+
+def with_folds(rig):
+    """Adds those bones to the skeleton, lying exactly like the ones they follow. Returns their names."""
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    bones = rig.data.edit_bones
+    made = []
+    for name, of in FOLDS.items():
+        for side in ("_L", "_R"):
+            like, bone = bones[of + side], bones.new(name + side)
+            bone.head, bone.tail, bone.roll, bone.parent = like.head, like.tail, like.roll, like.parent
+            made.append(name + side)
+    for r, (high, ahead) in enumerate(LAPS):
+        for c, aside in enumerate(ASIDE):
+            bone = bones.new("lap_%d%d" % (r, c))
+            bone.head = (aside, -ahead[1 if abs(aside) < 0.1 else 0], high)
+            bone.tail = bone.head + Vector((0, 0, 0.05))
+            bone.parent = bones["pelvis"]
+            made.append(bone.name)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return made
 
 
 def bell(x, middle, wide, power=2):
@@ -134,15 +182,17 @@ def with_pads(figure, how):
     """The body with the hard shells on it: what the uniform really lies on. Also how much each point belongs to the shoulder pads."""
     p, normals, names = figure.points, figure.normals, figure.names
     big = how["pad"]
-    shoulder, hip, knee = figure.bones["upper_arm_L"][1], figure.bones["thigh_L"][1], figure.bones["thigh_L"][2]
+    shoulder = figure.bones["upper_arm_L"][1]
     of = lambda *kinds: figure.w[:, [i for i, n in enumerate(names) if n.split("_")[0] in kinds]].sum(axis=1)
     free = 1 - np.clip(of("forearm", "twist", "hand", *body.FINGERS), 0, 1)
     x, z = np.abs(p[:, 0]), p[:, 2]
     ahead = p[:, 1] < 0.03
-    # Plates over chest and back: one flat arch in front and one behind, not the shape of the muscles under them. Their lower edge
-    # is a real edge, higher at the sides under the arms.
+    # Plates over chest and back: one flat arch in front and one behind, not the shape of the muscles under them. The cloth over their
+    # lower edge runs down to the belly in a slope.
     low = np.where(ahead, 1.400, 1.385) - 0.012 * big + 0.50 * np.maximum(x - 0.09, 0)
-    plate = smoothstep(low - 0.007, low + 0.010, z) * smoothstep(0.225, 0.185, x) * smoothstep(0.045, 0.075, x + 1.3 * np.maximum(1.585 - z, 0)) * free
+    # Round the neck there are none: the collar lies on him.
+    off_neck = np.maximum(smoothstep(0.088, 0.128, np.hypot(x, p[:, 1] - 0.022)), smoothstep(1.570, 1.530, z))
+    plate = smoothstep(low - 0.050, low + 0.022, z) * smoothstep(0.225, 0.185, x) * off_neck * free
     chest = np.interp(z, [1.38, 1.46, 1.53, 1.58, 1.63], [-0.112, -0.113, -0.098, -0.076, -0.036]) - 0.008 * big + 1.5 * x * x
     back = np.interp(z, [1.36, 1.46, 1.53, 1.58, 1.63], [0.146, 0.155, 0.152, 0.138, 0.105]) + 0.008 * big - 1.3 * x * x
     points = p.copy()
@@ -155,22 +205,14 @@ def with_pads(figure, how):
     for sign in (1, -1):
         axes = [vec(sign * math.cos(slope), 0, -math.sin(slope)), vec(0, 1, 0), vec(sign * math.sin(slope), 0, math.cos(slope))]
         middle = vec(sign * (shoulder[0] + 0.004 + 0.006 * big), 0.026, shoulder[2] - 0.004)
-        sizes = (0.110 + 0.018 * big, 0.090 + 0.018 * big, 0.052 + 0.013 * big)
+        sizes = (0.088 + 0.014 * big, 0.077 + 0.014 * big, 0.045 + 0.011 * big)
         inside = (p[:, 0] * sign > 0.06) * free
         moved, much = boxed(points, middle, axes, sizes, 5.0, inside)
         points = moved
         hard = np.maximum(hard, smoothstep(0.001, 0.006, much))
-    # Thigh pads lie in front and a little outside, knee pads on the kneecap: plates with an edge.
-    front = smoothstep(0.10, 0.55, -normals[:, 1])
-    down = (hip[2] - z) / (hip[2] - knee[2])
-    legs = of("thigh", "shin")
-    centre = np.interp(down, [0, 1], [hip[0], knee[0]])
     oval = lambda dx, dz, power: (np.abs(dx) ** power + np.abs(dz) ** power) ** (1 / power)
-    thigh = smoothstep(1.10, 0.76, oval((x - centre - 0.004) / 0.060, (down - 0.50) / 0.215, 2.6))
-    cap = smoothstep(1.08, 0.86, oval((x - knee[0]) / 0.050, (z - knee[2] - 0.018) / 0.066, 2.4))
-    more = (0.0085 * thigh + 0.0120 * cap) * front * smoothstep(0.5, 0.9, legs)
     # Hip pads and the one behind on the tail bone, only just to be seen.
-    more += 0.005 * smoothstep(1.1, 0.8, oval((p[:, 1] - 0.03) / 0.060, (z - 1.075) / 0.050, 2.4)) * smoothstep(0.7, 0.95, np.abs(normals[:, 0]))
+    more = 0.004 * smoothstep(1.1, 0.8, oval((p[:, 1] - 0.03) / 0.060, (z - 1.075) / 0.050, 2.4)) * smoothstep(0.7, 0.95, np.abs(normals[:, 0]))
     points = points + normals * more[:, None]
     padded = body.Figure.__new__(body.Figure)
     padded.__dict__.update(figure.__dict__)
@@ -277,12 +319,25 @@ def hung(figure, how, sleeve):
     pin = np.maximum(np.maximum(top, tuck), np.maximum(0.97 * cuff, 0.55 * hard))
     pit = bell(np.linalg.norm((at - vec(0, 0.03, 1.475)) * vec(0, 1, 1), axis=1), 0, 0.10) * bell(np.abs(at[:, 0]), 0.19, 0.06)
     loose = np.clip(np.maximum(hangs(at), 0.8 * pit) * (1 - hard), 0, 1)
-    points = drape(under, points, faces, pin, loose, (0.004, 0.058), 40, 0.7)
+    points = drape(under, points, faces, pin, loose, (0.002, 0.040), 40, 1.6)
+    # Only folds as long as a hand are left: small ones would look like noise.
+    lines = body.edges_of(faces)
+    calm = smoothstep(0.05, 0.25, 1 - pin)
+    points = points + (body.eased(points, lines, 6) - points) * calm[:, None]
     points = under.outside(points, 0.0032)
     return points, body.triangles(faces), np.column_stack([at, along, on_arm.astype(float), hard])
 
 
-def jersey(figure, how, title, sleeve=0.285):
+def snug(figure, points, gap):
+    """Where points lie when they are brought onto the skin, gap above it."""
+    found = np.empty_like(points)
+    for i, q in enumerate(points):
+        spot, normal, _, _ = figure.tree.find_nearest(Vector(q))
+        found[i] = np.array(spot) + np.array(normal) * gap
+    return found
+
+
+def jersey(figure, how, title, sleeve=0.245):
     """A tight shirt over the pads, tucked in. Values: round the body, height, depth, along the arm, distance to the neck, to the
     hem of the sleeve, and how much it lies on something hard."""
     points, tris, values = kept(hung, title, figure, how, sleeve)
@@ -291,30 +346,37 @@ def jersey(figure, how, title, sleeve=0.285):
     shoulder, waist = figure.bones["upper_arm_L"][1], figure.bones["pelvis"][1][2] + WAIST
     # Cloth can't crumple where the plates meet beside the neck: it is stretched over them.
     top = smoothstep(shoulder[2] - 0.050, shoulder[2] - 0.010, at[:, 2]) * smoothstep(0.235, 0.205, np.abs(at[:, 0]))
+    away = np.hypot(at[:, 0], at[:, 1] - 0.022)
+    top *= smoothstep(0.095, 0.130, away)
     lines = body.edges_of([tuple(int(i) for i in t) for t in tris])
     for _ in range(3):
         points = points + (body.eased(points, lines, 12) - points) * top[:, None]
         points = points + (under.outside(points, 0.0036) - points) * top[:, None]
     points = points + (body.eased(points, lines, 2) - points) * top[:, None]
-    # On top of the pads the opening is close to the neck, with a small point in front.
-    middle = figure.bones["neck"][1]
-    side, deep = np.abs(points[:, 0]) / 0.086, (points[:, 1] - middle[1] + 0.012) / 0.098
-    outward = np.where(points[:, 2] > shoulder[2] - 0.080, (np.hypot(side, deep) - 1) * 0.086, 0.05)
-    # Behind it goes straight across at the foot of the neck.
-    # It eases down to there instead of stepping down.
-    behind = shoulder[2] + 0.050 + 0.5 * np.clip(points[:, 1] - middle[1] - 0.030, -0.12, 0.03) - points[:, 2]
-    eases = 0.060
-    outward = np.maximum(outward, behind) + np.maximum(eases - np.abs(outward - behind), 0) ** 2 / (4 * eases)
-    # The point in front runs up to the side of the neck and no further out: beyond it the shoulder stays covered.
-    vee = 0.75 * np.abs(points[:, 0]) + (1.560 - points[:, 2]) * 0.9 + 0.002
-    beside = np.abs(points[:, 0]) - 0.090
-    eases = 0.020
-    vee = np.maximum(vee, beside) + np.maximum(eases - np.abs(vee - beside), 0) ** 2 / (4 * eases)
-    outward = np.minimum(outward, np.where(points[:, 1] < 0, vee, 1))
+    # At the neck the cloth comes down off the pads onto him, and the collar goes round where neck and shoulders meet. In front it
+    # dips to a short point.
+    close = smoothstep(0.125, 0.092, away) * smoothstep(1.520, 1.560, at[:, 2])
+    points = points + (snug(figure, points, 0.0042) - points) * close[:, None]
+    # Between neck and pads it runs down his trapezius: nothing stands up beside the collar.
+    away = np.hypot(points[:, 0], points[:, 1] - 0.022)
+    beside = smoothstep(0.190, 0.150, away) * smoothstep(1.560, 1.600, points[:, 2])
+    roof = 1.664 + 0.004 * smoothstep(0.09, 0.15, away)
+    points[:, 2] -= np.maximum(points[:, 2] - roof, 0) * beside * smoothstep(0.070, 0.090, away)
+    points = points + (body.eased(points, lines, 6) - points) * (beside * (1 - close))[:, None]
+    points = figure.outside(points, 0.0042)
+    away = np.hypot(points[:, 0], points[:, 1] - 0.022)
+    around_neck = 1.676 - 0.10 * np.clip(0.03 - points[:, 1], 0, 0.06)
+    vee = 1.580 + 1.05 * np.sqrt(points[:, 0] ** 2 + 0.00002) + 1.6 * np.maximum(points[:, 1] + 0.030, 0)
+    eases = 0.034
+    rim = np.minimum(around_neck, vee) - np.maximum(eases - np.abs(around_neck - vee), 0) ** 2 / (4 * eases)
+    outward = np.where((points[:, 2] > 1.50) & (away < 0.14), rim + 1.5 * np.maximum(away - 0.088, 0) - points[:, 2], 0.05)
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, outward, at, along, on_arm, hard)
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, sleeve - along[:, 0], 0.1), flat, along, on_arm, hard)
     points, tris, flat, along, on_arm, hard = body.clip(points, tris, np.where(on_arm[:, 0] > 0.5, 0.1, points[:, 2] - (waist - 0.036)), flat, along, on_arm, hard)
-    points = under.outside(neat(points, tris), 0.0036)
+    points = neat(points, tris)
+    far = smoothstep(0.150, 0.200, np.hypot(points[:, 0], points[:, 1] - 0.022))
+    far = np.maximum(far, smoothstep(1.600, 1.560, points[:, 2]))[:, None]
+    points = figure.outside(points + (under.outside(points, 0.0036) - points) * far, 0.0036)
     line = body.border(tris)
     ends = np.unique(line)
     points[ends] = body.eased(points, line, 2, 0.5)[ends]
@@ -325,53 +387,156 @@ def jersey(figure, how, title, sleeve=0.285):
     # Print lies on the cloth as it hangs, so that numbers keep straight edges; round the arms it follows the sleeve.
     still = body.eased(points, body.edges_of([tuple(int(i) for i in t) for t in tris]), 10)
     flat = flat + (still - flat) * smoothstep(0.215, 0.180, np.abs(flat[:, 0]))[:, None]
-    values = np.column_stack([body.around(flat), flat[:, 2], flat[:, 1], along[:, 0] * on_arm[:, 0], body.nearest_line(points, neck), body.nearest_line(points, hem), hard[:, 0]])
+    sewn_on = body.eased(along * on_arm, body.edges_of([tuple(int(i) for i in t) for t in tris]), 8)
+    # The rings round the sleeve run as evenly as they are sewn on.
+    along = along * on_arm + (sewn_on - along * on_arm) * smoothstep(0.060, 0.100, sewn_on) * smoothstep(0.002, 0.012, body.nearest_line(points, hem))[:, None]
+    values = np.column_stack([body.around(flat), flat[:, 2], flat[:, 1], along[:, 0], body.nearest_line(points, neck), body.nearest_line(points, hem), hard[:, 0]])
     return body.hemmed(points, tris, body.normals_of(points, tris), 0.006, values)
 
 
+# The pads in the trousers: where their middle is (round the leg from the outer seam, and height), half their width and height, how much
+# narrower they are below, and how thick. gridiron_cloth.gdshader sews round the same ovals.
+THIGH_PAD = dict(at=(0.140, 0.845), half=(0.068, 0.108), taper=0.20, thick=0.0080)
+KNEE_PAD = dict(at=(0.149, 0.620), half=(0.074, 0.076), taper=0.06, thick=0.0095)
+
+
+def oval(turn, z, pad):
+    """0 in the middle of a pad, 1 on its edge."""
+    dz = (z - pad["at"][1]) / pad["half"][1]
+    dx = (turn - pad["at"][0]) / (pad["half"][0] * (1 + pad["taper"] * np.clip(dz, -1, 1)))
+    return (np.abs(dx) ** 2.5 + np.abs(dz) ** 2.5) ** (1 / 2.5)
+
+
+def leg_turn(figure, points):
+    """How far round the leg from the outer seam, in metres: above 0 in front and below 0 behind."""
+    axis = [figure.bones["thigh_L"][1], figure.bones["thigh_L"][2], figure.bones["shin_L"][2]]
+    down = [-a[2] for a in axis]
+    x = np.abs(points[:, 0]) - np.interp(-points[:, 2], down, [a[0] for a in axis])
+    y = points[:, 1] - np.interp(-points[:, 2], down, [a[1] for a in axis])
+    return np.arctan2(-y, x) * 0.095
+
+
 def trousers(figure, how, end=0.355):
-    """Tight trousers that end under the knee, over thigh and knee pads. Values: round the leg from the outer seam, height, depth, x,
-    distance to the hem, distance to the waist."""
+    """Trousers as tight as tights that end under the knee, with pads in them. Values: round the leg from the outer seam, height, depth,
+    x, distance to the hem, distance to the waist. Nothing falls here: stretched cloth has no folds of its own but at the joints, and
+    those the shader draws."""
     under = with_pads(figure, how)
     p = figure.points
-    hip, knee, ankle = figure.bones["thigh_L"][1], figure.bones["thigh_L"][2], figure.bones["shin_L"][2]
+    hip, ankle = figure.bones["thigh_L"][1], figure.bones["shin_L"][2]
     waist = figure.bones["pelvis"][1][2] + WAIST
     arms = figure.w[:, [i for i, n in enumerate(figure.names) if n.split("_")[0] in ("upper", "forearm", "twist", "hand") + body.FINGERS]].sum(axis=1) > 0.02
     keep = (p[:, 2] < waist + 0.10) & (p[:, 2] > ankle[2] + end - 0.09) & ~arms
     at, faces = piece(figure, keep, 2)
     points, _ = piece(under, keep, 2)
-
-    def gap(q):
-        # Between the legs there is no room for more.
-        inside = smoothstep(0.045, 0.012, np.abs(q[:, 0])) * smoothstep(hip[2] + 0.02, hip[2] - 0.06, q[:, 2])
-        return 0.0036 * (1 - 0.6 * inside)
-
-    points = loosened(under, points, faces, gap, 4, 4)
-    down = (hip[2] - at[:, 2]) / (hip[2] - knee[2])
-    pin = np.maximum(smoothstep(waist - 0.045, waist - 0.012, at[:, 2]), 0.97 * smoothstep(ankle[2] + end + 0.045, ankle[2] + end + 0.015, at[:, 2]))
-    behind = smoothstep(-0.2, 0.5, under.normals[0][1] * 0 + (at[:, 1] - 0.02) / 0.06)
-    # Loose behind the knee, round it above and below its pad, and in the groin; smooth on thigh and seat.
-    loose = np.maximum(bell(down, 0.97, 0.13) * (0.35 + 0.65 * behind), 0.75 * bell(down, -0.02, 0.16) * smoothstep(0.05, -0.03, at[:, 1] - 0.02))
-    points = drape(under, points, faces, pin, loose, (0.006, 0.050), 36, 1.4)
-    points = under.outside(points, 0.0034)
+    low = ankle[2] + end
+    points = loosened(under, points, faces, lambda q: 0.0036, 4, 6)
+    # Over the crotch and between the seat the cloth goes straight across.
+    lines = body.edges_of(faces)
+    spans = bell(at[:, 0], 0, 0.045) * smoothstep(0.880, 0.920, at[:, 2]) * smoothstep(1.10, 1.04, at[:, 2])
+    for _ in range(3):
+        points = points + (body.eased(points, lines, 14) - points) * spans[:, None]
+        points = under.outside(points, 0.0034)
+    normals = body.normals_of(points, faces)
+    turn, z = leg_turn(figure, at), at[:, 2]
+    rise = np.zeros(len(points))
+    for pad in (THIGH_PAD, KNEE_PAD):
+        t = oval(turn, z, pad)
+        # A plate that is a little thicker in the middle, with a real edge, pressed in where it is sewn round.
+        rise = np.maximum(rise, pad["thick"] * (0.74 + 0.26 * np.clip(1 - t * t, 0, 1)) * smoothstep(1.02, 0.86, t)) - 0.0012 * bell(t, 1.08, 0.07)
+    # The elastic in the hem holds on to the sock.
+    rise -= 0.0010 * smoothstep(low + 0.022, low + 0.012, z)
+    points = points + normals * rise[:, None]
+    # Right under the crotch the thighs touch: no light comes through there.
+    shut = bell(at[:, 2], 0.915, 0.062, 4) * smoothstep(0.35, 0.75, -normals[:, 0] * np.sign(at[:, 0])) * smoothstep(0.065, 0.045, np.abs(at[:, 0]))
+    shut = body.eased(shut, lines, 2)
+    points[:, 0] += (np.sign(at[:, 0]) * np.minimum(np.abs(points[:, 0]), 0.0035) - points[:, 0]) * shut
     # Legs don't cross.
     leg = at[:, 2] < hip[2] - 0.085
     sign = np.sign(at[:, 0])
     points[leg, 0] = np.where(points[leg, 0] * sign[leg] < 0.002, 0.002 * sign[leg], points[leg, 0])
     tris = body.triangles(faces)
-    points, tris, flat = body.clip(points, tris, waist + 0.006 - points[:, 2], at)
-    points, tris, flat = body.clip(points, tris, points[:, 2] - (ankle[2] + end), flat)
-    side = flat * vec(1, 1, 1)
-    side[:, 0] = np.abs(side[:, 0])
-    axis = [hip, knee, ankle]
-    middle_x = np.interp(-side[:, 2], [-a[2] for a in axis], [a[0] for a in axis])
-    middle_y = np.interp(-side[:, 2], [-a[2] for a in axis], [a[1] for a in axis])
-    turn = np.arctan2(-(side[:, 1] - middle_y), side[:, 0] - middle_x) * 0.095
+    points, tris, flat = body.clip(points, tris, waist + 0.005 - points[:, 2], at)
+    points, tris, flat = body.clip(points, tris, points[:, 2] - low, flat)
     points = neat(points, tris)
-    ends = points[np.unique(body.border(tris))]
-    low = ends[ends[:, 2] < waist - 0.2]
-    values = np.column_stack([turn, flat[:, 2], flat[:, 1], points[:, 0], body.nearest_line(points, low), np.maximum(waist + 0.006 - points[:, 2], 0)])
+    values = np.column_stack([leg_turn(figure, flat), flat[:, 2], flat[:, 1], points[:, 0], np.maximum(points[:, 2] - low, 0), np.maximum(waist + 0.005 - points[:, 2], 0)])
     return body.hemmed(points, tris, body.normals_of(points, tris), 0.005, values)
+
+
+def leg_weights(figure, points, names):
+    """What trousers and socks hang on, by where a point is. Both ask here, so that one never comes through the other. In front the cloth
+    over the kneecap, and with it the pad, turns half as far as the shin; behind, it folds in one place. The same at the hip."""
+    found = np.zeros((len(points), len(names)))
+    x, y, z = points.T
+    hip, knee = figure.bones["thigh_L"][1], figure.bones["shin_L"][1]
+    between = lambda ahead, front, side, back: np.where(ahead > 0, side + (front - side) * ahead, side - (back - side) * ahead)
+    ahead = np.clip((0.025 - y) / 0.055, -1, 1)
+    down = knee[2] - z
+    shin = smoothstep(between(ahead, 0.042, 0.010, 0.000), between(ahead, 0.118, 0.100, 0.080), down)
+    thigh = smoothstep(between(ahead, 0.075, 0.015, 0.000), between(ahead, 0.140, 0.110, 0.080), -down)
+    cap = 1 - shin - thigh
+    ahead = np.clip((hip[1] - y) / 0.085, -1, 1)
+    down = hip[2] - between(ahead, 0.090, 0.040, 0.050) - z
+    wide = between(ahead, 0.060, 0.090, 0.130)
+    above, below = smoothstep(0, 1, -down / wide), smoothstep(0, 1, down / wide)
+    fold = 1 - above - below
+    # The seam between the legs stays with the hips.
+    middle = bell(x, 0, 0.040) * smoothstep(0.850, 0.910, z)
+    above, below, fold = above + 0.55 * middle * (below + fold), below * (1 - 0.55 * middle), fold * (1 - 0.55 * middle)
+    left = smoothstep(-1, 1, x / (0.002 + 0.045 * smoothstep(0.850, 0.930, z)))
+    for side, share in (("_L", left), ("_R", 1 - left)):
+        for name, much in (("hip_fold", fold), ("thigh", below * thigh), ("knee_fold", below * cap), ("shin", below * shin)):
+            found[:, names.index(name + side)] = much * share
+    found[:, names.index("pelvis")] = above
+    return found
+
+
+def shirt_weights(own, shirt, names):
+    """What a shirt hangs on: the trunk, the neck at its collar, and for the pads the shoulder joint and the collar bone."""
+    points, tris, v = shirt
+    column = names.index
+    forearms = [("%s%s" % (a, s), "upper_arm" + s) for s in ("_L", "_R") for a in ("forearm", "twist")]
+    others = forearms + [("thigh_L", "pelvis"), ("thigh_R", "pelvis"), ("head", "neck")]
+    edges = body.edges_of([tuple(int(i) for i in t) for t in tris])
+    tight = own.weights_near(points, others)
+    # As the skin of the neck is hung in watch/players/joint_skin.gd.
+    neck = own.bones["neck"][1]
+    far = np.hypot(points[:, 0] - neck[0], points[:, 1] - neck[1])
+    stays = 0.88 * (1 - smoothstep(0.090, 0.170, far)) * (points[:, 2] > neck[2] - 0.14)
+    for s in ("_L", "_R"):
+        moved = tight[:, column("clavicle" + s)] * stays
+        tight[:, column("clavicle" + s)] -= moved
+        tight[:, column("chest")] += moved
+    loose = body.eased(tight, edges, 10)
+    loose[:, column("chest")] += loose[:, column("neck")]
+    loose[:, column("neck")] = 0
+    close = smoothstep(0.060, 0.012, v[:, 4])[:, None] * (points[:, 2] > 1.50)[:, None]
+    weights = np.column_stack([tight * close + loose * (1 - close), np.zeros((len(points), len(names) - len(own.names)))])
+    hard = body.eased(v[:, 6:7], edges, 6)[:, 0]
+    for s in ("_L", "_R"):
+        arm = weights[:, column("upper_arm" + s)].copy()
+        # A raised arm tips the cup; where the cloth is soft it goes round the joint in an arc.
+        soft = arm * smoothstep(0.25, 0.95, arm)
+        weights[:, column("upper_arm" + s)] = soft * (1 - hard)
+        weights[:, column("arm_fold" + s)] = (arm - soft) * (1 - hard) + 0.55 * arm * hard
+        weights[:, column("clavicle" + s)] += 0.45 * arm * hard
+    # The cuff grips the arm and goes wherever that goes.
+    for s, way in (("_L", 1), ("_R", -1)):
+        grips = smoothstep(0.070, 0.190, v[:, 3]) * (points[:, 0] * way > 0) * (points[:, 2] > 1.25)
+        grips = body.eased(grips[:, None], edges, 3)
+        weights = weights * (1 - grips)
+        weights[:, column("upper_arm" + s)] += grips[:, 0]
+    # The end of it is held by the belt, however far he bends.
+    held = smoothstep(1.235, 1.160, points[:, 2])[:, None]
+    weights = weights * (1 - held)
+    weights[:, column("pelvis")] += held[:, 0]
+    spots = laps(points)
+    weights = weights * (1 - sum(spots.values()))[:, None]
+    for name, much in spots.items():
+        weights[:, column(name)] = much
+    # The picture has four bones for a point. The fifth goes to nothing smoothly, so that no step is seen where it drops out.
+    fifth = -np.sort(-weights, axis=1)[:, 4:5]
+    weights = np.maximum(weights - fifth, 0)
+    return weights / weights.sum(axis=1, keepdims=True), hard
 
 
 def belt(figure, pants, shirt):
@@ -394,15 +559,14 @@ def belt(figure, pants, shirt):
                 if hit[0] is not None:
                     far[i] = max(far[i], 0.5 - hit[3])
         # A strap spans small hollows.
-        for _ in range(3):
-            far = np.maximum(far, (np.roll(far, 1) + np.roll(far, -1)) / 2)
+        far = np.maximum(far, (np.roll(far, 1) + np.roll(far, -1)) / 2)
         return (np.roll(far, 1) + far * 2 + np.roll(far, -1)) / 4
 
     top = np.maximum.reduce([reach(high - q) for q in (0.001, 0.006, 0.011, 0.016)])
     bottom = np.maximum.reduce([reach(low + q) for q in (0.001, 0.006, 0.011, 0.016)])
     made, faces, given = [], [], []
     # Its edge inside at the top, the outside with two thin rounded edges, and the edge inside below.
-    outline = [(1.0, -0.004), (1.0, 0.0022), (0.93, 0.0034), (0.07, 0.0034), (0.0, 0.0022), (0.0, -0.004)]
+    outline = [(1.0, -0.006), (1.0, 0.0012), (0.93, 0.0024), (0.07, 0.0024), (0.0, 0.0012), (0.0, -0.006)]
     length = 0.0
     spots = [vec(math.sin(i / around * math.tau), -math.cos(i / around * math.tau), 0) for i in range(around + 1)]
     for i in range(around + 1):
@@ -422,10 +586,19 @@ def belt(figure, pants, shirt):
     centre = (high + low) / 2
     line = [lies(0.027 * np.sign(math.cos(a)) * abs(math.cos(a)) ** 0.45, centre + 0.0195 * np.sign(math.sin(a)) * abs(math.sin(a)) ** 0.45, 0.0062) for a in np.linspace(0, math.tau, 17)]
     parts = [tube(line, [0.0030] * 17, 6), tube([lies(-0.026, centre, 0.0066), lies(0.0, centre, 0.0080), lies(0.026, centre, 0.0072)], [0.0022] * 3, 5)]
+    # The loops of the trousers that hold it: short bands over the strap, marked between cloth and metal.
+    loops = []
+    for turn in (28, 72, 118, 160, 200, 242, 288, 332):
+        i = turn / 360 * around
+        way, aside = vec(math.sin(math.radians(turn)), -math.cos(math.radians(turn)), 0), vec(math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0)
+        at = lambda t, out: middle + way * (np.interp(i, range(around), top) * t + np.interp(i, range(around), bottom) * (1 - t) + out) + vec(0, 0, low + (high - low) * t)
+        loops.append(loft([ring(at(t, out), 0.0052, 0.0013, 4.0, aside, unit(np.cross(aside, unit(at(t2, out2) - at(t, out))))) for t, out, t2, out2 in ((1.16, 0.000, 1.10, 0.0034), (1.07, 0.0036, 0.9, 0.0042), (0.5, 0.0042, 0.4, 0.0042), (-0.07, 0.0036, -0.14, 0.001), (-0.20, 0.000, -0.24, -0.003))], 10, 1))
     metal_points, metal_faces = merge(parts)
+    loop_points, loop_faces = merge(loops)
     faces = [tuple(int(i) for i in f) for f in faces] + [tuple(int(i) + len(made) for i in f) for f in metal_faces]
-    points = np.vstack([np.array(made), metal_points])
-    values = np.vstack([given, np.column_stack([metal_points[:, 0], np.full(len(metal_points), 0.5), np.ones(len(metal_points))])])
+    faces += [tuple(int(i) + len(made) + len(metal_points) for i in f) for f in loop_faces]
+    points = np.vstack([np.array(made), metal_points, loop_points])
+    values = np.vstack([given, np.column_stack([metal_points[:, 0], np.full(len(metal_points), 0.5), np.ones(len(metal_points))]), np.column_stack([loop_points[:, 0], loop_points[:, 2], np.full(len(loop_points), 0.3)])])
     return points, body.triangles(faces), values
 
 
@@ -525,7 +698,7 @@ def cleat(figure):
 
 def kept(make, title, *given):
     """A garment made before with the same instructions is taken from the workshop's shelf."""
-    text = "".join(inspect.getsource(f) for f in (make, *([hung] if make is jersey else []), muscles, neat, with_pads, boxed, drape, piece, loosened, sewn.smoothed_figure)) + repr(given[1:]) + repr(QUICK)
+    text = "".join(inspect.getsource(f) for f in (make, *([hung] if make is jersey else []), muscles, neat, with_pads, boxed, drape, snug, oval, leg_turn, piece, loosened, sewn.smoothed_figure)) + repr([THIGH_PAD, KNEE_PAD]) + repr(given[1:]) + repr(QUICK)
     path = os.path.join(SHELF, "%s_%s_%s.npz" % (make.__name__, title, hashlib.md5(text.encode()).hexdigest()[:12]))
     if not os.path.exists(path):
         points, tris, values = make(*given)
@@ -573,7 +746,7 @@ def pads(pictures, wanted):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     plain = sewn.smoothed_figure()
     rig = rigging.make_armature(plain)
-    names = plain.names
+    names = plain.names + with_folds(rig)
     zero = np.zeros
     figures = {}
     for title, how in BUILDS.items():
@@ -602,55 +775,60 @@ def pads(pictures, wanted):
             bpy.ops.object.modifier_apply(modifier="Fewer")
         say(title, len(made.data.polygons), "triangles")
 
-    forearms = [("%s%s" % (a, s), "upper_arm" + s) for s in ("_L", "_R") for a in ("forearm", "twist")]
     for title, (shirt, legs, strap) in clothes.items():
         own = figures[title]
         end = "" if title == "strong" else "_" + title
         naked = (own.points, own.polygons)
-        v = shirt[2]
-        weights = build.cloth_weights(own, shirt[0], shirt[1], forearms + [("thigh_L", "pelvis"), ("thigh_R", "pelvis"), ("head", "chest"), ("neck", "chest")], 8)
-        # Hard shells go with the chest and the collar bone, not with the arm that moves under them.
-        hard = body.eased(v[:, 6:7], body.edges_of(shirt[1]), 6)[:, 0]
-        for side in ("_L", "_R"):
-            arm = weights[:, names.index("upper_arm" + side)].copy()
-            weights[:, names.index("upper_arm" + side)] = arm * (1 - 0.74 * hard)
-            weights[:, names.index("clavicle" + side)] += arm * 0.74 * hard
+        # What is under the belt is cut off.
+        points, tris, v = body.clip(shirt[0], shirt[1], shirt[0][:, 2] - 1.119, shirt[2])
+        shirt = points, tris, v
+        weights, hard = shirt_weights(own, shirt, names)
         put("shirt" + end, shirt, v[:, [0, 1]], v[:, [2, 3]], [v[:, 4] * 10, v[:, 5] * 10, hard], weights, [naked, shirt[:2], legs[:2]], 26000)
         v = legs[2]
-        weights = build.cloth_weights(own, legs[0], legs[1], [("spine", "pelvis")] + [(n + s, "shin" + s) for s in ("_L", "_R") for n in ("foot", "toe")], 10)
-        # The top is held by the belt, however far he bends.
-        held = smoothstep(0.15, 0.05, v[:, 5])[:, None]
-        weights = weights * (1 - held)
-        weights[:, names.index("pelvis")] += held[:, 0]
+        weights = leg_weights(own, legs[0], names)
         put("pants_short" + end, legs, v[:, [0, 1]], v[:, [2, 3]], [v[:, 4] * 10, v[:, 5] * 10, np.ones(len(v))], weights, [naked, legs[:2], shirt[:2]], 18000)
         v = strap[2]
         weights = zero((len(strap[0]), len(names)))
         weights[:, names.index("pelvis")] = 1
         build.add("belt" + end, strap[0], strap[1], v[:, :2], zero((len(v), 2)), np.column_stack([np.ones(len(v)), v[:, 2], np.ones(len(v))]), names, weights, rig)
 
-    top, legs, _ = clothes.get("lean", clothes[wanted[0]])
-    inner = sewn.crew(figure)
-    v = inner[2]
-    weights = build.cloth_weights(figure, inner[0], inner[1], [("head", "neck")], 4)
-    put("crew", inner, v[:, [0, 1]], v[:, [2, 2]], [v[:, 3] * 10, np.ones(len(v))], weights, [(figure.points, figure.polygons), top[:2]], 2400)
+    # Long socks that end a hand under the knee, inside the trousers.
+    _, legs, _ = clothes[wanted[0]]
     detail = build.skin_detail(figure)
-    for side, part in zip("LR", sewn.long_sock(figure, detail["uv"][:, 1], 0.50, 1.03)):
+    for side, part in zip("LR", sewn.long_sock(figure, detail["uv"][:, 1], 0.600, 1.03)):
         v = part[2]
-        put("stirrup_" + side, part, v[:, [0, 1]], v[:, [2, 4]], [np.ones(len(v))] * 2, build.cloth_weights(figure, part[0], part[1], [], 1), [(figure.points, figure.polygons), legs[:2]], 2200)
+        # In the shoe it lies closer and bends like the shoe.
+        inside = smoothstep(0.150, 0.115, part[0][:, 2])[:, None]
+        part = part[0] - body.normals_of(part[0], part[1]) * 0.003 * inside, *part[1:]
+        weights = leg_weights(figure, part[0], names)
+        foot = np.column_stack([build.cloth_weights(figure, part[0], part[1], [], 1), zero((len(v), len(names) - len(figure.names)))])
+        shoe = np.column_stack([build.shoe_weights(plain, part[0], side), zero((len(v), len(names) - len(plain.names)))])
+        foot = foot * (1 - inside) + shoe * inside
+        share = smoothstep(0.30, 0.22, part[0][:, 2])[:, None]
+        put("stirrup_" + side, part, v[:, [0, 1]], v[:, [2, 4]], [np.ones(len(v))] * 2, weights * (1 - share) + foot * share, [(figure.points, figure.polygons), legs[:2]], 2200)
     left = cleat(plain)
     right = body.mirrored(*left)
     points = np.vstack([left[0], right[0]])
     tris = np.vstack([left[1], right[1] + len(left[0])])
     v = np.vstack([left[2], right[2]])
     weights = np.vstack([build.shoe_weights(plain, left[0], "L"), build.shoe_weights(plain, right[0], "R")])
+    weights = np.column_stack([weights, zero((len(weights), len(names) - weights.shape[1]))])
     # A low shoe bends at the ankle, over its edge.
     shade = build.bake_shading(points, body.normals_of(points, tris), build.tree_of([(points, tris)]))
     build.add("cleats", points, tris, v[:, [0, 1]], v[:, [2, 3]], np.column_stack([shade, v[:, 4] * 10, v[:, 3] / 4]), names, weights, rig)
     say("cleats", len(tris), "triangles")
 
     # Only what shows of the skin: below the sleeves and the neck. The head is a model of its own.
+    top = clothes[wanted[0]][0]
     gone = sewn.bare(figure, [(top[0], top[1], np.minimum(top[2][:, 4], top[2][:, 5]))], [0.030])
-    gone |= (figure.points[:, 2] < 1.22) & (figure.w[:, [i for i, n in enumerate(names) if n.split("_")[0] in ("pelvis", "spine", "chest", "thigh", "shin", "foot", "toe")]].sum(axis=1) > 0.6)
+    gone |= (figure.points[:, 2] < 1.22) & (figure.w[:, [i for i, n in enumerate(figure.names) if n.split("_")[0] in ("pelvis", "spine", "chest", "thigh", "shin", "foot", "toe")]].sum(axis=1) > 0.6)
+    # Nor is anything seen of his shoulders, and when he lifts an arm they would come up through the pads.
+    joint, elbow = figure.bones["upper_arm_L"][1], figure.bones["upper_arm_L"][2]
+    way = (elbow - joint) / np.linalg.norm(elbow - joint)
+    cuff = top[0][(top[2][:, 5] < 0.002) & (top[0][:, 0] > 0.2)]
+    inside = ((cuff - joint) @ way).min() - 0.020
+    folded = np.column_stack([np.abs(figure.points[:, 0]), figure.points[:, 1:]])
+    gone |= (folded[:, 0] > 0.135) & ((folded - joint) @ way < inside) & (figure.points[:, 2] > 1.20)
     head = np.array([figure.head_face(i) for i in range(len(figure.polygons))])
     polygons = [f for f, h in zip(figure.polygons, head) if not h and not gone[list(f)].all()]
     points = figure.points - figure.normals * figure.seam(False)[:, None]
@@ -659,8 +837,10 @@ def pads(pictures, wanted):
     number[used] = np.arange(len(used))
     polygons = [tuple(int(number[i]) for i in f) for f in polygons]
     shade = build.bake_shading(points[used], figure.normals[used], build.tree_of([(figure.points, figure.polygons), top[:2], legs[:2]]))
-    build.add("skin", points[used], polygons, detail["uv"][used], detail["uv2"][used], np.column_stack([shade, detail["color"][used]]), names, figure.w[used], rig)
+    bones = np.column_stack([figure.w[used], zero((len(used), len(names) - figure.w.shape[1]))])
+    build.add("skin", points[used], polygons, detail["uv"][used], detail["uv2"][used], np.column_stack([shade, detail["color"][used]]), names, bones, rig)
     say("skin")
+
     if pictures:
         for title in wanted:
             end = "" if title == "strong" else "_" + title

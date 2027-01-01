@@ -20,7 +20,7 @@ uniform float half_way = 0.0;
 void vertex() {
 	if (part == 2) {
 		// It goes inside the trousers' leg.
-		VERTEX -= NORMAL * 0.0045 * smoothstep(0.445, 0.462, 1.0 - UV.y);
+		VERTEX -= NORMAL * 0.0042 * smoothstep(0.447, 0.460, 1.0 - UV.y);
 	}
 }
 
@@ -74,8 +74,11 @@ void fragment() {
 		// Pressed lines along both edges, and the holes beside the buckle.
 		float line = band(edge, 0.0030, 0.0042);
 		float hole = smoothstep(0.0026, 0.0018, length(vec2((fract(at.x / 0.024) - 0.5) * 0.024, (at.y - 0.5) * 0.032))) * band(at.x, 0.036, 0.135);
-		dye *= 1.0 - (1.0 - metal) * (0.45 * line + 0.85 * hole);
-		raised = -(line + hole * 2.0) * (1.0 - metal);
+		dye *= 1.0 - step(COLOR.g, 0.15) * (0.45 * line + 0.85 * hole);
+		// The loops are sewn from the cloth of the trousers.
+		float loop = step(0.15, COLOR.g) * (1.0 - metal);
+		dye = mix(dye, accent, loop);
+		raised = -(line + hole * 2.0) * (1.0 - metal) * (1.0 - loop);
 		dye = mix(dye, vec3(0.62, 0.61, 0.58), metal);
 		rough = mix(0.42, 0.28, metal);
 	} else {
