@@ -153,10 +153,16 @@ func roll(now: Dictionary) -> Dictionary:
 			return {"how": "good", "to": _fresh()}
 		return {"how": "wide", "to": clampi(100 - spot + 7, 20, 99)}
 	if now["what"] == "punt":
-		var to := clampi(100 - (spot + roundi(rng.randfn(41, 7))), 5, 95)
-		if spot + 41 > 96:
-			to = clampi(to, 8, 20)
-		return {"how": "punt", "to": to}
+		var foot: Man = now["foot"]
+		var ahead := 100 - spot
+		var to := 0
+		if goes_for_corner(foot, ahead, rng.randf()):
+			to = roundi(corner(foot, rng))
+		else:
+			to = ahead - roundi(rng.randfn(41.0 + (float(foot.ratings.get("Kick power", 77)) - 77.0) * 0.14, 7.0))
+			if to < 5 and to > 0 and rng.randf() < 0.6:
+				to = 0
+		return {"how": "punt", "to": 20 if to <= 0 else clampi(to, 1, 95)}
 	return _roll_run(now) if now["run"] else _roll_pass(now)
 
 
@@ -165,6 +171,20 @@ static func chance(now: Dictionary) -> float:
 	var far: int = now["far"]
 	var foot: Man = now["foot"]
 	return clampf(0.99 - pow(maxf(far - 20, 0) / 38.0, 1.7) * 0.36 + (float(foot.ratings.get("Kick accuracy", 70)) - Gridder.shape(foot.place, "Kick accuracy") - 73) * 0.0042 + (float(foot.ratings.get("Kick power", 70)) - 80) * 0.004 * clampf((far - 32) / 20.0, 0.0, 1.0), 0.05, 0.99)
+
+
+## Whether the punter goes for the coffin corner: out of bounds as close to the goal line as he dares, so that nobody can bring it back.
+## Only near enough, and the better he knows the game, the more often he sees it. Others just kick it as far as they can. `ahead` is how
+## far it is to the goal line, `roll` a random number from 0 to 1.
+static func goes_for_corner(foot: Man, ahead: int, roll: float) -> bool:
+	var reach := 50.0 + (float(foot.ratings.get("Kick power", 77)) - 77.0) * 0.25
+	return roll < smoothstep(55.0, 92.0, float(foot.ratings.get("Awareness", 76))) * (1.0 - smoothstep(reach, reach + 10.0, float(ahead)))
+
+
+## How many yards from the goal line it goes out. At 0 or less it is too far, and a touchback. An accurate leg dares to aim closer.
+static func corner(foot: Man, dice: RandomNumberGenerator) -> float:
+	var sharp := clampf((float(foot.ratings.get("Kick accuracy", 76)) - 58.0) / 37.0, 0.0, 1.0)
+	return dice.randfn(lerpf(13.0, 7.2, sharp), lerpf(8.0, 4.4, sharp))
 
 
 func _fresh() -> int:
