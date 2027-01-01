@@ -20,6 +20,9 @@ const LIFTS_NOSE := 0.30
 const BOUNCE := 0.62
 const RUB := 0.55
 
+## The ground it falls on, if it is a real one.
+var surface: BseSurface
+
 var at := Vector3.ZERO
 var speed := Vector3.ZERO
 var turn := Basis.IDENTITY
@@ -142,14 +145,15 @@ func ground() -> void:
 	var deep := -(at.y + low.y)
 	if deep > 0.0:
 		var fast := speed.y
-		bump(at + low, Vector3.UP, deep, Vector3.ZERO, 0.0, BOUNCE, RUB)
+		bump(at + low, Vector3.UP, deep, Vector3.ZERO, 0.0, surface.bounce if surface else BOUNCE, surface.rub if surface else RUB)
 		if fast < -1.0:
 			bounces += 1
 		touched_ground = true
 		# Grass takes a little of its rolling every moment.
 		turning *= 0.985
-		speed.x *= 0.995
-		speed.z *= 0.995
+		var rolls := 0.995 if not surface else surface.rolls
+		speed.x *= rolls
+		speed.z *= rolls
 
 
 func meet(man: BseAthlete, h: float) -> void:

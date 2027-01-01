@@ -19,7 +19,7 @@ const SLANT := 0.24
 ## How far behind the middle of the ball his ankle is when he hits it,
 const BEHIND := 0.19
 ## The ball leaves a punter's hands so many seconds before his foot meets it.
-const DROPS := 0.34
+const LETS_FALL := 0.34
 const SNAPS_AT := {"goal": 15.5, "punt": 17.5}
 ## Crossbar and uprights, in metres.
 const BAR := 3.048
@@ -127,7 +127,7 @@ static func order(now: Dictionary, game: GridGame, chance := 1.0) -> Dictionary:
 	var foot: Man = now["foot"]
 	var what: String = "punt" if now["what"] == "punt" else "goal"
 	return {"people": units(game.men[now["side"]], game.men[1 - int(now["side"])], what, foot), "kind": "pass", "formation": "doubles", "strong": 1.0, "kicks": what, "chance": chance,
-		"power": float(foot.ratings.get("Kick power", 78)), "aim": float(foot.ratings.get("Kick accuracy", 75))}
+		"power": float(foot.ratings.get("Kick power", 78)), "aim": float(foot.ratings.get("Kick accuracy", 75)), "foot": foot}
 
 
 func _place_of(i: int) -> String:
@@ -487,7 +487,17 @@ func _aim_punt() -> void:
 	gross = clampf(gross, 24.0, maxf(ahead - short_of, 20.0)) if gross > ahead - short_of - 4.0 else maxf(gross, 24.0)
 	var hangs := clampf(4.40 * pow(gross / 45.0, 0.35) + (float(_call["power"]) - 80.0) * 0.008 + luck.randfn(0.0, 0.22), 3.6, 5.1)
 	var aside := luck.randfn(0.0, 7.5) + (signf(luck.randf() - 0.5) * 5.0)
-	var goal := Vector3(gross * YARD, 1.3, clampf(aside, -23.0, 23.0))
+	aside = clampf(aside, -23.0, 23.0)
+	# A punter who knows the game goes for the coffin corner from there: over the sideline just before the goal line, and it is placed
+	# where it went out. How close he gets and whether it does go out is up to his accuracy. Anybody slices one now and then.
+	if _call.has("foot") and GridGame.goes_for_corner(_call["foot"], roundi(ahead), luck.randf()):
+		gross = clampf(ahead - GridGame.corner(_call["foot"], luck) + 1.0, 24.0, ahead + 4.0)
+		aside = signf(aside) * (FIELD + luck.randfn(2.0, 3.4 - float(_call["aim"]) * 0.024))
+		hangs = clampf(hangs - 0.35, 3.4, 4.6)
+		_note("he goes for the corner")
+	elif luck.randf() < 0.05:
+		aside = signf(aside) * luck.randf_range(23.0, 29.0)
+	var goal := Vector3(gross * YARD, 1.3, aside)
 	var way := goal - ball.at
 	_launch = Vector3(way.x / hangs * 1.15, hangs * 4.9 * 1.08, way.z / hangs * 1.15)
 	var tried := GridBall.new()
@@ -751,8 +761,8 @@ func _punt(man: GridBody) -> void:
 		return
 	var left := (_best_at - swing()) / QUICKER
 	if dropped < 0.0:
-		_offers_it(man, clampf(1.0 - (left - DROPS) / 0.35, 0.0, 1.0))
-		if left <= DROPS:
+		_offers_it(man, clampf(1.0 - (left - LETS_FALL) / 0.35, 0.0, 1.0))
+		if left <= LETS_FALL:
 			_drop(man, maxf(left, 0.05))
 	elif _is_there(man):
 		_kick()
@@ -1236,7 +1246,7 @@ func ending() -> Dictionary:
 	if kicks == "goal":
 		return {"how": "good" if good else "wide", "to": 25 if good else clampi(int(ahead) + 7, 20, 99), "post": hit_post}
 	var made := {"how": "punt", "to": 20 if touchback else clampi(roundi(ahead - spot), 1, 99), "ends": result, "touchback": touchback, "hangs": _comes_down,
-		"gross": clampi(roundi((ahead if touchback else minf(_lands.x / YARD if ball.bounces == 0 or _tried.has(RETURNER) else spot, ahead))), 0, 99), "returner": people[RETURNER]}
+		"gross": clampi(roundi((ahead if touchback else spot if result == "out of bounds" else minf(_lands.x / YARD if ball.bounces == 0 or _tried.has(RETURNER) else spot, ahead))), 0, 99), "returner": people[RETURNER]}
 	made["back"] = maxi(roundi(_lands.x / YARD - spot), 0) if result.begins_with("returned") else 0
 	if _brings_down:
 		made["tackler"] = _brings_down

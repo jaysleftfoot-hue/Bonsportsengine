@@ -26,6 +26,10 @@ static func page(on: Canvas) -> void:
 		if Coaches.closed(world) == "":
 			board.refuses = func(coach: Dictionary) -> String: return Coaches.refuses(world, at, coach)
 		board.purse = "%s a year is free for this job" % Coaches.money(maxi(Coaches.room_for(world, at), 0))
+	if world.sport == Sport.FOOTBALL and at > 0:
+		board.also = func(coach: Dictionary) -> Array:
+			var one := Coaches.book_of(coach, at)
+			return [["Playbook", one["name"]], ["Style", one["style"]]]
 	board.shape = ICONS.get(world.sport, "ball")
 	board.ink = look.ink
 	board.quiet = look.quiet
@@ -69,7 +73,7 @@ static func page(on: Canvas) -> void:
 	var low := all.end.y - 34
 	if at > 0:
 		on.paint(func(to: Canvas) -> void:
-			var words := "Your assistants spend their own points. What they know counts most in their own job."
+			var words := "Your coordinators call the plays from their own playbooks, which can't be changed." if world.sport == Sport.FOOTBALL else "Your assistants spend their own points. What they know counts most in their own job."
 			look.box_strip(to, Rect2(all.position.x, low, all.size.x, 34))
 			look.say(to, Rect2(all.position.x + 14, low, all.size.x - 28, 34), (Coaches.closed(world) + " " + words) if Coaches.closed(world) != "" else words, look.label, 17 if ball else 14, look.quiet))
 		return

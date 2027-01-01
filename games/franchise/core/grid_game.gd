@@ -60,9 +60,9 @@ func _init(its_world: World, its_game: Dictionary, in_detail := false) -> void:
 			_u[who]["rush"] += 0.4 * Coaches.gives(clubs[who], "rush")
 	_ordinary = Playbook.ORDINARY[w.college]
 	for who in 2:
-		_plans.append(w.plan if clubs[who] == w.user else Playbook.plan_against(w, clubs[who], clubs[1 - who]))
+		_plans.append(Playbook.plan_of(w) if clubs[who] == w.user else Playbook.plan_against(w, clubs[who], clubs[1 - who]))
 		books.append(Playbook.of(clubs[who]))
-		_decks.append(Playbook.decks(books[who], w.stars if clubs[who] == w.user else []))
+		_decks.append(Playbook.decks(books[who]))
 		# A book they don't know yet costs them a little on every play.
 		_rust.append((100.0 - clubs[who].known) * 0.0075)
 		var mine := {}

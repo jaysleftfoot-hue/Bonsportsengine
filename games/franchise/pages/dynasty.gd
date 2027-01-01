@@ -43,7 +43,7 @@ static func frame(on: Canvas) -> void:
 		to.draw_rect(Rect2(60, 653, 1130, 1.5), look.SILVER)
 		to.draw_colored_polygon(PackedVector2Array([Vector2(1172, 652), Vector2(1280, 652), Vector2(1280, 680), Vector2(1158, 680)]), Color("eef2f8"))
 		look.say(to, Rect2(1174, 652, 96, 28), "BonSports", look.head, 19, look.RED, HORIZONTAL_ALIGNMENT_CENTER)
-		look.say(to, Rect2(700, 684, 556, 34), "1–5 Section   Q / E Page   Enter Open   Esc Back", look.label, 17, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
+		look.say(to, Rect2(700, 684, 556, 34), "1–%d Section   Q / E Page   Enter Open   Esc Back" % app.sections.size(), look.label, 17, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT)
 		look.say(to, Rect2(96, 684, 560, 34), "%s%s   %s" % ["#%d   " % club.rank if club.rank else "", club.record(), world.place_text(club)], look.label, 18, look.ink))
 	Ticker.make(on, Rect2(88, 654, 1072, 24), _scores(world))
 	on.sheet(Rect2(0, 0, 1280, 720)).paint(func(to: Canvas) -> void:
@@ -57,8 +57,9 @@ static func frame(on: Canvas) -> void:
 	Press.make(on, Rect2(1222, 5, 34, 34), "Save and leave", app.title, "round", "settings")
 	if first:
 		return
+	var step := minf(148.0, 850.0 / app.sections.size())
 	for i in app.sections.size():
-		var tab := Press.make(on, Rect2(24 + i * 148, 66, 142, 34), app.sections[i][0], func() -> void: app.enter(i), "tab")
+		var tab := Press.make(on, Rect2(24 + i * step, 66, step - 6, 34), app.sections[i][0], func() -> void: app.enter(i), "tab")
 		tab.lit = i == app.section
 	if world.phase in ["season", "playoffs"]:
 		Press.make(on, Rect2(880, 67, 126, 32), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
