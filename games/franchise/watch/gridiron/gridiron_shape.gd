@@ -22,7 +22,7 @@ const JOBS := {
 const OUT := {"line": 0.010, "back": -0.010, "wide": -0.024, "cover": -0.021, "passer": -0.021}
 
 ## How far forward his belly hangs, in metres.
-var belly := 0.0
+var hangs := 0.0
 
 
 func _init(player: Player, job := "") -> void:
@@ -39,7 +39,7 @@ func _init(player: Player, job := "") -> void:
 	trunk = size / even
 	heavy = clampf((sqrt(player.weight / 200.0 / (player.height / MODEL_HEIGHT)) - 1.0) / HEAVY_BUILD, -1.2, 3.6)
 	shoulders = 0.012 + 0.004 * heavy + SHOULDER * (size / even - 1.0) + float(OUT.get(job, 0.0))
-	belly = 0.005 * clampf(heavy - 1.6, 0.0, 1.6) if job == "line" else 0.0
+	hangs = 0.005 * clampf(heavy - 1.6, 0.0, 1.6) if job == "line" else 0.0
 
 
 ## Big men in this sport are firm: what they weigh is spread over hips, back and chest, and doesn't hang over the belt.
@@ -52,11 +52,11 @@ func fitted(skin: Skin) -> Skin:
 	var fitting := super(skin)
 	_fold(fitting, skin)
 	_lap(fitting, skin)
-	if belly > 0.0:
+	if hangs > 0.0:
 		for i in fitting.get_bind_count():
 			var share: float = {"spine": 1.0, "pelvis": 0.35, "hip_fold_L": 0.18, "hip_fold_R": 0.18, "chest": 0.25}.get(str(fitting.get_bind_name(i)), 0.0)
 			if share > 0.0:
-				fitting.set_bind_pose(i, fitting.get_bind_pose(i) * Transform3D(Basis(), Vector3(0, 0, belly * share)))
+				fitting.set_bind_pose(i, fitting.get_bind_pose(i) * Transform3D(Basis(), Vector3(0, 0, hangs * share)))
 	return fitting
 
 
