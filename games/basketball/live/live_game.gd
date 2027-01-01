@@ -393,7 +393,8 @@ func _shooting(man: LiveMan) -> void:
 	var leaves := up * 1.12
 	if not free:
 		leaves = maxf(leaves, up * 0.90 + (man.rise_of(man.plan["share"]) - shape.early) / LiveMan.PULL)
-	var push := smoothstep(up * 0.80, leaves - 0.05, man.since)
+	# It goes up faster and faster and leaves the fingers at its fastest.
+	var push := pow(clampf((man.since - up * 0.62) / maxf(leaves - up * 0.62, 0.05), 0.0, 1.0), 1.8)
 	place = place.lerp(Vector2(0.27 if free else 0.36, overhead), push)
 	man.low = 0.0
 	# The legs push first and are straight when the arms are.
@@ -410,7 +411,7 @@ func _shooting(man: LiveMan) -> void:
 		man.plan["jumped"] = true
 		if not free:
 			man.jump(man.plan["share"])
-	if man.plan.get("jumped", false) and (free or man.rise < shape.early) and man.since > up * 1.12:
+	if man.plan.get("jumped", false) and (free or man.rise < shape.early) and man.since > maxf(up * 1.12, leaves - STEP * 0.5):
 		_let_fly(man, spot3)
 
 

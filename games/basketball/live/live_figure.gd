@@ -16,6 +16,8 @@ class Foot:
 	var step := -1.0
 
 
+## How far he leans for every metre per second and per second that he speeds up, in radians.
+const LEANS := 0.017
 const TWIST_MOST := 1.05
 const STEP_TIME := 0.24
 
@@ -39,6 +41,14 @@ var hand_ball: Array[float] = [0.0, 0.0]
 var meets := 0.0
 ## What each hand shows (see LiveGesture): empty when it does something else.
 var shown: Array[Array] = [[], []]
+## What they showed last, and how far the hands still are from what they do now.
+var _shows := 0
+var _did := [0, 0]
+## How deep a shoe in the air is over somebody else's, and the room he makes for it.
+var dodge: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _beside_him: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _hand_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _hand_off: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var ball_at := Vector3.ZERO
 var lean := Vector2.ZERO
 var bend := 0.0
@@ -118,6 +128,9 @@ var guarding := 0.0
 var _reeling := BseSpring.new()
 var _wrenched := BseSpring.new()
 var _sinking := BseSpring.new()
+## How far he fell, and how long he is down again. The recordings say how legs take that.
+var _gives := 0.0
+var _since_down := 9.0
 var _dragging := BseSpring.new()
 var _plants: Array = [null, null]
 var _plant_lift: Array = [0.0, 0.0]
@@ -272,7 +285,7 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	stoop = lerpf(stoop, lerpf(before.stoop, after.stoop, share), quick)
 	var pushing := ((speed - _was) / maxf(time, 0.001)).limit_length(8.0) if time > 0.0 and not after.up else Vector2.ZERO
 	_was = speed
-	lean = lean.lerp(pushing * 0.017, 1.0 - exp(-time * 6.0))
+	lean = lean.lerp(pushing * LEANS, 1.0 - exp(-time * 6.0))
 	lean = lean.limit_length(0.21)
 	_reel(before, after, share, time)
 	_show_hands(after, time)
@@ -283,11 +296,13 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 			goes = false
 		hand_share[i] = move_toward(hand_share[i], 1.0 if goes else 0.0, time * (9.0 if goes else 4.0))
 		var on := after.on_left if i == 0 else after.on_right
+		var gets := 1.0 if on else 0.0
 		if on and hand_ball[i] < 1.0 and not after.dribbles:
 			# The nearer hand has it first. The other one is on it when it got there.
 			var away := body.palms[i].distance_to(ball_at + body.ahead)
-			on = away < 0.24 or away <= body.palms[1 - i].distance_to(ball_at + body.ahead) or hand_ball[i] < 0.5
-		hand_ball[i] = move_toward(hand_ball[i], 1.0 if on else 0.0, time * 10.0)
+			if away >= 0.24 and away > body.palms[1 - i].distance_to(ball_at + body.ahead):
+				gets = 0.5
+		hand_ball[i] = move_toward(hand_ball[i], gets, time * 10.0)
 	var near := INF
 	for i in 2:
 		if not after.has_ball and hand_share[i] > 0.0 and (after.goes_left if i == 0 else after.goes_right):
@@ -308,6 +323,15 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	for i in 2:
 		if shown[i]:
 			hand_at[i] = _beside(i, shown[i][0])
+	# From one thing his hands did to the next there is a way, not a jump.
+	for i in 2:
+		var doing := _shows if shown[i] else 0
+		if doing != _did[i]:
+			_did[i] = doing
+			_hand_off[i] = (_hand_was[i] - hand_at[i]).limit_length(1.2) if hand_share[i] > 0.0 and hand_ball[i] <= 0.0 else Vector3.ZERO
+		_hand_off[i] = _hand_off[i] * exp(-time * 9.0)
+		hand_at[i] += _hand_off[i]
+		_hand_was[i] = hand_at[i]
 	watch = ball_now
 	if eyes > 0.0:
 		var ahead := place + face * 6.0
@@ -346,6 +370,7 @@ func _show_hands(now: LiveFrame.Pose, time: float) -> void:
 		kind = [0, 0, LiveGesture.FOLDED, 0, 0, LiveGesture.HEAD][_mood()]
 	for i in 2:
 		shown[i] = LiveGesture.hand(kind, i, now.main_hand, since) if kind else []
+	_shows = kind
 
 
 ## How he waits: 0 with his hands on his hips, 1 on his knees, 2 folded, 3 and 4 hanging, 5 on his head. He changes it now and then.
@@ -511,13 +536,16 @@ func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose)
 		_sinking.speed.x = 0.0
 	else:
 		if _air > 0.6 and _fell >= 0.0:
-			_sinking.speed.x += minf(1.2 + 1.3 * _most_high, 2.6)
+			# As deep as he fell far, and deeper when he is tired or heavy.
+			_gives = clampf(_most_high, 0.10, 0.70) * (1.0 + 0.30 * now.tired) * clampf(player.weight / 215.0, 0.90, 1.25)
+			_since_down = 0.0
 			_fell = -1.0
 			_most_high = 0.0
 		var rest := lerpf(0.010, 0.030, fmod(id * 0.43, 1.0)) * alert * (1.0 - minf(bend, 1.0)) + pushing.length() * lerpf(0.0055, 0.004, handling)
 		_sinking.step(Vector3(rest, 0, 0), time, 260.0, 19.0)
 		_sinking.hold_within(0.24)
-		sink = maxf(_sinking.at.x, -0.02)
+		_since_down += time
+		sink = maxf(_sinking.at.x + _gives * LiveMotion.landing(_since_down), -0.02)
 	_most_high = maxf(_most_high, high)
 	strides = move_toward(strides, clampf((fast - 0.4) / 3.2, 0.0, 1.0) if not now.up else 0.0, time * 4.0)
 	swing = sin(TAU * (phase + 0.22))
@@ -611,7 +639,7 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 	if now.act == LiveMan.Do.SHOOT:
 		motion.weight = move_toward(motion.weight, 0.0, time * 4.0)
 	else:
-		motion.choose(speed.dot(forward), speed.dot(Vector2(forward.y, -forward.x)), maxf(now.low, 0.45 * handling + 0.55 * hunch), time)
+		motion.choose(speed.dot(forward), speed.dot(Vector2(forward.y, -forward.x)), maxf(now.low, 0.45 * handling + 0.55 * hunch), time, lean.dot(speed) / maxf(speed.length(), 0.5) / LEANS)
 		if now.has_ball and not now.walks and now.leaves <= 0.0:
 			# With his feet on the floor his hips don't walk.
 			motion.weight = move_toward(motion.weight, 0.0, time * 9.0)
@@ -644,8 +672,13 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 		else:
 			# In the air, or on its way to where the engine has it.
 			var u := now.foot_share[i] if now.foot_share[i] < before.foot_share[i] or before.foot_down[i] else lerpf(before.foot_share[i], now.foot_share[i], share)
-			_apart[i] = _apart[i].move_toward(Vector2.ZERO, time * (3.0 + _apart[i].length() * 14.0))
-			foot.is_down = down and _apart[i].length() < 0.01
+			# He sets it down beside somebody's shoe and not on it.
+			_beside_him[i] = (_beside_him[i] + dodge[i] * minf(time * 25.0, 1.0)).limit_length(0.16)
+			if dodge[i] == Vector2.ZERO:
+				_beside_him[i] = _beside_him[i].move_toward(Vector2.ZERO, time * 0.25)
+			var still := _apart[i].distance_to(_beside_him[i])
+			_apart[i] = _apart[i].move_toward(_beside_him[i], time * (3.0 + still * 14.0))
+			foot.is_down = down and _apart[i].distance_to(_beside_him[i]) < 0.01
 			foot.yaw = rotate_toward(foot.yaw, now.foot_yaw[i], time * 9.0)
 			var swings := motion.swing(i, clampf(u, 0.0, 1.0))
 			var step := sin(PI * u) * clampf(0.03 + maxf(now.foot_far[i], _apart[i].length()) * 0.13, 0.03, 0.11)
@@ -656,6 +689,7 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 			foot.lift = up if absf(foot.lift - up) < time * 2.5 else move_toward(foot.lift, up, time * 2.5)
 			foot.tip = move_toward(foot.tip, 0.0 if foot.is_down else lerpf(0.12 * sin(PI * u), clampf(swings.z, -0.25, 1.15), motion.weight), time * 16.0)
 		foot.at = at + _apart[i]
+		dodge[i] = Vector2.ZERO
 	_follows = true
 	# Legs are only so long: with his feet far apart he sinks.
 	var leg := LiveBody.LEG * shape().legs
@@ -692,7 +726,7 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 	if aloft or now.act == LiveMan.Do.SHOOT:
 		motion.weight = move_toward(motion.weight, 0.0, time * 4.0)
 	else:
-		motion.choose(speed.dot(forward), beside, maxf(now.low, 0.45 * handling + 0.55 * hunch), time)
+		motion.choose(speed.dot(forward), beside, maxf(now.low, 0.45 * handling + 0.55 * hunch), time, lean.dot(speed) / maxf(speed.length(), 0.5) / LEANS)
 	motion.feel(phase)
 	var lands_soon := high < _most_high - 0.02 and high < 0.38
 	knee = move_toward(knee, 1.0 if aloft and one_leg and not lands_soon and dunk < 0.0 else 0.0, time * (6.0 if lands_soon else 5.0))

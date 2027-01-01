@@ -420,7 +420,7 @@ func move(time: float, with_ball: bool) -> void:
 		var change := want - speed
 		# Legs brake harder than they start, and give less the faster he already is.
 		var braking := change.dot(speed) < 0.0
-		can *= 1.25 if braking else 1.0 - 0.55 * clampf(speed.length() / top, 0.0, 1.0)
+		can *= 1.25 if braking else 1.0 - 0.72 * clampf(speed.length() / top, 0.0, 1.0)
 		speed += change.limit_length(can * time)
 		at += speed * time
 	set_for = set_for + time if speed.length() < 0.7 and not is_up() else 0.0

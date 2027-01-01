@@ -22,6 +22,9 @@ const FAST := 3.6
 const BACK := 0.5
 ## They stay this far from each other.
 const SKIN := 0.05
+## How far ahead they see each other coming, in seconds, and how much sooner that lets them make room at most.
+const AHEAD := 0.07
+const SOONER := 0.14
 
 ## How far arms, legs and body are pushed aside now, in the world.
 var aside: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -29,7 +32,11 @@ var _speed: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.
 var _deep: Array[float] = [-1.0, -1.0, -1.0, -1.0, -1.0]
 var _out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var skeleton: Skeleton3D
+var _took := 0.0
 var _bones := {}
+## How early he makes room, in metres between the two.
+var skin := SKIN
+var most: Array[float] = MOST.duplicate()
 ## The same as lists: every bone once and where it is now, and per part its name, which two of them it joins and how thick it is.
 var _used := PackedInt32Array()
 var _places := PackedVector3Array()
@@ -63,7 +70,9 @@ func _init(of: Skeleton3D, body := BODY) -> void:
 		_soles.append([back * Vector3.BACK, back * Vector3.DOWN])
 
 
-func measure() -> void:
+## time is how long ago he was measured last. With it he sees somebody coming, and not only when they touch.
+func measure(time := 0.0) -> void:
+	_took = time
 	var out := skeleton.global_transform
 	var size := out.basis.get_scale().y
 	for i in _used.size():
@@ -87,7 +96,12 @@ func measure() -> void:
 
 ## Puts a part where it is now, with its middle and how far it goes from there.
 func _part(name: String, from: Vector3, to: Vector3, thick: float) -> void:
-	parts[name] = [from, to, thick, (from + to) * 0.5, from.distance_to(to) * 0.5 + thick]
+	var middle := (from + to) * 0.5
+	var moves := Vector3.ZERO
+	if parts.has(name):
+		# The same picture again changes nothing.
+		moves = (middle - (parts[name][3] as Vector3)) / _took if _took > 0.0 else parts[name][5]
+	parts[name] = [from, to, thick, middle, from.distance_to(to) * 0.5 + thick, moves.limit_length(12.0)]
 
 
 func _felt(what: int, deep: float, out: Vector3) -> void:
@@ -102,7 +116,7 @@ static func meet(one: BseParts, two: BseParts) -> void:
 		var a: Array = one.parts[name]
 		var mine: int = MOVES[name]
 		var half: Vector3 = a[3]
-		var long: float = a[4] + SKIN
+		var long: float = a[4] + one.skin + SOONER
 		for with: String in two.parts:
 			var b: Array = two.parts[with]
 			var there: Vector3 = b[3]
@@ -111,9 +125,10 @@ static func meet(one: BseParts, two: BseParts) -> void:
 				continue
 			var near := Geometry3D.get_closest_points_between_segments(a[0], a[1], b[0], b[1])
 			var gap := near[0] - near[1]
-			var deep: float = a[2] + b[2] + SKIN - gap.length()
+			var deep: float = a[2] + b[2] + one.skin - gap.length()
 			var his: int = MOVES[with]
 			var out := gap.normalized()
+			deep += clampf(((b[5] as Vector3) - (a[5] as Vector3)).dot(out) * AHEAD, 0.0, SOONER)
 			if out.length_squared() < 0.5:
 				out = (half - there).normalized()
 			if mine >= 2 and his >= 2:
@@ -162,7 +177,7 @@ func give_way(time: float, holds: Array[bool]) -> void:
 			_speed[1] = _speed[0]
 			aside[0] = (aside[0] + aside[1]) * 0.5
 			aside[1] = aside[0]
-		aside[i] = (aside[i] + _speed[i] * time).limit_length(MOST[i])
+		aside[i] = (aside[i] + _speed[i] * time).limit_length(most[i])
 		_deep[i] = -1.0
 
 

@@ -8,7 +8,7 @@ enum Job {LEAD, TRAIL, CENTER, COACH}
 const STRIPES := "official"
 const SUIT := "coach"
 ## Nobody of the crew comes closer to a player than this, in metres.
-const ROOM := 0.66
+const ROOM := 0.84
 
 ## One of them.
 class One:
@@ -156,7 +156,7 @@ func _places(way: float) -> void:
 				one.goal = Vector2(home * clampf(7.0 + home * ball.x * 0.18, 5.4, 9.4), -(LiveGame.HALF_WIDE + 0.72))
 		one.look = ball - one.at
 	if sim.phase == LiveGame.Phase.TIP:
-		all[2].goal = Vector2(0, -0.72) if sim.ball.speed.length() < 0.1 else Vector2(0, -2.6)
+		all[2].goal = Vector2(0, -0.92) if sim.ball.speed.length() < 0.1 else Vector2(0, -2.6)
 	elif sim.phase == LiveGame.Phase.BREAK:
 		_break_places()
 

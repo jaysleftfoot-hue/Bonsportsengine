@@ -36,12 +36,14 @@ static var _gaits: Array[Gait] = []
 static var _loops := {}
 static var _shots := {}
 static var _parts := 32
+static var _landing := PackedFloat32Array()
 
 ## How much of each way he moves now, and how much the recordings decide at all.
 var shares := PackedFloat32Array([1, 0, 0, 0, 0, 0])
 var weight := 0.0
 ## Above 0 he goes to his left, below to his right.
 var sideways := 0.0
+var upright := 1.0
 var pace := 1.0
 var stand := 0.5
 var land := 0.4
@@ -63,6 +65,7 @@ static func _load() -> void:
 		return
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	_parts = int(data["samples"])
+	_landing = PackedFloat32Array(data["landing"])
 	for name in NAMES:
 		var from: Dictionary = data["gaits"][name]
 		var one := Gait.new()
@@ -90,7 +93,9 @@ func _init(id := 0, legs := 1.0) -> void:
 
 
 ## Which way of moving fits: ahead and aside are his speed seen from his hips, low is how deep his stance is, from 0 to 1.
-func choose(ahead: float, aside: float, low: float, time: float) -> void:
+## pushes is how hard he speeds up, in metres per second and per second: short quick steps then, and his body ahead of them. Once he
+## is fast he is nearly upright.
+func choose(ahead: float, aside: float, low: float, time: float, pushes := 0.0) -> void:
 	var fast := Vector2(ahead, aside).length()
 	weight = move_toward(weight, smoothstep(0.35, 1.15, fast), time * 5.0)
 	if fast > 0.05:
@@ -114,6 +119,8 @@ func choose(ahead: float, aside: float, low: float, time: float) -> void:
 		stand += shares[i] * gait.stand
 		land += shares[i] * gait.land
 		late += shares[i] * (gait.gap - 0.5)
+	pace *= 1.0 + 0.22 * clampf(pushes / 4.0, 0.0, 1.0) * smoothstep(7.0, 3.5, fast)
+	upright = lerpf(upright, lerpf(1.0, 0.55, smoothstep(3.5, 6.0, fast) * clampf(1.0 - pushes / 4.0, 0.0, 1.0)), 1.0 - exp(-time * 6.0))
 	# Long legs take longer steps, and fewer of them.
 	pace /= sqrt(_legs)
 	gap = 0.5 + late * sideways
@@ -146,6 +153,8 @@ func feel(phase: float) -> void:
 	for k: int in [0, 3, 5, 6, 8]:
 		trunk[k] *= _much
 	trunk[7] += _leans
+	trunk[4] *= upright
+	trunk[7] *= upright
 
 
 ## How far a foot is on its way, how high it is (legs) and how far the toes point down, for a part of its step in the air.
@@ -196,6 +205,16 @@ static func bounce(on: float, low: float) -> PackedFloat32Array:
 		var deep: PackedFloat32Array = _loops["low"]
 		out[k] = lerpf(lerpf(calm[from * 5 + k], calm[to * 5 + k], at - int(at)), lerpf(deep[from * 5 + k], deep[to * 5 + k], at - int(at)), low)
 	return out
+
+
+## How much lower his hips are this long after his feet came down, for every metre he fell.
+static func landing(since: float) -> float:
+	_load()
+	var at := since * 15.0
+	var from := int(at)
+	if from >= _landing.size() - 1:
+		return 0.0
+	return lerpf(_landing[from], _landing[from + 1], at - from)
 
 
 ## The body of a right-handed shooter: hips ahead of his feet (legs), hips and back bent, hips and back turned, and to the side.

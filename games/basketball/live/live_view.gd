@@ -200,6 +200,24 @@ func _meet() -> void:
 		for k in range(i + 1, on.size()):
 			if on[i].place.distance_squared_to(on[k].place) < 1.7:
 				LiveSolid.meet(on[i].body.solid, on[k].body.solid)
+				_mind_feet(on[i], on[k])
+				_mind_feet(on[k], on[i])
+
+
+## A shoe on its way down looks for room between the shoes that already stand there.
+func _mind_feet(one: LiveFigure, other: LiveFigure) -> void:
+	for i in 2:
+		if one.feet[i].is_down:
+			continue
+		var own: Array = one.body.solid.parts["foot_L" if i == 0 else "foot_R"]
+		for name: String in ["foot_L", "foot_R", "calf_L", "calf_R"]:
+			var his: Array = other.body.solid.parts[name]
+			var near := Geometry3D.get_closest_points_between_segments(own[0], own[1], his[0], his[1])
+			var gap := Vector2(near[0].x - near[1].x, near[0].z - near[1].z)
+			var deep: float = own[2] + his[2] + 0.02 - gap.length()
+			if deep > 0.0 and absf(near[0].y - near[1].y) < 0.25:
+				var out := gap.normalized() if gap.length() > 0.005 else (one.place - other.place).normalized()
+				one.dodge[i] += out * deep
 
 
 func _everybody() -> Array:
