@@ -1073,8 +1073,10 @@ func _out_of_hands(skeleton: Skeleton3D, out: Transform3D, into: Transform3D, of
 		for part: Array in _fingers.segments(skeleton, i):
 			parts.append([part[0], part[1], round + (SKIN_FINGER if part[2] else SKIN_PALM) / size])
 		var wrist := skeleton.get_bone_global_pose(_arm[i]["end"]).origin
-		parts.append([wrist.lerp(skeleton.get_bone_global_pose(_arm[i]["lower"]).origin, 0.7), wrist, round + lerpf(SKIN_ARM.x, SKIN_ARM.y, 0.5) / size])
-	for turn in 5:
+		var elbow := skeleton.get_bone_global_pose(_arm[i]["lower"]).origin
+		parts.append([wrist.lerp(elbow, 0.5), wrist, round + lerpf(SKIN_ARM.x, SKIN_ARM.y, 0.4) / size])
+		parts.append([elbow, wrist.lerp(elbow, 0.5), round + SKIN_ARM.y / size])
+	for turn in 8:
 		var most := 0.0
 		for part: Array in parts:
 			var gap := ball - Geometry3D.get_closest_point_to_segment(ball, part[0], part[1])

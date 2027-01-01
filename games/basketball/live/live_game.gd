@@ -822,6 +822,8 @@ func _poking(man: LiveMan) -> void:
 
 ## This much of the closing speed comes back when two bodies meet.
 const BOUNCE := 0.08
+## How much further ahead of him than his body a runner touches somebody.
+const STRIDES := 0.09
 
 
 func _bodies_meet() -> void:
@@ -835,10 +837,14 @@ func _bodies_meet() -> void:
 			var gap := two.at - one.at
 			var room := one.wide + two.wide
 			var far2 := gap.length_squared()
-			if far2 >= room * room or absf(one.high - two.high) > 1.1:
+			if far2 >= (room + 2.0 * STRIDES) * (room + 2.0 * STRIDES) or absf(one.high - two.high) > 1.1:
 				continue
 			var far := sqrt(far2)
 			var out := gap / far if far > 0.001 else Vector2.RIGHT
+			# A runner's knees and feet are ahead of him, so he needs more room that way.
+			room += STRIDES * (smoothstep(1.5, 4.5, one.speed.dot(out)) + smoothstep(1.5, 4.5, -two.speed.dot(out)))
+			if far >= room:
+				continue
 			var heavy := one.mass * one.strong
 			var other := two.mass * two.strong
 			# Someone planted is harder to move than someone on his toes or in the air.
