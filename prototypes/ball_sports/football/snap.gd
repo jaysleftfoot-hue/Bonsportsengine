@@ -1338,9 +1338,16 @@ func _is_last(man: Man, has: Man) -> bool:
 	if (man.middle.x - has.middle.x) * ahead < 2.0:
 		return false
 	for other in crowd.men:
-		if other != man and other.team == man.team and not other.limp and (other.middle.x - man.middle.x) * ahead > 0.0:
+		# Somebody deeper but far out at the sideline is no help.
+		if other != man and other.team == man.team and not other.limp and (other.middle.x - man.middle.x) * ahead > 0.0 and absf(other.middle.z - has.middle.z) < LAST_WIDE:
 			return false
 	return true
+
+
+const LAST_WIDE := 7.0
+## The last man has to be on his way back when the runner gets to him: so many seconds ahead he starts, and at this share of his speed.
+const BACKS_UP := 0.85
+const GOES_BACK := 0.68
 
 
 ## Does he leave his feet for him? Only when he won't get there running, and when a dive reaches him. A good tackler judges that well.
@@ -1478,16 +1485,19 @@ func _chase(man: Man, has: Man, line: bool) -> void:
 		# First across to where he runs, then back with him.
 		var aside := has.middle.z + has.speed.z * 0.6 - man.middle.z
 		# Far away and in line with him he comes up, so that it doesn't end 20 yards downfield; close to him he gives way.
-		var gives := maxf(has.speed.x * ahead, 0.0) * 0.55 if far < 6.0 else -3.0 * clampf(1.2 - absf(aside) / 4.0, 0.0, 1.0)
+		var comes := maxf(has.speed.x * ahead, 0.0)
+		var gives := comes * GOES_BACK if far < 3.0 + comes * BACKS_UP else -1.5 * clampf(1.2 - absf(aside) / 4.0, 0.0, 1.0)
 		# In front of him he goes along sideways in short steps, no faster than he can turn back when the runner cuts.
 		var off := has.middle.z - man.middle.z
 		var along := clampf(has.speed.z * 0.45 + off * 2.0, -2.4, 2.4)
 		var square := (1.0 - smoothstep(1.2, 3.0, absf(off))) * (1.0 - smoothstep(9.0, 12.0, far))
-		var stays := Vector3(ahead * gives, 0, lerpf(aside * 2.5, along, square))
+		# Across to where he runs, and there slow enough sideways that one cut doesn't beat him.
+		var over := clampf(aside * 1.5 + has.speed.z * 0.4, -5.0, 5.0)
+		var stays := Vector3(ahead * gives, 0, lerpf(over, along, square))
 		man.want = man.want.lerp(stays.limit_length(man.top), smoothstep(0.35, 0.80, knows))
 		# Coming at a sprint he slows down over some steps.
 		var goes := _flat(man.speed)
-		man.want = goes + (man.want - goes).limit_length(3.5)
+		man.want = goes + (man.want - goes).limit_length(6.0)
 		man.face = atan2(gap.x, gap.z)
 	if far < 4.5 and _flat(man.speed - has.speed).dot(gap) > 0.0:
 		# Close to him he turns to where the runner will be, not to where he is.
