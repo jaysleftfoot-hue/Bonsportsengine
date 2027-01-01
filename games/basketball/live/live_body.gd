@@ -52,6 +52,8 @@ const JOINS_HARD := 60.0
 const JOINS_MOST := 0.10
 ## How fast an arm that got past what its joints allow comes back, in radians per second.
 const STOPS := 4.0
+## The forearm rolls no faster than this, in radians a second. A nearly straight elbow has no side of its own that could be trusted.
+const ROLLS_FASTEST := 12.0
 ## How far the toes of a foot on the floor point in or out from his hips before it turns with them, in radians.
 const TOES_IN := 0.45
 const TOES_OUT := 0.80
@@ -105,6 +107,9 @@ var _turns: Array[BseTurn] = [BseTurn.new(), BseTurn.new(), BseTurn.new(), BseTu
 var _sides: Array[BseTurn] = [BseTurn.new(), BseTurn.new()]
 # The arms as they were drawn, for hands that then go to where the ball is.
 var _drawn: Array[Dictionary] = [{}, {}]
+## Which way each elbow folds, seen from the chest.
+var _hinges: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _fores: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
 var _joins: Array[BseFollow] = [BseFollow.new(), BseFollow.new()]
 # How far each foot is turned on its ball because the hip over it has come round.
 var _swivel: Array[float] = [0.0, 0.0]
@@ -765,11 +770,21 @@ func _bend(skeleton: Skeleton3D, i: int, out: Transform3D, arm: Array[Vector3], 
 	var grip := (parts["fingers"] as Vector3) * ALONG + (parts["normal"] as Vector3) * OUT
 	elbows[i] = BseArm.seen_elbow(arm, start, held, side)
 	var line := (arm[1] - arm[0]).normalized()
-	_aim(skeleton, parts["upper"], BseLimb.frame((arm[0] - start).normalized(), arm[2]) * (parts["upper_basis"] as Basis))
-	var fore := BseLimb.frame(line, arm[2])
+	var snaps := figure.pose.act == LiveMan.Do.SHOOT and i == figure.pose.main_hand
+	var hinge := arm[2]
+	# The fold he had comes along as the forearm swings round.
+	var was_line := held * _fores[i]
+	var rolls := ROLLS_FASTEST * time * (3.0 if snaps else 1.0)
+	if _hinges[i] != Vector3.ZERO and was_line.dot(line) > -0.99:
+		var was := (Quaternion(was_line, line) * (held * _hinges[i])).slide(line).normalized()
+		hinge = was.rotated(line, clampf(was.signed_angle_to(hinge.slide(line).normalized(), line), -rolls, rolls))
+	_hinges[i] = held.inverse() * hinge
+	_fores[i] = held.inverse() * line
+	var upper := (arm[0] - start).normalized()
+	_aim(skeleton, parts["upper"], BseLimb.frame(upper, hinge.slide(upper).normalized()) * (parts["upper_basis"] as Basis))
+	var fore := BseLimb.frame(line, hinge)
 	_aim(skeleton, parts["lower"], fore * (parts["lower_basis"] as Basis))
 	var neutral := fore * (parts["end_basis"] as Basis)
-	var snaps := figure.pose.act == LiveMan.Do.SHOOT and i == figure.pose.main_hand
 	var bends := _hands[i].step(can.bends_for(neutral, turned, line, parts["normal"], limit), time, HAND_PUSH, FADES * (2.2 if snaps else 1.0))
 	bends = Vector3(clampf(bends.x, -can.forearm_to, can.forearm_to), clampf(bends.y, -can.wrist_to, can.wrist_to), clampf(bends.z, -can.wrist_side_to, can.wrist_side_to))
 	var final := BseArm.bent_by(neutral, bends, line, parts["normal"])
