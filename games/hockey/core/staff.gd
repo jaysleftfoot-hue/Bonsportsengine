@@ -1,15 +1,14 @@
 class_name Staff
 extends RefCounted
-## The coaches of a team: a head coach and two assistants, who all learn from the same SkillTree. They gain experience from
-## games, titles and young players who get better, and a skill point with every level. The user decides what his head coach
-## learns. Assistants, and the coaches of all other teams, make up their own minds.
+## The coaches of a team: a head coach, an assistant for the offense and one for the defense, who all learn from the same
+## SkillTree. They gain experience from games, titles and young players who get better, and points with every level. The user
+## decides what his head coach learns. Assistants, and the coaches of all other teams, make up their own minds. The user can
+## hire other assistants between seasons.
 ##
 ## What a staff gives is always compared with the league's average staff, so that the league's numbers stay where they are
 ## when coaches everywhere get better. The rule "coach_impact" turns all of it up or down, and 0 turns it off.
 
 const ASSISTANTS := 2
-## How much of what an assistant can do reaches the team.
-const HELP := 0.5
 const TOP_LEVEL := 50
 ## The level of an average head coach. A great career ends around 40, and 50 is for the Hall of Fame.
 const AVERAGE_LEVEL := 25
@@ -35,7 +34,11 @@ const PUPIL := 9
 ## For reaching or missing the owner's goal, and for a computer team doing better than its strength says.
 const GOAL := 200
 ## A new user can change the last few things his coach has learned.
-const HANDED_OVER := 4
+const HANDED_OVER := 8
+## How many can be hired for each job, and what the user may pay his assistants next to what other teams pay theirs.
+const FOR_HIRE := 6
+const PURSE := 1.1
+const CLOSED := "Coaches change jobs between seasons. You can hire again when the season is over."
 ## A good assistant takes over from his boss this often.
 const PROMOTED := 0.6
 ## Few start higher than this.
@@ -66,6 +69,11 @@ static func _make_needs() -> PackedInt32Array:
 			cost = easy * pow(HARD_LEVEL / easy, float(at - EASY_UNTIL) / (AVERAGE_LEVEL - EASY_UNTIL))
 		needs.append(needs[-1] + roundi(cost / 10.0) * 10)
 	return needs
+
+
+## The same for the engine's tree, which counts from level 0.
+static func curve() -> PackedInt32Array:
+	return _needs
 
 
 static func level(coach: Learner) -> int:
@@ -114,19 +122,22 @@ static func of(team: Team) -> Array[Coach]:
 	return everyone
 
 
-## Gives a staff experience. Ordinary work teaches a good coach less, see routine().
-static func reward(league: League, team: Team, xp: int, is_routine := false) -> void:
-	if xp <= 0 or not is_on(league):
+static func books(team: Team) -> Array:
+	return of(team).map(func(coach: Coach) -> Dictionary: return coach.book)
+
+
+## Gives a staff experience, and remembers what they have done: { deed: how many }. Ordinary work teaches a good coach less,
+## see routine().
+static func reward(league: League, team: Team, xp: int, is_routine := false, done := {}) -> void:
+	if (xp <= 0 and done.is_empty()) or not is_on(league) or team.coach == null:
 		return
+	var staff := of(team)
+	var worth := func(book: Dictionary) -> float: return lerpf(1.0, ROUTINE, clampf(float(level_at(int(book["xp"])) - EASY_UNTIL) / (AVERAGE_LEVEL - EASY_UNTIL), 0.0, 1.0))
 	var learned := false
-	for coach in of(team):
-		var before := level(coach)
-		coach.xp += maxi(roundi(xp * (1.0 if coach == team.coach else WATCHING) * (routine(coach) if is_routine else 1.0)), 1)
-		var now := level(coach)
-		if now == before:
-			continue
+	for news: Array in SkillTree.of().reward(books(team), xp, done, worth if is_routine else Callable()):
+		var coach := staff[news[0]]
 		if team == league.user_team and coach == team.coach and not league.coach_decides:
-			league.add_news("%s is now a level %d coach and has %s to spend." % [coach.name, now, "a skill point" if SkillTree.points(coach) == 1 else "%d skill points" % SkillTree.points(coach)], [team])
+			league.add_news("%s is now a level %d coach and has %s to spend." % [coach.name, news[1], "a skill point" if SkillTree.points(coach) == 1 else "%d skill points" % SkillTree.points(coach)], [team])
 			continue
 		SkillTree.spend_own(coach)
 		learned = true
@@ -137,13 +148,16 @@ static func reward(league: League, team: Team, xp: int, is_routine := false) -> 
 static func game_over(league: League, fixture: Fixture, result: GameResult) -> void:
 	var sides: Array[Team] = [fixture.home, fixture.away]
 	for i in 2:
+		if sides[i].coach and result.winner() >= 0:
+			var counts := "won" if result.winner() == i else "beaten"
+			sides[i].coach.book[counts] = int(sides[i].coach.book[counts]) + 1
 		var xp := LOSS
 		if result.winner() == i:
 			xp = WIN
 		elif result.winner() == -1 or result.decided_in != "REG":
 			xp = LATE_LOSS
 		# Seasons can have any number of games.
-		reward(league, sides[i], roundi(xp * 82.0 / maxf(float(league.rules["games_per_team"]), 1.0)) if not fixture.is_playoff() else xp, not fixture.is_playoff())
+		reward(league, sides[i], roundi(xp * 82.0 / maxf(float(league.rules["games_per_team"]), 1.0)) if not fixture.is_playoff() else xp, not fixture.is_playoff(), {"wins": 1} if result.winner() == i else {})
 
 
 ## Once the champion is known.
@@ -153,14 +167,17 @@ static func season_over(league: League) -> void:
 	var table := league.standings()
 	for team in league.teams:
 		var xp := 0
+		var done := {"seasons": 1}
 		if league.playoffs:
-			xp += SERIES * league.playoffs.rounds_reached(team)
+			done["series"] = league.playoffs.rounds_reached(team)
+			xp += SERIES * int(done["series"])
 			if league.playoffs.champion() == team:
 				xp += TITLE
+				done["titles"] = 1
 		# Doing better than expected counts as reaching the goal.
 		if table.find(team) < team.rank - 2:
 			xp += GOAL / 2
-		reward(league, team, xp)
+		reward(league, team, xp, false, done)
 
 
 ## Over the summer, for the young players who got better. Player.change is set by then.
@@ -184,23 +201,18 @@ static func is_on(league: League) -> bool:
 ## Works out what every staff gives, next to the league's average. Has to be called after anything changes about a coach.
 static func refresh(league: League) -> void:
 	var impact := float(league.rules.get("coach_impact", 1.0))
-	var totals := {}
+	var staffs := {}
 	for team in league.teams:
 		team.staff = {}
-		if impact <= 0.0:
-			continue
-		for coach in of(team):
-			var gives := SkillTree.gives(coach)
-			for effect: String in gives:
-				team.staff[effect] = float(team.staff.get(effect, 0.0)) + gives[effect] * (1.0 if coach == team.coach else HELP) * impact
-		for effect: String in team.staff:
-			totals[effect] = float(totals.get(effect, 0.0)) + team.staff[effect] / league.teams.size()
-	if impact <= 0.0:
+		if team.coach:
+			staffs[team] = books(team)
+	if impact <= 0.0 or staffs.is_empty():
 		return
-	for team in league.teams:
-		for effect: String in totals:
-			if not effect in OWN_ONLY:
-				team.staff[effect] = float(team.staff.get(effect, 0.0)) - totals[effect]
+	var all := SkillTree.of().compare(staffs)
+	for team: Team in all:
+		team.staff = all[team]
+		for effect: String in team.staff:
+			team.staff[effect] = float(team.staff[effect]) * impact
 
 
 static func effect(team: Team, what: String) -> float:
@@ -272,24 +284,42 @@ static func fill(league: League) -> void:
 	for team in league.teams:
 		if team.coach == null:
 			continue
-		while team.assistants.size() < ASSISTANTS:
-			team.assistants.append(_new_assistant(league, team, team.assistants.size()))
+		_fill_jobs(league, team)
 		for coach in of(team):
 			complete(coach)
 			# The pack may not have everything any more that he learned in an older save.
 			if SkillTree.forget_unknown(coach) and (team != league.user_team or coach != team.coach or league.coach_decides):
 				SkillTree.spend_own(coach)
+	if league.user_team and league.coach_market.is_empty() and is_on(league):
+		_open_market(league)
 	refresh(league)
 
 
+## The head coach has the first seat, and both assistants' jobs are taken.
+static func _fill_jobs(league: League, team: Team) -> void:
+	team.coach.book["seat"] = 0
+	for seat in range(1, ASSISTANTS + 1):
+		if team.assistants.any(func(coach: Coach) -> bool: return int(coach.book["seat"]) == seat):
+			continue
+		# In older saves they had no jobs of their own.
+		var free := team.assistants.filter(func(coach: Coach) -> bool: return int(coach.book["seat"]) == 0)
+		var coach: Coach = free[0] if not free.is_empty() else _new_assistant(league, team, seat - 1)
+		coach.book["seat"] = seat
+		if free.is_empty():
+			team.assistants.append(coach)
+	team.assistants.sort_custom(func(a: Coach, b: Coach) -> bool: return int(a.book["seat"]) < int(b.book["seat"]))
+
+
 static func complete(coach: Coach) -> void:
-	var is_new := coach.xp < 0 or coach.favorite == ""
+	var is_new := (coach.xp < 0 or coach.favorite == "") and coach.skills.is_empty() and coach.old_skills.is_empty()
 	if not SkillTree.branches().has(coach.favorite):
 		var all := SkillTree.branches().keys()
 		# What he is best at shows in what he believes in.
-		var liked := {"tactics": ["tactician", "defense", "offense"], "teaching": ["teacher"], "motivation": ["motivator", "offense", "defense"]}
+		var liked := {"tactics": ["tactician", "defense", "offense", "special"], "teaching": ["teacher", "builder"], "motivation": ["motivator", "offense", "defense", "spring"]}
+		var seat := int(coach.book["seat"])
+		var taste: Array = SkillTree.of().tastes[seat] if seat > 0 and seat < SkillTree.of().tastes.size() else []
 		var pick := absi(hash("favorite/" + coach.name))
-		var best: Array = liked[coach.best_skill()].filter(func(branch: String) -> bool: return branch in all)
+		var best: Array = (taste if not taste.is_empty() else liked[coach.best_skill()]).filter(func(branch: String) -> bool: return branch in all)
 		coach.favorite = best[pick % best.size()] if not best.is_empty() and pick % 7 < 5 else all[pick % all.size()]
 	if coach.xp < 0:
 		var start := coach.level_of_ratings()
@@ -297,13 +327,20 @@ static func complete(coach: Coach) -> void:
 			start = HIGH_START + (start - HIGH_START) * 0.5
 		var at := clampi(roundi(start), 1, TOP_LEVEL - 3)
 		coach.xp = xp_for(at) + absi(hash("xp/" + coach.name)) % (xp_for(at + 1) - xp_for(at))
+	SkillTree.round_out(coach)
 	if is_new:
+		SkillTree.open_own(coach)
 		SkillTree.spend_own(coach)
+	SkillTree.convert(coach)
 
 
 static func _new_assistant(league: League, team: Team, place: int) -> Coach:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash("assistant %d %d %s %d %s" % [league.rng.seed, league.year, team.id, place, team.coach.name if team.coach else ""])
+	return _assistant(league, dice)
+
+
+static func _assistant(league: League, dice: RandomNumberGenerator) -> Coach:
 	var coach := Coach.new()
 	coach.name = Coach.make_name(league, dice)
 	coach.age = dice.randi_range(33, 52)
@@ -326,6 +363,9 @@ static func next_head_coach(league: League, team: Team, dice: RandomNumberGenera
 	var from := team
 	for other in league.teams:
 		for coach in other.assistants:
+			# Some never leave for another job.
+			if other != team and float(SkillTree.of().nature(coach.book).get("stays", 1.0)) <= 0.0:
+				continue
 			# Someone from elsewhere has to be clearly better.
 			if other != team and coach.age < Coach.RETIRES_AT - 6 and (best == null or level(coach) > level(best) + (CLEARLY_BETTER if from == team else 0)):
 				best = coach
@@ -333,6 +373,7 @@ static func next_head_coach(league: League, team: Team, dice: RandomNumberGenera
 	if best == null or level(best) < READY:
 		return null
 	from.assistants.erase(best)
+	best.book.merge({"seat": 0, "years": 0, "won": 0, "beaten": 0}, true)
 	if from != team and from == league.user_team:
 		league.add_news("%s left your staff to become the head coach of the %s." % [best.name, team.name], [from])
 	return best
@@ -341,19 +382,25 @@ static func next_head_coach(league: League, team: Team, dice: RandomNumberGenera
 ## Assistants get older too, and some of them stop.
 static func new_year(league: League) -> void:
 	for team in league.teams:
+		for coach in of(team):
+			coach.book["years"] = int(coach.book["years"]) + 1
+			coach.book["restarted"] = false
 		for coach: Coach in team.assistants.duplicate():
 			coach.age += 1
 			if coach.age >= Coach.RETIRES_AT:
 				team.assistants.erase(coach)
 				if team == league.user_team:
 					league.add_news("Assistant coach %s retired." % coach.name, [team])
-		var before := team.assistants.size()
-		while team.coach and team.assistants.size() < ASSISTANTS:
-			team.assistants.append(_new_assistant(league, team, team.assistants.size()))
+		var before := team.assistants.duplicate()
+		if team.coach:
+			_fill_jobs(league, team)
 		if team == league.user_team:
-			for coach in team.assistants.slice(before):
+			for coach in team.assistants:
+				if coach in before:
+					continue
 				complete(coach)
-				league.add_news("%s joins your staff as an assistant coach. His specialty: %s." % [coach.name, str(SkillTree.branches()[SkillTree.specialty(coach)]["title"]).to_lower()], [team])
+				league.add_news("%s joins your staff as an assistant coach. His specialty: %s." % [coach.name, str(SkillTree.branches()[SkillTree.specialty(coach)]["name"]).to_lower()], [team])
+	league.coach_market.clear()
 	fill(league)
 
 
@@ -362,55 +409,112 @@ static func hand_over(league: League, team: Team) -> void:
 	if team == null or team.coach == null or not is_on(league):
 		return
 	give_back(team.coach, HANDED_OVER)
+	_open_market(league)
 	refresh(league)
 
 
-## He forgets the last things he learned, so that so many points can be spent again.
+## He forgets the last things he learned, so that so many points can be spent again: the last steps in the kind he cares least for.
 static func give_back(who: Learner, points: int) -> void:
+	var tree := SkillTree.of(who.tree())
 	var back := 0
 	while back < points:
-		var last := _last_learned(who)
-		if last == "":
+		var found := ""
+		var least := INF
+		for id: String in who.skills:
+			var step := BseCoachTree.step_of(who.book, id)
+			if tree.skill(id).is_empty() or step == 0:
+				continue
+			var score := SkillTree.spent(who, tree._skills[id][1]["id"]) * 10.0 - step
+			if score < least:
+				found = id
+				least = score
+		if found == "":
 			return
-		var step := int(who.skills[last])
-		back += SkillTree.skill(last, who.tree())["costs"][step - 1]
-		if step == 1:
-			who.skills.erase(last)
+		var last := int(who.skills[found])
+		back += BseCoachTree.PRICES[last - 1]
+		if last == 1:
+			who.skills.erase(found)
 		else:
-			who.skills[last] = step - 1
+			who.skills[found] = last - 1
 
 
-## The skill nothing else rests on that he can most easily give back: the one deepest in the branch he cares least for.
-static func _last_learned(coach: Learner) -> String:
-	var found := ""
-	var least := 9999.0
-	for id: String in coach.skills:
-		var known := SkillTree.skill(id, coach.tree())
-		if known.is_empty():
-			continue
-		var branch: String = known["branch"]
-		var step := int(coach.skills[id])
-		coach.skills[id] = step - 1
-		var needed := false
-		for other: String in coach.skills:
-			var beside := SkillTree.skill(other, coach.tree())
-			if int(coach.skills[other]) > 0 and beside.get("branch") == branch:
-				# Enough has to be left in the skills above it.
-				needed = needed or SkillTree.spent(coach, branch) - _spent_from(coach, branch, int(beside["needs"])) < int(beside["needs"])
-		coach.skills[id] = step
-		var score := SkillTree.spent(coach, branch) * 10.0 - int(known["needs"])
-		if not needed and score < least:
-			found = id
-			least = score
-	return found
+# --- Hiring assistants ---
+
+## Why nobody can be hired now, or "".
+static func closed(league: League) -> String:
+	return CLOSED if league.phase in [League.SEASON, League.PLAYOFFS] else ""
 
 
-## Points spent in a branch on skills that need at least this much.
-static func _spent_from(coach: Learner, branch: String, needs: int) -> int:
-	var total := 0
-	for id: String in coach.skills:
-		var known := SkillTree.skill(id, coach.tree())
-		if not known.is_empty() and known["branch"] == branch and int(known["needs"]) >= needs:
-			for step in int(coach.skills[id]):
-				total += known["costs"][step]
-	return total
+## Who looks for a job as an assistant, for each of the two jobs. They are about as good as those who have one.
+static func _open_market(league: League) -> void:
+	league.coach_market.clear()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash("market %d %d %s" % [league.rng.seed, league.year, league.user_team.id])
+	var usual := 0.0
+	var many := 0
+	for team in league.teams:
+		for coach in team.assistants:
+			usual += level(coach)
+			many += 1
+	usual /= maxi(many, 1)
+	for seat in range(1, ASSISTANTS + 1):
+		for i in FOR_HIRE:
+			var coach := _assistant(league, dice)
+			coach.book["seat"] = seat
+			var at := clampi(roundi(dice.randfn(usual, 4.0)), 3, TOP_LEVEL - 5)
+			coach.xp = xp_for(at) + dice.randi_range(0, xp_for(at + 1) - xp_for(at) - 1)
+			complete(coach)
+			league.coach_market.append(coach)
+
+
+static func for_hire(league: League, seat: int) -> Array[Coach]:
+	return league.coach_market.filter(func(coach: Coach) -> bool: return int(coach.book["seat"]) == seat)
+
+
+## What the user may pay his assistants together, in thousands a year.
+static func purse(league: League) -> int:
+	var sum := 0.0
+	for team in league.teams:
+		for coach in team.assistants:
+			sum += SkillTree.of().pay(coach.book)
+	return roundi(sum / league.teams.size() * PURSE / 10.0) * 10
+
+
+## What is left of it for one job.
+static func room_for(league: League, seat: int) -> int:
+	var left := purse(league)
+	for coach in league.user_team.assistants:
+		if int(coach.book["seat"]) != seat:
+			left -= SkillTree.of().pay(coach.book)
+	return left
+
+
+static func refuses(league: League, seat: int, coach: Coach) -> String:
+	if closed(league) != "":
+		return closed(league)
+	var left := room_for(league, seat)
+	return "He wants %s, and there is %s." % [wage(SkillTree.of().pay(coach.book)), wage(left)] if SkillTree.of().pay(coach.book) > left else ""
+
+
+static func wage(thousands: int) -> String:
+	return "$%dK" % maxi(thousands, 0) if thousands < 1000 else "$%.2fM" % (thousands / 1000.0)
+
+
+## The one who had the job looks for another one. Returns what is in the way, or "".
+static func hire(league: League, seat: int, coach: Coach) -> String:
+	if not coach in league.coach_market:
+		return "He isn't looking for a job."
+	var wrong := refuses(league, seat, coach)
+	if wrong != "":
+		return wrong
+	var team := league.user_team
+	for old: Coach in team.assistants.duplicate():
+		if int(old.book["seat"]) == seat:
+			team.assistants.erase(old)
+			league.coach_market.append(old)
+	league.coach_market.erase(coach)
+	coach.book.merge({"seat": seat, "years": 0}, true)
+	team.assistants.append(coach)
+	team.assistants.sort_custom(func(a: Coach, b: Coach) -> bool: return int(a.book["seat"]) < int(b.book["seat"]))
+	refresh(league)
+	return ""

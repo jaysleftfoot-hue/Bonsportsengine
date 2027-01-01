@@ -145,20 +145,16 @@ static func _luck(league: League, team: Team) -> RandomNumberGenerator:
 
 
 func to_dict() -> Dictionary:
-	return {"name": name, "age": age, "tactics": tactics, "teaching": teaching, "motivation": motivation, "xp": xp, "favorite": favorite, "skills": skills}
+	return book_to_dict().merged({"tactics": tactics, "teaching": teaching, "motivation": motivation})
 
 
 static func from_dict(data: Variant) -> Coach:
 	if not data is Dictionary:
 		return null
 	var coach := Coach.new()
-	coach.name = str(data.get("name", ""))
-	coach.age = int(data.get("age", 0))
+	coach.read_book(data)
 	for skill in SKILLS:
 		coach.set(skill, int(data.get(skill, 0)))
-	coach.xp = int(data.get("xp", Staff.xp_for(int(data["level"])) if data.get("level") != null else -1))
-	coach.favorite = str(data.get("favorite", ""))
-	if data.get("skills") is Dictionary:
-		for id: String in data["skills"]:
-			coach.skills[id] = int(data["skills"][id])
+	if not data.has("xp") and data.get("level") != null:
+		coach.xp = Staff.xp_for(int(data["level"]))
 	return coach

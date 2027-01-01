@@ -250,9 +250,9 @@ func _jobs() -> Array:
 	if ending > 0:
 		jobs.append(["%s in the last year of a contract. You can offer new deals now." % (UiKit.plural(ending, "player") + (" is" if ending == 1 else " are"))
 			if league.phase != League.RESIGNING else "%s without a contract for next season." % UiKit.plural(ending, "player"), "Rosters", "signing", UiKit.ACCENT])
-	if Staff.is_on(league) and team.coach and not league.coach_decides and SkillTree.points(team.coach) > 0:
+	if Staff.is_on(league) and team.coach and not league.coach_decides and SkillTree.points(team.coach) >= BseCoachTree.PRICES[0]:
 		jobs.append(["%s has %s to spend." % [team.coach.name, UiKit.plural(SkillTree.points(team.coach), "skill point")], "Coaches", "coach", UiKit.go_ink()])
-	var free: int = league.scouts.reduce(func(sum: int, scout: Scout) -> int: return sum + SkillTree.points(scout), 0)
+	var free: int = league.scouts.reduce(func(sum: int, scout: Scout) -> int: return sum + (SkillTree.points(scout) if SkillTree.points(scout) >= BseCoachTree.PRICES[0] else 0), 0)
 	if free > 0 and not league.scouts_decide:
 		jobs.append(["Your scouts have %s to spend." % UiKit.plural(free, "skill point"), "Scouting/Scout skills", "talent", UiKit.go_ink()])
 	if league.phase == League.SEASON and Trades.closed_reason(league) == "":

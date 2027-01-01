@@ -1,35 +1,73 @@
 {
-	"about": "The skill tree of every coach. Each branch lists its skills from the top down. \"costs\" are the skill points for each step of a skill, and \"needs\" how many points have to be spent in the branch first. \"gives\" is what one step does. Rating points for the players: attack, transition, defense, pressure (at even strength), power, kill (special teams), lift (always), road, playoffs, late (last period and overtime) and lead (when ahead in the last period). Shares, so 0.05 is 5%: learn_F, learn_D, learn_G (how fast young players grow), veterans (how much slower the old ones decline), fresh (less tired the day after a game), misfits (how much less players lose who don't suit the system), film (pro scouting), free_agents and own_players (how much less they ask for). shifts is how well he times line changes. In a text, {n} is what the skill gives so far. An own file replaces the branches it names and keeps the others.",
-	"branches": {
-		"tactician": { "title": "Tactician", "text": "Out-thinks the man behind the other bench.", "skills": [
-			{ "id": "film_room", "title": "Film room", "costs": [1, 1, 1], "needs": 0, "gives": { "film": 0.12 }, "text": "Pro scouting reports on opponents come in {n} faster." },
-			{ "id": "bench_boss", "title": "Bench boss", "costs": [1, 1, 2], "needs": 2, "gives": { "shifts": 0.2 }, "text": "Times line changes better, so tired legs get caught out less." },
-			{ "id": "third_period", "title": "Adjustments", "costs": [1, 2, 2], "needs": 5, "gives": { "late": 0.2 }, "text": "Everyone plays {n} better in the last period and overtime." },
-			{ "id": "mastermind", "title": "Mastermind", "costs": [4], "needs": 9, "gives": { "misfits": 0.5, "film": 0.14 }, "text": "Players who don't suit the system lose only half as much, and scouting reports come in faster still." }
-		] },
-		"motivator": { "title": "Motivator", "text": "Players skate through a wall for him.", "skills": [
-			{ "id": "pep_talk", "title": "Pep talk", "costs": [1, 1, 1], "needs": 0, "gives": { "lift": 0.06 }, "text": "Everyone plays {n} better, every night." },
-			{ "id": "road_warriors", "title": "Road warriors", "costs": [1, 1, 2], "needs": 2, "gives": { "road": 0.16 }, "text": "Everyone plays {n} better away from home." },
-			{ "id": "fresh_legs", "title": "Fresh legs", "costs": [1, 2, 2], "needs": 5, "gives": { "fresh": 0.17 }, "text": "The day after a game costs {n} less energy." },
-			{ "id": "big_games", "title": "Built for spring", "costs": [4], "needs": 9, "gives": { "playoffs": 0.5, "lift": 0.08 }, "text": "Everyone plays 0.5 better in the playoffs, and a little better all year." }
-		] },
-		"teacher": { "title": "Teacher", "text": "Young players leave his practices better.", "skills": [
-			{ "id": "forward_school", "title": "Forward school", "costs": [1, 1, 1], "needs": 0, "gives": { "learn_F": 0.06 }, "text": "Young forwards grow {n} faster." },
-			{ "id": "defense_school", "title": "Defense school", "costs": [1, 1, 2], "needs": 2, "gives": { "learn_D": 0.07 }, "text": "Young defensemen grow {n} faster." },
-			{ "id": "goalie_guru", "title": "Goalie guru", "costs": [1, 2, 2], "needs": 5, "gives": { "learn_G": 0.08 }, "text": "Young goalies grow {n} faster." },
-			{ "id": "old_dogs", "title": "Old dogs, new tricks", "costs": [4], "needs": 9, "gives": { "veterans": 0.3, "learn_F": 0.05, "learn_D": 0.05 }, "text": "Players past 30 decline 30% slower, and the young ones grow a little faster." }
-		] },
-		"offense": { "title": "Offense", "text": "Wins 6-5 and sleeps like a baby.", "skills": [
-			{ "id": "breakaway", "title": "Up the ice", "costs": [1, 1, 1], "needs": 0, "gives": { "transition": 0.2 }, "text": "{n} better at getting the puck up the ice." },
-			{ "id": "power_play", "title": "Power play", "costs": [1, 1, 2], "needs": 2, "gives": { "power": 0.45 }, "text": "{n} better on the power play." },
-			{ "id": "chances", "title": "Inside the dots", "costs": [1, 2, 2], "needs": 5, "gives": { "attack": 0.24 }, "text": "{n} better at making chances." },
-			{ "id": "firewagon", "title": "Firewagon", "costs": [4], "needs": 9, "gives": { "attack": 0.35, "transition": 0.35 }, "text": "0.35 better at both moving the puck and making chances." }
-		] },
-		"defense": { "title": "Defense", "text": "Bored crowds, happy goalies.", "skills": [
-			{ "id": "own_end", "title": "Own end", "costs": [1, 1, 1], "needs": 0, "gives": { "defense": 0.2 }, "text": "{n} better in our own end." },
-			{ "id": "penalty_kill", "title": "Penalty kill", "costs": [1, 1, 2], "needs": 2, "gives": { "kill": 0.45 }, "text": "{n} better on the penalty kill." },
-			{ "id": "puck_hunters", "title": "Puck hunters", "costs": [1, 2, 2], "needs": 5, "gives": { "pressure": 0.24 }, "text": "{n} better at winning pucks." },
-			{ "id": "lockdown", "title": "Lockdown", "costs": [4], "needs": 9, "gives": { "lead": 0.7, "defense": 0.2 }, "text": "0.7 better when protecting a lead in the last period, and 0.2 better in our own end all night." }
-		] }
-	}
+	"about": "What coaches can learn. Every skill has three steps, for 2, 4 and 6 points, and \"gives\" is what one step does. Rating points for the players: attack, transition, defense, pressure (at even strength), power, kill (special teams), lift (always), road, playoffs, late (last period and overtime) and lead (when ahead in the last period). Shares, so 0.05 is 5%: learn_F, learn_D, learn_G (how fast young players grow), veterans (how much slower the old ones decline), fresh (less tired the day after a game), misfits (how much less players lose who don't suit the system), film (pro scouting), free_agents and own_players (how much less they ask for). shifts is how well he times line changes. What is listed in \"against\" only counts next to the league's average staff. \"needs\" closes a kind until he has done something: seasons, wins, series (playoff series won) or titles. An own file replaces the kinds it names and keeps the others.",
+	"wage": 600,
+	"jobs": ["Head coach","Offense assistant","Defense assistant"],
+	"tastes": [[],["offense","offense","special","teacher","motivator"],["defense","defense","special","tactician","builder"]],
+	"against": ["attack","transition","defense","pressure","power","kill","lift","road","playoffs","late","lead","learn_F","learn_D","learn_G","veterans","fresh","misfits","free_agents","own_players","shifts"],
+	"natures": [
+		{"id":"early","name":"Early bird","words":"First car in the lot. He learns fast.","learns":1.15},
+		{"id":"climber","name":"Climber","words":"Learns very fast, and wants a team of his own.","learns":1.25,"stays":2.5,"picks":"deep"},
+		{"id":"lifer","name":"Lifer","words":"Bought a house next to the rink. He never leaves for another job.","stays":0,"pay":0.85},
+		{"id":"perfect","name":"Perfectionist","words":"Masters one skill before he looks at the next.","picks":"deep","learns":0.95},
+		{"id":"handy","name":"Handyman","words":"Learns a little of everything.","picks":"wide"},
+		{"id":"wild","name":"Wild card","words":"Nobody knows what he learns next. Better in the playoffs.","picks":"wild","gives":{"playoffs":0.06}},
+		{"id":"mentor","name":"Mentor","words":"Everybody else on the staff learns 10% faster.","helps":0.1,"learns":0.85,"pay":1.1},
+		{"id":"friend","name":"Players' coach","words":"His door is always open. Players who don't fit lose less.","gives":{"misfits":0.06}},
+		{"id":"sergeant","name":"Drill sergeant","words":"Young players grow 3% faster. Everybody is a little more tired.","gives":{"learn_F":0.03,"learn_D":0.03,"learn_G":0.03,"fresh":-0.05}},
+		{"id":"hothead","name":"Hothead","words":"Throws sticks. Great when chasing pucks, bad with a lead.","gives":{"pressure":0.08,"lead":-0.08}},
+		{"id":"numbers","name":"Numbers guy","words":"Has a spreadsheet for every line change.","gives":{"shifts":0.08},"picks":"deep"},
+		{"id":"school","name":"Old school","words":"Older players love him. New tricks take him longer.","learns":0.85,"gives":{"veterans":0.04},"pay":0.9},
+		{"id":"calm","name":"Cool head","words":"Loud buildings don't bother him or his players.","gives":{"road":0.08}},
+		{"id":"bargain","name":"Loves the game","words":"Would do it for free, but don't tell him that.","pay":0.65}
+	],
+	"kinds": [
+		{"id":"offense","name":"Offense","icon":"offense","color":"e8622f","about":"Wins 6-5 and sleeps like a baby.","perk":{"words":"Better at making chances","gives":{"attack":0.06}}, "skills": [
+			{"id":"breakaway","name":"Up the ice","words":"Better at getting the puck up the ice","gives":{"transition":0.24},"digits":2},
+			{"id":"chances","name":"Inside the dots","words":"Better at making chances","gives":{"attack":0.19},"digits":2},
+			{"id":"firewagon","name":"Firewagon","words":"Better at both of them","gives":{"attack":0.1,"transition":0.12},"digits":2},
+			{"id":"shoot_first","name":"Shoot first","words":"Better chances, and a better power play","gives":{"attack":0.12,"power":0.2},"digits":2}
+		]},
+		{"id":"special","name":"Special teams","icon":"lines","color":"d9c23a","about":"Owns eleven whiteboards and has drawn on all of them.","perk":{"words":"Better on the power play and the kill","gives":{"power":0.1,"kill":0.1}}, "skills": [
+			{"id":"power_play","name":"Power play","words":"Better on the power play","gives":{"power":0.42},"digits":2},
+			{"id":"penalty_kill","name":"Penalty kill","words":"Better on the penalty kill","gives":{"kill":0.42},"digits":2},
+			{"id":"second_unit","name":"Second unit","words":"Better power play, with less tired legs","gives":{"power":0.25,"fresh":0.05},"digits":2},
+			{"id":"sticks_in_lanes","name":"Sticks in lanes","words":"Better penalty kill, and it helps in our own end","gives":{"kill":0.25,"defense":0.06},"digits":2}
+		]},
+		{"id":"defense","name":"Defense","icon":"defense","color":"2f9be8","about":"Bored crowds, happy goalies.","perk":{"words":"Better in our own end","gives":{"defense":0.06}}, "skills": [
+			{"id":"own_end","name":"Own end","words":"Better in our own end","gives":{"defense":0.18},"digits":2},
+			{"id":"puck_hunters","name":"Puck hunters","words":"Better at winning pucks","gives":{"pressure":0.19},"digits":2},
+			{"id":"lockdown","name":"Lockdown","words":"Protects a lead in the last period, and defends better","gives":{"lead":0.2,"defense":0.05},"digits":2},
+			{"id":"five_back","name":"Five men back","words":"Better at defending and at winning pucks","gives":{"defense":0.09,"pressure":0.1},"digits":2}
+		]},
+		{"id":"tactician","name":"Tactician","icon":"tactician","color":"9b6be0","about":"Out-thinks the man behind the other bench.","perk":{"words":"Times line changes better","gives":{"shifts":0.1}}, "skills": [
+			{"id":"film_room","name":"Film room","words":"Reports on opponents come in faster","gives":{"film":0.22}},
+			{"id":"bench_boss","name":"Bench boss","words":"Times line changes better","gives":{"shifts":0.25},"unit":"better timing"},
+			{"id":"third_period","name":"Adjustments","words":"Better in the last period and overtime","gives":{"late":0.22},"digits":2},
+			{"id":"mastermind","name":"Mastermind","words":"Players who don't suit the system lose less","gives":{"misfits":0.17,"film":0.06}}
+		]},
+		{"id":"spring","name":"Spring coach","icon":"playoffs","color":"c8402f","about":"Hasn't shaved in April since he was nineteen.","perk":{"words":"Everyone plays better in the playoffs","gives":{"playoffs":0.06}},"needs":{"deed":"series","many":3,"words":"Win 3 playoff series"}, "skills": [
+			{"id":"sixteen_wins","name":"Sixteen wins","words":"Everyone plays better in the playoffs","gives":{"playoffs":0.15},"digits":2},
+			{"id":"quiet_building","name":"Quiet building","words":"Everyone plays better away from home","gives":{"road":0.18},"digits":2},
+			{"id":"sudden_death","name":"Sudden death","words":"Better in the last period and overtime","gives":{"late":0.22},"digits":2},
+			{"id":"slam_the_door","name":"Slam the door","words":"Better when protecting a lead late","gives":{"lead":0.26},"digits":2}
+		]},
+		{"id":"motivator","name":"Motivator","icon":"motivator","color":"ef8a35","about":"Players skate through a wall for him.","perk":{"words":"Everyone plays a little better","gives":{"lift":0.03}}, "skills": [
+			{"id":"pep_talk","name":"Pep talk","words":"Everyone plays better, every night","gives":{"lift":0.08},"digits":2},
+			{"id":"road_warriors","name":"Road warriors","words":"Everyone plays better away from home","gives":{"road":0.18},"digits":2},
+			{"id":"fresh_legs","name":"Fresh legs","words":"Less tired the day after a game","gives":{"fresh":0.19}},
+			{"id":"big_games","name":"Built for spring","words":"Better in the playoffs, and a little all year","gives":{"playoffs":0.15,"lift":0.03},"digits":2}
+		]},
+		{"id":"teacher","name":"Teacher","icon":"teacher","color":"49b26b","about":"Young players leave his practices better.","perk":{"words":"Young players grow 2% faster","gives":{"learn_F":0.02,"learn_D":0.02,"learn_G":0.02}}, "skills": [
+			{"id":"forward_school","name":"Forward school","words":"Young forwards grow faster","gives":{"learn_F":0.075}},
+			{"id":"defense_school","name":"Defense school","words":"Young defensemen grow faster","gives":{"learn_D":0.09}},
+			{"id":"goalie_guru","name":"Goalie guru","words":"Young goalies grow faster","gives":{"learn_G":0.085}},
+			{"id":"old_dogs","name":"Old dogs, new tricks","words":"Players past 30 decline slower","gives":{"veterans":0.09,"learn_F":0.01,"learn_D":0.01}}
+		]},
+		{"id":"builder","name":"Builder","icon":"roster","color":"6f8fa8","about":"Still drives the farm team's bus when nobody is looking.","perk":{"words":"Players past 30 decline 4% slower","gives":{"veterans":0.04}},"needs":{"deed":"seasons","many":5,"words":"Coach 5 full seasons"}, "skills": [
+			{"id":"farm_phone","name":"Call the farm","words":"Young skaters grow faster","gives":{"learn_F":0.045,"learn_D":0.045}},
+			{"id":"crease_school","name":"Crease school","words":"Young goalies grow faster","gives":{"learn_G":0.065,"learn_D":0.01}},
+			{"id":"second_wind","name":"Second wind","words":"Players past 30 decline slower","gives":{"veterans":0.09}},
+			{"id":"same_page","name":"Same page","words":"Players who don't suit the system lose less","gives":{"misfits":0.13,"shifts":0.05}}
+		]}
+	]
 }

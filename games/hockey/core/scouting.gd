@@ -219,7 +219,7 @@ static func _call(league: League, player: Player, scout: Scout) -> void:
 	if player.verdict != "":
 		league.add_news("Your scouts have made up their minds about %s (%s): he is a %s." % [player.full_name(), player.position, player.verdict], [league.user_team])
 		if scout:
-			AmateurScouts.reward(league, scout, AmateurScouts.A_CALL)
+			AmateurScouts.reward(league, scout, AmateurScouts.A_CALL, false, "calls")
 
 
 # --- The class as a whole ---

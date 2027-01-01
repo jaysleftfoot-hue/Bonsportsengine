@@ -1,41 +1,61 @@
 {
-	"about": "The skill tree of the user's scouts, in the same form as coach_skills.json. \"gives\" is what one step does. What counts for the whole department: points (more scouting points a week), pro_points (more pro scouting points a week), board (places on the draft board), workouts (private workouts a year), workout_sure (doubt a workout takes away), away (reports from regions where nobody is), film (how fast pro scouting reports come in) and memory (how much slower they fade). What counts for the prospects he watches himself: pace (how fast reports come in), eye (doubt that is gone), verdict (how much earlier he calls a gem or a bust), know_F, know_D, know_G (both pace and eye, for one kind of player). learning is how much faster he gains experience. Everything but points, pro_points, board and workouts is a share, so 0.05 is 5%. An own file replaces the branches it names and keeps the others.",
-	"branches": {
-		"road": { "title": "Road miles", "text": "Lives on gas station coffee.", "skills": [
-			{ "id": "frequent_flyer", "title": "Frequent flyer", "costs": [1, 1, 1], "needs": 0, "gives": { "points": 4 }, "text": "You have {n} more scouting points every week." },
-			{ "id": "double_headers", "title": "Doubleheaders", "costs": [1, 1, 2], "needs": 2, "gives": { "points": 6 }, "text": "You have {n} more scouting points every week." },
-			{ "id": "rink_rat", "title": "Rink rat", "costs": [1, 2, 2], "needs": 5, "gives": { "points": 8 }, "text": "You have {n} more scouting points every week." },
-			{ "id": "never_home", "title": "Never home", "costs": [4], "needs": 9, "gives": { "points": 25, "pace": 0.08 }, "text": "You have 25 more scouting points every week, and his own reports come in 8% faster." }
-		] },
-		"eye": { "title": "Golden eye", "text": "Sees it before the parents do.", "skills": [
-			{ "id": "good_notes", "title": "Good notes", "costs": [1, 1, 1], "needs": 0, "gives": { "eye": 0.05 }, "text": "What he reports is {n} closer to the truth, from the first report on." },
-			{ "id": "gut_feeling", "title": "Gut feeling", "costs": [1, 1, 2], "needs": 2, "gives": { "verdict": 0.08 }, "text": "He knows whether a prospect is a gem or a bust {n} sooner." },
-			{ "id": "cross_checker", "title": "Cross-checker", "costs": [1, 2, 2], "needs": 5, "gives": { "eye": 0.07 }, "text": "What he reports is {n} closer to the truth." },
-			{ "id": "never_fooled", "title": "Never fooled", "costs": [4], "needs": 9, "gives": { "eye": 0.16, "verdict": 0.1 }, "text": "What he reports is 16% closer to the truth, and he calls gems and busts 10% sooner." }
-		] },
-		"contacts": { "title": "Contacts", "text": "Knows a guy in every rink.", "skills": [
-			{ "id": "local_rinks", "title": "Local rinks", "costs": [1, 1, 1], "needs": 0, "gives": { "pace": 0.05 }, "text": "Reports from the region he is in come in {n} faster." },
-			{ "id": "bigger_binder", "title": "Bigger binder", "costs": [1, 1, 2], "needs": 2, "gives": { "board": 1 }, "text": "Adds {n} to the places on your draft board." },
-			{ "id": "phone_list", "title": "Phone list", "costs": [1, 2, 2], "needs": 5, "gives": { "away": 0.05 }, "text": "Reports from regions where you have nobody come in {n} faster." },
-			{ "id": "old_network", "title": "Guy in every rink", "costs": [4], "needs": 9, "gives": { "pace": 0.12, "away": 0.1 }, "text": "Reports come in 12% faster from his own region, and 10% faster from those where you have nobody." }
-		] },
-		"specialist": { "title": "Specialist", "text": "Knows what to look for.", "skills": [
-			{ "id": "forward_eye", "title": "Forward expert", "costs": [1, 1, 1], "needs": 0, "gives": { "know_F": 0.07 }, "text": "His reports on forwards are {n} faster and {n} closer to the truth." },
-			{ "id": "defense_eye", "title": "Defense expert", "costs": [1, 1, 2], "needs": 2, "gives": { "know_D": 0.08 }, "text": "His reports on defensemen are {n} faster and {n} closer to the truth." },
-			{ "id": "goalie_eye", "title": "Goalie whisperer", "costs": [1, 2, 2], "needs": 5, "gives": { "know_G": 0.1 }, "text": "His reports on goalies are {n} faster and {n} closer to the truth." },
-			{ "id": "seen_them_all", "title": "Seen them all", "costs": [4], "needs": 9, "gives": { "know_F": 0.07, "know_D": 0.07, "know_G": 0.07 }, "text": "His reports on everybody are 7% faster and 7% closer to the truth." }
-		] },
-		"people": { "title": "People person", "text": "Gets invited to dinner.", "skills": [
-			{ "id": "always_learning", "title": "Always learning", "costs": [1, 1, 1], "needs": 0, "gives": { "learning": 0.1 }, "text": "He gains experience {n} faster." },
-			{ "id": "house_calls", "title": "House calls", "costs": [1, 1, 2], "needs": 2, "gives": { "workout_sure": 0.03 }, "text": "A private workout takes away {n} more of the doubt about a prospect." },
-			{ "id": "open_door", "title": "Open door", "costs": [2, 3], "needs": 5, "gives": { "workouts": 1 }, "text": "Adds {n} to the private workouts you can have every year." },
-			{ "id": "family_friend", "title": "Family friend", "costs": [4], "needs": 9, "gives": { "workouts": 1, "workout_sure": 0.04, "eye": 0.06 }, "text": "One more workout a year, each takes away 4% more doubt, and what he reports is 6% closer to the truth." }
-		] },
-		"advance": { "title": "Advance man", "text": "Watches your next opponent on his nights off.", "skills": [
-			{ "id": "night_shift", "title": "Night shift", "costs": [1, 1, 1], "needs": 0, "gives": { "pro_points": 6 }, "text": "You have {n} more pro scouting points every week." },
-			{ "id": "breaks_tape", "title": "Breaks down tape", "costs": [1, 1, 2], "needs": 2, "gives": { "film": 0.025 }, "text": "Reports on opponents come in {n} faster." },
-			{ "id": "long_memory", "title": "Long memory", "costs": [1, 2, 2], "needs": 5, "gives": { "memory": 0.06 }, "text": "What you know about opponents fades {n} slower." },
-			{ "id": "the_book", "title": "Has the book", "costs": [4], "needs": 9, "gives": { "pro_points": 20, "film": 0.05 }, "text": "You have 20 more pro scouting points every week, and reports on opponents come in 5% faster." }
-		] }
-	}
+	"about": "What the user's scouts can learn, in the same form as coach_skills.json. What counts for the whole department: points (more scouting points a week), pro_points (more pro scouting points a week), board (places on the draft board), workouts (private workouts a year), workout_sure (doubt a workout takes away), away (reports from regions where nobody is), film (how fast pro scouting comes in) and memory (how much slower it fades). What counts for the scout himself: pace (how fast his reports come in), eye (how close to the truth they are), verdict (how early he calls a gem or a bust), know_F, know_D, know_G (pace and eye for one kind of player) and learning (experience). \"needs\" can ask for calls (gems and busts called), picks (players drafted because of him) or finds (picks of his who have made it).",
+	"jobs": ["Scout"],
+	"tastes": [[]],
+	"against": [],
+	"natures": [
+		{"id":"early","name":"Early bird","words":"At the rink before the ice is. He learns fast.","learns":1.15},
+		{"id":"map","name":"Human map","words":"Never needs directions. His reports come in faster.","gives":{"pace":0.04}},
+		{"id":"stubborn","name":"Stubborn","words":"Won't change his mind, and is often right. Learns slower.","learns":0.85,"gives":{"eye":0.05}},
+		{"id":"perfect","name":"Perfectionist","words":"Masters one skill before he looks at the next.","picks":"deep"},
+		{"id":"handy","name":"Handyman","words":"Learns a little of everything.","picks":"wide"},
+		{"id":"wild","name":"Wild card","words":"Goes with his gut. Calls gems and busts sooner.","picks":"wild","gives":{"verdict":0.05}},
+		{"id":"talker","name":"Talker","words":"Every prospect's grandmother has his number.","gives":{"workout_sure":0.02}},
+		{"id":"owl","name":"Night owl","words":"Watches your next opponent after midnight.","gives":{"pro_points":3}},
+		{"id":"coffee","name":"Runs on coffee","words":"Sees two games a day. Writes his reports a little slower.","gives":{"points":5,"pace":-0.03}}
+	],
+	"kinds": [
+		{"id":"road","name":"Road miles","icon":"road","color":"e8a12f","about":"Lives on gas station coffee.","perk":{"words":"4 more scouting points a week","gives":{"points":4}}, "skills": [
+			{"id":"frequent_flyer","name":"Frequent flyer","words":"More scouting points every week","gives":{"points":8},"count":true},
+			{"id":"double_headers","name":"Doubleheaders","words":"Even more scouting points every week","gives":{"points":8},"count":true},
+			{"id":"rink_rat","name":"Rink rat","words":"More points for all those cold mornings","gives":{"points":8},"count":true},
+			{"id":"never_home","name":"Never home","words":"More points, and his reports come in faster","gives":{"points":6,"pace":0.01},"count":true}
+		]},
+		{"id":"eye","name":"Golden eye","icon":"eye","color":"d9c23a","about":"Sees it before the parents do.","perk":{"words":"His reports are 4% closer to the truth","gives":{"eye":0.04}}, "skills": [
+			{"id":"good_notes","name":"Good notes","words":"His reports are closer to the truth","gives":{"eye":0.07}},
+			{"id":"gut_feeling","name":"Gut feeling","words":"Calls gems and busts sooner","gives":{"verdict":0.11}},
+			{"id":"cross_checker","name":"Cross-checker","words":"Checks twice, so he is closer to the truth","gives":{"eye":0.07}},
+			{"id":"never_fooled","name":"Never fooled","words":"Closer to the truth, and calls them sooner","gives":{"eye":0.05,"verdict":0.04}}
+		]},
+		{"id":"contacts","name":"Contacts","icon":"contacts","color":"2f9be8","about":"Knows a guy in every rink.","perk":{"words":"His reports come in 3% faster","gives":{"pace":0.03}}, "skills": [
+			{"id":"local_rinks","name":"Local rinks","words":"Reports from his region come in faster","gives":{"pace":0.06}},
+			{"id":"bigger_binder","name":"Bigger binder","words":"More places on your draft board","gives":{"board":1},"count":true},
+			{"id":"phone_list","name":"Phone list","words":"Faster reports where you have nobody","gives":{"away":0.05}},
+			{"id":"old_network","name":"Guy in every rink","words":"Faster reports from everywhere","gives":{"pace":0.04,"away":0.03}}
+		]},
+		{"id":"specialist","name":"Specialist","icon":"specialist","color":"49b26b","about":"Knows what to look for.","perk":{"words":"2% faster and surer about everybody","gives":{"know_F":0.02,"know_D":0.02,"know_G":0.02}}, "skills": [
+			{"id":"forward_eye","name":"Forward expert","words":"Faster and surer about forwards","gives":{"know_F":0.08}},
+			{"id":"defense_eye","name":"Defense expert","words":"Faster and surer about defensemen","gives":{"know_D":0.09}},
+			{"id":"goalie_eye","name":"Goalie whisperer","words":"Faster and surer about goalies","gives":{"know_G":0.11}},
+			{"id":"seen_them_all","name":"Seen them all","words":"Faster and surer about everybody","gives":{"know_F":0.02,"know_D":0.02,"know_G":0.02}}
+		]},
+		{"id":"people","name":"People person","icon":"people","color":"ef6a8a","about":"Gets invited to dinner.","perk":{"words":"A workout takes away 3% more doubt","gives":{"workout_sure":0.03}}, "skills": [
+			{"id":"always_learning","name":"Always learning","words":"He gains experience faster","gives":{"learning":0.12}},
+			{"id":"house_calls","name":"House calls","words":"Workouts take away more doubt","gives":{"workout_sure":0.03}},
+			{"id":"open_door","name":"Open door","words":"More private workouts a year","gives":{"workouts":1},"count":true},
+			{"id":"family_friend","name":"Family friend","words":"Reports closer to the truth, and better workouts","gives":{"eye":0.03,"workout_sure":0.015}}
+		]},
+		{"id":"advance","name":"Advance man","icon":"advance","color":"9b6be0","about":"Watches your next opponent on his nights off.","perk":{"words":"4 more pro scouting points a week","gives":{"pro_points":4}}, "skills": [
+			{"id":"night_shift","name":"Night shift","words":"More pro scouting points every week","gives":{"pro_points":7},"count":true},
+			{"id":"breaks_tape","name":"Breaks down tape","words":"Reports on opponents come in faster","gives":{"film":0.03}},
+			{"id":"long_memory","name":"Long memory","words":"Reports on opponents fade slower","gives":{"memory":0.06}},
+			{"id":"the_book","name":"Has the book","words":"More pro scouting points, and faster reports","gives":{"pro_points":5,"film":0.01},"count":true}
+		]},
+		{"id":"war_room","name":"War room","icon":"draft","color":"c8402f","about":"Slept next to the draft board once. Twice.","perk":{"words":"4 more scouting points a week","gives":{"points":4}},"needs":{"deed":"finds","many":3,"words":"3 good seasons by players he found"}, "skills": [
+			{"id":"loud_voice","name":"Loudest voice","words":"More scouting points every week","gives":{"points":8},"count":true},
+			{"id":"sleepers","name":"Sleepers","words":"Calls gems and busts sooner","gives":{"verdict":0.08,"eye":0.02}},
+			{"id":"medicals","name":"Second opinion","words":"Workouts take away more doubt","gives":{"workout_sure":0.03}},
+			{"id":"long_table","name":"Longer table","words":"More places on your draft board","gives":{"board":1},"count":true}
+		]}
+	]
 }

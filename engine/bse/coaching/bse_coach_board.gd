@@ -30,6 +30,14 @@ var cost: Callable
 var refuses: Callable
 ## More about an assistant, if the game has any: (coach) -> [[what, words], ...].
 var also: Callable
+## The facts on the card, if the game has its own: (coach) -> [[what, words], ...].
+var facts_of: Callable
+## Who is who on the buttons, if it isn't the jobs of the tree.
+var names: Array = []
+## Whether the first one is the boss of the others. Without one nobody is, and everybody's card says what he is like.
+var has_boss := true
+## Where the page is very low: everything on the left closer together.
+var low := false
 ## What is left to spend, in words.
 var purse := ""
 ## Lines under the card: [words, how many, of how many].
@@ -101,30 +109,30 @@ func _sheet(place: Rect2) -> Control:
 func _card() -> void:
 	var one := coach()
 	var sheet := _sheet(Rect2(0, 0, LEFT, size.y))
-	var names := tree.jobs.map(func(job: String) -> String: return job)
-	var tall := 32.0
-	for i in names.size():
-		var button: BaseButton = press.call(sheet, Rect2(0, i * (tall + 4), LEFT, tall), names[i], func() -> void: coach_chosen.emit(i), i == at)
+	var names_: Array = names if not names.is_empty() else tree.jobs
+	var tall := 26.0 if low else 32.0
+	for i in names_.size():
+		var button: BaseButton = press.call(sheet, Rect2(0, i * (tall + 4), LEFT, tall), names_[i], func() -> void: coach_chosen.emit(i), i == at)
 		button.tooltip_text = staff[i]["name"]
-	var top := names.size() * (tall + 4) + 4
-	var level := BseCoachTree.level(one)
+	var top := names_.size() * (tall + 4) + 4
+	var level := tree.level_of(one)
 	var free := tree.points(one)
 	sheet.draw.connect(func() -> void:
 		var room: Rect2 = panel.call(sheet, Rect2(0, top, LEFT, size.y - top), "")
 		var y := room.position.y
 		# His level in a thick ring, with the way to the next one around it.
-		var middle := Vector2(room.end.x - 52, y + 62)
+		var middle := Vector2(room.end.x - 52, y + (46 if low else 62))
 		sheet.draw_circle(middle, 50, Color(0, 0, 0, 0.35), true, -1, true)
 		sheet.draw_arc(middle, 42, 0, TAU, 72, faint, 13, true)
-		sheet.draw_arc(middle, 42, -PI / 2, -PI / 2 + TAU * maxf(BseCoachTree.progress(one), 0.01), 72, mark, 11, true)
+		sheet.draw_arc(middle, 42, -PI / 2, -PI / 2 + TAU * maxf(tree.progress_of(one), 0.01), 72, mark, 11, true)
 		say.call(sheet, Rect2(middle - Vector2(40, 26), Vector2(80, 36)), str(level), "head", small + 18, ink, HORIZONTAL_ALIGNMENT_CENTER)
 		say.call(sheet, Rect2(middle + Vector2(-40, 8), Vector2(80, 16)), "LEVEL", "label", small - 2, quiet, HORIZONTAL_ALIGNMENT_CENTER)
-		y += 112 if _tight else 132
+		y += 94 if low else (112 if _tight else 132)
 		say.call(sheet, Rect2(room.position.x, y, room.size.x, 30), one["name"], "head", small + 9, ink, HORIZONTAL_ALIGNMENT_LEFT)
-		y += 30
+		y += 26 if low else 30
 		var main := tree.main_kind(one)
 		say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), "%s, age %d" % [tree.kind(main)["name"] if main != "" else "No style yet", int(one["age"])], "strong", small + 1, Color(str(tree.kind(main)["color"])).lightened(0.25) if main != "" else quiet, HORIZONTAL_ALIGNMENT_LEFT)
-		y += 28
+		y += 24 if low else 28
 		var points_ := 27.0 if _tight else 46.0
 		sheet.draw_rect(Rect2(room.position.x, y, room.size.x, points_), Color(mark, 0.16 if free > 0 else 0.0))
 		sheet.draw_rect(Rect2(room.position.x, y, 4, points_), mark if free > 0 else faint)
@@ -132,10 +140,12 @@ func _card() -> void:
 		say.call(sheet, Rect2(room.position.x + 74, y, room.size.x - 78, points_), ("point" if free == 1 else "points") + (" to spend" if may else " he saves up"), "strong", small + 1, ink, HORIZONTAL_ALIGNMENT_LEFT)
 		y += points_ + (4 if _tight else 8)
 		var facts: Array = [["Record", "%d-%d" % [int(one["won"]), int(one["beaten"])]]] if at == 0 else [["Years with you", str(int(one["years"]))] if not looking else ["Now", str(one.get("was", "Free"))]]
-		if at > 0 and cost.is_valid():
+		if facts_of.is_valid():
+			facts = facts_of.call(one)
+		elif at > 0 and cost.is_valid():
 			facts.append(["A year", cost.call(one)])
-		facts.append(["Next level", "%d of %d XP" % [int(one["xp"]) - BseCoachTree.xp_for(level), BseCoachTree.xp_for(level + 1) - BseCoachTree.xp_for(level)] if level < BseCoachTree.TOP else "The top"])
-		if _tight and at > 0:
+		facts.append(["Next level", "%d of %d XP" % [int(one["xp"]) - tree.need(level), tree.need(level + 1) - tree.need(level)] if level < BseCoachTree.TOP else "The top"])
+		if _tight and at > 0 and not facts_of.is_valid():
 			facts.remove_at(1)
 		if at > 0 and also.is_valid():
 			facts.append_array(also.call(one))
@@ -144,7 +154,7 @@ func _card() -> void:
 			say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), fact[1], "strong", small, ink, HORIZONTAL_ALIGNMENT_RIGHT)
 			y += 20 if _tight else 22
 		y += 2 if _tight else 8
-		if at > 0:
+		if at > 0 or not has_boss:
 			var like := tree.nature(one)
 			if not like.is_empty():
 				say.call(sheet, Rect2(room.position.x, y, room.size.x, 22), like["name"], "strong", small + 2, mark, HORIZONTAL_ALIGNMENT_LEFT)
@@ -164,7 +174,7 @@ func _card() -> void:
 				_bar(sheet, Rect2(room.position.x, y + 21, room.size.x, 5), goal[1] / maxf(goal[2], 1.0), good if done else mark)
 			y += step)
 	if face.is_valid():
-		face.call(sheet, one, Rect2(10, top + 6, 140 if _tight else 158, 117 if _tight else 132))
+		face.call(sheet, one, Rect2(10, top + 6, 118 if low else (140 if _tight else 158), 98 if low else (117 if _tight else 132)))
 
 
 func _bar(on: CanvasItem, place: Rect2, share: float, color: Color) -> void:
@@ -421,7 +431,7 @@ func _offers() -> void:
 			var can: bool = refuses.call(one) == ""
 			sheet.draw_rect(line, Color(mark, 0.24) if i == pick else Color(ink, 0.06))
 			sheet.draw_rect(Rect2(line.position, Vector2(4, line.size.y)), Color(str(kind["color"])))
-			say.call(sheet, Rect2(line.position.x + 10, line.position.y, 38, line.size.y), str(BseCoachTree.level(one)), "head", small + 10, mark if can else quiet, HORIZONTAL_ALIGNMENT_CENTER)
+			say.call(sheet, Rect2(line.position.x + 10, line.position.y, 38, line.size.y), str(tree.level_of(one)), "head", small + 10, mark if can else quiet, HORIZONTAL_ALIGNMENT_CENTER)
 			var half := line.size.y / 2
 			say.call(sheet, Rect2(line.position.x + 56, line.position.y + 3, 200, half - 2), one["name"], "strong", small + 1, ink if can else quiet, HORIZONTAL_ALIGNMENT_LEFT)
 			say.call(sheet, Rect2(line.position.x + 56, line.position.y + half - 1, 230, half - 2), "%s, %s" % [kind["name"], str(tree.nature(one).get("name", "")).to_lower()], "label", small - 1, quiet, HORIZONTAL_ALIGNMENT_LEFT)
@@ -429,7 +439,7 @@ func _offers() -> void:
 	for i in others.size():
 		var button := Button.new()
 		button.flat = true
-		button.accessibility_name = "%s, level %d" % [others[i]["name"], BseCoachTree.level(others[i])]
+		button.accessibility_name = "%s, level %d" % [others[i]["name"], tree.level_of(others[i])]
 		button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		for state: String in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 			button.add_theme_stylebox_override(state, StyleBoxEmpty.new())

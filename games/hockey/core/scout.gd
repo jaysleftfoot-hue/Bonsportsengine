@@ -14,19 +14,16 @@ func tree() -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"name": name, "age": age, "xp": xp, "favorite": favorite, "skills": skills, "home": home, "knack": knack, "region": region}
+	return book_to_dict().merged({"home": home, "knack": knack, "region": region})
 
 
 static func from_dict(data: Dictionary) -> Scout:
 	var scout := Scout.new()
-	scout.name = str(data["name"])
-	scout.age = int(data["age"])
+	scout.read_book(data)
 	scout.home = str(data["home"])
 	scout.knack = str(data["knack"])
 	scout.region = str(data["region"])
 	# Older saves say how good his eye is, from 45 to 95, where 70 was the average.
-	scout.xp = int(data["xp"]) if data.has("xp") else Staff.xp_for(roundi(AmateurScouts.NEW_LEVEL + (int(data.get("eye", 70)) - 70) * 0.5))
-	scout.favorite = str(data.get("favorite", ""))
-	for id: String in data.get("skills", {}):
-		scout.skills[id] = int(data["skills"][id])
+	if not data.has("xp"):
+		scout.xp = Staff.xp_for(roundi(AmateurScouts.NEW_LEVEL + (int(data.get("eye", 70)) - 70) * 0.5))
 	return scout
