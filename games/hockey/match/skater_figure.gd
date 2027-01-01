@@ -97,7 +97,8 @@ const WORKS_IN := 0.24
 const SHUFFLES_IN := 0.16
 const STOP_FULL := 7.5
 ## Every move that can be started with play(), and how many seconds in the puck is hit, let go or stopped. Cheers have no such moment.
-const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "backhand": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
+const MOMENTS := {"shoot": 0.35, "wrist": 0.35, "backhand": 0.35, "pass": 0.15, "save": 0.17, "glove": 0.17, "blocker": 0.17, "half_left": 0.17, "half_right": 0.17, "kick_left": 0.17, "kick_right": 0.17,
+	"lunge_left": 0.17, "lunge_right": 0.17, "check": 0.28, "cheer": 0.0, "fist_pump": 0.0}
 ## How long a cheer started with play() lasts, in seconds.
 const CHEER_TIME := 2.4
 ## Shots from further out than this are slap shots.
@@ -215,6 +216,8 @@ var _save_clip: AnimationNodeAnimation
 ## For a save from down on the ice, straight after another one.
 var _again_clip: AnimationNodeAnimation
 var _last_save := -10.0
+## Both his knees are down in front of him, so that he can push across from there.
+var _is_square := true
 var _saves_low := false
 var _cheer_clip: AnimationNodeAnimation
 
@@ -525,6 +528,36 @@ func skeleton() -> Skeleton3D:
 	return _skeleton
 
 
+## Where his skates run over the ice.
+func edges() -> EdgeLine:
+	return _footing.edges
+
+
+## How his shaft is bent, for a replay: see Footing.bow.
+func shaft_bow() -> Vector4:
+	return _footing.bow
+
+
+## Draws the shaft bent like this, or as his hands have it now.
+func bend_shaft(bow: Vector4) -> void:
+	if bow.w <= 0.0 and not _is_bent:
+		return
+	_is_bent = bow.w > 0.0
+	var stick := _skeleton.get_bone_global_pose(_footing._stick)
+	var way := stick.basis * Vector3(bow.x, bow.y, bow.z)
+	for part: String in ["stick", "tape"]:
+		var material: ShaderMaterial = _looks._worn[part]
+		material.set_shader_parameter("shaft_top", stick.origin)
+		material.set_shader_parameter("shaft_heel", stick * _footing._blade[0])
+		material.set_shader_parameter("shaft_bow", Vector4(way.x, way.y, way.z, bow.w))
+
+
+var _is_bent := false
+
+func _bend_shaft() -> void:
+	bend_shaft(_footing.bow)
+
+
 func has_no_stick() -> bool:
 	return not _put_by.is_empty()
 
@@ -641,7 +674,7 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 	_off = move_toward(_off, 0.0, time * 6.0)
 	_tree.set("parameters/sit/blend_amount", smoothstep(0.0, 1.0, _off))
 	var speed := skater.vel.length()
-	_turn_body(skater, speed, time)
+	_turn_body(skater, speed, time, skater.pos.distance_to(sim.puck))
 
 	# The sim moves in steps, so its changes of speed are smoothed out over a few of them.
 	_accel = _accel.lerp(((skater.vel - skater.was_vel) / MatchDirector.STEP).limit_length(10.0), 1.0 - exp(-12.0 * time))
@@ -653,7 +686,7 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 		_hug.advance(_tree, skater.post if skater.mood == "" else 0, skater.is_low, time)
 		# Across his crease on his pads, when he is down from a save and still moving.
 		var since := _age - _last_save
-		_slide.advance(_tree, -skater.vel.dot(skater.facing.orthogonal()), since > 0.15 and since < DOWN_FOR and skater.mood == "" and _hug.share < 0.3, time)
+		_slide.advance(_tree, skater.vel.dot(skater.facing.orthogonal()), _is_square and since > 0.15 and since < DOWN_FOR and skater.mood == "" and _hug.share < 0.3, time)
 		var shift := skater.facing * _hug.ahead(_looks.shape) - skater.facing.orthogonal() * _hug.side * _hug.room(_looks.shape)
 		position += Vector3(shift.x, 0, shift.y)
 	_look_around(skater, sim, ahead, time)
@@ -672,7 +705,10 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 		_cheer = move_toward(_cheer, 1.0 if cheering or _cheer_left > 0.0 else 0.0, time * 4.0)
 		_tree.set("parameters/cheer/blend_amount", _cheer)
 		var free := maxf(_cheer, _mood_share if _mood in ONE_HANDED else 0.0)
-		_footing.grip = 1.0 - maxf(free, clampf(_motion.y - 2.0, 0.0, 1.0) * (1.0 - _easy))
+		_footing.grip = 1.0 - free
+		# Flat out his lower hand comes off all at once and swings with his strides: a hand is on the shaft or well away from it.
+		_footing.sprints = clampf(_motion.y - 2.0, 0.0, 1.0) * (1.0 - _easy)
+		_sprints_free = _footing.sprints > (0.2 if _sprints_free else 0.4)
 		# Faceoffs, stoppages and celebrations have grips of their own.
 		_footing.plays = _mood in ["", "battle"] and _cheer <= 0.0
 		_footing.minds = _mood in ["", "battle", "draw", "lined_up", "thighs", "trail"] and _cheer <= 0.0
@@ -707,13 +743,20 @@ func show_skater(skater: MatchDirector.Skater, sim: MatchDirector, ahead: float,
 	_tree.advance(time)
 
 
+## How far he turns his body to the line he glides on, when he looks well away from it, in radians.
+const SQUARES_UP := 0.35
+
 ## Comes round to where he's going without a jerk, and keeps up with a long turn instead of trailing behind it.
-func _turn_body(skater: MatchDirector.Skater, speed: float, time: float) -> void:
+func _turn_body(skater: MatchDirector.Skater, speed: float, time: float, from_puck: float) -> void:
 	var look := atan2(-skater.facing.x, -skater.facing.y)
 	var turning := skater.spin
 	if not _is_goalie and not aims and skater.down <= 0.0 and speed > 2.0:
 		# In a turn the sim's facing trails behind the way the player is going, which would look like skidding.
 		var share := smoothstep(0.45, 0.8, skater.vel.dot(skater.facing) / speed) * smoothstep(2.0, 3.5, speed)
+		# Nobody skates sideways for long. Away from the puck he has his body nearer to the line he glides on, forwards or backwards, and
+		# his head does the looking.
+		var off := angle_difference(atan2(-skater.vel.x, -skater.vel.y), look)
+		look -= sin(2.0 * off) * SQUARES_UP * smoothstep(2.0, 3.5, from_puck) * smoothstep(2.0, 3.5, speed)
 		look = lerp_angle(look, atan2(-skater.vel.x, -skater.vel.y), share)
 		turning = lerpf(turning, skater.vel.cross(_accel) / (speed * speed), share)
 	_turns_in = move_toward(_turns_in, AIM_DELAY if aims else TURN_DELAY, time * 0.4)
@@ -802,8 +845,10 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 	_balance.accel = Vector2.ZERO if _is_goalie or skater.leaving and _hop_left > 0.0 else _accel.lerp(skater.accel.limit_length(10.0), 0.6)
 	_balance.way = skater.vel / speed if speed > 0.5 else skater.facing
 	_balance.shown = _motion.x * (1.0 - _easy) + _easy_motion.x * 0.5 * _easy
-	_balance.hips = lerpf(_balance.hips, _hips_for(skater, speed), 1.0 - exp(-9.0 * time))
+	_balance.hips = lerpf(_balance.hips, _hips_for(skater, speed), 1.0 - exp(-12.0 * time))
 	_balance.carriage = _carriage.now(_easy, _stride_left / (STRIDE_TIME * _carriage.lasts), clampf(speed - 0.8, 0.0, 1.0)) if skater.down <= 0.0 else Vector2.ZERO
+	_balance.rises = _rises_for(skater)
+	_crouch_down(skater, sim)
 	_balance.press = Vector2.ZERO
 	if sim.phase == MatchDirector.Phase.PLAY and not _is_goalie:
 		for other in sim.skaters:
@@ -811,8 +856,11 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 			if other.side != skater.side and absf(gap.x) < 1.4 and absf(gap.y) < 1.4 and other.role != "G":
 				_balance.press += gap.normalized() * clampf((1.4 - gap.length()) / 0.4, 0.0, 1.0)
 		_balance.press = _balance.press.limit_length(1.0)
+	_set_for_contact(skater, sim)
 	# Between whistles nobody is cutting hard: they stand up and coast to where they are going.
 	var eases := 1.0 if sim.phase == MatchDirector.Phase.PLAY else 0.3
+	_footing.edges.speed = skater.vel
+	_footing.edges.stops = maxf(_stop, _off)
 	_footing.is_seen = _is_headless or _is_goalie or _footing.carrying or skater.down > 0.0 or _is_in_picture()
 	# Also out of the picture: his blade moves with his body, and the puck with his blade, whoever is looking.
 	_balance.advance(time, clampf((speed - 0.8) / 2.0, 0.0, 1.0) * eases if skater.down <= 0.0 else 0.0, true)
@@ -822,15 +870,86 @@ func _keep_balance(skater: MatchDirector.Skater, sim: MatchDirector, speed: floa
 		impact.advance(time)
 
 
-## How far his skates should turn from where he faces to run along the ice. Forwards and backwards are both fine, and beyond
-## about sixty degrees he really does skid.
+## How long before a blow a man sets himself for it, from the first sign to all of it, in seconds, how fast they have to come at each other,
+## in metres a second, and how near past each other, in metres. Somebody who doesn't see it coming is caught as he stands.
+const SEES_IT := Vector2(0.55, 0.2)
+const COMES_AT := Vector2(1.2, 3.0)
+const BODIES := 0.95
+const SEES_BESIDE := 1.9
+
+## Turns the near shoulder into whoever he is about to meet, before they meet. Only how it looks: the blow itself is all the engine's.
+func _set_for_contact(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
+	var most := 0.0
+	if sim.phase == MatchDirector.Phase.PLAY and not _is_goalie and skater.down <= 0.0 and _shot_left <= 0.0:
+		for other in sim.skaters:
+			if other.side == skater.side or other.role == "G" or other.down > 0.0:
+				continue
+			var gap := other.pos - skater.pos
+			var far := gap.length()
+			if far > 5.0 or far < 0.1:
+				continue
+			var goes := skater.vel - other.vel
+			var closing := goes.dot(gap) / far
+			if closing < COMES_AT.x:
+				continue
+			var past := absf(gap.cross(goes)) / goes.length()
+			var left := maxf(far - BODIES, 0.0) / closing
+			var from := (-global_basis.z).signed_angle_to(Vector3(gap.x, 0, gap.y), Vector3.UP)
+			if absf(from) > SEES_BESIDE:
+				continue
+			var set := smoothstep(SEES_IT.x, SEES_IT.y, left) * smoothstep(COMES_AT.x, COMES_AT.y, closing) * smoothstep(BODIES * 1.3, BODIES * 0.8, past)
+			if set > most:
+				most = set
+				_balance.meets = gap / far
+	_balance.braces = most
+
+
+## How much higher than in the clips his hips are, in metres: while he glides or just stands there, and while he pushes. The clips sit as
+## deep as a man does at full stretch, and nobody holds that for a whole shift. In a turn, a stop, a shot and a battle he does sit down.
+const RISES := Vector2(0.040, 0.025)
+
+func _rises_for(skater: MatchDirector.Skater) -> float:
+	if _is_goalie or skater.down > 0.0 or _mood != "":
+		return 0.0
+	var sits := maxf(maxf(absf(_motion.x) * 0.6, _stop * 0.8), 0.7 if _shot_left > 0.0 else 0.0)
+	sits = maxf(sits, _balance.braces)
+	return lerpf(RISES.x, RISES.y, _push) * (1.0 - sits) * (1.0 - smoothstep(0.0, 1.0, _easy))
+
+
+## Whether he gets down in a skater's crouch. Officials don't: they skate upright.
+var gets_low := true
+## How far down everybody is at least and at most, by habit, and what is left of it out of the play, from this far off the puck, in metres.
+const CROUCHED := Vector2(0.75, 1.1)
+const AT_EASE := 0.55
+const OUT_OF_IT := Vector2(12.0, 22.0)
+
+## In play he sits in his skates: low, his hips back and his feet well apart, most of all backwards and near the puck.
+func _crouch_down(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
+	var low := 0.0
+	if gets_low and not _is_goalie and skater.down <= 0.0 and sim.phase == MatchDirector.Phase.PLAY and _mood in ["", "battle"]:
+		low = lerpf(CROUCHED.x, CROUCHED.y, float(posmod(hash(_player.id), 100)) * 0.01)
+		low *= lerpf(1.0, AT_EASE, smoothstep(OUT_OF_IT.x, OUT_OF_IT.y, skater.pos.distance_to(sim.puck)))
+		if _runs_back:
+			low = maxf(low, 1.0)
+	_balance.crouch = low
+	# A push goes out to the side by itself, and through a crossover his feet go where they have to.
+	_balance.wide = minf(low, 1.0) * (1.0 - 0.6 * _push) * (1.0 - 0.8 * absf(_motion.x)) * (1.0 - _stop)
+
+
+## Whether his skates run backwards just now, and how far past straight across he goes before they change over, in radians.
+var _runs_back := false
+const CHANGES_OVER := 0.3
+
+## How far his skates should turn from where he faces to run along the ice. Forwards and backwards are both fine: he stays with the one
+## until the other is clearly nearer, and then his hips open and come round to it.
 func _hips_for(skater: MatchDirector.Skater, speed: float) -> float:
 	if _is_goalie or speed < 0.8 or skater.down > 0.0:
 		return 0.0
 	var off := angle_difference(rotation.y, atan2(-skater.vel.x, -skater.vel.y))
-	if absf(off) > PI / 2.0:
+	_runs_back = absf(off) > PI / 2.0 + (-CHANGES_OVER if _runs_back else CHANGES_OVER)
+	if _runs_back:
 		off -= signf(off) * PI
-	return clampf(off, -BodyMotion.MOST_HIPS, BodyMotion.MOST_HIPS) * smoothstep(1.5, 1.05, absf(off)) * (1.0 - _stop) * smoothstep(0.8, 1.8, speed)
+	return clampf(off, -BodyMotion.MOST_HIPS, BodyMotion.MOST_HIPS) * (1.0 - _stop) * smoothstep(0.8, 1.8, speed)
 
 
 ## Checks without a picture look at everybody.
@@ -917,12 +1036,14 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 	var in_step := _stride_left > 0.0
 	# Players stride while speeding up or holding speed, and glide while slowing down.
 	var rest := 0.0
+	if OverHeads.choice() == "carrier":
+		_label.visible = skater == sim.carrier and not _resting
 	if skater == sim.carrier:
 		# With the puck he keeps his feet under him: never quite still in a glide.
 		rest = 0.3
 	_push = move_toward(_push, 1.0 if speed > 1.0 and gaining > -1.5 and (in_step or gaining > 1.2 or speed > 7.4) else rest, time * 2.5)
 	var lined_up := stopped and skater.mood == ""
-	var eased := Broadcast._ease(_easy, _easy_speed, 0.0 if lined_up or (works and not stopped) else (0.35 if speed > 7.0 else 1.0), EASES_IN if stopped or not works else WORKS_IN, time)
+	var eased := Broadcast._ease(_easy, _easy_speed, 0.0 if gets_low and (lined_up or not stopped) else (0.35 if speed > 7.0 else 1.0), EASES_IN if stopped or not works else WORKS_IN, time)
 	_easy = eased[0]
 	_easy_speed = eased[1]
 	_tree.set("parameters/easy/blend_amount", smoothstep(0.0, 1.0, _easy))
@@ -957,6 +1078,7 @@ func _move_legs(skater: MatchDirector.Skater, sim: MatchDirector, speed: float, 
 
 
 var _races := false
+var _sprints_free := false
 var _raises := false
 var _gaps := false
 ## The other team has the puck, or had it last.
@@ -968,7 +1090,7 @@ const STICK_UP := 7.0
 const STICK_DOWN := 5.5
 ## How long he takes to bring it up or down, and how much of the time he has it up when he could, from 0 to 1.
 const RAISING := 0.35
-const RAISED := 0.62
+const RAISED := 0.0
 ## How near a carrier is when a defender backing up puts both hands on his stick again, and how far off he starts, in metres.
 const GAP := Vector2(2.6, 13.0)
 ## How far apart his hands are for a wrist shot and for a slap shot, in metres, and how long they stay there.
@@ -992,22 +1114,26 @@ func _hold_stick(skater: MatchDirector.Skater, sim: MatchDirector, speed: float,
 		_against = sim.carrier.side != skater.side
 	_gaps = free and _against and speed > 1.0 and skater.vel.dot(skater.facing) < -0.35 * speed and off > (GAP.x if _gaps else GAP.x + 0.5) and off < GAP.y and _habit(3.1, 2) < 0.85
 	_raises = free and not _gaps and not _races and not by_net and off > (STICK_DOWN if _raises else STICK_UP) and _habit(2.3, 3) < RAISED
-	_footing.frees = _gaps
+	_footing.frees = _gaps or _sprints_free
 	_footing.raised = move_toward(_footing.raised, 1.0 if _raises else 0.0, time / RAISING)
 	_shot_left = maxf(_shot_left - time, 0.0)
 	_footing.spread = Vector2(_shot_wide, move_toward(_footing.spread.y, 1.0 if _shot_left > 0.0 else 0.0, time / 0.18))
 
 
-## Starts one of the MOMENTS by name, over whatever the player is doing. "save", "glove" and "blocker" are for goalies and the rest for skaters.
+## Starts one of the MOMENTS by name, over whatever the player is doing. "save", "glove", "blocker" and the
+## ones with a side to them are for goalies and the rest for skaters.
 func play(move: String) -> void:
 	var slot := move
 	match move:
 		"shoot", "wrist", "backhand":
 			_shot_clip.animation = move
 			_shot_left = SHOT_HANDS
+			if _player:
+				_footing.flex.starts(move, float(MOMENTS[move]) - _shot_clip.start_offset, _player.looks.weight, _player.rating("strength"))
 			_shot_wide = SLAP_APART if move == "shoot" else WRIST_APART
 			slot = "shoot"
-		"save", "glove", "blocker":
+		"save", "glove", "blocker", "half_left", "half_right", "kick_left", "kick_right", "lunge_left", "lunge_right":
+			_is_square = move in ["save", "glove", "blocker"]
 			# Still down from the last one: he reaches from where he is, without standing up first.
 			var is_down := _age - _last_save < DOWN_FOR
 			_saves_low = is_down and not _saves_low
@@ -1035,7 +1161,33 @@ func _start_move(skater: MatchDirector.Skater, sim: MatchDirector) -> void:
 		_shot_clip.start_offset = clampf(float(MOMENTS["wrist"]) - skater.strikes_in, 0.0, 0.2)
 		play("shoot" if skater.move == "slap" else skater.move)
 	else:
-		play(skater.move)
+		play(_low_save(skater, sim) if skater.move == "save" else skater.move)
+
+
+## How far to his side of a goalie a low puck passes, in metres, for him to put only that pad down, to kick the pad out at it, and to throw
+## himself after it, and how fast he has to be going that way already, in metres a second, to end up throwing himself.
+const HALF_AT := 0.18
+const KICK_AT := 0.38
+const LUNGE_AT := 0.72
+const LUNGE_PACE := 1.6
+
+## Which way he goes down for a low one: what he sees of the puck decides. Straight at him it is the butterfly. Only how it looks: whether he
+## stops it is all the engine's.
+func _low_save(skater: MatchDirector.Skater, sim: MatchDirector) -> String:
+	var ahead := (sim.puck - skater.pos).dot(skater.facing)
+	var comes := -sim.puck_vel.dot(skater.facing)
+	if comes < 3.0 or ahead < 0.1 or ahead / comes > 0.6:
+		return "save"
+	var left := skater.facing.orthogonal()
+	var across := (sim.puck - skater.pos + (sim.puck_vel - skater.vel) * (ahead / comes)).dot(left)
+	var side := "_left" if across > 0.0 else "_right"
+	var off := absf(across)
+	if off > LUNGE_AT or (off > KICK_AT and skater.vel.dot(left) * signf(across) > LUNGE_PACE):
+		return "lunge" + side
+	if off > KICK_AT:
+		return "kick" + side
+	# With both pads down already he doesn't get up on a skate for one near him.
+	return "half" + side if off > HALF_AT and _age - _last_save > DOWN_FOR else "save"
 
 
 ## Numbers float over players in the wide view and disappear in close-ups.
@@ -1283,11 +1435,11 @@ func _dress(model: Node3D, team: Team, is_home: bool) -> Dictionary:
 	_jersey.set_shader_parameter("base_color", main)
 	_jersey.set_shader_parameter("stripe_color", stripe)
 	_jersey.set_shader_parameter("edge_color", accent)
-	_jersey.set_shader_parameter("print_color", accent)
+	_jersey.set_shader_parameter("print_color", _number_for(accent, main))
 	_jersey.set_shader_parameter("crest", _prints.crest_for(team))
 	_jersey.set_shader_parameter("style", Team.JERSEYS.find(team.jersey))
 	_jersey.set_shader_parameter("grain", Rink.grain())
-	_jersey.set_shader_parameter("outline_color", _outline_for(accent, main, stripe))
+	_jersey.set_shader_parameter("outline_color", _outline_for(_number_for(accent, main), main, stripe))
 	TeamArt.paint_jersey(_jersey, team, is_home)
 	var mask := ShaderMaterial.new()
 	mask.shader = MASK_SHADER
@@ -1356,6 +1508,16 @@ func _dress(model: Node3D, team: Team, is_home: bool) -> Dictionary:
 	return materials
 
 
+## The number in the team's colour, but on a light shirt so much darker that it can be read from the stands.
+const READS_FROM := 0.5
+func _number_for(color: Color, jersey: Color) -> Color:
+	for i in 7:
+		if jersey.get_luminance() < 0.5 or jersey.get_luminance() - color.get_luminance() >= READS_FROM:
+			break
+		color = color.darkened(0.12)
+	return color
+
+
 ## Number outlines use the stripe colour unless it would vanish against the number or the jersey.
 func _outline_for(number: Color, jersey: Color, stripe: Color) -> Color:
 	for option: Color in [stripe, Color(0.93, 0.94, 0.95), Color(0.03, 0.03, 0.04)]:
@@ -1405,6 +1567,7 @@ func _build_animation(model: Node3D) -> void:
 	_rest_ready(_skeleton, animations, "goalie" if _is_goalie else "skater")
 	_footing.modification_processed.connect(posed.emit)
 	_footing.modification_processed.connect(_draw_outline)
+	_footing.modification_processed.connect(_bend_shaft)
 
 	var graph := AnimationNodeBlendTree.new()
 	graph.add_node("motion", _shuffling() if _is_goalie else _skating())
@@ -1935,13 +2098,16 @@ class Footing extends SkeletonModifier3D:
 	const LETS_GO := 0.05
 	## He takes hold again once it is this much nearer than that.
 	const TAKES_HOLD := 0.0
+	## When the game has him play it with one hand, the other one only comes off where the stick is nearly out of its reach, by this much in
+	## metres. Closer in he has time and room for both.
+	const HOLDS_ANYWAY := 0.05
 	## An arm this uncomfortable, for this long, lets go too, and stays off for a moment.
 	const SORE := 60.0
 	const SORE_FOR := 0.1
 	const STAYS_OFF := 0.6
 	## The same for an arm that has to go through his body to get there: how far inside.
 	const THROUGH := 0.12
-	const LET_GO_IN := 0.09
+	const LET_GO_IN := 0.06
 	## And off a stick that would take his arm through him.
 	const LET_GO_NOW := 0.045
 	var _crosses := false
@@ -1986,9 +2152,11 @@ class Footing extends SkeletonModifier3D:
 	var plays := false
 	## How far the lower hand is off the stick because it can't get there, 0 to 1.
 	var let_go := 0.0
+	## How much of the arm that is free swings the way it does flat out, 0 to 1.
+	var sprints := 0.0
 	var _lets_go := false
-	## The bones of his gloves' fingers, lower hand first, as [bone, its turn on the closed fist, the axis it opens about, how
-	## far it opens], and how open each hand is, 0 to 1. A goalie's gloves have none.
+	## The bones of his gloves' fingers, lower hand first, as [bone, its turn when the hand is shut, its turn when it hangs
+	## open], and how open each hand is, 0 to 1. A goalie's gloves have none.
 	var _fingers: Array[Array] = [[], []]
 	var _open := PackedFloat32Array([0.0, 0.0])
 	var one_hand := false
@@ -2430,6 +2598,8 @@ class Footing extends SkeletonModifier3D:
 	var _spine := -1
 	var _chest := -1
 	var _pelvis := -1
+	## Turns his skates along the lines they glide.
+	var edges := EdgeLine.new()
 	## The reach as far as his upper body has followed it.
 	var _followed := Vector3.ZERO
 	## A blow is still going through him: his legs are kept true.
@@ -2483,16 +2653,17 @@ class Footing extends SkeletonModifier3D:
 			_find_fingers(skeleton, (_arm if i == 0 else _top_arm)[2], "_L" if i == 0 else "_R", _fingers[i])
 		lengthen(0.0)
 
-	## How far a relaxed hand opens at each joint, in radians. The thumb only swings aside.
-	const OPENS := {"fingers_1": 0.50, "fingers_2": 0.85, "fingers_3": 0.55, "thumb_1": 0.45, "thumb_2": 0.35}
+	const HandShapes := preload("res://match/hand_shapes.gd")
 	## How far a fist is from the shaft when it begins to open and when it has, in metres, and how fast it opens and shuts.
 	const HOLDS := Vector2(0.015, 0.075)
-	const OPEN_PACE := 7.0
+	const OPEN_PACE := 12.0
 
+	## Each bone of his fingers with its turn when the hand is shut and when it hangs open.
 	func _find_fingers(skeleton: Skeleton3D, hand: int, side: String, into: Array) -> void:
 		var palm := skeleton.get_bone_global_rest(hand)
 		var fist := palm * Vector3(0, FIST, 0)
-		for part: String in OPENS:
+		var thumbs := _shut_thumb(skeleton, palm, side)
+		for part: String in HandShapes.OPENS:
 			var bone := skeleton.find_bone(part + side)
 			if bone < 0:
 				continue
@@ -2506,9 +2677,33 @@ class Footing extends SkeletonModifier3D:
 			var off := func(by: float) -> float:
 				return (joint.origin + reach.rotated(axis.normalized(), by) - fist).length()
 			var way := 1.0 if off.call(0.3) > off.call(-0.3) else -1.0
-			into.append([bone, skeleton.get_bone_rest(bone).basis.get_rotation_quaternion(), (parent.basis.inverse() * axis).normalized() * way, OPENS[part]])
+			var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+			into.append([bone, thumbs.get(part, rest), Quaternion((parent.basis.inverse() * axis).normalized() * way, HandShapes.OPENS[part]) * rest])
+
+	## The turns of the two thumb bones that lay the thumb round the shaft.
+	func _shut_thumb(skeleton: Skeleton3D, palm: Transform3D, side: String) -> Dictionary:
+		var first := skeleton.find_bone("thumb_1" + side)
+		var last := skeleton.find_bone("thumb_2" + side)
+		if first < 0 or last < 0 or skeleton.find_bone("fingers_1" + side) < 0:
+			return {}
+		var mirror := Vector3(signf((palm.affine_inverse() * skeleton.get_bone_global_rest(last).origin).x), 1, 1)
+		var was := HandShapes.THUMB_MODELLED.map(func(at: Vector3) -> Vector3: return at * mirror)
+		var to := HandShapes.THUMB_SHUT.map(func(at: Vector3) -> Vector3: return at * mirror)
+		var inwards := palm.basis.orthonormalized().inverse()
+		var root := Basis(Quaternion((was[1] - was[0]).normalized(), (to[1] - to[0]).normalized())) * (inwards * skeleton.get_bone_global_rest(first).basis.orthonormalized())
+		var tip := _corner(to[2] - to[1], to[3] - to[2]) * _corner(was[2] - was[1], was[3] - was[2]).inverse() * (inwards * skeleton.get_bone_global_rest(last).basis.orthonormalized())
+		return {"thumb_1": root.get_rotation_quaternion(), "thumb_2": (root.inverse() * tip).get_rotation_quaternion()}
+
+	static func _corner(one: Vector3, two: Vector3) -> Basis:
+		var across := one.cross(two).normalized()
+		return Basis(one.normalized(), across, one.normalized().cross(across))
 
 	## A hand that is on the shaft is closed round it, and one that has come off it hangs open.
+	## How his shaft bends, and how it is bent now: which way and how far where his lower hand is, as the stick has it (xyz), and how far down
+	## it that is (w), in metres. Straight when w is 0.
+	var flex := ShaftFlex.new()
+	var bow := Vector4.ZERO
+
 	func _work_fingers(skeleton: Skeleton3D, delta: float) -> void:
 		if _fingers[0].is_empty():
 			return
@@ -2516,11 +2711,12 @@ class Footing extends SkeletonModifier3D:
 		var tip := stick * _blade[0]
 		for i in 2:
 			var fist := skeleton.get_bone_global_pose((_arm if i == 0 else _top_arm)[2]) * Vector3(0, FIST, 0)
+			if i == 0 and bow.w > 0.0:
+				fist -= stick.basis * Vector3(bow.x, bow.y, bow.z)
 			var off := fist.distance_to(Geometry3D.get_closest_point_to_segment(fist, stick.origin, tip))
 			_open[i] = move_toward(_open[i], maxf(smoothstep(HOLDS.x, HOLDS.y, off), empty), delta * OPEN_PACE)
-			if _open[i] > 0.0:
-				for one: Array in _fingers[i]:
-					skeleton.set_bone_pose_rotation(one[0], Quaternion(one[2], one[3] * _open[i]) * (one[1] as Quaternion))
+			for one: Array in _fingers[i]:
+				skeleton.set_bone_pose_rotation(one[0], (one[1] as Quaternion).slerp(one[2], _open[i]))
 
 	## Sets how much longer than the model's the stick is.
 	func lengthen(by: float) -> void:
@@ -2572,6 +2768,13 @@ class Footing extends SkeletonModifier3D:
 		if delta > 0.0:
 			_turns_now = _turned_to
 		_stand(skeleton)
+		if is_down or falls or _is_goalie:
+			edges.forget()
+			_folds.fill(0.0)
+		else:
+			edges.run(skeleton, self, delta)
+			_stand(skeleton)
+			_straighten(skeleton, delta)
 		var stick := skeleton.get_bone_global_pose(_stick)
 		var height := blade_height(stick)
 		var meant := _meant_height(skeleton, height)
@@ -2627,7 +2830,7 @@ class Footing extends SkeletonModifier3D:
 			_lets_go = false
 			_kept = Vector3.ZERO
 			_kept_speed = Vector3.ZERO
-		var lets := Broadcast._ease(let_go, _let_go_speed, 1.0 if _lets_go else 0.0, LET_GO_NOW if _lets_go and _crosses else LET_GO_IN, delta)
+		var lets := Broadcast._ease(let_go, _let_go_speed, 1.0 if _lets_go else 0.0, LET_GO_NOW if _lets_go and _crosses or not _lets_go and spread.y > 0.0 else LET_GO_IN, delta)
 		let_go = clampf(lets[0], 0.0, 1.0) if absf(lets[0] - roundf(lets[0])) > 0.02 else roundf(lets[0])
 		_let_go_speed = lets[1]
 		own = spot
@@ -2681,10 +2884,11 @@ class Footing extends SkeletonModifier3D:
 			_held_on = true
 			if delta > 0.0:
 				_reaches_through = _reach_through(shoulder, stick.origin + along * place, most) > (SHOT_THROUGH if spread.y > 0.0 and ShotSweep.is_on() else (THROUGH * 0.4 if _lets_go else THROUGH))
+			var swings := smoothstep(0.3, 1.0, sprints)
 			var on_shaft := Transform3D(hand.basis, stick.origin + along * place - hand.basis * Vector3(0, FIST, 0))
-			BseLimb.move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp(Grip.free_wrist(skeleton, self, _arm) - hand.origin, smoothstep(0.0, 1.0, let_go)) * firm)
+			BseLimb.move_end(skeleton, _arm, hand, (on_shaft.origin - hand.origin).lerp((Grip.free_wrist(skeleton, self, _arm) - hand.origin) * (1.0 - swings), smoothstep(0.0, 1.0, let_go)) * firm)
 			if let_go > 0.0:
-				Grip.ease_arm(skeleton, self, _arm, smoothstep(0.3, 1.0, let_go) * firm)
+				Grip.ease_arm(skeleton, self, _arm, smoothstep(0.3, 1.0, let_go) * firm * (1.0 - swings))
 			var hold_on := firm * _minded * (1.0 - smoothstep(0.0, 0.6, let_go))
 			var now_at := skeleton.get_bone_global_pose(_arm[2]) * Vector3(0, FIST, 0)
 			_line_up(skeleton, _arm, now_at.lerp(stick.origin + along * place, hold_on), along, hold_on)
@@ -2770,8 +2974,29 @@ class Footing extends SkeletonModifier3D:
 				var shoulder := skeleton.get_bone_global_pose(limb[0]).origin
 				_hand_was[i] = skeleton.get_bone_global_pose(limb[2]).origin - shoulder
 				_elbow_was[i] = skeleton.get_bone_global_pose(limb[1]).origin - shoulder
+		if not _is_goalie:
+			_true.calm_palms(skeleton, self, 1.0 - firm * (1.0 - let_go), _still_lies > 0.0 or falls, delta)
+		if not _is_goalie:
+			_flex_shaft(skeleton, delta, firm * (1.0 - let_go) if empty < 1.0 and not is_down else 0.0)
 		_work_fingers(skeleton, delta)
 		_look_round(skeleton)
+
+	## Leaning on it for a shot, his lower hand pushes the shaft out of line, and it goes along with the hand.
+	func _flex_shaft(skeleton: Skeleton3D, delta: float, holds: float) -> void:
+		var stick := skeleton.get_bone_global_pose(_stick)
+		var along := stick * _blade[0] - stick.origin
+		var length := along.length()
+		along /= length
+		var hand := skeleton.get_bone_global_pose(_arm[2])
+		var down := (hand * Vector3(0, FIST, 0) - stick.origin).dot(along)
+		flex.advance(delta, clampf(down, 0.2, length - 0.2), length, holds)
+		bow = Vector4.ZERO
+		if absf(flex.bend) < ShaftFlex.LEAST or holds <= 0.0:
+			return
+		var out := (stick * _on_blade - stick * _middle).slide(along).normalized() * flex.bend * flex.way
+		BseLimb.move_end(skeleton, _arm, hand, out * holds)
+		var way := stick.basis.inverse() * out
+		bow = Vector4(way.x, way.y, way.z, clampf(down, 0.2, length - 0.2))
 
 	## Keeps the skates out of the ice.
 	func _stand(skeleton: Skeleton3D) -> void:
@@ -2779,7 +3004,51 @@ class Footing extends SkeletonModifier3D:
 			var foot := skeleton.get_bone_global_pose(legs[i][2])
 			var sunk := -_lowest(foot, _steel[i])
 			if sunk > 0.002:
-				BseLimb.move_end(skeleton, legs[i], foot, Vector3(0, sunk, 0))
+				move_foot(skeleton, legs[i], foot, Vector3(0, sunk, 0))
+
+	## How fast a push straightens a knee at most, in radians a second.
+	const STRAIGHTENS := 14.0
+	## How far each knee was folded in the last picture, in radians.
+	var _folds := PackedFloat32Array([0.0, 0.0])
+
+	## The last bit of a push is where a knee opens fastest. It never snaps straight: the skate is a moment behind instead.
+	func _straighten(skeleton: Skeleton3D, delta: float) -> void:
+		for i in 2:
+			var hip := skeleton.get_bone_global_pose(legs[i][0]).origin
+			var knee := skeleton.get_bone_global_pose(legs[i][1]).origin
+			var foot := skeleton.get_bone_global_pose(legs[i][2])
+			var fold := (knee - hip).angle_to(foot.origin - knee)
+			var least := _folds[i] - STRAIGHTENS * delta
+			if delta > 0.0 and fold < least:
+				var line := foot.origin - hip
+				var far := BseLimb.nearest(hip.distance_to(knee), knee.distance_to(foot.origin), least)
+				move_foot(skeleton, legs[i], foot, line * (far / line.length() - 1.0))
+				fold = least
+			_folds[i] = fold
+
+	## Moves a foot as far as the leg reaches. The knee folds about its own hinge: a leg that is nearly straight points nowhere, and going
+	## by where its knee happens to be would twist it.
+	func move_foot(skeleton: Skeleton3D, leg: PackedInt32Array, foot: Transform3D, by: Vector3) -> void:
+		var thigh := skeleton.get_bone_global_pose(leg[0])
+		var shin := skeleton.get_bone_global_pose(leg[1])
+		var to_knee := skeleton.get_bone_pose_position(leg[1])
+		var to_foot := skeleton.get_bone_pose_position(leg[2])
+		var folds_about := skeleton.get_bone_rest(leg[1]).basis.x.normalized()
+		var hinge := thigh.basis.orthonormalized() * folds_about
+		var solved := BseLimb.solve(thigh.origin, foot.origin + by, to_knee.length(), to_foot.length(), (foot.origin + by - thigh.origin).cross(hinge), MOST_FOLD, 0.999)
+		thigh.basis = BseLimb.turned((solved[0] - thigh.origin).normalized(), solved[2], to_knee.normalized(), folds_about)
+		shin.basis = BseLimb.turned((solved[1] - solved[0]).normalized(), solved[2], to_foot.normalized(), Vector3.RIGHT)
+		shin.origin = solved[0]
+		foot.origin = solved[1]
+		# The skate turns on the shin only as far as an ankle does.
+		var rest := shin.basis * skeleton.get_bone_rest(leg[2]).basis.orthonormalized()
+		var turns := (rest.inverse() * foot.basis.orthonormalized()).get_rotation_quaternion()
+		var angle := minf(turns.get_angle(), TAU - turns.get_angle())
+		if angle > MOST_ANKLE:
+			foot.basis = rest * Basis(Quaternion.IDENTITY.slerp(turns, MOST_ANKLE / angle))
+		skeleton.set_bone_global_pose(leg[0], thigh)
+		skeleton.set_bone_global_pose(leg[1], shin)
+		skeleton.set_bone_global_pose(leg[2], foot)
 
 	func _look_round(skeleton: Skeleton3D) -> void:
 		if turn.length_squared() > 0.0001:
@@ -2934,7 +3203,7 @@ class Footing extends SkeletonModifier3D:
 			var holds := _arms[0] != null and not _lets_go and let_go == 0.0 and _apart >= 1.0
 			_sore = _sore + _time if holds and not shoots and _arms[0].cost(_best[0].x, _best[0].y) > SORE else 0.0
 			_off_for = STAYS_OFF if _sore > SORE_FOR else maxf(_off_for - _time, 0.0)
-			if shoots and short > 0.0 and not (frees or one_hand or is_down):
+			if shoots and short > 0.0 and not (frees or is_down):
 				# The stick comes to that hand as far as it has to, swinging on its blade, and the top hand goes along.
 				var place := stick.origin + shaft * apart.y
 				var from := stick * _middle
@@ -2947,9 +3216,9 @@ class Footing extends SkeletonModifier3D:
 			var through := minf(_reach_through(shoulder, stick.origin + shaft * apart.x, most), _reach_through(shoulder, stick.origin + shaft * apart.y, most)) > (SHOT_THROUGH if shoots else (THROUGH * 0.4 if _lets_go else THROUGH))
 			_off_since = _off_since + _time if _lets_go else 0.0
 			_crosses = through or _reaches_through
-			_lets_go = not is_down and (frees or one_hand or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and not shoots and _off_since < OFF_AT_LEAST))
+			_lets_go = not is_down and (frees or one_hand and not shoots and short > -HOLDS_ANYWAY or short > (TAKES_HOLD if _lets_go else LETS_GO) or _off_for > 0.0 or _crosses or (_lets_go and not shoots and _off_since < OFF_AT_LEAST))
 			# His chest comes round to bring that shoulder nearer before he lets go of anything.
-			_turned_to = clampf(_turned_to + (0.0 if frees or one_hand else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
+			_turned_to = clampf(_turned_to + (0.0 if frees else clampf(short + 0.02, -0.06, 0.12)) * TURNS_TO * _time, 0.0, MOST_TURNED)
 		else:
 			_turned_to = move_toward(_turned_to, 0.0, _time)
 		return stick

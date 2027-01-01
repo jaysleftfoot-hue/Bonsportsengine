@@ -10,6 +10,15 @@ const END_HEIGHT := 7.0
 ## The main camera never aims closer to the end boards than this.
 const LIMIT := Vector2(22.5, 4.0)
 const ICE_FOV := 42.0
+## Where that one is: how high (it passes under every scoreboard), how far behind what it looks at, how far behind the end boards at most,
+## all in metres, how much it goes along across the ice, and how much it sees.
+const BEHIND_HIGH := 11.2
+const BEHIND_BACK := 15.0
+const BEHIND_LAST := 5.5
+## It never looks further down the ice than this, or the players in front of the far net would be under the score.
+const BEHIND_FAR := 20.5
+const BEHIND_ASIDE := 0.55
+const BEHIND_FOV := 40.0
 ## Cuts are skipped at faster speeds, where they would only flash by.
 const MAX_SPEED := 2
 ## Shortest time to stay with a close-up, in seconds of real time, and the time to be back in the wide view before a faceoff.
@@ -33,6 +42,8 @@ var camera: Camera3D
 ## Where the main camera stands.
 var place := Vector3(0, 12.0, 30.0)
 var ice_level := false
+## From high up behind one end, looking down the length of the ice at the play.
+var behind := false
 ## The player being shown close up, by id, or 0 in the wide view.
 var showing := 0
 
@@ -75,12 +86,25 @@ func update(sim: MatchDirector, figures: Dictionary, delta: float, rate: float, 
 	elif ice_level:
 		camera.fov = ICE_FOV
 		camera.look_at_from_position(Vector3(clampf(_aim.x, -24.0, 24.0) * 0.92, 3.1, 12.2), Vector3(_aim.x, 0.8, clampf(_aim.y, -9.0, 5.0)))
+	elif behind:
+		_show_from_behind(sim)
 	else:
 		var target := Vector3(_aim.x, 0.4, _aim.y * 0.4 - 0.8 + maxf(_aim.y - 5.0, 0.0) * 0.4)
 		camera.fov = rad_to_deg(2.0 * atan(_height / 2.0 / place.distance_to(target)))
 		camera.look_at_from_position(place, target)
 	camera.attributes = _focus if showing != 0 else null
 	_focus.dof_blur_far_enabled = showing != 0
+
+
+## The home team goes up the picture, whichever end that is this period. Near its own net the camera can't go back any further, and looks
+## down more steeply instead.
+func _show_from_behind(sim: MatchDirector) -> void:
+	var way := float(sim.attack_direction(0))
+	var looks := minf(_aim.x * way, BEHIND_FAR)
+	var along := maxf(looks - BEHIND_BACK, -MatchDirector.HALF_LENGTH - BEHIND_LAST)
+	var aside := clampf(_aim.y, -9.0, 9.0) * BEHIND_ASIDE
+	camera.fov = BEHIND_FOV * pow(_height / PLAY_HEIGHT, 0.8)
+	camera.look_at_from_position(Vector3(along * way, BEHIND_HIGH, aside), Vector3(looks * way, 0.5, aside * 1.25))
 
 
 ## Keeps the play in the picture, with more ice ahead of it than behind.

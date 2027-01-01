@@ -716,7 +716,7 @@ func _build_ads(sponsors: Array[Dictionary], pictures: Array[Texture2D]) -> void
 			viewport.add_child(ad)
 			continue
 		_paint_ad(viewport, texts[i], Rect2(Vector2(0, AD_PIXELS.y * i), AD_PIXELS))
-	JerseyPrints.draw_soon(viewport)
+	var shown := JerseyPrints.keep_small(viewport)
 
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -733,7 +733,8 @@ func _build_ads(sponsors: Array[Dictionary], pictures: Array[Texture2D]) -> void
 	ads.mesh = surface.commit()
 	ads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := StandardMaterial3D.new()
-	material.albedo_texture = viewport.get_texture()
+	material.albedo_texture = shown
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	material.roughness = 0.3
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ads.material_override = material
@@ -792,7 +793,7 @@ func _build_glass_posts() -> void:
 			if pieces[i]["glass"] != pieces[i - 1]["glass"] or (not far and pieces[i]["gate"] != pieces[i - 1]["gate"]):
 				posts.append(Vector3(pieces[i]["from"], 0, (-1.0 if far else 1.0) * (HALF_WIDTH + 0.075)))
 	var box := BoxMesh.new()
-	box.size = Vector3(0.035, 1.53, 0.035)
+	box.size = Vector3(0.026, 1.53, 0.026)
 	var mesh := MultiMesh.new()
 	mesh.transform_format = MultiMesh.TRANSFORM_3D
 	mesh.mesh = box
@@ -803,8 +804,9 @@ func _build_glass_posts() -> void:
 	instance.multimesh = mesh
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.55, 0.6, 0.65)
-	material.metallic = 0.7
-	material.roughness = 0.35
+	material.albedo_color = Color(0.80, 0.84, 0.88, 0.62)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.metallic = 0.2
+	material.roughness = 0.3
 	instance.material_override = material
 	add_child(instance)

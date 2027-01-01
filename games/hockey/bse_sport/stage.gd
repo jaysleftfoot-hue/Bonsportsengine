@@ -19,6 +19,10 @@ func make_view() -> Node:
 		view = LiveMatch3D.new()
 		view.setup(home, away, _league.rules, dice, _league.sponsors)
 		view.is_test = true
+		# view=end films it from behind one end.
+		# It never takes the camera somebody chose for his own games.
+		var angle := "end" if "view=end" in OS.get_cmdline_user_args() else "broadcast"
+		view.ready.connect(func() -> void: CameraChoice.give(view._broadcast, angle))
 		return view
 	var players: Array[Player] = []
 	if what == "lab":

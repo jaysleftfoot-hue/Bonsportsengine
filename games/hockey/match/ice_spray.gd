@@ -10,6 +10,10 @@ const FLAKES := 1000
 const STOP_FROM := 5.0
 const TURN_FROM := 7.4
 const SLOWEST := 2.2
+## What a man of this weight throws up is what the numbers are for, in kg. A heavier one cuts deeper.
+const USUAL := 92.0
+## A push throws a few chips off the end of the steel when he goes at least this fast and still gains this much, in m/s and m/s².
+const PUSHES := Vector2(1.5, 0.6)
 
 
 func _init() -> void:
@@ -61,10 +65,14 @@ func _init() -> void:
 	draw_pass_1 = flake
 
 
-## Looks at the step the sim just made. Skaters who aren't on their skates' edges leave nothing.
-func notice(sim: MatchDirector) -> void:
+## Looks at the step the sim just made. Skaters who aren't on their skates' edges leave nothing. The snow comes from the drawn skates.
+func notice(sim: MatchDirector, figures := {}) -> void:
 	for skater in sim.skaters:
 		var speed := skater.was_vel.length()
+		var figure: SkaterFigure = figures.get(skater.player.id)
+		var skates: EdgeLine = figure.edges() if figure else null
+		if skates and skater.role != "G":
+			_chips(skater, skates, speed)
 		if speed < SLOWEST or skater.role == "G":
 			continue
 		var way := skater.was_vel / speed
@@ -74,12 +82,36 @@ func notice(sim: MatchDirector) -> void:
 			digs = 1.0
 		if digs <= 0.0 or change.length() > 14.0:
 			continue
-		var place := Vector3(skater.pos.x, 0.03, skater.pos.y)
-		for i in int(minf(digs, 3.0) * 2.5 + speed * 1.2):
+		var middle := Vector3(skater.pos.x, 0.03, skater.pos.y)
+		var weight: float = skater.player.looks.weight / USUAL
+		for i in int((minf(digs, 3.0) * 2.5 + speed * 1.2) * weight):
+			var place := middle
+			if skates and skater.down <= 0.0:
+				# Under one skate or the other, whichever is on the ice.
+				var under := skates.stands[i % 2] if skates.stands[i % 2].is_finite() else skates.stands[(i + 1) % 2]
+				if under.is_finite():
+					place = Vector3(under.x, 0.03, under.z)
 			# Only for looks, so it doesn't matter that these are different every time.
-			var aside := Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
+			var aside := Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0)) * (0.3 if place == middle else 0.13)
 			var out := way * speed * randf_range(0.5, 1.0) + Vector2(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8))
 			throw(place + aside, Vector3(out.x, randf_range(0.4, 2.2) * minf(speed / 5.0, 1.2), out.y))
+
+
+## The last of a push: chips off the skate that just left the ice, back and out from under him.
+func _chips(skater: MatchDirector.Skater, skates: EdgeLine, speed: float) -> void:
+	for i in 2:
+		if not skates.leaves[i]:
+			continue
+		skates.leaves[i] = false
+		var way := skater.vel.normalized()
+		var gains := (skater.vel - skater.was_vel).dot(way) / MatchDirector.STEP
+		if skater.down > 0.0 or speed < PUSHES.x or gains < PUSHES.y:
+			continue
+		var from := skates.left_from[i]
+		var out := Vector2(from.x - skater.pos.x, from.z - skater.pos.y).limit_length(0.6)
+		for chip in int(2.0 + minf(gains, 4.0)):
+			var goes := skater.vel * 0.35 + out * randf_range(1.5, 3.0) + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
+			throw(Vector3(from.x, 0.03, from.z), Vector3(goes.x, randf_range(0.3, 1.1), goes.y))
 
 
 func throw(at: Vector3, velocity: Vector3) -> void:

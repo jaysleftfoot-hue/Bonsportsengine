@@ -27,6 +27,8 @@ static func leavers(w: World) -> Array[Man]:
 static func describe(w: World, man: Man) -> Dictionary:
 	var row := {"first": man.first, "last": man.last, "position": man.place, "age": man.age, "class": man.class_text(), "school": man.club.city if man.club else man.school, "height": man.height, "weight": man.weight, "town": man.town, "state": man.state, "throws": man.hand, "bats": man.bats, "face": man.face, "overall": man.overall, "ratings": man.ratings.duplicate(), "potential": man.potential}
 	# Nobody should learn the truth by looking into the file. A plain "ceiling" from 40 to 99 works too.
+	if man.also != "":
+		row["also"] = man.also
 	row["sealed"] = Marshalls.utf8_to_base64("%.1f/%.1f/%s%s" % [man.ceiling, man.doubt, man.last, man.town])
 	var years: Array = []
 	var line := Season.line_of(w, man)
@@ -85,9 +87,9 @@ static func bring(w: World, from: Dictionary) -> String:
 		return "Only a pro league has a draft."
 	if from.get("sport", "") != w.sport:
 		return "That class is for another sport."
-	if w.phase == "draft" and w.pick > 0:
+	if (w.phase == "draft" or w.drafting) and w.pick > 0:
 		return "The draft has started. Import the class before the first pick, or next year."
-	if w.phase == "camp":
+	if w.phase == "camp" and not Farm.on(w):
 		return "This year's draft is over. Import it once the new season starts."
 	var men: Array[Man] = []
 	for row: Dictionary in from["players"]:
@@ -112,6 +114,8 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 	var given: Dictionary = row["ratings"] if row.get("ratings") is Dictionary else {}
 	if w.sport == Sport.BASEBALL and Ballplayer.is_old(given):
 		given = Ballplayer.modern(given, place)
+	elif w.sport == Sport.FOOTBALL and Gridder.is_old(given):
+		given = Gridder.modern(given, place)
 	var man := w._man(place, clampf(_number(row, "overall", 62), 35, 99), null)
 	for name: String in man.ratings:
 		if given.has(name):
@@ -121,7 +125,8 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 		# All his ratings go down by the same, so he stays the player he was.
 		var less := man.overall - clampf(_pro(man.overall, WORTH[w.sport]), 40, 90)
 		for name: String in man.ratings:
-			man.ratings[name] = clampi(roundi(man.ratings[name] - less), 25, 99)
+			if not name in Gridder.BODY:
+				man.ratings[name] = clampi(roundi(man.ratings[name] - less * Gridder.REACH), 25, 99)
 		w.judge(man)
 	man.first = str(row.get("first", man.first)).left(20)
 	man.last = str(row.get("last", man.last)).left(24)
@@ -133,6 +138,11 @@ static func _make(w: World, row: Dictionary, college: bool) -> Man:
 	man.weight = clampi(int(_number(row, "weight", man.weight)), 130, 420)
 	man.hand = "L" if row.get("throws") == "L" else "R"
 	man.bats = row["bats"] if row.get("bats") in ["L", "R", "S"] else man.hand
+	if w.sport == Sport.BASEBALL:
+		if row.has("also"):
+			man.also = Ballplayer.read_places(str(row["also"]), man.place)
+		else:
+			Ballplayer.learn_places(w.rng, man)
 	man.face = clampi(int(_number(row, "face", man.face)), 0, World.FACES - 1)
 	man.year = maxi(Man.CLASSES.find(str(row.get("class", "SR")).left(2)), 0)
 	var top := minf(man.overall + maxf(w.rng.randfn(12, 7), 1), 97)

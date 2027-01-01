@@ -27,6 +27,11 @@ func _ready() -> void:
 
 func open(about: Variant) -> void:
 	_player = about
+	heading = "Recruit card" if ProspectGrade.hides(_player) else "Player card"
+
+
+func mood() -> Color:
+	return mood_of(_uniform_of(_player)) if _player else Backdrop.NIGHT
 
 
 func refresh() -> void:
@@ -68,16 +73,28 @@ func refresh() -> void:
 	_build_who(one)
 
 
-## A recruit: his key stats in big letters, and what is known about how he will develop.
+## A recruit: the ten ratings his scouting report is about, as far as they are known.
 func _build_prospect() -> void:
-	_ratings.columns = 2
-	for key: String in Player.KEYS[_player.position]:
+	_ratings.columns = 1
+	var box := UiKit.panel(_ratings, "Scouting report")
+	(box.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 34)
+	grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(grid)
+	for key: String in ProspectGrade.report(_player.position):
 		var level := ProspectGrade.level(_player, key)
-		var box := UiKit.panel(_ratings, Player.TITLES[key])
-		(box.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var line := UiKit.row(box, 14)
-		UiKit.headline(line, ProspectGrade.of(_player, key), 44, UiKit.rating_color(level)).custom_minimum_size.x = 74
-		Meter.make(line, level, 99, UiKit.rating_color(level), 14)
+		var known := ProspectGrade.knows(_player, key)
+		var line := UiKit.row(grid, 12)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var words := UiKit.column(line, 1)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.headline(words, Player.TITLES[key], UiKit.TITLE)
+		Meter.make(words, level, 99, UiKit.VALUE, 10)
+		var letter := UiKit.headline(line, ProspectGrade.of(_player, key), 32, UiKit.VALUE if known else UiKit.MUTED)
+		letter.custom_minimum_size.x = 54
+		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
 func _build_hero(team: Team, one: Recruit) -> void:
@@ -121,8 +138,8 @@ func _build_stats() -> void:
 		UiKit.paragraph(box, "He has not played a college game yet.", UiKit.BODY, UiKit.MUTED)
 		return
 	var table := _table(box, [
-		StatTable.col("Season", 74, {"left": true, "fixed": true}), StatTable.col("Team", 52, {"left": true, "fixed": true}), StatTable.col("GP", 34, {"fixed": true, "always": true}), StatTable.col("MIN", 42, {"kind": "one", "fixed": true, "always": true}),
-		StatTable.col("PTS", 44, {"kind": "one", "fixed": true, "always": true}), StatTable.col("REB", 40, {"kind": "one", "fixed": true, "always": true}), StatTable.col("AST", 40, {"kind": "one", "fixed": true, "always": true}), StatTable.col("FG%", 48, {"kind": "share", "fixed": true, "always": true}), StatTable.col("3P%", 48, {"kind": "share", "fixed": true, "always": true})])
+		StatTable.col("Season", 78, {"left": true, "fixed": true}), StatTable.col("Team", 46, {"left": true, "fixed": true}), StatTable.col("GP", 30, {"fixed": true, "always": true}), StatTable.col("MIN", 38, {"kind": "one", "fixed": true, "always": true}),
+		StatTable.col("PTS", 40, {"kind": "one", "fixed": true, "always": true}), StatTable.col("REB", 38, {"kind": "one", "fixed": true, "always": true}), StatTable.col("AST", 38, {"kind": "one", "fixed": true, "always": true}), StatTable.col("FG%", 44, {"kind": "share", "fixed": true, "always": true}), StatTable.col("3P%", 44, {"kind": "share", "fixed": true, "always": true})])
 	table.fits_rows = true
 	table.portraits = false
 	var rows: Array[StatTable.Row] = []
@@ -152,7 +169,7 @@ static func _share_text(value: float) -> String:
 func _build_who(one: Recruit) -> void:
 	var box := UiKit.panel(_side, "Who he is")
 	if ProspectGrade.hides(_player) and _player.scouted < 0.35:
-		UiKit.paragraph(box, "Your staff barely knows him. Spend recruiting points on him to find out more.", UiKit.BODY, UiKit.MUTED)
+		UiKit.paragraph(box, "Your staff barely knows him. Scout him to find out more.", UiKit.BODY, UiKit.MUTED)
 	else:
 		var about := Personality.describe(league, _player)
 		UiKit.as_name(UiKit.label(box, about[0], UiKit.TITLE))

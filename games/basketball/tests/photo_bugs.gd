@@ -65,7 +65,7 @@ func _run() -> void:
 
 
 ## Cuts out the part with the graphic.
-func _keep(folder: String, name: String, bug: Scorebug) -> void:
+func _keep(folder: String, name: String, bug: BseScorebug) -> void:
 	bug.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw

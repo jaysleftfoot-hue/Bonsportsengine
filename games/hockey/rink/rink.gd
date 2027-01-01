@@ -31,7 +31,9 @@ var _ice := ShaderMaterial.new()
 var _cap := _new_material(Color("1d4f9c"), 0.4)
 var _kick := _new_material(Color("f5c518"), 0.4)
 var _white := _new_material(Color("f4f6f8"), 0.4)
-var _glass := _new_material(Color(0.75, 0.9, 1.0, 0.045), 0.05)
+var _glass := ShaderMaterial.new()
+## The side of the boards that faces the seats, which nobody paints white.
+var _outside := _new_material(Color(0.055, 0.062, 0.078), 0.55)
 ## The hinges of the gates, in the order of Benches.gates().
 var _gates: Array[Node3D] = []
 ## How far open each gate is, from 0 to 1, and how much longer it is held.
@@ -106,6 +108,7 @@ func _build_ice() -> void:
 
 func _build_boards() -> void:
 	var white := _new_surface()
+	var outside := _new_surface()
 	var kick := _new_surface()
 	var cap := _new_surface()
 	var glass := _new_surface()
@@ -118,13 +121,13 @@ func _build_boards() -> void:
 		var along := (inner[j] - inner[i]).normalized()
 		var outward := Vector3(along.z, 0, -along.x)
 		if absf(inner[i].z) > HALF_WIDTH - 0.01 and absf(inner[j].z) > HALF_WIDTH - 0.01:
-			_build_long_side(inner[i], outward, white, kick, cap, glass)
+			_build_long_side(inner[i], outward, white, outside, kick, cap, glass)
 			_add_wall_collider(inner[i], inner[j], along, outward)
 			continue
 
 		_add_wall(kick, inner[i], inner[j], 0.0, KICK_PLATE_HEIGHT, -outward)
 		_add_wall(white, inner[i], inner[j], KICK_PLATE_HEIGHT, BOARD_HEIGHT, -outward)
-		_add_wall(white, outer[i], outer[j], 0.0, BOARD_HEIGHT, outward)
+		_add_wall(outside, outer[i], outer[j], 0.0, BOARD_HEIGHT, outward)
 		var up := Vector3.UP * BOARD_HEIGHT
 		_add_quad(cap, inner[i] + up, inner[j] + up, outer[j] + up, outer[i] + up, Vector3.UP)
 		_add_wall(glass, middle[i], middle[j], BOARD_HEIGHT, GLASS_HEIGHT, -outward)
@@ -132,11 +135,12 @@ func _build_boards() -> void:
 		_add_wall_collider(inner[i], inner[j], along, outward)
 
 	_add_mesh(white.commit(), _white)
+	_add_mesh(outside.commit(), _outside)
 	_add_mesh(kick.commit(), _kick)
 	_add_mesh(cap.commit(), _cap)
 
-	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_glass.shader = preload("res://rink/glass.gdshader")
+	_glass.set_shader_parameter("grain", grain())
 	var glass_mesh := _add_mesh(glass.commit(), _glass)
 	glass_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for gate in Benches.gates():
@@ -151,7 +155,7 @@ func _add_wall_collider(a: Vector3, b: Vector3, along: Vector3, outward: Vector3
 
 
 ## The side with the benches or the penalty boxes, which has gates and openings in the glass.
-func _build_long_side(corner: Vector3, outward: Vector3, white: SurfaceTool, kick: SurfaceTool, cap: SurfaceTool, glass: SurfaceTool) -> void:
+func _build_long_side(corner: Vector3, outward: Vector3, white: SurfaceTool, outside: SurfaceTool, kick: SurfaceTool, cap: SurfaceTool, glass: SurfaceTool) -> void:
 	for piece in Benches.pieces(outward.z < 0.0, absf(corner.x)):
 		var a := Vector3(piece["from"], 0, corner.z)
 		var b := Vector3(piece["to"], 0, corner.z)
@@ -161,7 +165,7 @@ func _build_long_side(corner: Vector3, outward: Vector3, white: SurfaceTool, kic
 		var up := Vector3.UP * BOARD_HEIGHT
 		_add_wall(kick, a, b, 0.0, KICK_PLATE_HEIGHT, -outward)
 		_add_wall(white, a, b, KICK_PLATE_HEIGHT, BOARD_HEIGHT, -outward)
-		_add_wall(white, a + back, b + back, 0.0, BOARD_HEIGHT, outward)
+		_add_wall(outside, a + back, b + back, 0.0, BOARD_HEIGHT, outward)
 		_add_wall(white, a, a + back, 0.0, BOARD_HEIGHT, Vector3.LEFT)
 		_add_wall(white, b, b + back, 0.0, BOARD_HEIGHT, Vector3.RIGHT)
 		_add_quad(cap, a + up, b + up, b + back + up, a + back + up, Vector3.UP)

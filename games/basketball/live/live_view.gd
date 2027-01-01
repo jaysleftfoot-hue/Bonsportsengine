@@ -25,7 +25,7 @@ var is_paused := false
 var game_seed := 0
 var replays := true
 
-var bug: Scorebug
+var bug: BseScorebug
 var camera: LiveCamera
 var figures := {}
 var sound: LiveSound

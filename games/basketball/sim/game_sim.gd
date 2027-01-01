@@ -191,7 +191,7 @@ func _side(team: Team, index: int) -> Squad:
 	var side := Squad.new()
 	side.team = team
 	side.plan = team.plan
-	side.night = rng.randfn(0.0, 0.012)
+	side.night = rng.randfn(0.0, 0.012) + team.edge
 	var players := team.rotation()
 	# A quick team, or one that presses, needs its bench more.
 	var deep := (int(side.plan["pace"]) - 2) * 0.35 + (0.7 if int(side.plan["defense"]) == 3 else 0.0)

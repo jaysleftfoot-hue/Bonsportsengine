@@ -1,11 +1,11 @@
 class_name OverHeads
 extends RefCounted
-## What is written above the players while a game is watched: their numbers, their names, both or nothing. The choice is
+## What is written above the players while a game is watched: their numbers, their names, both, only the name of whoever has the puck, or nothing. The choice is
 ## kept for every game. See SkaterFigure.write_over_head().
 
 const SETTINGS := "user://settings.cfg"
-const CHOICES: Array[String] = ["off", "numbers", "names", "both"]
-const WORDS: Array[String] = ["Off", "Numbers", "Names", "Both"]
+const CHOICES: Array[String] = ["off", "numbers", "names", "both", "carrier"]
+const WORDS: Array[String] = ["Off", "Numbers", "Names", "Both", "Puck carrier"]
 
 ## The choice, or "" until it has been read from the settings.
 static var _now := ""
@@ -42,6 +42,6 @@ static func word() -> String:
 static func text_for(player: Player) -> String:
 	match choice():
 		"off": return ""
-		"names": return player.last_name
+		"names", "carrier": return player.last_name
 		"both": return "%d %s" % [player.number, player.last_name]
 	return str(player.number)

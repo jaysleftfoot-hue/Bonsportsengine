@@ -24,9 +24,13 @@ const STICK := 1.36
 const SHAFT := Vector3(0, -0.7314, 0.6820)
 ## How much longer than average the longest legs are, for the same height.
 const LEG_RANGE := 0.045
-## The share by which the build has to differ for a "heavy" of 1, and the most of it anyone gets.
+## The share by which the build has to differ for a "heavy" of 1, and the least of it anyone gets. Past PADDED his gear hides some of what he
+## weighs more, and the biggest men there are, 117 kg at 186 cm, are about the most.
 const HEAVY_BUILD := 0.115
-const MOST_HEAVY := 1.5
+const LEAST_HEAVY := -1.7
+const PADDED := 1.5
+const UNDER_GEAR := 0.75
+const MOST_HEAVY := 2.4
 ## How much wider and deeper a heavy of 1 makes each part of the body.
 const THICKER := {
 	"pelvis": Vector2(0.070, 0.090), "spine": Vector2(0.085, 0.130), "chest": Vector2(0.040, 0.075), "upper": Vector2(0.080, 0.080), "forearm": Vector2(0.060, 0.060),
@@ -50,6 +54,8 @@ const BOYISH := 0.08
 ## A skater's arms compared with the model's, which are short for a man of his height: 57.6 cm from shoulder to wrist, where
 ## real ones of 186 cm have about 62. A little more than that reaches round all the padding.
 const LONGER_ARMS := 1.10
+## Men of one height don't reach equally far. This much of the length of an arm is an ordinary difference, and nobody's is more than twice that.
+const OWN_ARMS := 0.022
 const BACKBONE: Array[String] = ["spine", "chest", "neck"]
 ## The bone at the other end of each bone that runs along a limb.
 const NEXT := {"upper_arm": "forearm", "forearm": "hand", "thigh": "shin", "shin": "foot"}
@@ -58,6 +64,8 @@ const NEXT := {"upper_arm": "forearm", "forearm": "hand", "thigh": "shin", "shin
 var legs := 1.0
 var trunk := 1.0
 var arms := 1.0
+## What of that is his own, for a man of his height.
+var own_arms := 1.0
 ## The size of what the bones leave alone.
 var even := 1.0
 ## How much longer the stick is, in metres.
@@ -82,12 +90,22 @@ func _init(player: Player) -> void:
 	legs = bones * (1.0 + LEG_RANGE * _swing(looks["legs"]))
 	# What the legs gain, the back loses.
 	trunk = bones - (legs - bones) * LEG / BACK
-	arms = bones if player.is_goalie() else bones * LONGER_ARMS
+	own_arms = 1.0 if player.is_goalie() else 1.0 + OWN_ARMS * _own(looks)
+	arms = bones if player.is_goalie() else bones * LONGER_ARMS * own_arms
 	stick = STICK * (bones - 1.0)
 	var build := AgeCurve.weight(player) / pow(float(looks["height"]) / 100.0, 2.0) / MODEL_BUILD - 1.0
-	heavy = clampf(build / HEAVY_BUILD, -MOST_HEAVY, MOST_HEAVY) - BOYISH * clampi(GROWN - player.age, 0, 4)
+	heavy = build / HEAVY_BUILD
+	heavy = clampf(heavy if heavy < PADDED else PADDED + (heavy - PADDED) * UNDER_GEAR, LEAST_HEAVY, MOST_HEAVY) - BOYISH * clampi(GROWN - player.age, 0, 4)
 	shoulders = WIDER * _swing(looks["shoulders"]) + HEAVY_WIDER * heavy
 	fit = FITS[looks["jersey_fit"]]
+
+
+## How long his arms are for his height, from -2 to 2. Only for the picture: it goes by something that is in every save already, nothing
+## in the game knows it, and it is never written down.
+static func _own(looks: Dictionary) -> float:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("arms/%d/%d" % [int(looks.get("details", 0)), int(looks.get("height", 0))])
+	return clampf(rng.randfn(0.0, 1.0), -2.0, 2.0)
 
 
 static func _swing(value: Variant) -> float:

@@ -7,7 +7,7 @@ var _fixture: Fixture
 var _title: Label
 var _top: HBoxContainer
 var _bug_place: Control
-var _bug: Scorebug
+var _bug: BseScorebug
 var _tables: Array[StatTable] = []
 var _heads: Array[Label] = []
 var _plays: StatTable
@@ -36,9 +36,9 @@ func _ready() -> void:
 		var head := UiKit.short_label(column, "", UiKit.HEADING - 2)
 		head.add_theme_font_override("font", UiKit.head_font)
 		_heads.append(head)
-		var columns: Array[Dictionary] = [StatTable.col("Player", 128, {"left": true, "grow": 1.0}), StatTable.col("POS", 38, {"always": true})]
+		var columns: Array[Dictionary] = [StatTable.col("Player", 128, {"left": true, "grow": 1.0}), StatTable.col("POS", 44, {"always": true})]
 		for entry: Array in [["MIN", "Minutes"], ["PTS", "Points"], ["REB", "Rebounds"], ["AST", "Assists"], ["FG", "Field goals made and tried"], ["3P", "Threes made and tried"], ["FT", "Free throws made and tried"], ["S", "Steals"], ["B", "Blocks"], ["TO", "Turnovers"], ["PF", "Fouls"]]:
-			columns.append(StatTable.col(entry[0], 48 if entry[0] in ["FG", "3P", "FT"] else (40 if entry[0] in ["MIN", "REB", "AST"] else 32), {"tip": entry[1], "always": true, "extra": entry[0] in ["TO", "B", "S"]}))
+			columns.append(StatTable.col(entry[0], 48 if entry[0] in ["FG", "3P", "FT"] else (42 if entry[0] in ["MIN", "PTS", "REB", "AST"] else 32), {"tip": entry[1], "always": true, "extra": entry[0] in ["TO", "B", "S"]}))
 		var table := _table(column, columns)
 		table.portraits = false
 		table.row_chosen.connect(func(player: Player) -> void: player_opened.emit(player))

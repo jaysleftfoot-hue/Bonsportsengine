@@ -39,15 +39,22 @@ func _initialize() -> void:
 	print("        imported: overall %s   ceiling %s" % [line(pro.prospects.slice(0, 230), overall), line(pro.prospects.slice(0, 230), ceiling)])
 	var names := {}
 	for row: Dictionary in w.left:
-		names["%s %s %s" % [row["first"], row["last"], row["position"]]] = row
-	check(pro.prospects.all(func(man: Man) -> bool: return names.has("%s %s" % [man.full(), man.place]) and names["%s %s" % [man.full(), man.place]]["school"] == man.school and man.club == null), "The same names, positions and schools")
+		var key := "%s %s %s" % [row["first"], row["last"], row["position"]]
+		# Two players can have the same name.
+		if names.has(key):
+			print("        twice: %s, %s and %s" % [key, names[key], row["school"]])
+		names[key] = names.get(key, []) + [row["school"]]
+	check(pro.prospects.size() >= w.left.size(), "A class of %d, the last ones made up" % pro.prospects.size())
+	var brought := pro.prospects.filter(func(man: Man) -> bool: return names.has("%s %s" % [man.full(), man.place]))
+	check(brought.size() == w.left.size(), "%d of %d from the file are there" % [brought.size(), w.left.size()])
+	check(brought.all(func(man: Man) -> bool: return man.school in names["%s %s" % [man.full(), man.place]] and man.club == null), "The same names, positions and schools")
 	check(not pro.prospects[0].past.is_empty(), "His college seasons: %s" % str(pro.prospects[0].past[0]))
 	check("another sport" in DraftClass.bring(pro, {"sport": "curling", "players": []}), "A class of another sport is turned down")
 	var short := {"sport": sport, "level": "pro", "players": [{"first": "Just", "last": "Him", "position": w.left[0]["position"], "overall": 90, "ceiling": 95}, {"position": "XX"}]}
 	DraftClass.bring(pro, short)
 	check(pro.prospects.any(func(man: Man) -> bool: return man.full() == "Just Him" and man.ceiling >= 91) and pro.prospects.size() >= 150, "A short class somebody wrote himself works, %d prospects" % pro.prospects.size())
 	DraftClass.bring(pro, file)
-	while pro.phase != "draft":
+	while pro.phase != "draft" and not pro.drafting:
 		if pro.phase in ["season", "playoffs"]:
 			Season.step(pro)
 		else:

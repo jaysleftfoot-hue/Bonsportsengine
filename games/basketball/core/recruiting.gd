@@ -215,6 +215,7 @@ static func wants_out(league: League, team: Team, player: Player, place: int) ->
 	chance += Personality.lean(player, "ambition") * 0.08 * Personality.strength(league)
 	if player.transferred:
 		chance *= 0.7
+	chance *= clampf(1.0 - Bench.gives(team, "mood"), 0.3, 1.5)
 	return clampf(chance, 0.01, 0.8)
 
 

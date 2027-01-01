@@ -100,7 +100,11 @@ def drape_hem(points, faces, bones, weights, pants):
             np.add.at(total, edges[:, a], combined[edges[:, b]])
             np.add.at(count, edges[:, a], 1)
         combined[low] = 0.5 * combined[low] + 0.5 * (total / np.maximum(count, 1)[:, None])[low]
-    return names, four_bones(combined)
+    # The two sides of a fold hang together.
+    gentle = body.nearby_mean(points, combined, 0.04)
+    across = smoothstep(0.24, 0.18, np.abs(points[:, 0])) * smoothstep(1.52, 1.44, points[:, 2])
+    share = np.maximum(np.clip(follow, 0, 1), across)[:, None]
+    return names, four_bones(combined * (1 - share) + gentle * share)
 
 
 def tuck_in(points, weights, bones, jersey):
@@ -173,7 +177,7 @@ def build(kind, preview):
     rigging.check()
     print("  reach shortfall:", {"%s in %s" % k: round(x, 3) for k, x in rigging.worst_reach.items() if x > 0.02})
     if preview:
-        shots = [("ready", 0), ("save", 12)] if kind == "goalie" else [("ready", 0), ("skate", 6), ("skate", 14), ("shoot", 8), ("shoot", 17), ("cheer", 0)]
+        shots = [("ready", 0), ("save", 12), ("kick_left", 6), ("kick_right", 6), ("half_left", 6), ("half_right", 6), ("lunge_left", 6), ("lunge_right", 6)] if kind == "goalie" else [("ready", 0), ("skate", 6), ("skate", 14), ("shoot", 8), ("shoot", 17), ("cheer", 0)]
         for action, at in shots:
             render_preview(rig, kind, preview, "%s_%d" % (action, at), bpy.data.actions[action], at)
 

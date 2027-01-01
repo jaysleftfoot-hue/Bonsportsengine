@@ -143,7 +143,26 @@ func _build_hero(draft: Draft) -> void:
 		(facts as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		(facts.get_child(0) as Label).add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 		UiKit.main_button(facts, "Look at him", func() -> void: player_opened.emit(tip))
-		UiKit.row(row, 0).custom_minimum_size.x = 8
+	if pick and office:
+		_build_buttons(row, team == league.user_team)
+
+
+## The draft goes on from here. Whether it can be seen in 3D is the user's choice.
+func _build_buttons(row: Node, mine: bool) -> void:
+	var box := UiKit.column(row, 6)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not mine:
+		var first := UiKit.row(box, 6)
+		UiKit.main_button(first, "Next pick", func() -> void: office.draft_on(1)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.main_button(first, "My next pick" if DraftShow.has_pick_left(league) else "Sim the rest", func() -> void: office.draft_on()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var second := UiKit.row(box, 6)
+	var on := DraftShow.is_on()
+	if on and not mine:
+		UiKit.button(second, "Watch in 3D", func() -> void: office.draft_show_pressed.emit([] as Array[Dictionary])).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.button(second, "3D draft: " + ("On" if on else "Off"), func() -> void:
+		DraftShow.set_on(not on)
+		office.refresh()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.row(row, 0).custom_minimum_size.x = 8
 
 
 func _before_draft() -> bool:

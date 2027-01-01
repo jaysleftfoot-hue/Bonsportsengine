@@ -44,6 +44,8 @@ static func _race(on: Canvas) -> void:
 		var x := place.position.x + face + 26
 		on.paint(func(to: Canvas) -> void:
 			look.box_strip(to, place)
+			var glow := Look.dark_enough(best[2].primary, 3.2) if Look.shine(best[2].primary) > 0.012 else (best[2].primary as Color).lerp(Color("4a5564"), 0.5)
+			look.shade(to, Rect2(place.position, Vector2(minf(face + 150, place.size.x), place.size.y)), glow, Color(glow, 0), true)
 			if best[2] == w.user:
 				to.draw_rect(Rect2(place.position, Vector2(5, place.size.y)), look.mark)
 			var y := place.position.y + 8

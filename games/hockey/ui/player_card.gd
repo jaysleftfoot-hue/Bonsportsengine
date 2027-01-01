@@ -258,6 +258,9 @@ func _build_draft(box: VBoxContainer) -> void:
 		return
 	UiKit.main_button(box, "Draft him with pick %d" % pick.number, func() -> void:
 		league.draft.choose(league, player)
+		if office and DraftShow.is_on() and DisplayServer.get_name() != "headless":
+			office.draft_show_pressed.emit([league.draft.chosen[-1]] as Array[Dictionary])
+			return
 		tab_wanted.emit("Draft")
 		_done("You drafted %s." % player.full_name()))
 

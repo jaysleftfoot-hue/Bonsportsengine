@@ -1,15 +1,17 @@
 class_name BugState
-extends RefCounted
-## What a score graphic shows at one moment. Side 0 is the home team and 1 the away team.
+extends BseBugState
+## What a score graphic shows at one moment of a hockey game: goals, shots, power plays and empty nets. See BseBugState.
 
-var goals: Array[int] = [0, 0]
-var shots: Array[int] = [0, 0]
-## "1ST", "OT" or "2OT". Empty when the clock says it all.
-var period := "1ST"
-## The time left, "END" between periods, "SHOOTOUT" or "FINAL".
-var clock := "20:00"
-## How much of the period is left, from 0 to 1.
-var share := 1.0
+var goals: Array[int]:
+	get:
+		return points
+	set(value):
+		points = value
+var shots: Array[int]:
+	get:
+		return stat
+	set(value):
+		stat = value
 ## The side with more skaters, or -1.
 var power := -1
 ## Such as "5 ON 4", when anyone is short.
@@ -17,8 +19,6 @@ var strength := ""
 ## Until that changes.
 var time_left := ""
 var empty: Array[bool] = [false, false]
-var finished := false
-var winner := -1
 
 
 static func read(sim: MatchDirector) -> BugState:
@@ -49,9 +49,8 @@ static func read(sim: MatchDirector) -> BugState:
 	return state
 
 
-func is_same(other: BugState) -> bool:
-	return clock == other.clock and time_left == other.time_left and goals == other.goals and shots == other.shots and period == other.period \
-		and strength == other.strength and power == other.power and empty == other.empty and finished == other.finished
+func is_same(other: BseBugState) -> bool:
+	return super(other) and time_left == other.time_left and strength == other.strength and power == other.power and empty == other.empty
 
 
 ## Minutes and seconds, or tenths in the last minute of a period.

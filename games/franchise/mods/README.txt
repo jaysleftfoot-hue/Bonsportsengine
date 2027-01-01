@@ -22,12 +22,34 @@ league.json
 
 Players
   A club can have "players": a list of players with first_name, last_name, position and whatever else you know:
-  number, age, height (such as 6'4), weight, overall, potential, salary, contract_years, hometown, state and "ratings".
+  also_plays (baseball, such as 2B/3B), number, age, height (such as 6'4), weight, overall, potential, salary, contract_years, hometown, state and "ratings".
   What you leave out is made up, and empty places on the roster are filled. "Save a template" shows every column.
   It is easier with a spreadsheet: use "Import a roster".
 
 names.json, or "names" in league.json
   { "first": [ ... ], "last": [ ... ], "towns": [ ... ] } for the made-up players of your league.
+
+coaches.json
+  Changes the coaches and their skill trees. It is made like the game's own data/coaches_<sport>.json, and you only write what
+  you want to change. A coach kind with an id the game knows replaces ours, and a new id is added. Jobs, tastes, natures and
+  the wage list can be changed too.
+
+farms.json (pro baseball)
+  { "leagues": [ { "id": "INT", "name": "My Triple-A League" } ],
+    "clubs": { "MAD": { "teams": [ { "city": "Des Moines", "state": "IA", "name": "Detasselers" } ] } } }
+  Renames the minor leagues and the farm teams. The teams of a club stand in the order Triple-A, Double-A, High-A, Single-A.
+  All names are in the game's own data/farm_baseball.json.
+
+networks.json, or "networks" in league.json
+  The TV networks. { "prime_time_per_week": 4, "networks": [ { "id": "abc", "name": "ABC Sports", "short": "ABC",
+  "slogan": "Always on.", "role": "regional", "design": "pill",
+  "colors": { "main": "#16191d", "dark": "#16191d", "accent": "#ffd21f", "ink": "#ffffff" } } ] }
+  role is regional, prime_time or playoffs. Roles you leave out keep the game's networks.
+  design is the score graphic: wedge, pill, tiles, ribbon, stack, ring, bsn_slate, bsn_rail, bsn_crest or bsn_crown.
+  A playoff network can have a list of them, from the first round to the final, and names for the playoffs ("event")
+  and the last round ("final"). A regional network can list whose games it shows, with "teams" (their ids) or in
+  college "conferences" (their names). A picture graphics/networks/abc.png is its logo.
+  A file for several games has one block for each, as in league.json.
 
 Logos
   "Team logos" makes a folder for every team. Put a logo.png (or .webp or .jpg) in it.

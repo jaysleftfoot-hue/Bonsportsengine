@@ -11,7 +11,7 @@ const READABLE := 4.5
 ## Used if even the game's own file is damaged.
 const COLORS := {
 	"background": "#070a0f", "panel": "#0f151e", "stripe": "#151d28", "raised": "#222d3b", "line": "#2b3747",
-	"text": "#eef3f9", "muted": "#a3b2c4", "accent": "#7fd0f5", "go": "#ffb52e",
+	"text": "#eef3f9", "muted": "#a3b2c4", "accent": "#ffe54a", "go": "#c4211b", "value": "#ffe54a", "section": "#1f45a3",
 	"good": "#74dd98", "warning": "#ffa264", "bad": "#ff8d86",
 	"replay_tag": "#e2f04a", "replay_panel": "#0f151e", "replay_wipe": "#f4f7fb",
 }
@@ -114,30 +114,22 @@ func rating_color(value: int) -> Color:
 
 
 static func luminance(color: Color) -> float:
-	var linear := color.srgb_to_linear()
-	return linear.r * 0.2126 + linear.g * 0.7152 + linear.b * 0.0722
+	return BseInk.luminance(color)
 
 
 ## From 1, the same, to 21, black on white.
 static func contrast(a: Color, b: Color) -> float:
-	var first := luminance(a)
-	var second := luminance(b)
-	return (maxf(first, second) + 0.05) / (minf(first, second) + 0.05)
+	return BseInk.contrast(a, b)
 
 
 ## White or black, whichever is easier to read on this color.
 static func ink_on(color: Color) -> Color:
-	return Color.WHITE if contrast(Color.WHITE, color) >= contrast(DARK_INK, color) else DARK_INK
+	return BseInk.ink_on(color)
 
 
 ## The color itself, or as little lighter or darker as it takes to be read on `behind`.
 static func readable(color: Color, behind: Color, wanted := READABLE) -> Color:
-	var target := Color.WHITE if luminance(behind) < 0.18 else Color.BLACK
-	for step in 20:
-		var tried := color.lerp(target, step / 20.0)
-		if contrast(tried, behind) >= wanted:
-			return tried
-	return target
+	return BseInk.readable(color, behind, wanted)
 
 
 ## Writing that is a little quieter than `ink`, as far as it stays easy to read.
@@ -151,12 +143,7 @@ static func softer(ink: Color, behind: Color, amount: float) -> Color:
 
 ## A team color that can fill a wide bar: never glaring, and always with readable writing on it.
 static func bar_color(color: Color) -> Color:
-	var bar := Color(color, 1.0)
-	while luminance(bar) > 0.62:
-		bar = bar.darkened(0.04)
-	while contrast(ink_on(bar), bar) < READABLE + 0.3:
-		bar = bar.darkened(0.04)
-	return bar
+	return BseInk.bar_color(color)
 
 
 ## The team color to use for small marks and writing on dark panels. Teams in black, white or grey

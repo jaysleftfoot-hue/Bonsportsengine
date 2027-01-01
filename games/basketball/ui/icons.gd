@@ -46,6 +46,15 @@ const PATHS := {
 	"lock": "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
 	"check": "M5 12.500l4.500 4.500L19 7",
 	"folder": "M3 6h6l2 2.500h10V19H3z",
+	"phone": "M6 3.500h3.500l1.800 4.500-2.300 1.800c1 2.300 2.900 4.200 5.200 5.200l1.800-2.300 4.500 1.800V18c0 1.500-1 2.500-2.500 2.500C10.500 20.500 3.500 13.500 3.500 6c0-1.500 1-2.500 2.500-2.500z",
+	"hoop": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3v18M5.600 5.600c4 3.600 4 9.200 0 12.800M18.400 5.600c-4 3.600-4 9.200 0 12.800",
+	"shield": "M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8-4.500-8-9V6zM8.500 12l2.500 2.500 4.500-5",
+	"book": "M12 6.500C10 5 7 4.500 3.500 4.500V18c3.500 0 6.500.500 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20",
+	"film": "M3.500 7h12v10h-12zM15.500 11l5-3v8l-5-3M7 10.200v3.600l3-1.800z",
+	"flame": "M12 21c-4 0-6.500-2.600-6.500-6 0-3.500 2.800-5 3.200-8.500 2 .800 3 2.300 3.100 4.200C13.500 9 13.500 6 12.800 3c3.700 2 5.700 6.500 5.700 11.500 0 3.800-2.500 6.500-6.500 6.500z",
+	"money": "M4 6h16v12H4zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+	"portal": "M13 4H5v16h8M10 12h10M16 8l4 4-4 4",
+	"staff": "M7 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 20c0-4.500 1.500-7 4.500-7s4.500 2.500 4.500 7M12.500 20c0-4.500 1.500-7 4.500-7s4.500 2.500 4.500 7",
 }
 
 const GEM := "<path d='M6.500 3h11L23 9.500 12 22 1 9.500z' fill='#0b3b23'/><path d='M7.200 4.500h9.600L21 9.300H3z' fill='#7df0ab'/><path d='M3.200 10.300H8L10.800 18.800z' fill='#2fb56b'/><path d='M9 10.300h6L12 20z' fill='#56dc8d'/><path d='M16 10.300h4.800L13.200 18.800z' fill='#1f9152'/><path d='M9.500 4.500h5L16 9.300H8z' fill='#d2ffe3'/>"
@@ -102,43 +111,4 @@ static func crest(primary: Color, secondary: Color, size: int, letter := "", sty
 
 ## A letter of the heading font as an SVG path that fits in the area.
 static func _glyph(letter: String, area: Rect2) -> String:
-	var text := TextServerManager.get_primary_interface()
-	var font: RID = UiKit.head_font.get_rids()[0]
-	var shape := text.font_get_glyph_contours(font, 64, text.font_get_glyph_index(font, 64, letter.unicode_at(0), 0))
-	if shape.is_empty() or (shape["points"] as PackedVector3Array).is_empty():
-		return ""
-	var points: PackedVector3Array = shape["points"]
-	var bounds := Rect2(points[0].x, points[0].y, 0, 0)
-	for point in points:
-		bounds = bounds.expand(Vector2(point.x, point.y))
-	var zoom := minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
-	var write := func(point: Vector3) -> String:
-		var spot := area.get_center() + (Vector2(point.x, point.y) - bounds.get_center()) * zoom
-		return "%.2f %.2f" % [spot.x, spot.y]
-	var path := ""
-	var first := 0
-	for last: int in shape["contours"]:
-		var count := last - first + 1
-		# Starts on the outline itself. Many round letters begin with a point that only pulls on the curve.
-		var start := 0
-		while start < count - 1 and points[first + start].z != TextServer.CONTOUR_CURVE_TAG_ON:
-			start += 1
-		path += "M" + write.call(points[first + start])
-		var i := 1
-		while i <= count:
-			var point := points[first + (start + i) % count]
-			var next := points[first + (start + i + 1) % count]
-			if point.z == TextServer.CONTOUR_CURVE_TAG_ON:
-				path += "L" + write.call(point)
-				i += 1
-			elif point.z == TextServer.CONTOUR_CURVE_TAG_OFF_CUBIC:
-				path += "C%s %s %s" % [write.call(point), write.call(next), write.call(points[first + (start + i + 2) % count])]
-				i += 3
-			else:
-				# Between two curve points in a row the line goes through the middle.
-				var on := next.z == TextServer.CONTOUR_CURVE_TAG_ON
-				path += "Q%s %s" % [write.call(point), write.call(next if on else (point + next) / 2.0)]
-				i += 2 if on else 1
-		path += "z"
-		first = last + 1
-	return path
+	return BseNetworkMark.outline(UiKit.head_font, letter, area)

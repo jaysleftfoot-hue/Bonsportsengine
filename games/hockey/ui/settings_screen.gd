@@ -56,6 +56,7 @@ func _show_menu() -> void:
 	_entry(rosters, "Save a template", _on_template, "An example file with one made-up player for each position, to show which columns there are.")
 	var watching := OptionRow.list(left, "Watching games")
 	_switch(watching, "Opening shot", Opening.is_on(), Opening.set_on, "Start outside the arena, with the weather of the day. You can always skip it with a click.")
+	_switch(watching, "3D draft", DraftShow.is_on(), DraftShow.set_on, "Watch the draft on a stage with Commissioner Bon. Your own picks walk out in their new jersey. Turn it off to draft on the menu only.")
 	OptionRow.choice(watching, "Replays", ["Off", "Goals", "All"], Replays.CHOICES.find(Replays.choice()), func(index: int) -> void: Replays.set_choice(Replays.CHOICES[index]),
 			"Goals in slow motion at every speed, and with All penalties at 1x and 2x as well. Any key skips one. The Highlights button shows any of them again.")
 	OptionRow.choice(watching, "Above the players", OverHeads.WORDS, OverHeads.CHOICES.find(OverHeads.choice()), func(index: int) -> void: OverHeads.set_choice(OverHeads.CHOICES[index]),

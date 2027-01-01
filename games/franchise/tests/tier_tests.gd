@@ -17,6 +17,44 @@ func shares(men: Array) -> String:
 	return ", ".join(out)
 
 
+## Before the season a look shows ratings at once. After that points a week do, and more points are faster.
+func _scouting(w: World) -> void:
+	var trail := w.trail
+	var one: BseRace = trail.races[0]
+	var man: Man = (trail.host as RecruitDesk).who(one)
+	var seen := func(of: Man) -> int: return of.report().filter(func(row: Array) -> bool: return row[1] >= 0.0).size()
+	check(trail.before_season() and trail.set_scouting(one, 2) != "", "Before the season scouting costs looks, not weeks")
+	var counts: Array = []
+	for turn in 4:
+		check(trail.look(one) == "", "Look %d" % (turn + 1))
+		counts.append(seen.call(man))
+	check(counts[0] > 0 and counts[0] < counts[1] and counts[3] == man.report().size() and man.report().all(func(row: Array) -> bool: return is_equal_approx(row[1], man.ratings[row[0]])), "Every look shows more: %s" % [counts])
+	var looks := 4
+	for other: BseRace in trail.races.slice(1):
+		while trail.host.known(other) < 1.0 and trail.look(other) == "":
+			looks += 1
+		if trail.looks_left() < BseRecruiting.LOOK:
+			break
+	check(looks == trail.host.looks() / BseRecruiting.LOOK and trail.look(trail.races[-1]) != "", "%d looks, and then the points are gone" % looks)
+	var open: BseRace = trail.races.filter(func(race: BseRace) -> bool: return race.from != w.user.id and not trail.mine(race))[10]
+	check([trail.set_effort(open, 1), trail.offer(open), trail.set_money(open, 10.0), trail.promise(open), trail.home_visit(open), trail.toggle_region(open.region)].all(func(wrong: String) -> bool: return wrong == BseRecruiting.CLOSED), "Before the season there is only scouting")
+	check(trail.put(open, true) == "" and trail.mine(open) and trail.points_used() == 0, "But he can go on the board")
+	var list := trail.races.slice(200, 203)
+	var men := list.map(func(race: BseRace) -> Man: return (trail.host as RecruitDesk).who(race))
+	while trail.week == 0:
+		Season.step(w)
+	check(open.effort == 1 and not open.listed and trail.mine(open), "When the season starts the staff keeps in touch with him")
+	check(not trail.before_season() and trail.look(list[0]) != "", "No looks once the season is on")
+	for i in 3:
+		list[i].effort = 0
+		men[i].scouted = 0
+		check(trail.set_scouting(list[i], i + 1) == "", "Scouting: %s" % BseRecruiting.SCOUTING[i + 1][0])
+	var week := trail.week
+	while trail.week < week + 2:
+		Season.step(w)
+	check(men[0].scouted < men[1].scouted and men[1].scouted < men[2].scouted, "After two weeks: %s percent known" % [men.map(func(of: Man) -> int: return of.scouted)])
+
+
 func _initialize() -> void:
 	World.names()
 	var edition := OS.get_cmdline_user_args()[0]
@@ -32,14 +70,8 @@ func _initialize() -> void:
 		var busts := w.recruits.filter(func(man: Man) -> bool: return man.truth() == "bust")
 		check(gems.all(func(man: Man) -> bool: return man.tier >= 1), "%d gems, all Impact or better: %s" % [gems.size(), shares(gems)])
 		check(busts.all(func(man: Man) -> bool: return man.tier <= 1), "%d busts, all Impact at most: %s" % [busts.size(), shares(busts)])
-		check(w.recruits.all(func(man: Man) -> bool: return man.key_stats().size() == 4 and man.key_stats().all(func(row: Array) -> bool: return man.ratings.has(row[0]))), "Four key stats for every recruit")
-		var off := 0.0
-		for man: Man in w.recruits:
-			for row: Array in man.key_stats():
-				off += absf(row[1] - man.ratings[row[0]]) / 4.0 / w.recruits.size()
-		var man: Man = w.recruits[0]
-		man.scouted = 100
-		check(off > 1.5 and man.key_stats().all(func(row: Array) -> bool: return is_equal_approx(row[1], man.ratings[row[0]])), "Key stats are %.1f off before scouting and right after it" % off)
+		check(w.recruits.all(func(man: Man) -> bool: return man.report().size() >= 8 and man.report().all(func(row: Array) -> bool: return man.ratings.has(row[0]) and row[1] < 0.0)), "A scouting report for every recruit, and nothing known at first")
+		_scouting(w)
 	else:
 		var first := w.prospects.slice(0, 30)
 		print("        first 30 prospects: %d gems, %d busts" % [first.filter(func(man: Man) -> bool: return man.truth() == "gem").size(), first.filter(func(man: Man) -> bool: return man.truth() == "bust").size()])

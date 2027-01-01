@@ -1087,7 +1087,7 @@ func changes(game: LiveGame, index: int) -> bool:
 		else:
 			side.line = game.coach.next_line(index)
 			side.pair = game.coach.next_pair(index)
-	game._put_on(side)
+	game._change_over(side)
 	return true
 
 

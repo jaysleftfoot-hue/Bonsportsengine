@@ -55,6 +55,12 @@ var staff_recruits := false:
 		staff_recruits = on
 		if trail:
 			trail.set_staff(on)
+## What the school wants from its coach this season: [words, what, how many, so far].
+var coach_goals: Array = []
+## Who can be hired, by job: [[], [coach...], [coach...]].
+var coach_market: Array = []
+## Whether the head coach picks his skills himself.
+var coach_decides := false
 var recruiting_week := 0
 var recruit_level := 58.5
 ## Players who want to leave: [team, player]. In LEAVING the user can talk to his own.
@@ -292,6 +298,8 @@ func prepare_season() -> void:
 	forget_recruits()
 	Recruiting.new_class(self)
 	give_tiers()
+	Bench.mend(self)
+	Bench.measure(self)
 	if user_team:
 		Director.set_goal(self)
 
@@ -315,7 +323,9 @@ func give_tiers() -> void:
 
 
 func take_over(team: Team) -> void:
+	var before := user_team
 	user_team = team
+	Bench.arrive(self, team, before)
 	if trail:
 		trail.hands = false
 		trail.regions.clear()
@@ -404,6 +414,7 @@ func get_ready(fixture: Fixture) -> void:
 		if team.auto_order or team != user_team:
 			_care_for_order(team)
 		team.rotation()
+	Bench.ready(fixture)
 
 
 ## A new best order now and then, because players get hurt and come back.
@@ -446,6 +457,7 @@ func finish_game(fixture: Fixture, result: GameResult) -> void:
 	for bracket: Bracket in conference_brackets.values() + ([national] if national else []):
 		if bracket.report(fixture):
 			break
+	Bench.after_game(self, fixture)
 	if fixture.home == user_team:
 		trail.game_over(fixture.day, fixture.winner() == user_team, fixture.away.rank > 0)
 
@@ -477,6 +489,7 @@ func _week() -> void:
 ## A week of recruiting. Signing day is when the season is over.
 func _recruit() -> void:
 	recruiting_week += 1
+	Bench.measure(self)
 	(trail.host as CourtDesk).forget()
 	trail.step(clampf(float(day) / day_of("05-18"), 0.0, 0.99))
 
@@ -550,6 +563,7 @@ func _end_season() -> void:
 	Rankings.rate(self)
 	var champion := team_by_id(national.champion)
 	champion.coach.titles += 1
+	Bench.season_over(self, champion)
 	var last: Dictionary = national.rounds[-1][0]
 	var final := fixture_by_id(int(last["fixture"]))
 	var loser := final.other(champion)
@@ -624,7 +638,7 @@ func talk(player: Player) -> String:
 	for other in user_team.roster:
 		if other != player and other.years_left() > 0 and other.exact_overall() > player.exact_overall():
 			better += 1
-	var chance := 0.42 + Personality.lean(player, "loyalty") * 0.25 + (0.2 if better < 5 else (0.0 if better < 8 else -0.15)) + (user_team.coach.overall() - 65) * 0.005
+	var chance := 0.42 + Personality.lean(player, "loyalty") * 0.25 + (0.2 if better < 5 else (0.0 if better < 8 else -0.15)) + (user_team.coach.overall() - 65) * 0.005 + Bench.gives(user_team, "talk")
 	if rng.randf() < clampf(chance, 0.08, 0.9):
 		leaving = leaving.filter(func(entry: Array) -> bool: return entry[1] != player)
 		return "%s is staying." % player.full_name()
@@ -654,6 +668,8 @@ func portal_week() -> void:
 
 ## Summer: players finish, learn and arrive.
 func next_year() -> void:
+	Bench.signed(self)
+	var free: Array[Team] = []
 	for team in teams:
 		var expected := team.preseason_rank
 		for player: Player in team.roster.duplicate():
@@ -682,11 +698,13 @@ func next_year() -> void:
 		# A program grows by winning more than people thought, and drifts back to what its conference is.
 		var pull := (float(conference(team.conference)["strength"]) - team.prestige) * 0.02
 		var stage := national.reached(team.id)
-		team.prestige = clampf(team.prestige + (expected - team.power_rank) * 0.035 + maxf(stage, 0.0) * 0.4 + pull, 5.0, 99.0)
+		team.prestige = clampf(team.prestige + (expected - team.power_rank) * 0.035 * (1.0 + maxf(Bench.gives(team, "fame"), -0.5) * signf(expected - team.power_rank)) + maxf(stage, 0.0) * 0.4 + pull, 5.0, 99.0)
 		team.facilities = clampi(team.facilities + roundi((team.prestige - team.facilities) * 0.06 + rng.randfn(0.0, 1.5)), 10, 99)
 		Development.coach(self, team)
-		_change_coach(team)
+		if _change_coach(team):
+			free.append(team)
 		team.forget()
+	Bench.summer(self, free)
 	recruits.clear()
 	forget_recruits()
 	year += 1
@@ -709,21 +727,23 @@ func _older(player: Player) -> void:
 	player.forget()
 
 
-func _change_coach(team: Team) -> void:
-	var leaves := team.coach.age >= 70 and rng.randf() < 0.35
+## True if the school has a new head coach. The user himself stays as long as he likes.
+func _change_coach(team: Team) -> bool:
+	var leaves := team != user_team and team.coach.age >= 70 and rng.randf() < 0.35
 	var fired := team != user_team and team.power_rank > team.preseason_rank + 70 and rng.randf() < 0.3
 	if leaves or fired:
 		var old := team.coach.name
 		team.coach = PlayerMaker.coach(self, team.prestige)
 		if team == user_team or team.prestige > 85:
 			add_news("%s %s %s. The new coach is %s." % [old, "retires from" if leaves else "is out at", team.school, team.coach.name], [team])
+	return leaves or fired
 
 
 # --- Saving ---
 
 func to_dict() -> Dictionary:
 	var data := {"version": VERSION}
-	for key: String in ["name", "pack", "rules", "sponsors", "tournament_name", "conferences", "start_date", "first_year", "year", "day", "phase", "news", "history", "director", "is_fired", "staff_recruits", "recruiting_week", "recruit_level", "wire", "lied_to", "talks_left", "farewell", "_next_id"]:
+	for key: String in ["name", "pack", "rules", "sponsors", "tournament_name", "conferences", "start_date", "first_year", "year", "day", "phase", "news", "history", "director", "is_fired", "staff_recruits", "recruiting_week", "recruit_level", "wire", "lied_to", "talks_left", "farewell", "coach_goals", "coach_market", "coach_decides", "_next_id"]:
 		data[key] = get(key)
 	data["user"] = user_team.id if user_team else ""
 	# Whole 64-bit numbers don't survive as JSON numbers.
@@ -755,6 +775,9 @@ static func from_dict(data: Dictionary) -> League:
 		entry["year"] = int(entry["year"])
 	for entry: Dictionary in league.history:
 		entry["year"] = int(entry["year"])
+	league.coach_goals = (data.get("coach_goals", []) as Array).map(func(goal: Array) -> Array: return [goal[0], goal[1], int(goal[2]), int(goal[3])])
+	league.coach_market = (data.get("coach_market", []) as Array).map(func(list: Array) -> Array: return list.map(func(one: Dictionary) -> Dictionary: return BseCoachTree.from_save(one)))
+	league.coach_decides = data.get("coach_decides", false)
 	league.sponsors.assign(data["sponsors"])
 	for entry: Dictionary in data["conferences"]:
 		entry["strength"] = int(entry["strength"])
@@ -804,6 +827,7 @@ static func from_dict(data: Dictionary) -> League:
 		league.give_tiers()
 	for one in league.recruits:
 		PlayerRandomizer.fill(one.player, "%d/%s" % [one.player.id, one.player.full_name()], league.odds)
+	Bench.mend(league)
 	# Not the luck of the games: a loaded league plays the same game another way.
 	league.luck.randomize()
 	return league

@@ -136,7 +136,7 @@ func _test_serve() -> void:
 	else:
 		_check(true, "(a goal ended it)")
 	var after := game.clock
-	_until(game, func() -> bool: return not game.pens._is_special[0] and not game.pens._is_special[1], 200.0)
+	_until(game, func() -> bool: return not game.pens._is_special[0] and not game.pens._is_special[1] and game.sides[0].swaps.is_empty() and game.sides[1].swaps.is_empty(), 200.0)
 	_check(game.clock - after < 60.0, "the regular lines are back soon after (%.0f s)" % (game.clock - after))
 	var right := true
 	for side in 2:
@@ -283,7 +283,8 @@ func _test_shapes() -> void:
 					moved += 1 if had.has(id) and had[id] != places[id] else 0
 			had = places.duplicate()
 			# Set up from when they hold the zone until they lose it: a pass on its way doesn't start it over.
-			if game._zone * game.dir(0) <= 0.0 or game.phase != LiveGame.Phase.PLAY or (game.owner and game.owner.side == 1):
+			if game._zone * game.dir(0) <= 0.0 or game.phase != LiveGame.Phase.PLAY or (game.owner and game.owner.side == 1) or not game.sides[0].swaps.is_empty():
+				# Nor is a unit set up while part of it is still on its way to the bench.
 				settled = 0.0
 			elif settled > 0.0 or game.owner:
 				settled += 0.05

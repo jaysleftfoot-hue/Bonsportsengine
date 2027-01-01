@@ -10,6 +10,9 @@ const PRESSED := Color(0.15, 0.39, 0.65)
 const CARD := "bse_sport/sport.cfg"
 const STAGE := "res://bse_sport/stage.tscn"
 const KEPT := "user://settings.cfg"
+## The covers of all games, one picture for each.
+const COVERS := "franchise/art/covers"
+const COVER := Vector2(227, 283)
 const SIZES: Array[String] = ["1280x720", "1920x1080", "2560x1440"]
 
 var full := false
@@ -20,6 +23,9 @@ var _sports: Array[Dictionary] = []
 ## { name, order, color, buttons } of each row of the first page, one for each sport, whichever programs its games are in.
 var _rows: Array[Dictionary] = []
 var _page: VBoxContainer
+## Everything of the pages with words, and the first page with the covers.
+var _column: VBoxContainer
+var _shelf: CenterContainer
 var _note: Label
 var _open := {}
 var _shot := ""
@@ -37,22 +43,18 @@ func _ready() -> void:
 	back.color = BACK
 	back.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(back)
-	for i in _rows.size():
-		var strip := ColorRect.new()
-		strip.color = _rows[i]["color"]
-		strip.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
-		strip.anchor_top = float(i) / _rows.size()
-		strip.anchor_bottom = float(i + 1) / _rows.size()
-		strip.offset_right = 10
-		add_child(strip)
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	column.offset_left = 72
 	column.offset_right = -72
 	column.offset_top = 48
-	column.offset_bottom = -32
+	column.offset_bottom = -58
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
+	_column = column
+	_shelf = CenterContainer.new()
+	_shelf.set_anchors_preset(PRESET_FULL_RECT)
+	add_child(_shelf)
 	_words(column, "BON SPORTS", 52, INK)
 	_words(column, Bse.POWERED, 18, DIM)
 	var scroll := ScrollContainer.new()
@@ -64,8 +66,12 @@ func _ready() -> void:
 	_page.size_flags_horizontal = SIZE_EXPAND_FILL
 	_page.add_theme_constant_override("separation", 10)
 	scroll.add_child(_page)
-	_note = _words(column, "", 16, DIM)
-	_words(column, "%s %s" % [Bse.NAME, Bse.VERSION], 14, DIM)
+	_note = _words(self, "", 16, INK)
+	_note.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_note.offset_left = 40
+	_note.offset_right = -40
+	_note.offset_top = -46
+	_note.offset_bottom = -18
 	var page := "main"
 	var press := -1
 	for text in OS.get_cmdline_user_args():
@@ -97,16 +103,39 @@ func _process(_delta: float) -> void:
 
 func _main() -> void:
 	_clear()
-	for one in _rows:
-		_sport_row(one)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 14
-	_page.add_child(gap)
-	var row := _row()
-	_button(row, "Simulation Lab", _lab)
-	_button(row, "Engine Diagnostics", _diagnostics)
-	_button(row, "Settings", _settings)
-	_button(row, "Exit", func() -> void: get_tree().quit())
+	_column.hide()
+	_shelf.show()
+	var sheet := Control.new()
+	sheet.custom_minimum_size = Vector2(1280, 720)
+	_shelf.add_child(sheet)
+	_at(_words(sheet, "BON\nSPORTS", 56, INK), Rect2(40, 28, 250, 150))
+	_at(_words(sheet, "Pick a game", 20, DIM), Rect2(40, 188, 240, 30))
+	var y := 246.0
+	for entry: Array in [["Simulation Lab", _lab], ["Engine Diagnostics", _diagnostics], ["Settings", _settings], ["Exit", func() -> void: get_tree().quit()]]:
+		_at(_button(sheet, entry[0], entry[1]), Rect2(40, y, 226, 48))
+		y += 58
+	_at(_words(sheet, "%s %s" % [Bse.NAME, Bse.VERSION], 14, DIM), Rect2(40, 604, 240, 24))
+	# Pro games first, then college. What is left of the last row says something about the chosen one.
+	var games: Array[Dictionary] = []
+	var more: Array[Dictionary] = []
+	for row in _rows:
+		for button: Dictionary in row["buttons"]:
+			(more if button["place"] > 10 else games).append(button)
+	games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["place"] * 100 + a["order"] < b["place"] * 100 + b["order"])
+	var chosen := Label.new()
+	for i in games.size():
+		_cover(sheet, games[i], _spot(i), chosen)
+	var free := Rect2(_spot(games.size()), COVER)
+	chosen.add_theme_font_size_override("font_size", 28)
+	chosen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet.add_child(chosen)
+	_at(chosen, Rect2(free.position + Vector2(6, 4), Vector2(COVER.x - 6, 120)))
+	y = free.end.y - more.size() * 56.0 + 8
+	if not more.is_empty():
+		_at(_words(sheet, "Try the engine", 16, DIM), Rect2(free.position.x + 6, y - 32, 220, 24))
+	for one in more:
+		_at(_button(sheet, one["title"], one["does"]), Rect2(free.position.x, y, COVER.x, 48))
+		y += 56
 
 
 func _lab() -> void:
@@ -194,9 +223,10 @@ func _find_sports() -> void:
 			if at < 0:
 				at = _rows.size()
 				_rows.append({"name": one["sport"], "order": one["order"], "color": one["color"], "buttons": []})
-			_rows[at]["buttons"].append({"place": one["place"], "text": one["button"], "does": _start.bind(sport["folder"], "%s %s" % [one["button"], one["sport"]], [], one.get("words", []))})
+			var title := "%s %s" % [one["button"], one["sport"]]
+			_rows[at]["buttons"].append({"place": one["place"], "text": one["button"], "title": title, "order": one["order"], "cover": one.get("cover", ""), "does": _start.bind(sport["folder"], title, [], one.get("words", []))})
 			if sport["exhibition"] != "":
-				_rows[at]["buttons"].append({"place": one["place"] + 10, "text": sport["exhibition"], "does": _start.bind(sport["folder"], sport["exhibition"], ["exhibition"])})
+				_rows[at]["buttons"].append({"place": one["place"] + 10, "text": sport["exhibition"], "title": "%s %s" % [one["sport"], (sport["exhibition"] as String).trim_suffix(" exhibition")], "order": one["order"], "does": _start.bind(sport["folder"], sport["exhibition"], ["exhibition"])})
 	_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["order"] < b["order"])
 	for row in _rows:
 		(row["buttons"] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["place"] < b["place"])
@@ -245,7 +275,7 @@ func _keep() -> void:
 ## For checks: presses a button of the page as a click would, sees whether what it starts is still running after a while,
 ## and closes it again.
 func _try_button(number: int) -> void:
-	var button: Button = _page.find_children("*", "Button", true, false)[number]
+	var button: Button = (_shelf if _shelf.visible else _page).find_children("*", "Button", true, false)[number]
 	button.pressed.emit()
 	await get_tree().create_timer(14.0).timeout
 	print("BSE LAUNCHER ", button.text, ": ", _note.text, " running: ", not _open.is_empty())
@@ -273,28 +303,72 @@ func _look() -> Theme:
 
 
 func _clear() -> void:
-	for child in _page.get_children():
-		_page.remove_child(child)
-		child.queue_free()
+	for old in _page.get_children() + _shelf.get_children():
+		old.get_parent().remove_child(old)
+		old.queue_free()
+	_shelf.hide()
+	_column.show()
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 18
 	_page.add_child(gap)
 
 
-func _sport_row(one: Dictionary) -> void:
-	var row := _row()
-	row.custom_minimum_size.y = 78
-	var mark := ColorRect.new()
-	mark.color = one["color"]
-	mark.custom_minimum_size = Vector2(6, 46)
-	mark.size_flags_vertical = SIZE_SHRINK_CENTER
-	row.add_child(mark)
-	var name_of := _words(row, (one["name"] as String).to_upper(), 34, INK)
-	name_of.autowrap_mode = TextServer.AUTOWRAP_OFF
-	name_of.custom_minimum_size.x = 300
-	name_of.size_flags_vertical = SIZE_SHRINK_CENTER
-	for button: Dictionary in one["buttons"]:
-		_button(row, button["text"], button["does"]).size_flags_vertical = SIZE_SHRINK_CENTER
+## Where cover number `i` stands: four in a row.
+func _spot(i: int) -> Vector2:
+	return Vector2(290 + (i % 4) * (COVER.x + 14), 36 + i / 4 * (COVER.y + 14))
+
+
+## A game as its cover. Under the mouse or the arrow keys it comes nearer and lights up; a click or Enter starts it.
+func _cover(sheet: Control, one: Dictionary, spot: Vector2, chosen: Label) -> void:
+	var press := Button.new()
+	press.pressed.connect(one["does"])
+	press.pivot_offset = COVER / 2.0
+	press.clip_contents = false
+	sheet.add_child(press)
+	_at(press, Rect2(spot, COVER))
+	var file := _folder("").path_join(COVERS).path_join("%s.webp" % one["cover"])
+	if one["cover"] != "" and FileAccess.file_exists(file):
+		var image := Image.load_from_file(file)
+		image.generate_mipmaps()
+		var picture := TextureRect.new()
+		picture.texture = ImageTexture.create_from_image(image)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		picture.mouse_filter = MOUSE_FILTER_IGNORE
+		press.add_child(picture)
+		_at(picture, Rect2(Vector2.ZERO, COVER))
+	else:
+		press.text = one["title"]
+	var frame := Panel.new()
+	var line := StyleBoxFlat.new()
+	line.draw_center = false
+	line.set_border_width_all(4)
+	line.border_color = INK
+	line.set_expand_margin_all(4)
+	line.set_corner_radius_all(3)
+	frame.add_theme_stylebox_override("panel", line)
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	frame.hide()
+	press.add_child(frame)
+	_at(frame, Rect2(Vector2.ZERO, COVER))
+	press.focus_entered.connect(func() -> void:
+		chosen.text = "%s\nEnter to play" % one["title"]
+		press.z_index = 1
+		frame.show()
+		press.create_tween().tween_property(press, "scale", Vector2.ONE * 1.04, 0.12))
+	press.focus_exited.connect(func() -> void:
+		press.z_index = 0
+		frame.hide()
+		press.create_tween().tween_property(press, "scale", Vector2.ONE, 0.12))
+	press.mouse_entered.connect(press.grab_focus)
+	if spot == _spot(0):
+		press.grab_focus.call_deferred()
+
+
+func _at(what: Control, place: Rect2) -> void:
+	what.position = place.position
+	what.size = place.size
 
 
 func _back() -> void:

@@ -26,6 +26,28 @@ uniform int shell = 0;
 uniform int seams = 0;
 uniform vec3 thread_color : source_color = vec3(0.8);
 
+// A shaft that is bent, in the skeleton's space: its top end, its heel, how far it is out of line where the lower hand is (xyz) and how far
+// down that is (w). Straight when w is 0.
+uniform vec3 shaft_top = vec3(0.0);
+uniform vec3 shaft_heel = vec3(0.0, -1.0, 0.0);
+uniform vec4 shaft_bow = vec4(0.0);
+
+void vertex() {
+	if (shaft_bow.w > 0.0) {
+		// How a beam held at both ends bends under a load in between, 1 at the load.
+		vec3 along = shaft_heel - shaft_top;
+		float whole = length(along);
+		float at = dot(VERTEX - shaft_top, along / whole);
+		float a = shaft_bow.w;
+		float b = whole - a;
+		if (at > 0.0 && at < whole) {
+			float near = at < a ? at : whole - at;
+			float other = at < a ? b : a;
+			VERTEX += shaft_bow.xyz * near * other * (whole * whole - other * other - near * near) / (2.0 * a * a * b * b);
+		}
+	}
+}
+
 // Returns (thread, seam groove).
 vec2 stitching(float side, float height, float depth) {
 	float across = abs(side) - 0.128;

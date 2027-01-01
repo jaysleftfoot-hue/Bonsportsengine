@@ -5,6 +5,7 @@ const KIND := 4
 
 
 func dress() -> void:
+	fronts = true
 	head = _wide(800, 92, 0.0, "Saira")
 	head_tilted = _wide(850, 88, 0.0, "SairaItalic")
 	label = _wide(550, 88, 0.0, "Saira")
@@ -73,3 +74,18 @@ func button(on: Press, all: Rect2, hot: bool) -> void:
 			return
 	if on.has_focus():
 		on.draw_rect(all.grow(-1), Color.WHITE, false, 2)
+
+
+## A dark plate with the team's light coming from one side.
+func poster(on: CanvasItem, size: Vector2, color: Color, hot: bool) -> void:
+	shade(on, Rect2(Vector2.ZERO, size), Color("0b0b10"), color.lightened(0.22 if hot else 0.10), true)
+	band(on, size, size.x * 0.40, size.x * 0.22, Color(light_enough(color, 2.4), 0.16), -0.34)
+	band(on, size, size.x * 0.72, size.x * 0.03, Color(light_enough(color, 2.4), 0.35), -0.34)
+
+
+func poster_words(on: CanvasItem, size: Vector2, title: String, words: String, big: bool, hot: bool) -> void:
+	shade(on, Rect2(0, size.y - (170 if big else 96), size.x, 170 if big else 96), Color(0, 0, 0, 0), Color(0, 0, 0, 0.94))
+	_poster_lines(on, size, title, words, big, Color.WHITE)
+	on.draw_rect(Rect2(0, size.y - 4, size.x if hot else size.x * 0.22, 4), mark)
+	if hot:
+		on.draw_rect(Rect2(Vector2.ZERO, size).grow(-1), mark, false, 2.0)

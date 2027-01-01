@@ -1,16 +1,36 @@
 class_name ScheduleTab
 extends HubTab
-## Every game of a team, or all games of one day.
+## Every game of a team on a calendar or as a list, or all games of one day.
 
 var _team: Team
-var _by_day := false
+var _view := 0
 var _day := -1
+## A day of the month on show, or -1 for the month it is now.
+var _month := -1
+var _page: VBoxContainer
+var _side: VBoxContainer
+var _months: MonthView
 var _bar: HBoxContainer
 var _table_view: StatTable
 
 
 func _ready() -> void:
 	_bar = _head("Schedule")
+	_page = UiKit.panel(self)
+	(_page.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var parts := UiKit.row(_page, 14)
+	parts.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side = UiKit.column(parts, 6)
+	_side.custom_minimum_size.x = 190
+	_side.size_flags_horizontal = Control.SIZE_FILL
+	_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_months = MonthView.make(parts, league)
+	_months.game_chosen.connect(func(fixture: Fixture) -> void:
+		if fixture.result:
+			game_opened.emit(fixture)
+		else:
+			team_opened.emit(fixture.other(_team)))
+	_months.month_turned.connect(_turn_month)
 	_table_view = _table(self, [])
 	_table_view.row_chosen.connect(func(fixture: Fixture) -> void:
 		if fixture.result:
@@ -20,17 +40,20 @@ func _ready() -> void:
 func refresh() -> void:
 	if _team == null or league.team_by_id(_team.id) == null:
 		_team = league.user_team
-	if _day < 0 or not _by_day:
+	if _day < 0 or _view < 2:
 		_day = maxi(league.day - 1, 0)
 	while _bar.get_child_count() > 1:
 		var old := _bar.get_child(-1)
 		_bar.remove_child(old)
 		old.queue_free()
-	UiKit.segments(_bar, ["One team", "One day"], int(_by_day), func(index: int) -> void:
-		_by_day = index == 1
+	UiKit.segments(_bar, ["Calendar", "List", "One day"], _view, func(index: int) -> void:
+		_view = index
 		refresh())
+	(_page.get_parent() as Control).visible = _view == 0
+	_table_view.visible = _view > 0
+	heading = "Calendar" if _view == 0 else "Schedule"
 	UiKit.spacer(_bar).size_flags_vertical = Control.SIZE_FILL
-	if _by_day:
+	if _view == 2:
 		UiKit.icon_button(_bar, "back", "The day before", _turn.bind(-1))
 		UiKit.headline(_bar, UiKit.date(league, _day), UiKit.HEADING).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		UiKit.icon_button(_bar, "forward", "The day after", _turn.bind(1))
@@ -42,7 +65,53 @@ func refresh() -> void:
 		_team_choice(_bar, _team.conference, _team, func(team: Team) -> void:
 			_team = team
 			refresh())
-		_show_team()
+		if _view == 0:
+			_show_months()
+		else:
+			_show_team()
+
+
+func mood() -> Color:
+	return mood_of(_team) if _view < 2 else Backdrop.NIGHT
+
+
+## The team and the month on the left, the days on the right.
+func _show_months() -> void:
+	var games := league.games_of(_team)
+	if _month < 0:
+		_month = league.day if not games.is_empty() else 0
+		if not games.is_empty():
+			_month = clampi(_month, games[0].day, games[-1].day)
+	UiKit.clear(_side)
+	var turn := UiKit.row(_side, 4)
+	UiKit.icon_button(turn, "back", "The month before", _turn_month.bind(-1))
+	var name := UiKit.short_label(turn, MonthView.title_of(league, _month).get_slice(" ", 0).to_upper(), UiKit.TITLE, UiKit.VALUE)
+	name.add_theme_font_override("font", UiKit.head_font)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.icon_button(turn, "forward", "The month after", _turn_month.bind(1))
+	UiKit.spacer(_side)
+	var crest := UiKit.picture(_side, UiKit.team_picture(_team, 160), 150)
+	crest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for line: Array in [[_team.school.to_upper(), UiKit.HEADING, UiKit.TEXT], [_team.name.to_upper(), UiKit.TITLE, UiKit.TEXT], ["(%s)" % _team.record_text(), UiKit.HEADING, UiKit.VALUE]]:
+		var words := UiKit.short_label(_side, line[0], line[1], line[2])
+		words.add_theme_font_override("font", UiKit.head_font)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.spacer(_side)
+	for fact: Array in [["Conference", _team.conference_record()], ["Home", "%d-%d" % [_team.home_wins, _team.home_losses]], ["Streak", TeamForm.streak(_team.results)], ["Rank", "#%d" % _team.rank if _team.rank > 0 else "-"]]:
+		var row := UiKit.row(_side, 8)
+		UiKit.label(row, fact[0], UiKit.BODY).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.headline(row, fact[1], UiKit.TITLE, UiKit.VALUE)
+	_months.show_month(_team, _month)
+
+
+func _turn_month(by: int) -> void:
+	var games := league.games_of(_team)
+	var next := MonthView.turned(league, MonthView.month_of(league, _month), by)
+	if games.is_empty() or next > games[-1].day or MonthView.turned(league, next, 1) <= games[0].day:
+		return
+	_month = next
+	_show_months()
 
 
 func _turn(by: int) -> void:

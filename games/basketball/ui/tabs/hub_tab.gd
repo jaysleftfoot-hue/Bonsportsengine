@@ -25,6 +25,15 @@ func open(_about: Variant) -> void:
 	pass
 
 
+## The color of the light in the office behind this screen. Pages about a team or conference use its color.
+func mood() -> Color:
+	return Backdrop.NIGHT
+
+
+static func mood_of(team: Team) -> Color:
+	return Backdrop.tint_of(team.primary, team.secondary) if team else Backdrop.NIGHT
+
+
 func refresh() -> void:
 	pass
 
@@ -36,11 +45,22 @@ func _recent_stats(player: Player) -> Dictionary:
 	return player.stats
 
 
-## The title at the top of the screen. Things added to the row it returns go to its right.
+## What the silver bar at the top calls this screen. It may change while the screen is open.
+var heading := "":
+	set(text):
+		heading = text
+		if office and visible:
+			office.name_page(text)
+
+
+## Names the screen, and gives the row for its controls. The row takes no room until something is in it.
 func _head(title: String) -> HBoxContainer:
+	heading = title
 	var bar := UiKit.row(self, 14)
-	bar.custom_minimum_size.y = 36
-	UiKit.page_title(bar, title)
+	bar.custom_minimum_size.y = 34
+	bar.add_child(Control.new())
+	bar.visible = false
+	bar.child_order_changed.connect(func() -> void: bar.visible = bar.get_child_count() > 1)
 	return bar
 
 
