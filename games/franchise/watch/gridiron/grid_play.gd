@@ -170,6 +170,9 @@ func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZER
 	own["men"] = bodies
 	_strips = call.get("strips", false)
 	super(seed_used, call["kind"], own)
+	# Football players are up again quickly.
+	for man in crowd.men:
+		man.springs = 1.25
 	_early = call.get("early", {})
 	if _early.is_empty():
 		return
@@ -191,6 +194,10 @@ func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZER
 
 ## Before the snap somebody moves who may not, or the clock runs out: the whistle goes and the ball stays where it is.
 func step() -> void:
+	if all_plant:
+		for man in crowd.men:
+			if man.limp and man.rises < 0:
+				_goes_flat(man)
 	if _early.is_empty():
 		super()
 		return
@@ -669,3 +676,38 @@ func rewind(to: int) -> void:
 		ball.set(OF_BALL[k], _own(still[1][k]))
 	for k in _all.size():
 		set(_all[k], still[2][k])
+
+
+## How fast a falling man may turn over, in radians a second, as long as his back is no lower than level.
+const TURNS_IN_A_FALL := 6.5
+## Past level, so that his legs would go over his head.
+const TURNS_ON_HIS_HEAD := 0.6
+
+
+## Somebody who is knocked off his feet lands flat on his back, his front or his side. A real man spreads his arms and arches his back
+## against it, so he hardly ever goes head over heels. This takes away only the turning that is too much, and nothing of where he goes.
+func _goes_flat(man: BseAthlete) -> void:
+	var middle := Vector3.ZERO
+	var goes := Vector3.ZERO
+	for i in BseAthlete.POINTS:
+		middle += man.x[i] * BseAthlete.SHARE[i]
+		goes += man.v[i] * BseAthlete.SHARE[i]
+	var turns := Vector3.ZERO
+	for i in BseAthlete.POINTS:
+		turns += (man.x[i] - middle).cross(man.v[i] - goes) * BseAthlete.SHARE[i]
+	turns.y = 0.0
+	if turns.length_squared() < 0.0001:
+		return
+	var around := turns.normalized()
+	var heavy := 0.0
+	for i in BseAthlete.POINTS:
+		heavy += (man.x[i] - middle).cross(around).length_squared() * BseAthlete.SHARE[i]
+	var fast := turns.length() / maxf(heavy, 0.02)
+	var back := (man.x[BseAthlete.BREAST] - (man.x[BseAthlete.HIP_L] + man.x[BseAthlete.HIP_R]) * 0.5).normalized()
+	var most := TURNS_IN_A_FALL
+	if around.cross(back).y < 0.0:
+		most = lerpf(TURNS_IN_A_FALL, TURNS_ON_HIS_HEAD, smoothstep(0.35, -0.25, back.y))
+	if fast <= most:
+		return
+	for i in BseAthlete.POINTS:
+		man.v[i] -= around.cross(man.x[i] - middle) * (fast - most)
