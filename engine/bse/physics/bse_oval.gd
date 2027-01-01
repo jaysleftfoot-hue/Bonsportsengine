@@ -250,6 +250,22 @@ func regrip(way: int) -> void:
 	turn = Basis(_turned)
 
 
+## He draws it in under his arm no faster than an arm moves. True once it is near enough to lie there;
+## what is lent him counts as near too, for when an arm is caught under him.
+func pulled_in(lent := 0.0) -> bool:
+	var way := tucked(holder, arm)[0] - at
+	if way.length() < minf(NEARLY + lent, MOST_NEARLY):
+		return true
+	var by := way.limit_length(DRAWS_IN)
+	_drawn = Vector3.ZERO
+	_draws(holder, 8, by)
+	if how == 1:
+		_draws(holder, 7, by)
+	for i in BseAthlete.POINTS:
+		holder.x[i] -= _drawn
+	return false
+
+
 ## In the hands of whoever has it. A held ball goes where his hands go: hands first.
 func carried(h := 1.0 / 240) -> void:
 	var man := holder
@@ -309,8 +325,8 @@ func carried(h := 1.0 / 240) -> void:
 				break
 		if _led or _settles > 0.0:
 			_steadies(man)
-	if how == 1:
-		# Between two hands it is as solid: it lies against his chest and on the turf, and his hands stay on it.
+	if how == 1 or how == 2 and man.limp:
+		# Between two hands, or in one as he falls, it is as solid: it lies against his chest and on the turf, and his hands stay on it.
 		var was := at
 		for round in 3:
 			_seat(man)
@@ -318,7 +334,8 @@ func carried(h := 1.0 / 240) -> void:
 				break
 		var gives := (at - was).limit_length(GRIPS)
 		if gives.length_squared() > 0.000001:
-			_draws(man, 7, gives)
+			if how == 1:
+				_draws(man, 7, gives)
 			_draws(man, 8, gives)
 	else:
 		_wards_off(man)
@@ -403,6 +420,10 @@ func _lies_on_turf() -> bool:
 
 ## How far from its place under his arm it may still be, and how fast he works it back, in m/s.
 var _astray := 0.0
+## How near its place under the arm a ball is when he can tuck it, and how far he draws it there in a step, in metres.
+const NEARLY := 0.16
+const DRAWS_IN := 0.010
+const MOST_NEARLY := 0.38
 const COMES_HOME := 0.5
 ## What his arms were moved by, as a move of the whole of him.
 var _drawn := Vector3.ZERO
@@ -431,8 +452,8 @@ func _steadies(man: BseAthlete) -> void:
 
 ## How much further out his pads and his shirt are than his body.
 static var PADS := 0.046
-## The parts of who carries it that it lies against: trunk, shoulders and hips. His arms give way to it.
-static var AGAINST: Array[int] = [0, 1, 2]
+## The parts of who carries it that it lies against: trunk, shoulders, hips and his head. His arms give way to it.
+static var AGAINST: Array[int] = [0, 1, 2, 3]
 
 
 ## His arms go past it and not through it: the other forearm, and under his arm also the two halves of the arm round it.
@@ -470,11 +491,15 @@ func _lies_along(man: BseAthlete) -> void:
 		_draws(man, 5 + arm, (at - spot).normalized() * minf(air / maxf(1.0 - share, 0.3), CLOSES))
 
 
+## How fast a part of a man who lies or falls gives way to the ball, in metres a step: squeezed between the two it mustn't shoot out.
+const EASES := 0.003
+
+
 func _wards(man: BseAthlete, one: int, two: int, from: float, to: float, thick: float, slims := 1.0) -> void:
 	for q in 5:
 		var share := lerpf(from, to, q / 4.0)
 		var spot := man.x[one].lerp(man.x[two], share)
-		var deep := thick * lerpf(1.0, slims, share) - outside(spot)
+		var deep := minf(thick * lerpf(1.0, slims, share) - outside(spot), EASES if man.limp else INF)
 		if deep > 0.0:
 			var own := (spot - at) * turn
 			var way := (turn * Vector3(own.x / (WIDE * WIDE), own.y / (LONG * LONG), own.z / (WIDE * WIDE))).normalized()

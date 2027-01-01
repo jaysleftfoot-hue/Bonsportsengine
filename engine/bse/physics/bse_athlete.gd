@@ -1529,6 +1529,10 @@ func breathe(step: float) -> void:
 
 ## How fast something that lies on the ground may come off it by itself, in m/s.
 const THROWS_BACK := 0.4
+## A man who has no control over his body: no limb of his goes faster past the rest of him than this, and nothing throws him up faster, in
+## m/s. Squeezed between two solid things a joint would otherwise shoot out.
+const FLAILS := 12.0
+const THROWN_UP := 3.0
 
 
 func settle(h: float) -> void:
@@ -1543,6 +1547,20 @@ func settle(h: float) -> void:
 		if x[i].y < ground[i]:
 			x[i].y = ground[i]
 			v[i].y = maxf(v[i].y, 0.0)
+	if limp or rises > 0.0:
+		_flails()
+
+
+func _flails() -> void:
+	var all := Vector3.ZERO
+	for i in POINTS:
+		all += v[i] * SHARE[i]
+	var too_high := maxf(all.y - THROWN_UP, 0.0)
+	for i in POINTS:
+		var own := v[i] - all
+		if own.length_squared() > FLAILS * FLAILS:
+			v[i] = all + own.limit_length(FLAILS)
+		v[i].y -= too_high
 
 
 ## How long somebody can hang near level in the air before he is falling, in seconds.
