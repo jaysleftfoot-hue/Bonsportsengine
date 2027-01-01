@@ -9,6 +9,8 @@ const PACES: Array[String] = ["Every play", "Key plays", "Big plays"]
 const VIEWS: Array[String] = ["Behind", "Sideline", "High"]
 ## Seconds they stand before the snap.
 const BEFORE := 2.4
+## The moment of the film, in seconds, at which everybody stands still and the ball has not moved yet.
+const SET := 0.86
 const SEES_OUT := 2.6
 
 var world: World
@@ -163,7 +165,7 @@ func _plan(told: Dictionary) -> void:
 	if told["play"]:
 		var shown: GridPlay = told["play"]
 		var whistle := shown.over + 1.0
-		_next.append({"told": told, "kind": "play", "at": 0.0, "pre": BEFORE, "ends": whistle + SEES_OUT, "whistle": whistle})
+		_next.append({"told": told, "kind": "play", "at": SET, "pre": BEFORE, "ends": whistle + SEES_OUT, "whistle": whistle})
 		var end: Dictionary = told["end"]
 		if told["points"] >= 6 or end["lost"] or end["gain"] >= 20 or end["how"] == "sack" and its["down"] >= 3:
 			_next.append({"told": told, "kind": "replay", "at": maxf(whistle - 3.6, 1.0), "ends": whistle + 0.7, "whistle": whistle, "slow": 0.5, "side": 1.0 if shown.ball.at.z < 0.0 else -1.0})
@@ -193,11 +195,11 @@ func _show(delta: float) -> void:
 		_pan(delta, at)
 		bug.tick(now, delta)
 		return
-	if now.has("pre") and float(now["pre"]) > 0.0 and at > 0.25:
-		# They stand and sway until the ball is snapped: the same half second to and fro.
+	if now.has("pre") and float(now["pre"]) > 0.0:
+		# Set means set: they only breathe until the ball is snapped. Before this moment of the film they still sort their feet.
 		now["pre"] -= delta
-		at = 0.25 + pingpong(float(now["pre"]), 0.5)
-		now["at"] = 0.25001
+		at = SET - 0.05 * (1.0 - cos(maxf(float(now["pre"]), 0.0) * TAU / 3.2))
+		now["at"] = SET
 	crew.show_at(at, delta * float(now.get("slow", 1.0)))
 	bug.tick(now, delta)
 	_film(delta)

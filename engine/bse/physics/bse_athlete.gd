@@ -80,6 +80,8 @@ const COILS_BY := 9.0
 var top := 8.5
 ## How hard he can push sideways out of a run, in m/s²: his sharpest cut.
 var cuts := 6.0
+## How quickly he turns himself round, as a share of the ordinary.
+var turns_fast := 1.0
 ## How hard he stops, in m/s2: short quick steps, not one leg rammed into the ground. Good athletes reach about 0.6 g.
 var brakes := 6.0
 ## The share of his lean he keeps at speed: somebody runs with his pads down, 1, or comes up as he gets fast, 0.
@@ -155,6 +157,8 @@ var _lean := -1.0
 var _low := 0.94
 ## What being tired leaves of his speed, his strength and his balance.
 var _legs := 1.0
+## How much of his stride is left while somebody hangs on him: 1 free, 0 none. Arms round a thigh shorten every step.
+var stride_left := 1.0
 var _power := 1.0
 var _sure := 1.0
 ## The change of speed he is after now, in m/s2.
@@ -433,12 +437,12 @@ func make_pose(step: float) -> void:
 			foot_to = [Vector3.INF, Vector3.INF]
 		want = Vector3.ZERO
 	# He turns round first, as fast as feet can.
-	var most := (9.0 if speed.length() < 3.0 else 4.5) * step
+	var most := (9.0 if speed.length() < 3.0 else 4.5) * turns_fast * step
 	if whips > 0.0:
 		most = whips * step
 	# Out of a run hips and shoulders turn with the path: whoever turns them ahead of it has his feet beside him and goes over.
 	var turns_to := face if _stands_up <= 0.0 else _yaw
-	if speed.length() > 3.0 and want.length() > 2.0 and whips == 0.0 and absf(angle_difference(face, atan2(want.x, want.z))) < 0.5:
+	if speed.length() > 3.0 * turns_fast and want.length() > 2.0 and whips == 0.0 and absf(angle_difference(face, atan2(want.x, want.z))) < 0.5:
 		var goes := atan2(speed.x, speed.z)
 		turns_to = goes + clampf(angle_difference(goes, face), -LEADS, LEADS)
 		# Whoever came sideways or backwards and already looks where he wants to go doesn't turn away from it first.
@@ -1194,10 +1198,16 @@ func act(h: float, grip: float) -> void:
 		# In a long step it is his hips that have to be at the right height, or a raised arm would lift his feet off the ground.
 		var too_low := hip_goal.y - root.y if foot_to[0].is_finite() or clip_legs else _goal_high - middle.y
 		var rise := clampf(G + 130.0 * too_low - 20.0 * speed.y, 0.0, 3.0 * G)
+		# Whoever stops to go the other way sits down into it and keeps his feet pressed on the ground. He doesn't bob off it.
+		var back_again := _runs() and want.length() > 1.0 and want.dot(speed) < 0.0 and not drives
+		if back_again:
+			rise = maxf(rise, G * SITS_IN)
 		var carry := rise * weight
+		# His ratings say how hard he can stop, cut and start; the ground says how much of that it holds.
+		var ground := clampf(grip / BseSurface.USUAL, 0.4, 1.1)
 		var flat := Vector3(speed.x, 0, speed.z)
 		var wish := want
-		var fast := top * _legs
+		var fast := top * _legs * stride_left
 		# Backwards and sideways nobody gets as fast as ahead. Below that he goes as fast as he wants to.
 		var straight := wish.normalized().dot(ahead()) if wish.length() > 0.1 else 1.0
 		fast *= lerpf(0.55, 1.0, clampf(straight * 0.5 + 0.5, 0.0, 1.0))
@@ -1210,6 +1220,7 @@ func act(h: float, grip: float) -> void:
 		var most := maxf((fast - flat.length()) / tau, 0.0)
 		if drives:
 			most = minf(maxf(most, 2.0), push * _power)
+		most *= lerpf(1.0, ground, 0.5)
 		if along > most:
 			change += going * (most - along)
 		change = change.limit_length(minf(grip * rise, 9.5))
@@ -1217,10 +1228,10 @@ func act(h: float, grip: float) -> void:
 			change = change.limit_length(3.0)
 		if flat.length() > 3.0 and not drives:
 			var on := going * change.dot(going)
-			change = on + (change - on).limit_length(cuts)
+			change = on + (change - on).limit_length(cuts * ground)
 		along = change.dot(going)
-		if along < -brakes and _runs() and flat.length() > 0.5:
-			change -= going * (along + brakes)
+		if along < -brakes * ground and _runs() and flat.length() > 0.5:
+			change -= going * (along + brakes * ground)
 		if _runs():
 			# Who feels himself tip stops pushing until he has himself upright again.
 			change *= 1.0 - CATCHES_HIMSELF * smoothstep(0.26, 0.61, facing.y.angle_to(_trunk_goal.y))
@@ -1420,6 +1431,8 @@ const COMES_TO_REST := 1.1
 const CATCHES_HIMSELF := 0.8
 ## So much further, in metres, when he goes back the other way at once.
 const TURNS_BACK := 0.14
+## How much of his weight stays on his feet while he turns back, at least.
+const SITS_IN := 0.6
 
 func _stops_over(spot: Vector2, tall: float) -> Vector2:
 	var goes := Vector2(speed.x, speed.z)
@@ -1437,6 +1450,9 @@ func _step_to(spot: Vector2, h: float) -> void:
 	var to := Vector2(own.x, own.z).limit_length(0.62 * size)
 	# Back under himself he gets his feet sooner than out to where a push needs them.
 	var soon := 12.0 if _runs() and to.length() < _feet.length() and to.dot(_feet) >= 0.0 else 6.0
+	# Quick feet are what a sharp turn back is made of.
+	if _runs() and want.dot(speed) < 0.0:
+		soon *= turns_fast * turns_fast
 	_feet = _feet.lerp(to, 1.0 - exp(-(2.0 if dazed > 0.0 else soon) * h))
 
 

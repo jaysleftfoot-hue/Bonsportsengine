@@ -19,15 +19,19 @@ func learn() -> void:
 	var quick := rating("Acceleration", rating("First step", rating("Footwork", fast)))
 	top = 6.0 + fast * 0.0475
 	# From real splits: 10 yards in 1.55 s and 40 in 4.5 take 0.72 s here, a slow lineman's 1.85 and 5.3 about 0.95.
-	tau = 1.20 - quick * 0.0055
-	cuts = 4.4 + quick * 0.02
-	brakes = 3.6 + quick * 0.018
+	tau = 1.44 - quick * 0.0085
+	sharp = rating("Change of direction", rating("Agility", quick))
+	cuts = 2.4 + sharp * 0.045
+	turns_fast = 0.45 + sharp * 0.007
+	brakes = 2.0 + (sharp * 0.7 + quick * 0.3) * 0.039
 	push = 5.0 + rating("Strength", clampf(pounds() * 0.25, 45.0, 85.0)) * 0.045
 	base = 0.17 + 0.0010 * rating("Footwork", rating("Break tackle", rating("Strength", 65.0)))
 	strong = 0.55 + 0.0065 * rating("Strength", clampf(pounds() * 0.25, 45.0, 85.0))
 	shaken = 1.45 - rating("Break tackle", rating("Strength", 70.0)) * 0.009
 
 
+## How well he changes direction, as a rating.
+var sharp := 79.0
 var _tucks := false
 ## Under which arm he carries it, 0 left and 1 right.
 var tucks := 1

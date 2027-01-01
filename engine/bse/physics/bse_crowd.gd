@@ -40,6 +40,8 @@ var props: Array[Prop] = []
 var things: Array = []
 ## Cleats on turf hold more than their load; an estimate. Shoes that turn are not modelled.
 var grip := 1.3
+## The ground, if it is a real one: grip then depends on where a man stands.
+var surface: BseSurface
 var rough := 0.75
 var now := 0.0
 ## Newton seconds passed between two men in the last tick: "low id/high id" -> how much.
@@ -153,7 +155,7 @@ func _poses(i: int) -> void:
 
 
 func _acts(i: int) -> void:
-	men[i].act(_step, grip)
+	men[i].act(_step, surface.holds(men[i].middle.x, men[i].middle.z) if surface else grip)
 	men[i].move(_step)
 
 

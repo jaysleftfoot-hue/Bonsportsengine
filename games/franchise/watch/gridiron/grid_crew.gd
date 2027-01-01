@@ -13,7 +13,13 @@ var _officials: Array[GridironFigure] = []
 var stands: Node3D
 
 
+## What shoes tear out of the field.
+var torn: BseTorn
+
+
 func _init(away: Club, home: Club) -> void:
+	torn = BseTorn.new(GridPlay.field_of(home))
+	add_child(torn)
 	teams = [team_of(away), team_of(home)]
 	men.resize(22 + OFFICIALS)
 	for i in 22 + OFFICIALS:
@@ -108,6 +114,7 @@ func prepare_official(k: int) -> void:
 ## Both benches. They belong to the stadium, so that they stay where they are when the play moves.
 func bench(on: Node3D) -> void:
 	stands = on
+	torn.lies_on(on)
 	_line_up([teams[1], teams[0]] as Array[Team])
 	for one: Array in _waiting:
 		for k in one[0].size():
@@ -133,6 +140,7 @@ func _ready() -> void:
 ## Everybody in this play comes out, and the others go out of sight.
 func bring(play: GridPlay, side: int) -> void:
 	snap = play
+	torn.afresh()
 	for man: GridironFigure in _kept.values() + _officials:
 		man.visible = false
 	for i in 22:
@@ -153,3 +161,7 @@ func show_at(time: float, delta: float) -> void:
 	remember()
 	play.rewind(int(at) + 1)
 	draw(at - int(at), delta)
+	for body in play.crowd.men:
+		if not body.limp:
+			torn.treads(body.id, body.x[13], body.x[14], body.speed, delta)
+	torn.moves(delta)

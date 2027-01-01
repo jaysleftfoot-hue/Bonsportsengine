@@ -6,6 +6,8 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D paint : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform vec2 half_wall;
 uniform float corner;
+// 0 real grass, 1 artificial: one even green, sharper bands, nothing worn, black crumbs between the blades.
+uniform float plastic = 0.0;
 
 varying vec3 world;
 
@@ -48,6 +50,12 @@ void fragment() {
 	// Worn between the hashes.
 	float worn = smoothstep(26.0, 6.0, a.y) * smoothstep(150.0, 90.0, a.x) * smoothstep(0.50, 0.80, n_mid) * 0.30;
 	color = mix(color, vec3(0.085, 0.085, 0.036), worn);
+
+	// The plastic one has no good and no bad spots, and its bands are sewn in.
+	vec3 sewn = mix(vec3(0.022, 0.078, 0.026), vec3(0.034, 0.104, 0.034), clamp(0.5 + (field ? wave : -1.0) * 0.5, 0.0, 1.0));
+	sewn *= mix(0.72, 1.20, n_tiny * 0.7 + n_fine * 0.3);
+	sewn = mix(sewn, vec3(0.012, 0.014, 0.012), smoothstep(0.62, 0.80, n_tiny) * 0.45 * (1.0 - clamp(soft * 0.9, 0.0, 1.0)));
+	color = mix(color, sewn, plastic);
 
 	// Lines: every five yards, one-yard marks at the hashes and the sidelines, goal lines, and the mark for two points.
 	float five = abs(fract(p.x / 15.0 + 0.5) - 0.5) * 15.0;

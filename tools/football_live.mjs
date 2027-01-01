@@ -8,10 +8,10 @@ import path from 'path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const to = root + '/games/franchise/watch/gridiron/live/';
 const from = root + '/prototypes/';
-const names = { Man: 'GridBody', Crowd: 'GridCrowd', OvalBall: 'GridBall', Snap: 'GridSnap', ThrowMotion: 'GridThrow', PassRush: 'GridRush', PlayCrew: 'GridCrewBase' };
+const names = { Man: 'GridBody', Crowd: 'GridCrowd', OvalBall: 'GridBall', Snap: 'GridSnap', ThrowMotion: 'GridThrow', PassRush: 'GridRush', Coverage: 'GridCoverage', DefenseCalls: 'GridCalls', PlayCrew: 'GridCrewBase' };
 const files = {
 	'ball_sports/body/man.gd': 'grid_body.gd', 'ball_sports/body/crowd.gd': 'grid_crowd.gd', 'ball_sports/balls/oval_ball.gd': 'grid_ball.gd',
-	'ball_sports/football/snap.gd': 'grid_snap.gd', 'ball_sports/football/throw_motion.gd': 'grid_throw.gd', 'ball_sports/football/pass_rush.gd': 'grid_rush.gd', 'gridiron/play/play_crew.gd': 'grid_crew_base.gd' };
+	'ball_sports/football/snap.gd': 'grid_snap.gd', 'ball_sports/football/throw_motion.gd': 'grid_throw.gd', 'ball_sports/football/pass_rush.gd': 'grid_rush.gd', 'ball_sports/football/coverage.gd': 'grid_coverage.gd', 'ball_sports/football/defense_calls.gd': 'grid_calls.gd', 'gridiron/play/play_crew.gd': 'grid_crew_base.gd' };
 // Who plays, from a roster: call["men"] holds for each team, in the order of the line-up, [inches, pounds, ratings].
 const hooks = {
 	'ball_sports/football/snap.gd': [
