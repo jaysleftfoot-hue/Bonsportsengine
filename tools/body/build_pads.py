@@ -37,8 +37,8 @@ SHELF = ""
 BUILDS = {
     "strong": dict(belly=0.000, love=0.000, lats=0.012, chest=0.008, waist=0.006, seat=0.004, quad=0.80, inner=0.000, pad=0.72),
     "line": dict(belly=0.050, love=0.020, lats=0.010, chest=0.012, waist=-0.006, seat=0.012, quad=0.45, inner=0.010, pad=1.00),
-    "back": dict(belly=0.000, love=0.002, lats=0.009, chest=0.007, waist=0.002, seat=0.015, quad=1.25, inner=0.004, pad=0.60),
-    "lean": dict(belly=0.000, love=-0.003, lats=0.006, chest=0.000, waist=0.010, seat=0.000, quad=0.65, inner=-0.004, pad=0.40),
+    "back": dict(belly=0.000, love=0.002, lats=0.009, chest=0.007, waist=0.002, seat=0.015, quad=1.25, inner=0.004, pad=0.75),
+    "lean": dict(belly=0.000, love=-0.003, lats=0.006, chest=0.000, waist=0.010, seat=0.000, quad=0.65, inner=-0.004, pad=0.60),
 }
 
 
@@ -154,8 +154,8 @@ def with_pads(figure, how):
     slope = math.radians(21)
     for sign in (1, -1):
         axes = [vec(sign * math.cos(slope), 0, -math.sin(slope)), vec(0, 1, 0), vec(sign * math.sin(slope), 0, math.cos(slope))]
-        middle = vec(sign * (shoulder[0] - 0.012 + 0.006 * big), 0.026, shoulder[2] - 0.010)
-        sizes = (0.092 + 0.018 * big, 0.084 + 0.018 * big, 0.046 + 0.013 * big)
+        middle = vec(sign * (shoulder[0] + 0.004 + 0.006 * big), 0.026, shoulder[2] - 0.004)
+        sizes = (0.110 + 0.018 * big, 0.090 + 0.018 * big, 0.052 + 0.013 * big)
         inside = (p[:, 0] * sign > 0.06) * free
         moved, much = boxed(points, middle, axes, sizes, 5.0, inside)
         points = moved
