@@ -46,6 +46,19 @@ const float CUFF = 0.935;
 const float FINGERS_FROM = 1.205;
 
 varying float covered;
+// Football: how much more muscle he shows, and how far down the arm a tight short sleeve lies over it.
+uniform float strong = 0.0;
+uniform float under_sleeve = 0.0;
+
+// The two long muscles of the forearm with the groove between them, and the edge of the bone behind, in metres.
+float forearm(float down, vec2 spot) {
+	float round_it = clamp((spot.y + (down - 0.5) * 0.36) / 0.040, -1.2, 1.2);
+	float far = (down - 0.62) / 0.13;
+	float full = exp(-far * far);
+	float groove = round_it - 0.15 + (down - 0.6) * 1.2;
+	return 0.0040 * full * smoothstep(0.1, 0.9, abs(groove)) - 0.0035 * full * exp(-groove * groove / 0.05);
+}
+
 
 // Muscles of the upper arm in metres: the cap of the shoulder with the groove below it, biceps in front, triceps behind.
 // down is 0 at the shoulder, 0.5 at the elbow and 1 at the wrist, spot is (x, depth) as modelled.
@@ -98,6 +111,8 @@ void vertex() {
 		vec3 swell = (vec3(UV.x) - vec3(0.27, 0.60, 0.90)) / vec3(0.085, 0.060, 0.080);
 		vec3 much = exp(-swell * swell);
 		float tip = (UV.x - 0.5) / 0.05;
+		VERTEX += NORMAL * strong * (0.55 * muscle(UV.x, UV2) + forearm(UV.x, UV2));
+		VERTEX -= NORMAL * (under_sleeve > 0.0 ? 0.0095 * smoothstep(under_sleeve + 0.030, under_sleeve - 0.005, UV.x) : 0.0);
 		VERTEX += NORMAL * (muscle(UV.x, UV2) + 0.0040 * much.y - 0.0022 * much.z + 0.0045 * COLOR.b * exp(-tip * tip));
 	} else if (!trunk) {
 		// Kneecap and calf.
@@ -181,9 +196,9 @@ void fragment() {
 		leather = 1.0;
 	}
 	if (UV.x >= 0.0) {
-		float high = muscle(UV.x, UV2);
-		NORMAL = raised(NORMAL, VERTEX, high * 1.3);
-		skin *= 1.0 + 22.0 * min(high, 0.0) + 6.0 * max(high, 0.0);
+		float high = muscle(UV.x, UV2) * (1.0 + 0.9 * strong) + forearm(UV.x, UV2) * strong * 1.6;
+		NORMAL = raised(NORMAL, VERTEX, high * (1.3 + 1.5 * strong));
+		skin *= 1.0 + 22.0 * (1.0 + strong) * min(high, 0.0) + 6.0 * max(high, 0.0);
 	}
 	ALBEDO = mix(skin * mix(vec3(0.42, 0.33, 0.31), vec3(1.0), open), over * mix(0.45, 1.0, open), worn);
 	NORMAL = normalize(NORMAL + TANGENT * (pores - 0.5) * 0.10 + BINORMAL * (mottle - 0.5) * 0.08);

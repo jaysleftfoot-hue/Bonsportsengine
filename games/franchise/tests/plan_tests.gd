@@ -8,6 +8,7 @@ func _initialize() -> void:
 	var wrong := 0
 	var began := Time.get_ticks_msec()
 	var n := 0
+	var fastest := 0.0
 	for game in w.games.slice(0, 14):
 		var sim := BallSim.new(w, game)
 		sim.told = true
@@ -36,6 +37,26 @@ func _initialize() -> void:
 					wrong += 1
 					if wrong < 9: print("ball goes back in time: ", step["kind"], plan.ball.map(func(b: Dictionary) -> String: return "%.2f %s" % [b["at"], b.get("by", "flies")]))
 					break
+			if n % 3 == 0:
+				# Nobody is anywhere faster than he can run.
+				plan.keep_apart()
+				for key: String in plan.men:
+					var track: ManTrack = plan.men[key]
+					var time := plan.starts
+					var was := track.place(time)
+					while time < plan.ends:
+						time += 1.0 / 60.0
+						var now := track.place(time)
+						var fast := now.distance_to(was) * 60.0
+						was = now
+						if track._leg_at(time).has("hop"):
+							continue
+						fastest = maxf(fastest, fast)
+						if fast > 12.0:
+							wrong += 1
+							if wrong < 9: print("%s goes %.0f m/s at %.2f: %s" % [key, fast, time, step["kind"]])
+							break
+	print("Fastest %.1f m/s" % fastest)
 	for kind: String in kinds:
 		var r: Dictionary = kinds[kind]
 		print("%-9s %4d plays  %5.1f ms  %5.1f tries  %d gave up  %.1f s long" % [kind, r["n"], r["ms"] / r["n"], float(r["tries"]) / r["n"], r["gave up"], r["long"] / r["n"]])

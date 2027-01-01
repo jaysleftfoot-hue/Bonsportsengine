@@ -39,12 +39,26 @@ static func other_side(piece: Mesh) -> Mesh:
 			arrays[Mesh.ARRAY_TANGENT] = null
 			if arrays[Mesh.ARRAY_INDEX] == null:
 				arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(range((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
-			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			for i in range(0, order.size(), 3):
-				var held := order[i]
-				order[i] = order[i + 1]
-				order[i + 1] = held
-			arrays[Mesh.ARRAY_INDEX] = order
-			made.add_surface_from_arrays(piece.surface_get_primitive_type(k), arrays)
+			arrays[Mesh.ARRAY_INDEX] = _turned_over(arrays[Mesh.ARRAY_INDEX])
+			# The lighter versions for a distance, too.
+			var lighter := {}
+			var short: bool = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() <= 65536
+			for one: Dictionary in RenderingServer.mesh_get_surface(piece.get_rid(), k).get("lods", []):
+				var bytes: PackedByteArray = one["index_data"]
+				var order := bytes.to_int32_array()
+				if short:
+					order.resize(bytes.size() / 2)
+					for i in order.size():
+						order[i] = bytes.decode_u16(i * 2)
+				lighter[one["edge_length"]] = _turned_over(order)
+			made.add_surface_from_arrays(piece.surface_get_primitive_type(k), arrays, [], lighter)
 		_mirrored[piece] = made
 	return _mirrored[piece]
+
+
+static func _turned_over(order: PackedInt32Array) -> PackedInt32Array:
+	for i in range(0, order.size(), 3):
+		var held := order[i]
+		order[i] = order[i + 1]
+		order[i + 1] = held
+	return order

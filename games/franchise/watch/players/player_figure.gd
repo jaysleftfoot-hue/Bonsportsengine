@@ -88,9 +88,11 @@ static var _belted := {}
 
 
 ## A waistband stays on the hips. As modelled it went down at the back with a bent thigh, and left a gap under the jersey.
+## So do baseball trousers and the end of the shirt, which is tucked in under the belt.
 static func _belt(part: MeshInstance3D) -> void:
 	var name := str(part.name)
-	if not name.begins_with("shorts") or _belted.has(part.mesh.get_rid()):
+	var tucked := name == "shirt"
+	if not (name.begins_with("shorts") or name.begins_with("trousers") or tucked) or _belted.has(part.mesh.get_rid()):
 		return
 	_belted[part.mesh.get_rid()] = true
 	var hips := -1
@@ -109,7 +111,7 @@ static func _belt(part: MeshInstance3D) -> void:
 		for point in points:
 			top = maxf(top, point.y)
 		for i in points.size():
-			var share := smoothstep(top - 0.20, top - 0.05, points[i].y)
+			var share := smoothstep(1.23, 1.155, points[i].y) if tucked else smoothstep(top - 0.20, top - 0.05, points[i].y)
 			if share <= 0.0:
 				continue
 			var at := i * each

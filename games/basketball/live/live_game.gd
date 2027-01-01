@@ -29,6 +29,8 @@ var fives: Array = [[], []]
 ## Players on their way to the bench, only for show.
 var leaving: Array[LiveMan] = []
 var holder: LiveMan
+## Where the ball was a step ago.
+var ball_was := Vector3.ZERO
 var dribbling := false
 ## The dribble is on its way to the floor and back, and not in the hand.
 var bouncing := false
@@ -147,6 +149,7 @@ func step() -> void:
 	if phase == Phase.OVER:
 		return
 	time += STEP
+	ball_was = ball.at
 	for man in men:
 		# A bump counts for one step, whether anybody takes a picture of it or not.
 		man.knock = Vector2.ZERO
@@ -168,10 +171,14 @@ func step() -> void:
 				mind.ready_hands(man)
 		if man.steps and man.steps.on:
 			man.steps.guide()
+		man.holds = holder == man and not dribbling and man.act != LiveMan.Do.SHOOT and not (man.act == LiveMan.Do.DUNK and man.is_up())
+		_go_round(man)
 		man.move(STEP, holder == man and dribbling)
 		man.watch(ball.at, STEP)
+		man.note(ball, holder)
 		_keep_in(man)
 	_bodies_meet()
+	_fall_down()
 	_keep_feet()
 	_move_ball()
 	_rules()
@@ -208,7 +215,7 @@ func _stroll() -> void:
 func _keep_feet() -> void:
 	for man in men:
 		var near := false
-		if phase == Phase.LIVE and man != inbound:
+		if phase == Phase.LIVE and man != inbound and man.fall <= 0.0:
 			near = man == holder or (holder == null and (man == flight.get("to") or man.at.distance_squared_to(Vector2(ball.at.x, ball.at.z)) < 25.0)) or man.called > time
 		if near:
 			if man.steps == null:
@@ -457,7 +464,7 @@ func pressure(man: LiveMan) -> float:
 	for foe: LiveMan in fives[1 - man.side]:
 		var gap := foe.at - man.at
 		var far := gap.length()
-		if far > 2.3:
+		if far > 2.3 or foe.fall > 0.0:
 			continue
 		var top := foe.shoulder(1).y + foe.arm * 0.95
 		if foe.act != LiveMan.Do.CONTEST:
@@ -502,7 +509,8 @@ func _finishing(man: LiveMan) -> void:
 		# Strong with both hands in front of his chest, on the side he finishes with, and up with the last push.
 		var chest := man.shoulder(hand).y - man.high
 		_both_hands(man, man.from_him(0.39, 0.05 * strong, chest - 0.38 + 0.08 * smoothstep(0.12, 0.0, left)))
-		if man.since >= up:
+		# Whoever caught it in the air lands first: nobody jumps off nothing.
+		if man.since >= up and not man.is_up():
 			man.plan["jumped"] = true
 			man.jump(man.plan["share"])
 			if dunk:
@@ -644,7 +652,7 @@ func _passing(man: LiveMan) -> void:
 	to.called = time + 0.25
 	if man.since < up:
 		return
-	if not to.sees_ball():
+	if to.fall > 0.0 or not to.sees_ball():
 		# Nobody throws it at a man who looks the other way. If he never looks, there is no pass.
 		if man.since > 1.1 and man != inbound:
 			man.stop()
@@ -729,7 +737,8 @@ func _poking(man: LiveMan) -> void:
 		man.stop()
 		return
 	var hand := 0 if man.shoulder(0).distance_to(ball.at) < man.shoulder(1).distance_to(ball.at) else 1
-	man.goes[hand] = ball.ahead(0.07) if bouncing else ball.at
+	var where := ball.ahead(0.07) if bouncing else ball.at
+	man.goes[hand] = where if man.faces(where) and man.knows_ball() else null
 	man.goes[1 - hand] = null
 	man.look = foe.at - man.at
 	var tip := man.hands[hand]
@@ -755,6 +764,9 @@ func _bodies_meet() -> void:
 		var one := men[i]
 		for k in range(i + 1, men.size()):
 			var two := men[k]
+			if one.fall > 0.0 or two.fall > 0.0:
+				_round_a_fallen(one, two)
+				continue
 			var gap := two.at - one.at
 			var room := one.wide + two.wide
 			var far2 := gap.length_squared()
@@ -779,6 +791,8 @@ func _bodies_meet() -> void:
 			two.speed += changes[1]
 			one.knock += changes[0]
 			two.knock += changes[1]
+			one.hit(changes[0], out)
+			two.hit(changes[1], -out)
 			if closing > 1.6:
 				if closing * share > 1.5:
 					one.stagger = maxf(one.stagger, 0.10 + closing * share * 0.07)
@@ -787,6 +801,75 @@ func _bodies_meet() -> void:
 				happened.emit("bump", Vector3(one.at.x, 1.2, one.at.y))
 			if one.side != two.side and phase == Phase.LIVE and restart.is_empty():
 				_judge(one, two, closing, out)
+
+
+## Nobody walks through a man on the floor. He is long, and doesn't move out of the way.
+func _round_a_fallen(one: LiveMan, two: LiveMan) -> void:
+	if one.high > 0.5 or two.high > 0.5:
+		return
+	var from := one.nearest_part(two.at)
+	var to := two.nearest_part(from)
+	var gap := to - from
+	var room := (0.24 if one.fall > 0.0 else one.wide) + (0.24 if two.fall > 0.0 else two.wide)
+	var far := gap.length()
+	if far >= room:
+		return
+	var out := gap / far if far > 0.001 else Vector2.RIGHT
+	var share := 0.5 if (one.fall > 0.0) == (two.fall > 0.0) else (0.0 if one.fall > 0.0 else 1.0)
+	one.at -= out * (room - far) * share
+	two.at += out * (room - far) * (1.0 - share)
+	var closing := (one.speed - two.speed).dot(out)
+	if closing > 0.0:
+		one.speed -= out * closing * share
+		two.speed += out * closing * (1.0 - share)
+
+
+## Whoever was hit harder than his feet can make up for goes down. A ball in his hands doesn't stay there.
+func _fall_down() -> void:
+	for man in men:
+		if not man.loses_balance():
+			continue
+		count("fall " + ("back" if man.off.dot(man.face) < 0.35 * man.off.length() else "front") + (" with the ball" if man == holder else ""))
+		var gone := man.off
+		if man == holder:
+			var live := phase == Phase.LIVE and restart.is_empty()
+			ball.speed = Vector3(man.speed.x * 0.8 + gone.x * 0.3, 0.6, man.speed.y * 0.8 + gone.y * 0.3)
+			if live:
+				_lose(man)
+			else:
+				holder = null
+				dribbling = false
+				bouncing = false
+		man.go_down()
+		happened.emit("fall", Vector3(man.at.x, 0.2, man.at.y))
+
+
+## On the run a man goes round whoever he sees in his way, as people do. It isn't meant for those who want to meet: a drive picks its own
+## way, and the defender stays with the ball.
+func _go_round(man: LiveMan) -> void:
+	if man.fall > 0.0 or man.is_up() or man.want.length_squared() < 4.0 or flight.get("to") == man or man.called > time or man.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK]:
+		return
+	var line := man.want.normalized()
+	var turn := 0.0
+	for other in men:
+		if other == man or (man == holder and other.side != man.side and other.fall <= 0.0) or (other == holder and other.side != man.side):
+			continue
+		var there := other.nearest_part(man.at)
+		var gap := there - man.at
+		var far := gap.length()
+		if far > 3.2 or gap.dot(man.face) < far * 0.1:
+			continue
+		var closes := man.want * 0.5 + man.speed * 0.5 - other.speed
+		var soon := gap.dot(closes) / maxf(closes.length_squared(), 0.01)
+		if soon <= 0.0 or soon > 0.9:
+			continue
+		var miss := gap - closes * soon
+		var room := man.wide + other.wide + 0.10
+		if miss.length() < room:
+			var side := line.cross(miss)
+			turn -= (1.0 if side >= 0.0 else -1.0) * (room - miss.length()) / maxf(far, 0.7) * (1.15 - soon)
+	if turn != 0.0:
+		man.want = man.want.rotated(clampf(turn, -0.75, 0.75))
 
 
 ## What the referee makes of two opponents running into each other.
@@ -803,6 +886,8 @@ func _judge(one: LiveMan, two: LiveMan, closing: float, out: Vector2) -> void:
 	var its := maxf(-defender.speed.dot(toward), 0.0) + maxf(closing - his, 0.0) * 0.5
 	var shooting: bool = attacker.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and (attacker == holder or (flight.get("by") == attacker and time - float(flight["since"]) < 0.25))
 	var strict: float = [1.0, 0.95, 0.85, 1.08][int(_sides[defender.side].plan["defense"])]
+	# A man who goes down is hard to miss.
+	var floors := attacker.loses_balance()
 	if shooting:
 		var straight := defender.is_up() and defender.speed.length() < 0.8
 		var chance := clampf((closing - 0.6) * (0.17 if straight else 0.35), 0.0, 0.75) * strict
@@ -811,6 +896,8 @@ func _judge(one: LiveMan, two: LiveMan, closing: float, out: Vector2) -> void:
 				_whistle_foul(attacker, defender, "charge")
 				return
 			chance *= 0.3
+		if floors:
+			chance = maxf(chance, 0.85)
 		if rng.randf() < chance:
 			_whistle_foul(defender, attacker, "shot")
 		return
@@ -819,10 +906,10 @@ func _judge(one: LiveMan, two: LiveMan, closing: float, out: Vector2) -> void:
 			if rng.randf() < 0.22:
 				_whistle_foul(attacker, defender, "charge")
 			return
-		if rng.randf() < clampf((closing - 1.0) * 0.20 + its * 0.08, 0.0, 0.5) * strict * (1.0 if attacker.job == "drive" else 0.45):
+		if rng.randf() < maxf(clampf((closing - 1.0) * 0.20 + its * 0.08, 0.0, 0.5) * strict * (1.0 if attacker.job == "drive" else 0.45), 0.8 * float(floors and its > his * 0.4)):
 			_whistle_foul(defender, attacker, "body")
 		return
-	if closing > 2.4 and rng.randf() < (closing - 2.2) * 0.034:
+	if closing > 2.4 and rng.randf() < (closing - 2.2) * 0.075:
 		# Loose balls, cuts and screens.
 		if its >= his:
 			_whistle_foul(defender, attacker, "body")
@@ -1015,7 +1102,7 @@ func _hands_on(from: Vector3) -> void:
 	for man in men:
 		if man == thrower and time - float(flight["since"]) < 0.35 and not flight.get("rim", false):
 			continue
-		if man.at.distance_squared_to(Vector2(ball.at.x, ball.at.z)) > 2.6:
+		if man.fall > 0.0 or man.at.distance_squared_to(Vector2(ball.at.x, ball.at.z)) > 2.6:
 			continue
 		if man.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and man.is_up():
 			continue
@@ -1294,6 +1381,9 @@ func _whistle_foul(by: LiveMan, on: LiveMan, how: String) -> void:
 	by.line.pf += 1
 	if by.line.pf >= FOUL_LIMIT:
 		_say(by.side, "%s has fouled out" % by.player.short_name())
+	if how == "charge" and on.off.length() > 0.7:
+		# He took it standing up straight, and goes down with it.
+		on.off = on.off.normalized() * maxf(on.off.length(), on.holds_out(on.off.normalized()) * 1.12)
 	if offense:
 		by.line.tov += int(holder == by)
 		_say(by.side, "Offensive foul on %s" % by.player.short_name())
@@ -1425,6 +1515,7 @@ func _go_on() -> void:
 func _hurry() -> void:
 	for man in men:
 		man.at = man.goal
+		man.stand_up()
 		man.speed = Vector2.ZERO
 		man.high = 0.0
 		man.rise = 0.0
@@ -1704,6 +1795,7 @@ func _jump_ball() -> void:
 	mind.set_up_tip()
 	for man in men:
 		man.at = man.goal
+		man.stand_up()
 		man.speed = Vector2.ZERO
 		man.face = (-man.at).normalized() if man.at.length() > 0.1 else Vector2.RIGHT
 		for i in 2:

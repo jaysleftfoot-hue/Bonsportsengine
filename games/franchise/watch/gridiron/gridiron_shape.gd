@@ -4,19 +4,19 @@ extends BodyShape
 ## the way it does in football: a lineman's belly, hips and thighs, and a back's or receiver's thighs and shoulders.
 
 const FOOTBALL := {
-	"pelvis": Vector2(0.020, 0.020), "spine": Vector2(0.0, 0.0), "chest": Vector2(0.090, 0.075), "clavicle": Vector2(0.12, 0.12), "upper": Vector2(0.185, 0.185),
-	"forearm": Vector2(0.085, 0.085), "thigh": Vector2(0.165, 0.165), "shin": Vector2(0.125, 0.125),
+	"pelvis": Vector2(-0.005, 0.010), "spine": Vector2(0.0, 0.0), "chest": Vector2(0.030, 0.035), "clavicle": Vector2(0.030, 0.030), "upper": Vector2(0.075, 0.075),
+	"forearm": Vector2(0.060, 0.060), "thigh": Vector2(0.030, 0.030), "shin": Vector2(0.030, 0.030),
 }
 
-## What each job adds to that. Linemen carry a belly and wear big pads; who runs and catches is narrow at the waist and wears small ones.
+## What each job adds to that. How a belly hangs and where the muscles lie is sewn into the clothes, which each build has its own of.
 const JOBS := {
-	"line": {"pelvis": Vector2(0.06, 0.09), "spine": Vector2(0.16, 0.24), "chest": Vector2(0.05, 0.10), "upper": Vector2(0.08, 0.08), "forearm": Vector2(0.06, 0.06), "thigh": Vector2(0.03, 0.03)},
-	"end": {"spine": Vector2(-0.02, -0.02), "upper": Vector2(0.03, 0.03), "thigh": Vector2(-0.05, -0.05)},
-	"backer": {"spine": Vector2(-0.04, -0.03), "chest": Vector2(-0.02, -0.02), "upper": Vector2(0.02, 0.02), "thigh": Vector2(-0.07, -0.07)},
-	"back": {"pelvis": Vector2(-0.04, 0.0), "spine": Vector2(-0.08, -0.06), "chest": Vector2(-0.07, -0.05), "clavicle": Vector2(-0.08, -0.08), "thigh": Vector2(-0.04, -0.04), "shin": Vector2(0.0, 0.0)},
-	"wide": {"pelvis": Vector2(-0.09, -0.07), "spine": Vector2(-0.12, -0.09), "chest": Vector2(-0.14, -0.10), "clavicle": Vector2(-0.16, -0.16), "upper": Vector2(-0.11, -0.11), "thigh": Vector2(-0.18, -0.18), "shin": Vector2(-0.08, -0.08)},
-	"cover": {"pelvis": Vector2(-0.08, -0.05), "spine": Vector2(-0.11, -0.08), "chest": Vector2(-0.12, -0.09), "clavicle": Vector2(-0.14, -0.14), "upper": Vector2(-0.08, -0.08), "thigh": Vector2(-0.15, -0.15), "shin": Vector2(-0.06, -0.06)},
-	"passer": {"pelvis": Vector2(-0.07, -0.05), "spine": Vector2(-0.08, -0.06), "chest": Vector2(-0.11, -0.08), "clavicle": Vector2(-0.13, -0.13), "upper": Vector2(-0.12, -0.12), "thigh": Vector2(-0.16, -0.16), "shin": Vector2(-0.07, -0.07)},
+	"line": {"pelvis": Vector2(0.02, 0.03), "spine": Vector2(0.05, 0.06), "chest": Vector2(0.02, 0.03), "upper": Vector2(0.05, 0.05), "forearm": Vector2(0.05, 0.05), "thigh": Vector2(-0.02, -0.02), "shin": Vector2(-0.02, -0.02)},
+	"end": {"spine": Vector2(-0.02, -0.02), "upper": Vector2(0.03, 0.03), "forearm": Vector2(0.03, 0.03), "thigh": Vector2(-0.02, -0.02)},
+	"backer": {"spine": Vector2(-0.01, 0.0), "upper": Vector2(0.03, 0.03), "forearm": Vector2(0.03, 0.03), "thigh": Vector2(-0.01, -0.01)},
+	"back": {"spine": Vector2(-0.02, -0.02), "upper": Vector2(0.04, 0.04), "thigh": Vector2(0.03, 0.03), "shin": Vector2(0.03, 0.03)},
+	"wide": {"pelvis": Vector2(-0.04, -0.03), "spine": Vector2(-0.04, -0.03), "chest": Vector2(-0.05, -0.04), "clavicle": Vector2(-0.03, -0.03), "upper": Vector2(-0.05, -0.05), "forearm": Vector2(-0.03, -0.03), "thigh": Vector2(-0.05, -0.05), "shin": Vector2(-0.04, -0.04)},
+	"cover": {"pelvis": Vector2(-0.02, -0.01), "spine": Vector2(-0.03, -0.02), "chest": Vector2(-0.03, -0.02), "clavicle": Vector2(-0.02, -0.02), "upper": Vector2(-0.01, -0.01), "thigh": Vector2(-0.01, -0.01)},
+	"passer": {"spine": Vector2(-0.01, 0.0), "chest": Vector2(-0.04, -0.03), "clavicle": Vector2(-0.03, -0.03), "upper": Vector2(-0.05, -0.05), "forearm": Vector2(-0.03, -0.03), "thigh": Vector2(-0.05, -0.05), "shin": Vector2(-0.03, -0.03)},
 }
 ## How far the pads and shoulders of each job reach out from the usual, in metres.
 const OUT := {"line": 0.010, "back": -0.010, "wide": -0.024, "cover": -0.021, "passer": -0.021}
@@ -39,7 +39,7 @@ func _init(player: Player, job := "") -> void:
 	trunk = size / even
 	heavy = clampf((sqrt(player.weight / 200.0 / (player.height / MODEL_HEIGHT)) - 1.0) / HEAVY_BUILD, -1.2, 3.6)
 	shoulders = 0.012 + 0.004 * heavy + SHOULDER * (size / even - 1.0) + float(OUT.get(job, 0.0))
-	belly = 0.036 * clampf(heavy - 1.6, 0.0, 1.6) if job == "line" else 0.0
+	belly = 0.014 * clampf(heavy - 1.6, 0.0, 1.6) if job == "line" else 0.0
 
 
 func fitted(skin: Skin) -> Skin:

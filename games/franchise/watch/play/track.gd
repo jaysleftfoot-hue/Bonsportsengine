@@ -4,6 +4,10 @@ extends RefCounted
 
 const PUSH := 6.0
 const STOP := 7.0
+## A slide: over how much ground, how fast he still is when his foot gets to the bag, and how far his legs give then.
+const SLIDE := 3.6
+const SLIDE_IN := 3.4
+const GIVES := 0.40
 
 var home := Vector3.ZERO
 ## Ways he goes: { from, to (times), points, far (lengths), fast, at_first, stops, keeps (looks where he looked) }.
@@ -15,6 +19,8 @@ var faces: Array = []
 ## How he stands: [time, name of a still].
 var stands: Array = []
 var hidden := false
+## Steps aside for somebody: [begins, is there, stays until, is back, how far].
+var asides: Array[Array] = []
 ## No longer there from this time on.
 var gone := INF
 
@@ -36,13 +42,32 @@ static func time_for(far: float, fast: float, stops := true, first := 0.0) -> fl
 	return maxf(top - first, 0.0) / PUSH + top / STOP
 
 
+## The parts of a way that ends in a slide: how far he runs, how fast he is then, how long that takes, and how long the slide.
+static func _slide(far: float, fast: float, first: float) -> Array[float]:
+	var slides := minf(SLIDE, (far - GIVES) * 0.7)
+	var runs := maxf(far - GIVES - slides, 0.0)
+	var top := minf(fast, sqrt(first * first + 2.0 * PUSH * runs))
+	return [runs, top, time_for(runs, fast, false, minf(first, fast)), 2.0 * slides / (top + SLIDE_IN), slides]
+
+
 func _gone(leg: Dictionary, time: float) -> float:
 	var far: float = leg["far"][-1]
+	# He doesn't brake before a slide.
+	var stops: bool = leg["stops"] and not leg.has("slides")
+	if leg.has("slides"):
+		var row: Array[float] = leg["slides"]
+		if time > row[2]:
+			time -= row[2]
+			if time < row[3]:
+				return row[0] + row[1] * time + 0.5 * (SLIDE_IN - row[1]) / row[3] * time * time
+			time = minf(time - row[3], 2.0 * GIVES / SLIDE_IN)
+			return far - GIVES + SLIDE_IN * time - 0.5 * SLIDE_IN * SLIDE_IN / (2.0 * GIVES) * time * time
+		far = row[0]
 	var fast: float = leg["fast"]
 	var first: float = minf(leg["first"], fast)
-	var down := fast * fast / (2.0 * STOP) if leg["stops"] else 0.0
+	var down := fast * fast / (2.0 * STOP) if stops else 0.0
 	var up := (fast * fast - first * first) / (2.0 * PUSH)
-	if up + down > far and leg["stops"]:
+	if up + down > far and stops:
 		fast = maxf(sqrt((2.0 * far * PUSH * STOP + first * first * STOP) / (PUSH + STOP)), first)
 		up = (fast * fast - first * first) / (2.0 * PUSH)
 		down = far - up
@@ -51,7 +76,7 @@ func _gone(leg: Dictionary, time: float) -> float:
 		return minf(first * time + 0.5 * PUSH * time * time, far)
 	var flat := maxf(far - up - down, 0.0) / fast
 	time -= t_up
-	if time < flat or not leg["stops"]:
+	if time < flat or not stops:
 		return minf(up + fast * time, far)
 	time = minf(time - flat, fast / STOP)
 	return minf(up + flat * fast + fast * time - 0.5 * STOP * time * time, far)
@@ -65,6 +90,18 @@ func _leg_at(time: float) -> Dictionary:
 
 
 func place(time: float) -> Vector3:
+	return _way(time) + _aside(time)
+
+
+func _aside(time: float) -> Vector3:
+	var off := Vector3.ZERO
+	for row in asides:
+		if time > row[0] and time < row[3]:
+			off += (row[4] as Vector3) * (smoothstep(row[0], row[1], time) - smoothstep(row[2], row[3], time))
+	return off
+
+
+func _way(time: float) -> Vector3:
 	var leg := _leg_at(time)
 	if leg.is_empty():
 		return home
@@ -79,11 +116,20 @@ static func _along(leg: Dictionary, far: float) -> Vector3:
 
 
 func pace(time: float) -> Vector3:
+	var step := Vector3.ZERO if asides.is_empty() else (_aside(time + 0.02) - _aside(time - 0.02)) / 0.04
+	return _pace(time) + step
+
+
+func _pace(time: float) -> Vector3:
 	var leg := _leg_at(time)
 	if leg.is_empty() or leg.has("hop"):
 		return Vector3.ZERO
 	var gone: float = time - float(leg["from"])
-	return (_along(leg, _gone(leg, gone + 0.02)) - _along(leg, _gone(leg, maxf(gone - 0.02, 0.0)))) / (0.02 + minf(gone, 0.02))
+	# Who goes on past the end of this way doesn't slow down for it.
+	var on := 0.02
+	if not leg["stops"] and gone < float(leg["to"]) - float(leg["from"]):
+		on = minf(on, float(leg["to"]) - float(leg["from"]) - gone)
+	return (_along(leg, _gone(leg, gone + on)) - _along(leg, _gone(leg, maxf(gone - 0.02, 0.0)))) / maxf(on + minf(gone, 0.02), 0.001)
 
 
 ## A move that carries him on, like a pitch: from now on he stands there. The pose is taken back by as much.
@@ -108,6 +154,19 @@ func go(time: float, over: PackedVector3Array, fast: float, stops := true, keeps
 	var took := time_for(lengths[-1], fast, stops, first)
 	legs.append({"from": time, "to": time + took, "points": points, "far": lengths, "fast": fast, "first": first, "stops": stops, "keeps": keeps})
 	return time + took
+
+
+## Runs over these spots and slides into the last one. Tells when his foot is there.
+func slide(time: float, over: PackedVector3Array, fast: float) -> float:
+	var there := go(time, over, fast, false)
+	var leg: Dictionary = legs[-1]
+	var row := _slide(leg["far"][-1], fast, leg["first"])
+	leg["slides"] = row
+	leg["stops"] = true
+	there = time + row[2] + row[3]
+	leg["to"] = there
+	act(there, "slide")
+	return there
 
 
 ## Goes there without hurry, to be there at that time, or as soon as he can.

@@ -13,6 +13,7 @@ var yaw := 0.0
 var job := ""
 ## How long ago, in his time, the bat was let go. -1 while he has it.
 var _still := PackedFloat32Array()
+var _stands := BodyPose.make({})
 var _goal := PackedFloat32Array()
 var _old := PackedFloat32Array()
 var _shown := PackedFloat32Array()
@@ -20,13 +21,27 @@ var _act := -1
 var _hopped := false
 var _since := 9.0
 var _runs := 0.0
+var _spin := 0.0
+## What is left of a jump in his way: nobody stops or turns back at once.
+var _slip := Vector3.ZERO
+var _slips := Vector3.ZERO
+var _was := Vector3.ZERO
+var _went := Vector3.ZERO
+var _hops := false
 var _sweet := Vector3.INF
+## His own clock for all that never stops: breath, weight, eyes. And how much of it shows.
+var _alive := 0.0
+var _calm := 0.0
+## Which of the ways to stand at the plate and to pitch is his.
+var style := 0
 
 
 static func make(from: Man, club: Team, which: String, as_role: String) -> BallActor:
 	var made := BallActor.new()
 	made.man = from
 	made.role = as_role
+	made._alive = float(absi(from.id * 6151) % 4000) * 0.01
+	made.style = absi(from.id * 7919 / 13) % BallMoves.STYLES
 	made.add_child(made.figure)
 	made._still = BodyPose.make({}).duplicate()
 	made._goal = made._still.duplicate()
@@ -70,18 +85,36 @@ func sweet() -> Vector3:
 	if _sweet.is_finite():
 		return _sweet
 	var was := job
+	var held := mover.keep()
 	wear("bat")
 	mover.bats_left = bats_left
 	mover.bat_off = Vector3.ZERO
 	mover.runs = 0.0
 	mover.glove = 0.0
-	BallMoves.sample("swing", bats_left, 0.0, mover.pose)
+	BallMoves.sample("swing", bats_left, 0.0, mover.pose, 1.0, style)
 	mover.look = 0.0
 	mover.advance(0.0)
 	mover.advance(0.0)
 	_sweet = mover.bat_piece.transform * Vector3(0, 0.68, 0)
 	wear(was)
+	mover.put_back(held)
 	return _sweet
+
+
+## Where the ball leaves his hand in his own frame, when he pitches or throws.
+func lets_go(move: String) -> Vector3:
+	var was := job
+	var held := mover.keep()
+	wear("field")
+	mover.runs = 0.0
+	mover.glove = 0.0
+	mover.look = 0.0
+	BallMoves.sample(move, lefty, 0.0, mover.pose, 1.0, style)
+	mover.advance(0.0)
+	var made := mover.in_hand
+	wear(was)
+	mover.put_back(held)
+	return made
 
 
 ## Shows him at a moment. dt is how far his time went on; snap after a cut.
@@ -93,6 +126,32 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var place := track.place(time)
 	var pace := track.pace(time)
 	var fast := pace.length()
+	var leg := track._leg_at(time)
+	var hops := leg.has("hop")
+	if snap or dt <= 0.0:
+		if snap:
+			_slip = Vector3.ZERO
+			_slips = Vector3.ZERO
+	else:
+		var gone_on := place - _was - (pace + _went) * 0.5 * dt
+		if gone_on.length() > 0.02 and hops == _hops:
+			_slip -= gone_on
+		var more := pace - _went
+		if more.length() > 0.7 + 12.0 * dt:
+			_slips -= more
+		_slip = _slip.limit_length(1.2)
+		_slips += (_slip * -64.0 - _slips * 16.0) * minf(dt, 0.03)
+		_slip += _slips * dt
+	_was = place
+	_went = pace
+	_hops = hops
+	var slipped := place + _slip
+	for i in 3:
+		slipped = FieldPlan.inside(slipped, 0.4)
+	# In a corner of the wall that may not be enough. The planned spot is always on the field.
+	place = slipped if FieldPlan.inside(slipped, 0.2).distance_to(slipped) < 0.1 else place
+	pace += _slips
+	fast = pace.length()
 	place.y = BallFlight.high(place)
 	# What he does now.
 	var now := -1
@@ -112,38 +171,57 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 			now = i
 			most = act["at"]
 	var batting := job == "bat"
-	var side := bats_left if batting else lefty
 	var act: Dictionary = track.acts[now] if now >= 0 else {}
 	var move: String = act.get("move", "")
+	# A swing stays on the side where it began, also after he has let go of the bat.
+	var side := bats_left if batting or move in ["swing", "bunt", "take"] else lefty
 	var tau: float = time - float(act.get("at", 0.0))
 	# Which way he faces.
 	var look := track.looks(time)
 	var spot := ball if not look.is_finite() else look
-	var leg := track._leg_at(time)
 	var keeps: bool = leg.get("keeps", false)
 	var wanted := yaw
 	var to_spot := Vector2(spot.x - place.x, spot.z - place.z)
-	if move == "slide" or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
+	# Who only goes somewhere looks where he goes.
+	var strolls := fast > 0.7 and batting and (move == "" or tau > 0.45)
+	# For a longer way he turns and goes, and only looks round again when he is nearly there.
+	if not leg.is_empty() and fast > 0.25 and (move == "" or tau > 0.40):
+		strolls = strolls or leg["far"][-1] > 2.5 and time - float(leg["from"]) < 0.8
+	var takes: bool = act.has("glove") and tau > -0.40 and tau < 0.12
+	if takes and fast > 0.8:
+		# On the run he turns to the ball only as far as his legs still carry him where he goes.
+		var to_ball := atan2((act["glove"] as Vector3).x - place.x, (act["glove"] as Vector3).z - place.z)
+		var ahead := atan2(pace.x, pace.z)
+		wanted = ahead + clampf(angle_difference(ahead, to_ball), -0.8, 0.8)
+	elif strolls or move == "slide" or fast > 2.4 and not (move != "" and move != "cheer" and fast < 4.5) and not keeps or keeps and fast > 0.5:
 		if fast > 0.3:
 			wanted = atan2(pace.x, pace.z)
 	elif to_spot.length() > 0.6:
 		wanted = atan2(to_spot.x, to_spot.y)
 	if snap:
 		yaw = wanted
-	else:
-		yaw = rotate_toward(yaw, wanted, dt * (9.0 if fast < 5.0 else 6.5))
+		_spin = 0.0
+	elif dt > 0.0:
+		# He starts and ends a turn softly, and never spins like a top.
+		var top := (6.6 if move != "" else 4.4) if fast < 5.0 else 5.0
+		var spins := clampf(angle_difference(yaw, wanted) * 9.0, -top, top)
+		_spin = move_toward(_spin, spins, dt * 46.0)
+		yaw = wrapf(yaw + _spin * dt, -PI, PI)
 	position = place
 	rotation.y = yaw
 	# The pose he is in, and what he does from it.
-	var still := BallMoves.still(track.still(time), side)
+	var still := BallMoves.still(track.still(time), side, style)
 	if snap:
+		BodyPose.mix(_stands, still, 1.0)
 		BodyPose.mix(_still, still, 1.0)
 	else:
-		BodyPose.mix(_still, still, 1.0 - exp(-7.0 * dt))
+		# Twice, so that it starts softly too.
+		BodyPose.mix(_stands, still, 1.0 - exp(-11.0 * dt))
+		BodyPose.mix(_still, _stands, 1.0 - exp(-11.0 * dt))
 	var travel: Vector3 = BallMoves.TRAVEL.get(move, Vector3.ZERO)
 	var hopped := travel != Vector3.ZERO and tau >= PlayPlan.HOP
 	if move != "":
-		BallMoves.sample(move, side, tau, _goal)
+		BallMoves.sample(move, side, tau, _goal, float(act.get("hard", 1.0)), style)
 		if hopped:
 			for i: int in [BodyPose.HIPS, BodyPose.FOOT_L, BodyPose.FOOT_R]:
 				_goal[i + 2] -= travel.z
@@ -162,31 +240,113 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	BodyPose.mix(_shown, _old, 1.0)
 	BodyPose.mix(_shown, _goal, share)
 	BodyPose.mix(mover.pose, _shown, 1.0)
+	_calm = move_toward(_calm, 1.0 if move == "" and fast < 0.4 else 0.0, dt * 2.5)
+	_lives(dt, batting, side)
 	# How much of him runs.
-	var runs := smoothstep(0.25, 1.1, fast) if not move in ["slide", "pitch"] else 0.0
+	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "pitch"] else 0.0
 	_runs = runs if snap else lerpf(_runs, runs, 1.0 - exp(-13.0 * dt))
 	mover.runs = _runs
 	mover.arms_run = _runs * (1.0 - share if move != "" else share)
 	var turn := Basis(Vector3.UP, -yaw)
 	mover.going = turn * pace
+	if snap:
+		mover.reset()
 	# His eyes.
 	mover.looks_at = ball if role != "pitcher" or tau > 0.0 or move != "pitch" else Vector3(0, 0.9, 0)
 	var eyes := 0.9 if not batting or time < 0.4 else 0.4
+	if _glances(time) and move == "":
+		eyes = minf(eyes, 0.15)
 	if track.still(time) == "stand" and fast > 0.5 or role == "" or move in ["out", "strike", "cheer", "homer", "slide"]:
 		eyes = 0.0
 	mover.look = eyes if snap else lerpf(mover.look, eyes, 1.0 - exp(-6.0 * dt))
 	mover.glove = 0.0
 	mover.bat_off = Vector3.ZERO
 	if act.has("glove") and job == "field":
-		mover.glove = smoothstep(-0.30, -0.05, tau) * (1.0 - smoothstep(0.07, 0.32, tau))
+		# For a low ball he starts to go down earlier and takes longer to come up.
+		var low := 1.0 if (act["glove"] as Vector3).y - place.y < 0.8 else 0.0
+		mover.glove = smoothstep(maxf(-0.30 - low * 0.14, BallMoves.starts(move) if move != "" else -0.32), -0.05, tau) * (1.0 - smoothstep(0.07, 0.32 + low * 0.14, tau))
 		mover.glove_at = act["glove"]
+		if tau > 0.0:
+			# What he has caught goes on with him.
+			mover.glove_at += (track.place(time) - track.place(act["at"])) * Vector3(1, 0, 1)
 		mover.glove_from = (act["from"] as Vector3).normalized()
+		if act.has("touch") and tau > 0.0 and (act["touch"][0] as Vector3).is_finite():
+			# The ball goes on the runner: down to him, on him for a moment, and away.
+			var over := smoothstep(0.03, 0.26, tau)
+			mover.glove = maxf(mover.glove, 1.0 - smoothstep(0.50, 0.80, tau))
+			mover.glove_at = mover.glove_at.lerp(act["touch"][0], over)
+			mover.glove_from = mover.glove_from.lerp(act["touch"][1], over).normalized()
 	if act.has("meets") and batting and (act["meets"] as Vector3).is_finite():
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
 		mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / (0.085 if move == "swing" else 0.35), 2.0))
 	mover.bats_left = bats_left
 	figure.bats(bats_left)
 	mover.advance(dt)
+
+
+## Where somebody with the ball touches him: the nearest place on his legs, and the way from the glove to it. INF when he is too
+## far away for that.
+func touched(by: BallActor) -> Array:
+	var from := by.position + Vector3(0, 0.55, 0)
+	var least := 1.45
+	var made := [Vector3.INF, Vector3.DOWN]
+	var frame := figure.skeleton.global_transform
+	for row: Array in [["shin_L", "foot_L", 0.052], ["shin_R", "foot_R", 0.052], ["thigh_L", "shin_L", 0.075], ["thigh_R", "shin_R", 0.075]]:
+		var a: Vector3 = frame * mover._at[mover._bone[row[0]]]
+		var b: Vector3 = frame * mover._at[mover._bone[row[1]]]
+		var on := Geometry3D.get_closest_point_to_segment(from, a, b)
+		var off := from - on
+		if off.length() < least:
+			least = off.length()
+			made = [on + off.normalized() * (float(row[2]) + BallFlight.ROUND), -off.normalized()]
+	return made
+
+
+## Nobody stands like a statue: he breathes, his weight goes from one foot to the other, and a batter keeps his bat moving.
+func _lives(dt: float, batting: bool, from_left: bool) -> void:
+	_alive += dt
+	var pose := mover.pose
+	var breath := sin(_alive * 1.75)
+	pose[BodyPose.TRUNK + 1] -= breath * 0.014
+	pose[BodyPose.HEAD + 1] += breath * 0.009
+	pose[BodyPose.HAND_L + 1] += breath * 0.005
+	pose[BodyPose.HAND_R + 1] += breath * 0.005
+	if _calm <= 0.0:
+		return
+	var share := smoothstep(0.0, 1.0, _calm)
+	# Two slow waves that never meet the same way twice.
+	var sways := (sin(_alive * 0.83) + 0.6 * sin(_alive * 0.37 + 1.0)) * share
+	pose[BodyPose.HIPS] += sways * 0.020
+	pose[BodyPose.HIPS + 1] -= absf(sways) * 0.006
+	pose[BodyPose.PELVIS + 2] += sways * 0.022
+	pose[BodyPose.TRUNK + 2] -= sways * 0.026
+	pose[BodyPose.TRUNK] += sin(_alive * 0.51) * 0.035 * share
+	pose[BodyPose.HEAD] -= sin(_alive * 0.51) * 0.035 * share
+	if role == "umpire" or role == "coach":
+		return
+	if batting:
+		var x := 1.0 if from_left else -1.0
+		var round := _alive * (5.2 + style * 0.45)
+		pose[BodyPose.BAT] += x * cos(round) * 0.085 * share
+		pose[BodyPose.BAT + 2] += sin(round) * 0.110 * share
+		for i: int in [BodyPose.HAND_L, BodyPose.HAND_R]:
+			pose[i + 1] += sin(round) * 0.010 * share
+			pose[i + 2] += cos(round) * 0.012 * share
+	else:
+		pose[BodyPose.HAND_L] += sin(_alive * 1.1) * 0.012 * share
+		pose[BodyPose.HAND_R + 2] += sin(_alive * 0.93 + 2.0) * 0.016 * share
+
+
+## Between pitches he looks round for a moment: at the bases, at the others.
+func _glances(time: float) -> bool:
+	if _calm < 0.5 or time > -1.9 and time < 2.5 or role == "umpire":
+		return false
+	var beat := _alive / 2.7
+	var one := absi(hash(int(beat) * 31 + man.id))
+	if one % 3 > 0 or fposmod(beat, 1.0) > 0.45:
+		return false
+	mover.pose[BodyPose.HEAD] = (0.75 if one % 2 == 0 else -0.75) * (0.6 + (one / 7 % 5) * 0.1)
+	return true
 
 
 func _bunt_spot() -> Vector3:

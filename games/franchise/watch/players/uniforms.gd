@@ -18,6 +18,7 @@ const CREAM := Color("f1e7cf")
 const BLACK := Color("17181c")
 const WORD_SIZE := Vector2(1024, 384)
 const NUMBER_SIZE := Vector2(512, 448)
+const BLOCK_SIZE := Vector2(576, 384)
 const NAME_SIZE := Vector2(1024, 144)
 
 static var _kits := {}
@@ -137,6 +138,11 @@ static func word_picture(kit: Dictionary) -> Texture2D:
 static func number_picture(kit: Dictionary, number: int) -> Texture2D:
 	var font: String = kit["font"] if kit["font"] != "script" else "slab"
 	return _kept("%s/%d" % [kit["key"], number], func() -> Image: return Lettering.number(number, font, NUMBER_SIZE, kit["ink"], _edge(kit)))
+
+
+## A football number: wide block digits that can be told apart from the stands.
+static func block_picture(kit: Dictionary, number: int) -> Texture2D:
+	return _kept("%s/block%d" % [kit["key"], number], func() -> Image: return Lettering.number(number, "block", BLOCK_SIZE, kit["ink"], _edge(kit), 0.055))
 
 
 static func name_picture(kit: Dictionary, last_name: String) -> Texture2D:
