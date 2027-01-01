@@ -47,6 +47,9 @@ var carrier: Man
 ## The referee: a body like the others. He watches from behind the offense and stays out of the way.
 var official: Man
 ## All the officials, the referee first: with him the umpire behind the offense, one on each sideline at the ball, and one deep.
+## How thick a head is with the helmet on it: the shell is 12 cm wide from its middle, 15 deep, and has a cage in front.
+const HELMET := 0.145
+
 var officials: Array[Man] = []
 ## How both teams line up in this play, and on which side the tight end is: 1 right, -1 left.
 var formation := ""
@@ -146,6 +149,7 @@ func _init(seed_used := 1, play := "run") -> void:
 			var taller := clampi(roundi(dice.of("bodies").randfn(0, 1.2)), -3, 3)
 			var heavier := clampf(1.0 + taller * 0.018 + dice.of("bodies").randfn(0, 0.035), 0.88, 1.13)
 			var man := crowd.add(Man.new(place, BUILD[place][0] + taller, roundf(BUILD[place][1] * heavier), its))
+			man.thick[3] = HELMET
 			man.team = team
 			match group:
 				"OL", "DL":
@@ -565,7 +569,7 @@ func _think() -> void:
 		_keeps_to_grass(man)
 	if over >= 0.0:
 		for i in range(crowd.holds.size() - 1, -1, -1):
-			if time > over + 0.5:
+			if time > over + 0.25:
 				crowd.holds.remove_at(i)
 
 
@@ -695,7 +699,7 @@ func _after_whistle(man: Man) -> void:
 		if since > 0.25 and near and near.middle.distance_to(man.middle) < 1.05 and man != ball.holder:
 			man.want = _flat(man.middle - near.middle).normalized() * 1.3
 			man.face = atan2(near.middle.x - man.middle.x, near.middle.z - man.middle.z)
-			if since < 0.6:
+			if since < 0.3:
 				_hands_on(man, near)
 			return
 		# He lets himself run out over some steps.
