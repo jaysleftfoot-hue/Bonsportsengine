@@ -131,7 +131,9 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	# In the field.
 	_worn_as["field"] = _together(func() -> void: _hat(club, role); if role == "catcher": _armor())
 	_worn_as["bat"] = _together(func() -> void: _hat(club, "batter"))
-	glove = Leather.make({"catcher": "mitt", "first": "first", "field": "glove"}.get(role, "webbed"), mover.glove_side, player.id)
+	var kind: String = {"catcher": "mitt", "first": "first", "field": "glove"}.get(role, "webbed")
+	glove = Leather.make(kind, mover.glove_side, player.id)
+	mover.pocket = Leather.POCKETS[kind]
 	skeleton.add_child(glove)
 	bat = Node3D.new()
 	bat.name = "Bat"

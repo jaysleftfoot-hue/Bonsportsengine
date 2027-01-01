@@ -597,7 +597,8 @@ func _show(dt: float, snap := false) -> void:
 	var plan: PlayPlan = _now["plan"]
 	var ball := _place_ball(plan, dt)
 	var has := plan.ball_at(_clock)
-	for key: String in plan.men:
+	# Runners first: whoever tags one of them has to know where he is now.
+	for key: String in plan.men.keys().filter(func(one: String) -> bool: return one[0] in "RB") + plan.men.keys().filter(func(one: String) -> bool: return not one[0] in "RB"):
 		var actor: BallActor = _umpires[int(key[1])] if key.begins_with("U") else _actors[plan.who[key]]
 		if key == "B":
 			var drop := 0.50 if plan.does in ["contact", "bunt"] else (1.15 if plan.kind == "bb" and _now.has("last") else 99.0)
@@ -608,6 +609,9 @@ func _show(dt: float, snap := false) -> void:
 			if act.has("tags") and absf(_clock - float(act["at"]) - 0.4) < 0.6:
 				act["touch"] = (_actors[plan.who[act["tags"]]] as BallActor).touched(actor)
 		actor.mover.has_ball = has.get("by", "") == key and has["how"] == "hand"
+		actor.mover.gloved_ball = has.get("by", "") == key and has["how"] == "glove"
+		actor.mover.takes = plan.takes(key, _clock) if actor.mover.gloved_ball else 0.0
+		actor.gathers = plan.takes(key, _clock, 0.55) if actor.mover.gloved_ball else 0.0
 		actor.show_at(plan.men[key], _clock, dt, ball, snap)
 		if key.begins_with("U"):
 			# He would stand in the picture from center field.
@@ -627,6 +631,11 @@ func _show(dt: float, snap := false) -> void:
 		_ball.visible = row["how"] == "glove" or holder.job == "field"
 	else:
 		_ball.visible = true
+		var next := plan.taken_soon(_clock, 0.05)
+		if not next.is_empty():
+			# Off the ground it rolls up on the leather, and into the pocket.
+			var taker: BallActor = _actors[plan.who[next["by"]]]
+			ball += (taker.held("glove") - plan.ball_at(float(next["at"]) - 0.0001).get("at", taker.held("glove"))).limit_length(0.25) * (1.0 - (float(next["at"]) - _clock) / 0.05)
 	_last_row = row["row"]
 	_ball.position = ball
 	if _loose.visible:

@@ -38,6 +38,9 @@ var style := 0
 var stance := 0
 var _short := 0
 var two_strikes := false
+## How far he has brought glove and hand together before his chest, to take the ball out. 0 to 1.
+var gathers := 0.0
+var _gathered := 0.0
 
 
 static func make(from: Man, club: Team, which: String, as_role: String) -> BallActor:
@@ -256,6 +259,13 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	BodyPose.mix(_shown, _old, 1.0)
 	BodyPose.mix(_shown, _goal, share)
 	BodyPose.mix(mover.pose, _shown, 1.0)
+	_gathered = gathers if gathers > 0.0 else (0.0 if snap else move_toward(_gathered, 0.0, dt * 7.0))
+	var together := smoothstep(0.0, 0.55, _gathered) if not batting else 0.0
+	if together > 0.0:
+		var chest := BallMoves.still("chest", side, 0)
+		for at: int in [BodyPose.HAND_L, BodyPose.HAND_R, BodyPose.PALM_L, BodyPose.PALM_R, BodyPose.ELBOW_L, BodyPose.ELBOW_R]:
+			for i in 3:
+				mover.pose[at + i] = lerpf(mover.pose[at + i], chest[at + i], together)
 	_calm = move_toward(_calm, 1.0 if move == "" and fast < 0.4 else 0.0, dt * 2.5)
 	_lives(dt, batting, side)
 	if batting and move != "bunt":
@@ -264,7 +274,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "dive", "pitch"] else 0.0
 	_runs = runs if snap else lerpf(_runs, runs, 1.0 - exp(-13.0 * dt))
 	mover.runs = _runs
-	mover.arms_run = _runs * (1.0 - share if move != "" else share)
+	mover.arms_run = _runs * (1.0 - share if move != "" else share) * (1.0 - together)
 	var turn := Basis(Vector3.UP, -yaw)
 	mover.going = turn * pace
 	if snap:
@@ -347,6 +357,15 @@ func touched(by: BallActor) -> Array:
 		if off.length() < least:
 			least = off.length()
 			made = [on + off.normalized() * (float(row[2]) + BallFlight.ROUND), -off.normalized()]
+	if least < 1.45:
+		# On that limb, and not in another one.
+		for go in 2:
+			for row: Array in LEGS + ARMS:
+				var spot: Vector3 = made[0]
+				var off := spot - Geometry3D.get_closest_point_to_segment(spot, frame * mover._at[mover._bone[row[0]]], frame * mover._at[mover._bone[row[1]]])
+				var room := float(row[2]) + BallFlight.ROUND - off.length()
+				if room > 0.0:
+					made[0] = spot + off.normalized() * room
 	return made
 
 

@@ -356,11 +356,19 @@ func _luck(key: String) -> float:
 	return float(absi(hash([man.id if man else 0, key, int(float(pitch.get("from", 0.0)) * 1000.0)])) % 1000) / 1000.0
 
 
+## Who steps on second base in a double play, and when.
+var turner := ""
+var turned := 0.0
+
+
 ## How much it matters that he stays on his way at that moment.
 func _busy(key: String, time: float) -> int:
 	if key.begins_with("U"):
 		return 0
 	var track: ManTrack = men[key]
+	if key == turner and absf(time - turned) < 0.7:
+		# His foot belongs on the bag: who slides in goes beside him.
+		return 6
 	for act in track.acts:
 		if time > float(act["at"]) - 0.9 and time < float(act["at"]) + 0.5:
 			return 4 if key in SPOTS else 5
@@ -384,7 +392,7 @@ func _take(key: String, base: int, from: Vector3, move: String) -> Vector3:
 		reach = way * (1.02 + 0.10 * _luck(key)) + Vector3(0, 1.10 + 0.32 * fposmod(_luck(key) * 7.0, 1.0), 0)
 	elif move == "turn":
 		# He throws on to first from beside the way of the runner.
-		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.29
+		at = bag + Vector3(-0.7071, 0, 0.7071) * 0.24
 	elif move == "tag":
 		var along := (bag - BASES[base - 1]).normalized()
 		var side := Vector3(-along.z, 0, along.x)
@@ -876,7 +884,7 @@ func _outcome(path: Dictionary, want: String, on: Array, outs: int) -> void:
 			# It bounces off his glove.
 			var there: Vector3 = path["points"][path["i"]]
 			ball.pop_back()
-			var side := Vector3(rng.randf_range(-2.0, 2.0), 1.6, rng.randf_range(-3.2, -1.2))
+			var side := Vector3(rng.randf_range(-0.8, 0.8), 1.7, rng.randf_range(-3.2, -1.8))
 			var off := BallFlight.hit(there, side, Vector3.ZERO, 1.1)
 			ball.append({"at": time, "points": off["points"]})
 			var lies: Vector3 = off["points"][-1]
@@ -962,6 +970,8 @@ func _forced(key: String, base: int, there: float, off: float) -> void:
 func _two(by: String, quick: float, covers: Dictionary) -> void:
 	var pivot: String = covers[2]
 	var second := quick if pivot == by else _throw_at(by, quick - 0.12, pivot, _take(pivot, 2, men[by].place(quick), "turn"), "catch")
+	turner = pivot
+	turned = second
 	_forced("R1", 2, second, 0.3)
 	_beside("R1", second, Vector3(0.7071, 0, -0.7071) * 0.22)
 	_call(2, second, true)
@@ -1156,6 +1166,26 @@ func _beside(key: String, time: float, by: Vector3) -> void:
 
 func arrives_near(a: float, b: float) -> bool:
 	return absf(a - b) < 0.6
+
+
+## How far somebody is in taking the ball out of his own glove with his bare hand: 0 to 1, when he has it. He takes this long at most.
+func takes(key: String, time: float, long := 0.26) -> float:
+	for i in range(1, ball.size()):
+		var row: Dictionary = ball[i]
+		if row["at"] > time and ball[i - 1]["at"] <= time:
+			if row.get("by", "") != key or row["how"] != "hand" or ball[i - 1].get("by", "") != key:
+				return 0.0
+			var span := minf(long, float(row["at"]) - float(ball[i - 1]["at"]))
+			return clampf(1.0 - (float(row["at"]) - time) / maxf(span, 0.02), 0.0, 1.0)
+	return 0.0
+
+
+## The glove that has the ball in less than that time, or nothing.
+func taken_soon(time: float, less: float) -> Dictionary:
+	for row in ball:
+		if row["at"] > time:
+			return row if row["at"] < time + less and row.get("how", "") == "glove" else {}
+	return {}
 
 
 ## Where the ball is: { at, by, how } or { at }.

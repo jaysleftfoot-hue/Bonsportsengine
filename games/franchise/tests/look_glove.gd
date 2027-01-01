@@ -34,7 +34,7 @@ func _initialize() -> void:
 				shape.radius = 0.0366
 				shape.height = 0.0732
 				ball.mesh = shape
-				ball.position = Leather.POCKET
+				ball.position = Leather.POCKETS[kinds[i]] * Vector3(-1, 1, 1)
 				made.add_child(ball)
 	var camera := Camera3D.new()
 	root.add_child(camera)
