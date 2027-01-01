@@ -137,6 +137,7 @@ func _init(skeleton: Skeleton3D) -> void:
 	_beard.set_shader_parameter("picture", load(FACES + "whiskers.png"))
 	for material: ShaderMaterial in [_skin, _fuzz, _beard, _rope]:
 		material.set_shader_parameter("grain", grain())
+		material.set_shader_parameter("pores", load(PlayerFigure.MATERIALS + "pores.png"))
 	head = _add_part("Head", skeleton, true)
 	_hair_mesh = _add_part("Hair", skeleton, false)
 	_beard_mesh = _add_part("Beard", skeleton, false)

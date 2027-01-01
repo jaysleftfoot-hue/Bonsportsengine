@@ -10,7 +10,7 @@ const FOOTBALL := {
 
 ## What each job adds to that. How a belly hangs and where the muscles lie is sewn into the clothes, which each build has its own of.
 const JOBS := {
-	"line": {"pelvis": Vector2(0.02, 0.03), "spine": Vector2(0.02, 0.01), "chest": Vector2(0.02, 0.03), "upper": Vector2(0.05, 0.05), "forearm": Vector2(0.05, 0.05), "thigh": Vector2(-0.02, -0.02), "shin": Vector2(-0.02, -0.02)},
+	"line": {"pelvis": Vector2(0.02, 0.03), "spine": Vector2(0.02, 0.01), "chest": Vector2(0.02, 0.03), "upper": Vector2(0.05, 0.05), "forearm": Vector2(0.05, 0.05), "thigh": Vector2(-0.02, -0.02), "shin": Vector2(0.02, 0.02)},
 	"end": {"spine": Vector2(-0.02, -0.02), "upper": Vector2(0.03, 0.03), "forearm": Vector2(0.03, 0.03), "thigh": Vector2(-0.02, -0.02)},
 	"backer": {"spine": Vector2(-0.01, 0.0), "upper": Vector2(0.03, 0.03), "forearm": Vector2(0.03, 0.03), "thigh": Vector2(-0.01, -0.01)},
 	"back": {"spine": Vector2(-0.02, -0.02), "upper": Vector2(0.04, 0.04), "thigh": Vector2(0.03, 0.03), "shin": Vector2(0.03, 0.03)},

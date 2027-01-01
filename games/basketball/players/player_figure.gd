@@ -57,6 +57,7 @@ func _init() -> void:
 		_rest[skeleton.get_bone_name(index)] = skeleton.get_bone_rest(index)
 	_skin_material.shader = LIMB_SHADER
 	_skin_material.set_shader_parameter("grain", PlayerLooks.grain())
+	_skin_material.set_shader_parameter("pores", load(MATERIALS + "pores.png"))
 	for cloth: ShaderMaterial in [_jersey, _shorts]:
 		cloth.shader = UNIFORM_SHADER
 		cloth.set_shader_parameter("is_shorts", cloth == _shorts)
@@ -276,7 +277,6 @@ func _wear_gear(kit: Dictionary) -> void:
 		for length: String in ["short", "medium", "long"]:
 			# Nothing goes over a sleeve that ends at the wrist.
 			_show("wristband_%s_%s" % [length, side], gear["wristband"] == length and _sides(gear["wristband_arm"])[i] != 0 and not (gear["shooting_sleeve"] == "long" and side in arms) and gear["undershirt"] != "long sleeve")
-	_worn["arm"].set_shader_parameter("on_arm", true)
 	_worn["arm"].set_shader_parameter("run", ARM_SLEEVES.get(gear["shooting_sleeve"], Vector2(0, 1)))
 	_worn["arm"].set_shader_parameter("color", colored.call(gear["sleeve_color"]))
 	_worn["leg"].set_shader_parameter("run", LEG_SLEEVES.get(gear["leg_sleeve"], Vector2(0, 1)))
