@@ -2534,8 +2534,10 @@ func _is_tackled() -> void:
 			_stood_for.swept = Vector3.ZERO
 		_stood_for = has
 		_gone = 0.0
-	if has == null or has.limp or has.flies >= 0.0 or _in_pocket(has):
+	if has == null or has.limp or has.flies >= 0.0:
 		return
+	# A passer is run over, which needs no help, but nobody drags a fallen man along by the leg either.
+	var passes := _in_pocket(has)
 	var all := _flat(has.speed) * has.weight
 	var weighs := has.weight
 	var first: Man = null
@@ -2544,11 +2546,11 @@ func _is_tackled() -> void:
 		if man.team == has.team or man.team > 1 or not _has_since.has(man.id):
 			continue
 		var arms := crowd.hands_on(man, has)
-		if arms == 0:
+		if arms == 0 or passes and not man.limp:
 			continue
 		var stays := STANDS + (has.rating("Break tackle", 60.0) - man.rating("Tackling", 55.0)) * 0.008
 		stays += (has.weight - man.weight) * 0.004 - (float(_hit_with.get(man.id, 3.0)) - 3.5) * 0.05
-		pulls += (1.0 if arms == 2 else 0.25) / clampf(stays, STANDS_LEAST, STANDS_MOST)
+		pulls += (1.0 if arms == 2 or passes else 0.25) / clampf(stays, STANDS_LEAST, STANDS_MOST)
 		if arms == 2:
 			all += _flat(man.speed) * man.weight
 			weighs += man.weight
