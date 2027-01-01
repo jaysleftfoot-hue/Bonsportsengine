@@ -160,7 +160,8 @@ func _fill() -> void:
 
 ## Everything about the chosen one.
 func _show() -> void:
-	if is_instance_valid(_sheet):
+	# build() has already taken it away with everything else.
+	if is_instance_valid(_sheet) and _sheet.get_parent() == self:
 		_sheet.queue_free()
 		remove_child(_sheet)
 	_shows.clear()
