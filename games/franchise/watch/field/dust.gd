@@ -11,7 +11,7 @@ func _init() -> void:
 	top_level = true
 	local_coords = false
 	emitting = false
-	amount = 56
+	amount = 96
 	lifetime = 1.15
 	randomness = 0.6
 	explosiveness = 0.0

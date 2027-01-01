@@ -34,16 +34,16 @@ func _initialize() -> void:
 	for left: bool in [false, true]:
 		mover.bats_left = left
 		mover.reset()
-		for style in BallMoves.STYLES:
+		for style in BattingStances.ALL.size():
 			for name: String in ["bat", "carry", "stand"] if style == 0 else ["bat"]:
 				BodyPose.mix(mover.pose, BallMoves.still(name, left, style), 1.0)
 				for i in 20:
 					mover.advance(1.0 / 60.0)
 		for move: String in ["swing", "take", "bunt"]:
-			for style in BallMoves.STYLES if move != "bunt" else 1:
+			for style in BattingStances.ALL.size() if move != "bunt" else 1:
 				mover.reset()
-				for i in int((BallMoves.ends(move) - BallMoves.starts(move)) * 240.0):
-					BallMoves.sample(move, left, BallMoves.starts(move) + i / 240.0, mover.pose, 1.0, style)
+				for i in int((BallMoves.ends(move) - BallMoves.starts(move, style)) * 240.0):
+					BallMoves.sample(move, left, BallMoves.starts(move, style) + i / 240.0, mover.pose, 1.0, style)
 					mover.advance(1.0 / 240.0)
 	var lines := PackedStringArray()
 	for row: Array in rows:

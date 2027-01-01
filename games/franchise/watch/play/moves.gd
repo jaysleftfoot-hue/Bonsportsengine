@@ -15,24 +15,11 @@ const PEAKS := {
 }
 const TICK := 0.002
 
-## Not everybody stands and throws the same way: what is different, by still or by move and moment. The first is the usual way.
+## Not everybody throws the same way: what is different, by move and moment. The first is the usual way. How they stand at the plate
+## and get ready to swing is in BattingStances; for the moves of a batter `style` is his family there.
 const STYLES := 24
-const OWN_STILL := {
-	"bat": [
-		{},
-		{"hips": Vector3(-0.02, -0.065, -0.03), "pelvis": Vector3(0.05, 0.10, 0), "fl": Vector3(0.24, 0, 0.03), "fr": Vector3(-0.27, 0, 0), "hl": Vector3(-0.15, 1.50, 0.21), "bat": Vector3(-0.12, 0.97, -0.14)},
-		{"hips": Vector3(-0.05, -0.19, -0.09), "pelvis": Vector3(0.32, 0.22, 0), "trunk": Vector3(-0.34, 0.12, 0), "head": Vector2(1.0, 0.0), "fl": Vector3(0.38, 0, -0.17), "flr": Vector2(0.65, 0), "fr": Vector3(-0.36, 0, 0.03), "hl": Vector3(-0.18, 1.40, 0.19), "bat": Vector3(-0.48, 0.66, -0.52)},
-		{"hips": Vector3(-0.07, -0.16, -0.03), "pelvis": Vector3(-0.08, 0.19, 0), "trunk": Vector3(-0.22, 0.12, 0), "head": Vector2(1.22, 0.02), "fl": Vector3(0.27, 0, 0.11), "flr": Vector2(0.20, 0.12), "hl": Vector3(-0.18, 1.35, 0.20), "bat": Vector3(-0.10, 0.94, -0.30)},
-		# Deep down and wide, the bat flat behind him.
-		{"hips": Vector3(-0.06, -0.27, -0.10), "pelvis": Vector3(0.10, 0.30, 0), "trunk": Vector3(-0.24, 0.16, 0), "head": Vector2(1.12, -0.08), "fl": Vector3(0.44, 0, 0.04), "flr": Vector2(0.40, 0), "fr": Vector3(-0.42, 0, 0), "knees": Vector2(0.10, 0.10), "hl": Vector3(-0.19, 1.40, 0.20), "bat": Vector3(-0.34, 0.80, -0.50)},
-		# Straight up with his hands high and the bat pointing to the sky, the front foot on its toes.
-		{"hips": Vector3(-0.09, -0.05, -0.02), "pelvis": Vector3(0.14, 0.05, 0), "trunk": Vector3(-0.18, 0.04, 0), "head": Vector2(1.05, 0.04), "fl": Vector3(0.15, 0, 0.05), "flr": Vector2(0.45, 0.50), "fr": Vector3(-0.24, 0, 0), "hl": Vector3(-0.19, 1.54, 0.18), "bat": Vector3(-0.06, 0.98, -0.16)},
-	],
-}
+const AT_BAT := ["bat", "swing", "take", "bunt"]
 const OWN_MOVES := {
-	# In the order of the ways to stand.
-	"swing": [{}, {-0.46: {"hips": Vector3(-0.13, -0.10, -0.04), "fl": Vector3(0.17, 0.33, 0.07), "flr": Vector2(0.15, 0.40)}}, {-0.46: {"fl": Vector3(0.28, 0.035, 0.0), "flr": Vector2(0.4, 0.45)}}, {}, {-0.46: {"hips": Vector3(-0.09, -0.24, -0.09), "fl": Vector3(0.44, 0.03, 0.04), "flr": Vector2(0.3, 0.30)}}, {-0.46: {"hips": Vector3(-0.15, -0.08, -0.03), "fl": Vector3(0.06, 0.24, 0.08), "flr": Vector2(0.10, 0.45)}}],
-	"take": [{}, {-0.46: {"hips": Vector3(-0.13, -0.10, -0.04), "fl": Vector3(0.17, 0.33, 0.07), "flr": Vector2(0.15, 0.40)}}, {-0.46: {"fl": Vector3(0.28, 0.035, 0.0), "flr": Vector2(0.4, 0.45)}}, {}, {-0.46: {"hips": Vector3(-0.09, -0.24, -0.09), "fl": Vector3(0.44, 0.03, 0.04), "flr": Vector2(0.3, 0.30)}}, {-0.46: {"hips": Vector3(-0.15, -0.08, -0.03), "fl": Vector3(0.06, 0.24, 0.08), "flr": Vector2(0.10, 0.45)}}],
 	"pitch": [
 		{},
 		# A high kick, and over the top.
@@ -125,9 +112,6 @@ const MOVES := {
 		[0.60, "deep", {}],
 	],
 	"swing": [
-		[-1.10, "bat", {}],
-		[-0.46, "", {"hips": Vector3(-0.10, -0.14, -0.05), "pelvis": Vector3(-0.10, 0.17, 0), "trunk": Vector3(-0.32, 0.10, 0), "head": Vector2(1.40, 0.04), "fl": Vector3(0.34, 0.14, 0.03), "flr": Vector2(0.2, 0.35), "hl": Vector3(-0.22, 1.44, 0.16), "bat": Vector3(-0.22, 0.86, -0.42)}],
-		[-0.20, "", {"hips": Vector3(-0.02, -0.17, -0.03), "pelvis": Vector3(0.20, 0.18, 0), "trunk": Vector3(-0.60, 0.09, 0), "fl": Vector3(0.50, 0.0, 0.02), "flr": Vector2(0.55, 0.05), "hl": Vector3(-0.24, 1.43, 0.12), "bat": Vector3(-0.38, 0.84, -0.40)}],
 		[-0.10, "", {"hips": Vector3(0.04, -0.17, 0.0), "pelvis": Vector3(0.75, 0.16, 0), "trunk": Vector3(-0.70, 0.08, -0.06), "head": Vector2(0.95, 0.12), "frr": Vector2(0.45, 0.35), "hl": Vector3(-0.18, 1.36, 0.20), "bat": Vector3(-0.72, 0.55, -0.42)}],
 		[-0.045, "", {"hips": Vector3(0.08, -0.16, 0.02), "pelvis": Vector3(1.15, 0.10, 0), "trunk": Vector3(-0.55, 0.06, -0.12), "head": Vector2(0.50, 0.28), "frr": Vector2(0.9, 0.60), "hl": Vector3(-0.08, 1.20, 0.33), "bat": Vector3(-0.98, 0.10, -0.16), "er": Vector3(-0.6, -0.9, 0.0)}],
 		[0.0, "", {"hips": Vector3(0.09, -0.15, 0.03), "pelvis": Vector3(1.35, 0.04, 0), "trunk": Vector3(-0.15, 0.04, -0.16), "head": Vector2(0.10, 0.42), "frr": Vector2(1.15, 0.75), "hl": Vector3(0.03, 1.13, 0.43), "bat": Vector3(-0.86, -0.16, 0.48), "el": Vector3(0.6, -0.6, -0.4), "er": Vector3(-0.4, -1, 0.0)}],
@@ -136,14 +120,8 @@ const MOVES := {
 		[0.26, "", {"pelvis": Vector3(1.50, -0.05, 0), "trunk": Vector3(0.68, -0.05, -0.04), "head": Vector2(-0.62, 0.10), "hl": Vector3(0.30, 1.56, 0.29), "bat": Vector3(0.62, 0.34, -0.70)}],
 		[0.62, "", {"hips": Vector3(0.07, -0.12, 0.02), "head": Vector2(-0.70, -0.05), "hl": Vector3(0.32, 1.55, 0.27), "bat": Vector3(0.50, 0.22, -0.83)}],
 	],
-	"take": [
-		[-1.10, "bat", {}],
-		[-0.46, "", {"hips": Vector3(-0.10, -0.14, -0.05), "pelvis": Vector3(-0.10, 0.17, 0), "trunk": Vector3(-0.32, 0.10, 0), "head": Vector2(1.40, 0.04), "fl": Vector3(0.34, 0.14, 0.03), "flr": Vector2(0.2, 0.35), "hl": Vector3(-0.22, 1.44, 0.16), "bat": Vector3(-0.22, 0.86, -0.42)}],
-		[-0.18, "", {"hips": Vector3(-0.05, -0.17, -0.03), "pelvis": Vector3(0.12, 0.18, 0), "trunk": Vector3(-0.45, 0.10, 0), "fl": Vector3(0.48, 0.0, 0.02), "flr": Vector2(0.5, 0.0), "bat": Vector3(-0.30, 0.88, -0.36)}],
-		[0.05, "", {"pelvis": Vector3(0.16, 0.20, 0), "head": Vector2(0.75, 0.25)}],
-		[0.45, "", {"head": Vector2(0.10, 0.25), "hips": Vector3(0.02, -0.08, -0.02)}],
-		[1.10, "bat", {"hips": Vector3(0, -0.05, 0), "hl": Vector3(-0.02, 1.20, 0.30), "bat": Vector3(-0.1, 0.9, 0.35)}],
-	],
+	# All of it is in BattingStances.
+	"take": [[1.30, "", {}]],
 	"bunt": [
 		[-1.30, "bat", {}],
 		[-0.75, "bat", {"hips": Vector3(0.04, -0.22, 0.02), "pelvis": Vector3(0.75, 0.22, 0), "trunk": Vector3(0.25, 0.12, 0), "head": Vector2(0.35, 0.05), "fr": Vector3(-0.30, 0, 0.12), "frr": Vector2(0.8, 0.2), "hl": Vector3(0.10, 1.22, 0.42), "bat": Vector3(-0.92, 0.22, 0.42), "choke": 0.42, "er": Vector3(-0.8, -0.8, -0.2), "el": Vector3(0.8, -0.7, -0.2)}],
@@ -225,7 +203,7 @@ const MOVES := {
 
 ## How a man stands, ready to be mixed.
 static func still(name: String, left := false, style := 0) -> PackedFloat32Array:
-	style = style % OWN_STILL[name].size() if OWN_STILL.has(name) else 0
+	style = style % BattingStances.ALL.size() if name == "bat" else 0
 	var key := name + ("/L" if left else "") + str(style)
 	if not _still.has(key):
 		var made := BodyPose.make(_still_words(name, style))
@@ -234,23 +212,36 @@ static func still(name: String, left := false, style := 0) -> PackedFloat32Array
 
 
 static func _still_words(name: String, style: int) -> Dictionary:
-	return (STILL[name] as Dictionary).merged(OWN_STILL[name][style], true) if OWN_STILL.has(name) and style > 0 else STILL[name]
+	return _leans(STILL[name], BattingStances.ALL[style]["still"]) if name == "bat" else STILL[name]
+
+
+## `says` on top of `words`, with a "barrel" in degrees turned into the way the bat points from the chest.
+static func _leans(words: Dictionary, says: Dictionary) -> Dictionary:
+	var made := words.merged(says, true)
+	if made.erase("barrel"):
+		var tilt: Vector2 = says["barrel"]
+		var up := Vector3(-tan(deg_to_rad(tilt.x)), 1.0, -tan(deg_to_rad(tilt.y)))
+		made["bat"] = BodyPose.chest(BodyPose.make(made)).basis.inverse() * up.normalized()
+	return made
 
 
 ## [moments, poses] of a move.
 static func move(name: String, left := false, style := 0) -> Array:
-	style = style % OWN_MOVES[name].size() if OWN_MOVES.has(name) else 0
+	style = style % BattingStances.ALL.size() if name in AT_BAT else (style % OWN_MOVES[name].size() if OWN_MOVES.has(name) else 0)
 	var key := name + ("/L" if left else "") + str(style)
 	var own: Dictionary = OWN_MOVES[name][style] if OWN_MOVES.has(name) else {}
 	if not _made.has(key):
 		var times := PackedFloat32Array()
 		var poses: Array[PackedFloat32Array] = []
 		var words := {}
-		for step: Array in MOVES[name]:
+		for step: Array in BattingStances.load_up(style, name == "swing") + MOVES[name] if name in ["swing", "take"] else MOVES[name]:
 			if step[1] != "":
-				var still_words := _still_words(step[1], style)
+				var still_words := _still_words(step[1], style if name in AT_BAT else 0)
 				words = _by_chest(still_words, still_words)
 			var says: Dictionary = (step[2] as Dictionary).merged(own.get(step[0], {}), true)
+			if says.has("barrel"):
+				says = says.merged({"bat": _leans(words, says)["bat"]}, true)
+				says.erase("barrel")
 			words.merge(_by_chest(says, words.merged(says, true)), true)
 			times.append(step[0])
 			var made := BodyPose.make(words)
@@ -309,7 +300,7 @@ static func _warp(name: String, hard: float, style: int) -> PackedFloat32Array:
 	var takes := [0.0, 0.0]
 	for k in 2:
 		takes[k] = long[k] / (top * (slow[k] + (1.0 - slow[k]) / (float(peak[["in", "out"][k]]) + 1.0)))
-	var first := starts(name)
+	var first := starts(name, style)
 	var end := ends(name)
 	var at := first
 	while at <= end + TICK:
@@ -340,7 +331,7 @@ static func sample(name: String, left: bool, at: float, into: PackedFloat32Array
 		rear = into.slice(foot, foot + BodyPose.FOOT_R - BodyPose.FOOT_L)
 	if PEAKS.has(name):
 		var warp := _warp(name, hard, style)
-		var tick := clampf((at - starts(name)) / TICK, 0.0, warp.size() - 1.001)
+		var tick := clampf((at - starts(name, style)) / TICK, 0.0, warp.size() - 1.001)
 		at = lerpf(warp[int(tick)], warp[int(tick) + 1], tick - int(tick))
 	_sample(name, left, at, into, style)
 	for i in rear.size():
@@ -379,7 +370,9 @@ static func _sample(name: String, left: bool, at: float, into: PackedFloat32Arra
 		into[i] = h1 * b[i] + h2 * (c[i] - a[i]) + h3 * c[i] + h4 * (d[i] - b[i])
 
 
-static func starts(name: String) -> float:
+static func starts(name: String, style := 0) -> float:
+	if name in ["swing", "take"]:
+		return BattingStances.ALL[style % BattingStances.ALL.size()]["load"][0][0]
 	return MOVES[name][0][0]
 
 

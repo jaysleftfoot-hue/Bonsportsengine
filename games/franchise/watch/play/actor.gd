@@ -34,6 +34,8 @@ var _alive := 0.0
 var _calm := 0.0
 ## Which of the ways to stand at the plate and to pitch is his.
 var style := 0
+## His stance at the plate, out of BattingStances.
+var stance := {}
 
 
 static func make(from: Man, club: Team, which: String, as_role: String) -> BallActor:
@@ -42,6 +44,7 @@ static func make(from: Man, club: Team, which: String, as_role: String) -> BallA
 	made.role = as_role
 	made._alive = float(absi(from.id * 6151) % 4000) * 0.01
 	made.style = absi(from.id * 7919 / 13) % BallMoves.STYLES
+	made.stance = BattingStances.of(from.id)
 	made.add_child(made.figure)
 	made._still = BodyPose.make({}).duplicate()
 	made._goal = made._still.duplicate()
@@ -91,7 +94,7 @@ func sweet() -> Vector3:
 	mover.bat_off = Vector3.ZERO
 	mover.runs = 0.0
 	mover.glove = 0.0
-	BallMoves.sample("swing", bats_left, 0.0, mover.pose, 1.0, style)
+	BallMoves.sample("swing", bats_left, 0.0, mover.pose, 1.0, _own("swing"))
 	mover.look = 0.0
 	mover.advance(0.0)
 	mover.advance(0.0)
@@ -166,7 +169,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		var from := -0.32
 		var to := 0.35
 		if act["move"] != "":
-			from = BallMoves.starts(act.get("as", act["move"]))
+			from = BallMoves.starts(act.get("as", act["move"]), _own(act["move"]))
 			to = BallMoves.ends(act.get("as", act["move"]))
 		if tau >= from and tau <= to and float(act["at"]) > most:
 			# The next thing he does begins when the last is past its moment.
@@ -215,7 +218,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	position = place
 	rotation.y = yaw
 	# The pose he is in, and what he does from it.
-	var still := BallMoves.still(track.still(time), side, style)
+	var still := BallMoves.still(track.still(time), side, _own(track.still(time)))
 	if snap:
 		BodyPose.mix(_stands, still, 1.0)
 		BodyPose.mix(_still, still, 1.0)
@@ -226,7 +229,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var travel: Vector3 = BallMoves.TRAVEL.get(move, Vector3.ZERO)
 	var hopped := travel != Vector3.ZERO and (hops if absf(tau - PlayPlan.HOP) < 0.04 else tau >= PlayPlan.HOP)
 	if move != "":
-		BallMoves.sample(drawn, side, tau, _goal, float(act.get("hard", 1.0)), style)
+		BallMoves.sample(drawn, side, tau, _goal, float(act.get("hard", 1.0)), _own(drawn))
 		if hopped:
 			for i: int in [BodyPose.HIPS, BodyPose.FOOT_L, BodyPose.FOOT_R]:
 				_goal[i + 2] -= travel.z
@@ -248,6 +251,8 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	BodyPose.mix(mover.pose, _shown, 1.0)
 	_calm = move_toward(_calm, 1.0 if move == "" and fast < 0.4 else 0.0, dt * 2.5)
 	_lives(dt, batting, side)
+	if batting and move != "bunt":
+		_waggles(dt, side, tau if move in ["swing", "take"] else INF, time)
 	# How much of him runs.
 	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "dive", "pitch"] else 0.0
 	_runs = runs if snap else lerpf(_runs, runs, 1.0 - exp(-13.0 * dt))
@@ -294,18 +299,23 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 
 
 var _dust: DirtCloud
+var _thud := 0.0
 
 
 ## Dirt flies while he slides over it.
 func _scrapes(fast: float, dt: float) -> void:
-	var share := mover.pose[BodyPose.LIES] * smoothstep(0.4, 3.0, fast) if mover.pose[BodyPose.LIES] > 0.45 else 0.0
+	var lies := mover.pose[BodyPose.LIES]
+	var share := lies * smoothstep(0.2, 2.4, fast) if lies > 0.45 else 0.0
+	# Where he comes down a whole cloud goes up, and that takes a moment.
+	_thud = maxf(move_toward(_thud, 0.0, dt * 2.4), share) if lies > 0.45 else 0.0
+	share = maxf(share, _thud * 0.8)
 	if _dust == null:
 		if share <= 0.0:
 			return
 		_dust = DirtCloud.new()
 		add_child(_dust)
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
-	_dust.throws(Vector3(position.x, BallFlight.high(position), position.z) - ahead * (0.45 if mover.pose[BodyPose.PELVIS + 1] > 0.8 else -0.10), yaw, share, clampf(dt / maxf(get_process_delta_time(), 0.001), 0.02, 4.0))
+	_dust.throws(Vector3(position.x, BallFlight.high(position), position.z) - ahead * (-0.40 if mover.pose[BodyPose.PELVIS + 1] > 0.8 else -0.10), yaw, share, clampf(dt / maxf(get_process_delta_time(), 0.001), 0.02, 4.0))
 
 
 const LEGS := [["shin_L", "foot_L", 0.052], ["shin_R", "foot_R", 0.052], ["thigh_L", "shin_L", 0.075], ["thigh_R", "shin_R", 0.075]]
@@ -368,17 +378,47 @@ func _lives(dt: float, batting: bool, from_left: bool) -> void:
 	pose[BodyPose.HEAD] -= sin(_alive * 0.51) * 0.035 * share
 	if role == "umpire" or role == "coach":
 		return
-	if batting:
-		var x := 1.0 if from_left else -1.0
-		var round := _alive * (5.2 + (style % 4) * 0.45)
-		pose[BodyPose.BAT] += x * cos(round) * 0.085 * share
-		pose[BodyPose.BAT + 2] += sin(round) * 0.110 * share
-		for i: int in [BodyPose.HAND_L, BodyPose.HAND_R]:
-			pose[i + 1] += sin(round) * 0.010 * share
-			pose[i + 2] += cos(round) * 0.012 * share
-	else:
+	if not batting:
 		pose[BodyPose.HAND_L] += sin(_alive * 1.1) * 0.012 * share
 		pose[BodyPose.HAND_R + 2] += sin(_alive * 0.93 + 2.0) * 0.016 * share
+
+
+## Which way of his own a move or still is drawn.
+func _own(what: String) -> int:
+	return stance["family"] if what in BallMoves.AT_BAT else style
+
+
+## How much of his waggle shows, and the moment in _alive when a slow swing of the bat before the pitch began.
+var _loose := 0.0
+var _habit := -99.0
+
+
+## He keeps his bat moving till he loads. It is turned about the grip on top of the pose, anew in every picture.
+func _waggles(dt: float, from_left: bool, tau: float, time: float) -> void:
+	var from: Dictionary = BattingStances.ALL[stance["family"]]
+	var wants := _calm
+	if tau != INF:
+		wants = 1.0 - smoothstep(from["loads"].x, from["loads"].y, tau) if tau < 0.0 else 0.0
+	_loose = move_toward(_loose, wants, dt * 3.0)
+	if _loose <= 0.0:
+		return
+	var share := smoothstep(0.0, 1.0, _loose)
+	var round := _alive * TAU / float(stance["cycle"])
+	var most := deg_to_rad(from["waggle"]) * float(stance["waggle"]) * share
+	var x := -1.0 if from_left else 1.0
+	# Now and then, well before the pitch, he lets the barrel drop towards the pitcher once and brings it back.
+	var beat := floorf(_alive / 6.0) * 6.0
+	if time < -2.4 and _alive - beat < 0.1 and hash(int(beat) + man.id) % 5 < 2:
+		_habit = beat
+	var drops := sin(PI * clampf((_alive - _habit) / 1.5, 0.0, 1.0))
+	drops = drops * drops * 0.9 * share
+	var pose := mover.pose
+	var turn := Basis(Vector3.BACK, -x * (sin(round) * most + drops)) * Basis(Vector3.RIGHT, cos(round) * most * float(from["oval"]))
+	BodyPose.write(pose, BodyPose.BAT, turn * BodyPose.read(pose, BodyPose.BAT))
+	var own: Vector3 = stance["hands"]
+	for i: int in [BodyPose.HAND_L, BodyPose.HAND_R]:
+		pose[i + 1] += (own.y + sin(round) * most * 0.09) * share
+		pose[i + 2] += (own.z + cos(round) * most * 0.07) * share
 
 
 ## Between pitches he looks round for a moment: at the bases, at the others.
