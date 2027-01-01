@@ -1138,7 +1138,7 @@
    },
    {
     "id": "WES",
-    "city": "Westwood",
+    "city": "West Los Angeles",
     "name": "Red Carpets",
     "group": 2,
     "division": "",
@@ -1556,7 +1556,7 @@
    },
    {
     "id": "MUS",
-    "city": "Museum District",
+    "city": "Central Houston",
     "name": "Flash Cards",
     "group": 5,
     "division": "",
@@ -1710,7 +1710,7 @@
    },
    {
     "id": "LIP",
-    "city": "Lincoln Park",
+    "city": "Northside Chicago",
     "name": "Parking Chairs",
     "group": 6,
     "division": "",
@@ -1743,7 +1743,7 @@
    },
    {
     "id": "NOW",
-    "city": "Norwood",
+    "city": "North Cincinnati",
     "name": "Goettas",
     "group": 6,
     "division": "",
@@ -1855,7 +1855,7 @@
     "id": "DAL",
     "city": "Dallas",
     "name": "Oil Money",
-    "group": 7,
+    "group": 1,
     "division": "",
     "primary": "0033a0",
     "secondary": "c8102e",
@@ -2227,7 +2227,7 @@
    },
    {
     "id": "MRO",
-    "city": "Music Row",
+    "city": "Midtown Nashville",
     "name": "Backup Singers",
     "group": 11,
     "division": "",
@@ -2337,7 +2337,7 @@
    },
    {
     "id": "GER",
-    "city": "Germantown",
+    "city": "Northwest Philly",
     "name": "Row Homes",
     "group": 12,
     "division": "",
@@ -2348,7 +2348,7 @@
    },
    {
     "id": "FOG",
-    "city": "Foggy Bottom",
+    "city": "Downtown D.C.",
     "name": "Filibusters",
     "group": 12,
     "division": "",
@@ -2359,7 +2359,7 @@
    },
    {
     "id": "OVE",
-    "city": "Overbrook",
+    "city": "City Line Philly",
     "name": "Soft Pretzels",
     "group": 12,
     "division": "",
@@ -2414,7 +2414,7 @@
    },
    {
     "id": "MOP",
-    "city": "Monroe Park",
+    "city": "Downtown Richmond",
     "name": "Murals",
     "group": 12,
     "division": "",
@@ -2502,7 +2502,7 @@
    },
    {
     "id": "MAG",
-    "city": "Magnolia Center",
+    "city": "West Riverside",
     "name": "Sunday Brunch",
     "group": 13,
     "division": "",
@@ -2656,7 +2656,7 @@
    },
    {
     "id": "WET",
-    "city": "Westchester",
+    "city": "Southwest L.A.",
     "name": "Jet Noise",
     "group": 15,
     "division": "",
@@ -2722,7 +2722,7 @@
    },
    {
     "id": "CAH",
-    "city": "Capitol Hill",
+    "city": "Downtown Seattle",
     "name": "Baristas",
     "group": 15,
     "division": "",
@@ -2733,7 +2733,7 @@
    },
    {
     "id": "LIV",
-    "city": "Linda Vista",
+    "city": "West San Diego",
     "name": "Surfboards",
     "group": 15,
     "division": "",
@@ -2920,7 +2920,7 @@
    },
    {
     "id": "HAM",
-    "city": "Hampton Park",
+    "city": "West Charleston",
     "name": "Crew Cuts",
     "group": 17,
     "division": "",
@@ -2986,7 +2986,7 @@
    },
    {
     "id": "LAE",
-    "city": "Lakefront",
+    "city": "North New Orleans",
     "name": "Levees",
     "group": 18,
     "division": "",
@@ -3041,7 +3041,7 @@
    },
    {
     "id": "SHA",
-    "city": "Sharpstown",
+    "city": "West Houston",
     "name": "Strip Malls",
     "group": 18,
     "division": "",
@@ -3085,7 +3085,7 @@
    },
    {
     "id": "UNI",
-    "city": "University City",
+    "city": "West Philadelphia",
     "name": "Legal Pads",
     "group": 19,
     "division": "",
@@ -3096,7 +3096,7 @@
    },
    {
     "id": "MOH",
-    "city": "Morningside Heights",
+    "city": "Upper Manhattan",
     "name": "Subway Rats",
     "group": 19,
     "division": "",
@@ -3107,7 +3107,7 @@
    },
    {
     "id": "COH",
-    "city": "College Hill",
+    "city": "Uptown Providence",
     "name": "Undeclareds",
     "group": 19,
     "division": "",
@@ -3305,7 +3305,7 @@
    },
    {
     "id": "FAB",
-    "city": "Fairborn",
+    "city": "East Dayton",
     "name": "Flight Tests",
     "group": 22,
     "division": "",
@@ -3326,12 +3326,12 @@
     "state": "IN"
    },
    {
-    "id": "MIL",
-    "city": "Milwaukee",
-    "name": "Bubblers",
+    "id": "SHO",
+    "city": "East Milwaukee",
+    "name": "Custard Stands",
     "group": 22,
     "division": "",
-    "primary": "003366",
+    "primary": "1a1a1a",
     "secondary": "ffbd00",
     "level": 54,
     "state": "WI"
@@ -3426,7 +3426,7 @@
    },
    {
     "id": "VAF",
-    "city": "Valley Falls",
+    "city": "North Spartanburg",
     "name": "Fruit Stands",
     "group": 23,
     "division": "",
@@ -3470,7 +3470,7 @@
    },
    {
     "id": "GRH",
-    "city": "Green Hills",
+    "city": "South Nashville",
     "name": "Hot Chickens",
     "group": 24,
     "division": "",
@@ -3503,7 +3503,7 @@
    },
    {
     "id": "HIH",
-    "city": "Highlands",
+    "city": "East Louisville",
     "name": "Mint Juleps",
     "group": 24,
     "division": "",
@@ -3514,7 +3514,7 @@
    },
    {
     "id": "SOT",
-    "city": "Southside",
+    "city": "South Jacksonville",
     "name": "Sea Kayaks",
     "group": 24,
     "division": "",
@@ -3538,7 +3538,7 @@
     "id": "COA",
     "city": "Conway AR",
     "name": "Toad Racers",
-    "group": 24,
+    "group": 29,
     "division": "",
     "primary": "4f2d7f",
     "secondary": "b1b9bf",
@@ -3549,7 +3549,7 @@
     "id": "RIK",
     "city": "Richmond KY",
     "name": "Fried Chickens",
-    "group": 24,
+    "group": 29,
     "division": "",
     "primary": "861f41",
     "secondary": "ffffff",
@@ -3613,7 +3613,7 @@
    },
    {
     "id": "RIE",
-    "city": "Riverdale",
+    "city": "Northwest Bronx",
     "name": "Penny Loafers",
     "group": 25,
     "division": "",
@@ -3679,7 +3679,7 @@
    },
    {
     "id": "HAP",
-    "city": "Hamlin Park",
+    "city": "Central Buffalo",
     "name": "Chicken Wings",
     "group": 25,
     "division": "",
@@ -3767,7 +3767,7 @@
    },
    {
     "id": "DEW",
-    "city": "DeWitt",
+    "city": "Syracuse Heights",
     "name": "Salt Miners",
     "group": 26,
     "division": "",
@@ -3811,7 +3811,7 @@
    },
    {
     "id": "AKS",
-    "city": "Aksarben",
+    "city": "Midtown Omaha",
     "name": "Backspellers",
     "group": 27,
     "division": "",
@@ -3943,7 +3943,7 @@
    },
    {
     "id": "FRN",
-    "city": "Frenchtown",
+    "city": "South Tallahassee",
     "name": "High Steppers",
     "group": 28,
     "division": "",
@@ -3965,7 +3965,7 @@
    },
    {
     "id": "SCO",
-    "city": "Scotlandville",
+    "city": "North Baton Rouge",
     "name": "Trombones",
     "group": 28,
     "division": "",
@@ -4505,7 +4505,7 @@
    },
    {
     "id": "WES",
-    "city": "Westwood",
+    "city": "West Los Angeles",
     "name": "Red Carpets",
     "group": 1,
     "division": "",
@@ -5153,7 +5153,7 @@
    },
    {
     "id": "MUS",
-    "city": "Museum District",
+    "city": "Central Houston",
     "name": "Flash Cards",
     "group": 6,
     "division": "",

@@ -761,6 +761,8 @@ func to_dict() -> Dictionary:
 	var data := {"version": VERSION}
 	for key: String in ["name", "pack", "rules", "sponsors", "tournament_name", "conferences", "start_date", "first_year", "year", "day", "phase", "news", "history", "director", "is_fired", "staff_recruits", "recruiting_week", "recruit_level", "wire", "lied_to", "talks_left", "farewell", "coach_goals", "coach_market", "coach_decides", "_next_id"]:
 		data[key] = get(key)
+	# The average team as it was when the season began: a loaded save has to go on with the same one.
+	data["mean"] = average_strength()
 	data["user"] = user_team.id if user_team else ""
 	# Whole 64-bit numbers don't survive as JSON numbers.
 	data["rng"] = [str(rng.seed), str(rng.state)]
@@ -794,6 +796,7 @@ static func from_dict(data: Dictionary) -> League:
 	league.coach_goals = (data.get("coach_goals", []) as Array).map(func(goal: Array) -> Array: return [goal[0], goal[1], int(goal[2]), int(goal[3])])
 	league.coach_market = (data.get("coach_market", []) as Array).map(func(list: Array) -> Array: return list.map(func(one: Dictionary) -> Dictionary: return BseCoachTree.from_save(one)))
 	league.coach_decides = data.get("coach_decides", false)
+	league._mean = float(data.get("mean", -1.0))
 	league.sponsors.assign(data["sponsors"])
 	for entry: Dictionary in data["conferences"]:
 		entry["strength"] = int(entry["strength"])

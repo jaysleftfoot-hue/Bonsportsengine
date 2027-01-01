@@ -10,7 +10,7 @@ A mod is a folder in here with a league.json in it, or a single .json file. It s
 The easiest way to start is to copy the default league: the folder leagues/default of the game.
 Files you leave out come from the default league.
 
-  league.json       conferences (10 schools in each, 7 to 32 conferences), schools, colors, sponsors, rules
+  league.json       conferences (8 to 18 schools in each, 7 to 32 conferences), schools, colors, sponsors, rules
   names.json        names of made-up players
   brands.json       the companies that make uniforms and shoes
   players.json      how common each hairstyle, beard and accessory is

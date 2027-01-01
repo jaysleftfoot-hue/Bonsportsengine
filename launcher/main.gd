@@ -10,9 +10,9 @@ const PRESSED := Color(0.15, 0.39, 0.65)
 const CARD := "bse_sport/sport.cfg"
 const STAGE := "res://bse_sport/stage.tscn"
 const KEPT := "user://settings.cfg"
-## The covers of all games, one picture for each.
+## The covers of all games, one picture for each, and two pictures from the game itself: <cover>_1 and <cover>_2.
 const COVERS := "franchise/art/covers"
-const COVER := Vector2(227, 283)
+const GOLD := Color(1.0, 0.80, 0.10)
 const SIZES: Array[String] = ["1280x720", "1920x1080", "2560x1440"]
 
 var full := false
@@ -26,6 +26,16 @@ var _page: VBoxContainer
 ## Everything of the pages with words, and the first page with the covers.
 var _column: VBoxContainer
 var _shelf: CenterContainer
+var _back_of: ColorRect
+var _gallery: Gallery
+## The games in the order of the boxes, and the one that is opened, if any.
+var _games: Array[Dictionary] = []
+var _inside := false
+## What is redone when another box is chosen.
+var _name_of: Label
+var _dots: Control
+var _heavy: FontVariation
+var _plain: FontVariation
 var _note: Label
 var _open := {}
 var _shot := ""
@@ -39,8 +49,14 @@ func _ready() -> void:
 		facts = kept.get_value("engine", "facts", facts)
 	theme = _look()
 	_find_sports()
+	# Clicks that no button takes go on to the boxes.
+	mouse_filter = MOUSE_FILTER_IGNORE
+	_heavy = _font(820, 118)
+	_plain = _font(520, 100)
+	_fill_gallery()
 	var back := ColorRect.new()
-	back.color = BACK
+	_back_of = back
+	back.color = Color(BACK, 0.88)
 	back.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(back)
 	var column := VBoxContainer.new()
@@ -53,6 +69,7 @@ func _ready() -> void:
 	add_child(column)
 	_column = column
 	_shelf = CenterContainer.new()
+	_shelf.mouse_filter = MOUSE_FILTER_IGNORE
 	_shelf.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(_shelf)
 	_words(column, "BON SPORTS", 52, INK)
@@ -81,12 +98,16 @@ func _ready() -> void:
 			_shot = text.trim_prefix("shot=")
 		elif text.begins_with("press="):
 			press = int(text.trim_prefix("press="))
-	call("_" + page)
+	if page.begins_with("game"):
+		_gallery.go_to(int(page.trim_prefix("game")))
+		_game()
+	else:
+		call("_" + page)
 	if press >= 0:
 		_try_button(press)
 		return
 	if _shot != "":
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(2.5).timeout
 		get_viewport().get_texture().get_image().save_png(_shot)
 		get_tree().quit()
 
@@ -101,47 +122,105 @@ func _process(_delta: float) -> void:
 
 # --- The pages ---
 
+## Step one: all games as boxes. Left and right choose, Enter, A or a click opens one.
 func _main() -> void:
 	_clear()
-	_column.hide()
-	_shelf.show()
-	var sheet := Control.new()
-	sheet.custom_minimum_size = Vector2(1280, 720)
-	_shelf.add_child(sheet)
-	_at(_words(sheet, "BON\nSPORTS", 56, INK), Rect2(40, 28, 250, 150))
-	_at(_words(sheet, "Pick a game", 20, DIM), Rect2(40, 188, 240, 30))
-	var y := 246.0
-	for entry: Array in [["Simulation Lab", _lab], ["Engine Diagnostics", _diagnostics], ["Settings", _settings], ["Exit", func() -> void: get_tree().quit()]]:
-		_at(_button(sheet, entry[0], entry[1]), Rect2(40, y, 226, 48))
-		y += 58
-	_at(_words(sheet, "%s %s" % [Bse.NAME, Bse.VERSION], 14, DIM), Rect2(40, 604, 240, 24))
-	# Pro games first, then college. What is left of the last row says something about the chosen one.
-	var games: Array[Dictionary] = []
-	var more: Array[Dictionary] = []
-	for row in _rows:
-		for button: Dictionary in row["buttons"]:
-			(more if button["place"] > 10 else games).append(button)
-	games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["place"] * 100 + a["order"] < b["place"] * 100 + b["order"])
-	var chosen := Label.new()
-	for i in games.size():
-		_cover(sheet, games[i], _spot(i), chosen)
-	var free := Rect2(_spot(games.size()), COVER)
-	chosen.add_theme_font_size_override("font_size", 28)
-	chosen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sheet.add_child(chosen)
-	_at(chosen, Rect2(free.position + Vector2(6, 4), Vector2(COVER.x - 6, 120)))
-	y = free.end.y - more.size() * 56.0 + 8
-	if not more.is_empty():
-		_at(_words(sheet, "Try the engine", 16, DIM), Rect2(free.position.x + 6, y - 32, 220, 24))
-	for one in more:
-		_at(_button(sheet, one["title"], one["does"]), Rect2(free.position.x, y, COVER.x, 48))
-		y += 56
+	_show_boxes(false)
+	var sheet := _sheet()
+	_mark(sheet, "GAME GALLERY", 816, 340)
+	_name_of = _big(sheet, "", 42, Rect2(290, 516, 700, 54), HORIZONTAL_ALIGNMENT_CENTER)
+	_dots = Control.new()
+	_dots.mouse_filter = MOUSE_FILTER_IGNORE
+	sheet.add_child(_dots)
+	_at(_dots, Rect2(0, 500, 1280, 110))
+	_dots.draw.connect(_draw_dots)
+	var bar := _bar(sheet, 150, 980, 622)
+	_choice(bar, "A", "GAME DETAILS", _game)
+	_choice(bar, "Y", "SIMULATION LAB", _lab)
+	_choice(bar, "≡", "SETTINGS", _settings)
+	_choice(bar, "X", "EXIT", func() -> void: get_tree().quit())
+	_say_chosen(_gallery.at)
+
+
+## Step two: the box turns and moves to the left, and the page beside it tells about the game.
+func _game() -> void:
+	_clear()
+	_show_boxes(true)
+	var one := _games[_gallery.at]
+	var sheet := _sheet()
+	var title := _big(sheet, str(one["title"]).to_upper(), 52, Rect2(566, 28, 690, 62))
+	title.clip_text = false
+	_draw_on(sheet, func(on: Control) -> void:
+		on.draw_colored_polygon(PackedVector2Array([Vector2(546, 34), Vector2(556, 34), Vector2(538, 90), Vector2(528, 90)]), GOLD))
+	# The lamps of the arena must not shine through the text.
+	_draw_on(sheet, func(on: Control) -> void:
+		var shade := StyleBoxFlat.new()
+		shade.bg_color = Color(0.02, 0.03, 0.08, 0.62)
+		shade.set_corner_radius_all(8)
+		shade.shadow_color = Color(0.02, 0.03, 0.08, 0.4)
+		shade.shadow_size = 12
+		on.draw_style_box(shade, Rect2(520, 100, 736, 326)))
+	var about := _words(sheet, one["about"], 16, INK)
+	about.add_theme_font_override("font", _plain)
+	about.name = "About"
+	about.add_theme_constant_override("line_spacing", -5)
+	about.add_theme_constant_override("paragraph_spacing", 9)
+	_at(about, Rect2(532, 104, 712, 322))
+	for i in 2:
+		var frame := Panel.new()
+		var line := StyleBoxFlat.new()
+		line.bg_color = Color(0.03, 0.05, 0.10)
+		line.border_color = Color(0.86, 0.90, 0.97)
+		line.set_border_width_all(2)
+		line.set_corner_radius_all(6)
+		line.shadow_color = Color(0, 0, 0, 0.5)
+		line.shadow_size = 10
+		frame.add_theme_stylebox_override("panel", line)
+		sheet.add_child(frame)
+		_at(frame, Rect2(618 + i * 276, 437, 262, 149))
+		var texture := _picture("%s_%d" % [one["cover"], i + 1])
+		if texture:
+			var picture := TextureRect.new()
+			picture.texture = texture
+			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			frame.add_child(picture)
+			_at(picture, Rect2(3, 3, 256, 143))
+	var play := Button.new()
+	play.text = "PLAY GAME"
+	play.focus_mode = FOCUS_NONE
+	play.add_theme_font_override("font", _heavy)
+	play.add_theme_font_size_override("font_size", 32)
+	for state: Array in [["normal", GOLD], ["hover", Color(1.0, 0.88, 0.32)], ["pressed", Color(0.92, 0.68, 0.04)]]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = state[1]
+		box.skew = Vector2(0.24, 0)
+		box.set_corner_radius_all(7)
+		box.border_color = Color(1.0, 0.93, 0.55)
+		box.set_border_width_all(2)
+		box.shadow_color = Color(1.0, 0.75, 0.1, 0.32)
+		box.shadow_size = 14
+		box.content_margin_left = 62
+		play.add_theme_stylebox_override(state[0], box)
+		play.add_theme_color_override("font_%scolor" % ("" if state[0] == "normal" else str(state[0]) + "_"), Color(0.03, 0.05, 0.13))
+	play.pressed.connect(one["does"])
+	sheet.add_child(play)
+	_at(play, Rect2(672, 604, 430, 66))
+	_draw_on(play, func(on: Control) -> void:
+		on.draw_colored_polygon(PackedVector2Array([Vector2(70, 17), Vector2(102, 33), Vector2(70, 49)]), Color(0.03, 0.05, 0.13)))
+	_choice(_bar(sheet, 40, 300, 636), "B", "BACK TO GALLERY", _main)
 
 
 func _lab() -> void:
 	_clear()
 	_words(_page, "Simulation Lab", 30, INK)
 	_words(_page, "Real players from each league, as copies, in measured trials. One rating at a time is changed to see what it does.", 17, DIM)
+	var try_it := _row()
+	for row: Dictionary in _rows:
+		for button: Dictionary in row["buttons"]:
+			if button["place"] > 10:
+				_button(try_it, button["title"], button["does"])
 	for sport in _sports:
 		if (sport["trials"] as Array).is_empty():
 			continue
@@ -201,6 +280,7 @@ func _settings() -> void:
 			set(entry[1], on)
 			_keep())
 		_page.add_child(check)
+	_button(_row(), "Engine Diagnostics", _diagnostics)
 	_back()
 
 
@@ -224,7 +304,7 @@ func _find_sports() -> void:
 				at = _rows.size()
 				_rows.append({"name": one["sport"], "order": one["order"], "color": one["color"], "buttons": []})
 			var title := "%s %s" % [one["button"], one["sport"]]
-			_rows[at]["buttons"].append({"place": one["place"], "text": one["button"], "title": title, "order": one["order"], "cover": one.get("cover", ""), "does": _start.bind(sport["folder"], title, [], one.get("words", []))})
+			_rows[at]["buttons"].append({"place": one["place"], "text": one["button"], "title": title, "order": one["order"], "cover": one.get("cover", ""), "about": one.get("about", ""), "sport": (one["sport"] as String).to_lower(), "does": _start.bind(sport["folder"], title, [], one.get("words", []))})
 			if sport["exhibition"] != "":
 				_rows[at]["buttons"].append({"place": one["place"] + 10, "text": sport["exhibition"], "title": "%s %s" % [one["sport"], (sport["exhibition"] as String).trim_suffix(" exhibition")], "order": one["order"], "does": _start.bind(sport["folder"], sport["exhibition"], ["exhibition"])})
 	_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["order"] < b["order"])
@@ -307,63 +387,218 @@ func _clear() -> void:
 		old.get_parent().remove_child(old)
 		old.queue_free()
 	_shelf.hide()
+	_back_of.show()
+	_gallery.awake = false
 	_column.show()
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 18
 	_page.add_child(gap)
 
 
-## Where cover number `i` stands: four in a row.
-func _spot(i: int) -> Vector2:
-	return Vector2(290 + (i % 4) * (COVER.x + 14), 36 + i / 4 * (COVER.y + 14))
+# --- The gallery ---
+
+func _fill_gallery() -> void:
+	# College on the left and pro on the right, so that the first pro game is in the middle.
+	for row in _rows:
+		for button: Dictionary in row["buttons"]:
+			if button["place"] <= 10:
+				_games.append(button)
+	_games.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return b["place"] * 100 - b["order"] < a["place"] * 100 - a["order"])
+	var boxes: Array[Dictionary] = []
+	for one in _games:
+		boxes.append({"title": one["title"], "kind": one["sport"], "cover": _picture(one["cover"])})
+	var first := maxi(_games.find_custom(func(one: Dictionary) -> bool: return one["place"] == 1), 0)
+	_gallery = Gallery.new()
+	add_child(_gallery)
+	_gallery.build(boxes, _heavy, first)
+	_gallery.chosen.connect(_say_chosen)
 
 
-## A game as its cover. Under the mouse or the arrow keys it comes nearer and lights up; a click or Enter starts it.
-func _cover(sheet: Control, one: Dictionary, spot: Vector2, chosen: Label) -> void:
+func _show_boxes(opened: bool) -> void:
+	_column.hide()
+	_back_of.hide()
+	_shelf.show()
+	_inside = opened
+	_gallery.open = opened
+	_gallery.awake = true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	var pad := event as InputEventJoypadButton
+	var knob := pad.button_index if pad and pad.pressed else JOY_BUTTON_INVALID
+	if not _gallery.awake:
+		if event.is_action_pressed("ui_cancel") or knob == JOY_BUTTON_B:
+			_main()
+		return
+	var mouse := event as InputEventMouseButton
+	var code := key.keycode if key and key.pressed and not key.echo else KEY_NONE
+	if event.is_action_pressed("ui_cancel") or code in [KEY_B, KEY_BACKSPACE] or knob == JOY_BUTTON_B:
+		if _inside:
+			_main()
+	elif event.is_action_pressed("ui_accept") or code == KEY_A or knob == JOY_BUTTON_A:
+		if _inside:
+			(_games[_gallery.at]["does"] as Callable).call()
+		else:
+			_game()
+	elif code == KEY_Y or knob == JOY_BUTTON_Y:
+		_lab()
+	elif code == KEY_M or knob == JOY_BUTTON_START:
+		_settings()
+	elif (code == KEY_X or knob == JOY_BUTTON_X) and not _inside:
+		get_tree().quit()
+	elif _inside:
+		return
+	elif event.is_action_pressed("ui_left", true):
+		_gallery.go_to(_gallery.at - 1)
+	elif event.is_action_pressed("ui_right", true):
+		_gallery.go_to(_gallery.at + 1)
+	elif mouse and mouse.pressed:
+		if mouse.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_gallery.go_to(_gallery.at - 1)
+		elif mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_gallery.go_to(_gallery.at + 1)
+		elif mouse.button_index == MOUSE_BUTTON_LEFT:
+			var number := _gallery.under(mouse.position)
+			if number == _gallery.at:
+				_game()
+			elif number >= 0:
+				_gallery.go_to(number)
+
+
+func _say_chosen(number: int) -> void:
+	if _name_of and is_instance_valid(_name_of):
+		_name_of.text = str(_games[number]["title"]).to_upper()
+		_dots.queue_redraw()
+
+
+## The lines beside the name, and a dot for every game.
+func _draw_dots() -> void:
+	var half := _heavy.get_string_size(_name_of.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 42).x / 2.0 + 24.0
+	for side: float in [-1.0, 1.0]:
+		var near := 640.0 + side * half
+		_dots.draw_polyline_colors(PackedVector2Array([Vector2(near, 43), Vector2(near + side * 65, 43), Vector2(near + side * 135, 43)]), PackedColorArray([GOLD, GOLD, Color(GOLD, 0.0)]), 3.0, true)
+	for i in _games.size():
+		var spot := Vector2(640 + (i - (_games.size() - 1) / 2.0) * 32, 92)
+		if i == _gallery.at:
+			_dots.draw_circle(spot, 11, Color(GOLD, 0.25), true, -1, true)
+		_dots.draw_circle(spot, 7.5 if i == _gallery.at else 6.5, GOLD if i == _gallery.at else Color(0.78, 0.82, 0.90), true, -1, true)
+
+
+func _sheet() -> Control:
+	var sheet := Control.new()
+	sheet.custom_minimum_size = Vector2(1280, 720)
+	sheet.mouse_filter = MOUSE_FILTER_IGNORE
+	_shelf.add_child(sheet)
+	_mark(sheet, "BON SPORTS", 48, 330)
+	return sheet
+
+
+## A heading that climbs a little, with a stroke of gold below it.
+func _mark(sheet: Control, text: String, x: float, wide: float) -> void:
+	var size_of := 46 if text.length() < 11 else 40
+	var label := _big(sheet, text, size_of, Rect2(x, 26, wide + 60, 60))
+	label.rotation = -0.03
+	var long := _heavy.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_of).x
+	_draw_on(sheet, func(on: Control) -> void:
+		var above := PackedVector2Array()
+		var below := PackedVector2Array()
+		for i in 25:
+			var t := i / 24.0
+			var spot := Vector2(x + 20 + t * long, 92 - 16 * sin(t * PI * 0.62))
+			above.append(spot)
+			below.append(spot + Vector2(0, 7.0 * (1.0 - t) * smoothstep(0.0, 0.10, t) + 0.6))
+		below.reverse()
+		on.draw_colored_polygon(above + below, GOLD))
+
+
+func _bar(sheet: Control, x: float, wide: float, y: float) -> HBoxContainer:
+	_draw_on(sheet, func(on: Control) -> void:
+		for line: float in [y, y + 58]:
+			var ends := PackedVector2Array([Vector2(x - 40, line), Vector2(x + wide / 2.0, line), Vector2(x + wide + 40, line)])
+			on.draw_polyline_colors(ends, PackedColorArray([Color(0.6, 0.7, 0.95, 0.0), Color(0.6, 0.7, 0.95, 0.65), Color(0.6, 0.7, 0.95, 0.0)]), 1.5, true))
+	var bar := HBoxContainer.new()
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 20)
+	sheet.add_child(bar)
+	_at(bar, Rect2(x, y + 4, wide, 50))
+	return bar
+
+
+## A letter in a golden ring and what it does. It can be clicked too.
+func _choice(bar: HBoxContainer, letter: String, text: String, does: Callable) -> void:
+	if bar.get_child_count() > 0:
+		var line := ColorRect.new()
+		line.color = Color(0.6, 0.7, 0.95, 0.5)
+		line.custom_minimum_size = Vector2(1.5, 30)
+		line.size_flags_vertical = SIZE_SHRINK_CENTER
+		bar.add_child(line)
 	var press := Button.new()
-	press.pressed.connect(one["does"])
-	press.pivot_offset = COVER / 2.0
-	press.clip_contents = false
-	sheet.add_child(press)
-	_at(press, Rect2(spot, COVER))
-	var file := _folder("").path_join(COVERS).path_join("%s.webp" % one["cover"])
-	if one["cover"] != "" and FileAccess.file_exists(file):
-		var image := Image.load_from_file(file)
-		image.generate_mipmaps()
-		var picture := TextureRect.new()
-		picture.texture = ImageTexture.create_from_image(image)
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		picture.mouse_filter = MOUSE_FILTER_IGNORE
-		press.add_child(picture)
-		_at(picture, Rect2(Vector2.ZERO, COVER))
-	else:
-		press.text = one["title"]
-	var frame := Panel.new()
-	var line := StyleBoxFlat.new()
-	line.draw_center = false
-	line.set_border_width_all(4)
-	line.border_color = INK
-	line.set_expand_margin_all(4)
-	line.set_corner_radius_all(3)
-	frame.add_theme_stylebox_override("panel", line)
-	frame.mouse_filter = MOUSE_FILTER_IGNORE
-	frame.hide()
-	press.add_child(frame)
-	_at(frame, Rect2(Vector2.ZERO, COVER))
-	press.focus_entered.connect(func() -> void:
-		chosen.text = "%s\nEnter to play" % one["title"]
-		press.z_index = 1
-		frame.show()
-		press.create_tween().tween_property(press, "scale", Vector2.ONE * 1.04, 0.12))
-	press.focus_exited.connect(func() -> void:
-		press.z_index = 0
-		frame.hide()
-		press.create_tween().tween_property(press, "scale", Vector2.ONE, 0.12))
-	press.mouse_entered.connect(press.grab_focus)
-	if spot == _spot(0):
-		press.grab_focus.call_deferred()
+	press.text = text
+	press.focus_mode = FOCUS_NONE
+	press.add_theme_font_override("font", _heavy)
+	press.add_theme_font_size_override("font_size", 20)
+	press.add_theme_color_override("font_color", INK)
+	press.add_theme_color_override("font_hover_color", GOLD)
+	press.add_theme_color_override("font_pressed_color", GOLD)
+	for state: String in ["normal", "hover", "pressed"]:
+		var none := StyleBoxEmpty.new()
+		none.content_margin_left = 56
+		none.content_margin_right = 8
+		press.add_theme_stylebox_override(state, none)
+	press.pressed.connect(does)
+	bar.add_child(press)
+	_draw_on(press, func(on: Control) -> void:
+		var middle := Vector2(28, press.size.y / 2.0)
+		on.draw_circle(middle, 18, Color(0.03, 0.05, 0.11, 0.85), true, -1, true)
+		on.draw_arc(middle, 18, 0, TAU, 48, GOLD, 2.5, true)
+		if letter == "≡":
+			for i: float in [-6.0, 0.0, 6.0]:
+				on.draw_line(middle + Vector2(-8, i), middle + Vector2(8, i), GOLD, 2.6)
+		else:
+			var wide := _heavy.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+			on.draw_string(_heavy, middle + Vector2(-wide / 2.0 - 0.5, 7.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, GOLD))
+
+
+## Something drawn by hand, on top of what is there.
+func _draw_on(where: Control, how: Callable) -> void:
+	var on := Control.new()
+	on.mouse_filter = MOUSE_FILTER_IGNORE
+	where.add_child(on)
+	on.set_anchors_preset(PRESET_FULL_RECT)
+	on.draw.connect(how.bind(on))
+
+
+func _big(where: Node, text: String, size_of: int, place: Rect2, side := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = side
+	label.add_theme_font_override("font", _heavy)
+	label.add_theme_font_size_override("font_size", size_of)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+	label.add_theme_constant_override("shadow_offset_x", 2)
+	label.add_theme_constant_override("shadow_offset_y", 3)
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	where.add_child(label)
+	_at(label, place)
+	return label
+
+
+func _font(weight: int, width: int) -> FontVariation:
+	var made := FontVariation.new()
+	made.base_font = preload("res://fonts/SairaItalic.ttf")
+	made.variation_opentype = {"weight": weight, "width": width}
+	return made
+
+
+func _picture(name_of: String) -> Texture2D:
+	var file := _folder("").path_join(COVERS).path_join("%s.webp" % name_of)
+	if name_of == "" or not FileAccess.file_exists(file):
+		return null
+	var image := Image.load_from_file(file)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 
 func _at(what: Control, place: Rect2) -> void:
