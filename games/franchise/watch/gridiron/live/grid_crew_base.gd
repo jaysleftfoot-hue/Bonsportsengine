@@ -138,6 +138,9 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 	var front := body.facing.z
 	var snaps: bool = body.place == "C" and free and (not snap.snapped or snap._in_snap)
 	wearer.eyes = ball_at if not has and (body.team == 1 or free) else Vector3.INF
+	if has and snap.ball.how == 3 or body.place == "QB" and snap._hand_off >= 0.0 and snap.time < snap._hand_off + 0.35:
+		# He looks it into the other one's arms.
+		wearer.eyes = ball_at
 	var passes := has and snap.ball.how == 2
 	if passes:
 		# Side on to the field, but he looks downfield to his man.
@@ -167,6 +170,17 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 		if body.limp and not has:
 			wearer.shut[i] = 0.3
 			continue
+		if has and snap.ball.how == 3:
+			if i == 1:
+				# Held out in one hand as for a throw: the fingers over it, the thumb round the other side.
+				wearer.holds[1] = _outside.bind(ball_at)
+				wearer.palms[1] = snap.ball.palm_way()
+				wearer.tips[1] = snap.ball.fingers
+				wearer.spots[1] = ball_at + snap.ball.edge(-wearer.palms[1]) - snap.ball.fingers.slide(wearer.palms[1]).normalized() * snap.ball.raised
+				wearer.shut[1] = 0.20
+			else:
+				wearer.shut[0] = 0.35
+			continue
 		if has and (i == (snap.ball.arm if snap.ball.how == 0 else 1) or (snap.ball.outside(p[7 + i] - ball_at + snap.ball.at) < 0.07 if snap.ball.how == 0 else p[7].distance_to(ball_at) < 0.42)):
 			# The palm lies on the skin of the ball, on the side where his hand is.
 			wearer.spots[i] = ball_at + snap.ball.edge((p[7 + i] - ball_at).normalized())
@@ -186,6 +200,17 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			wearer.spots[i] = ball_at + snap.ball.edge(out)
 			wearer.palms[i] = -out
 			wearer.tips[i] = nose * TIPS.x + inside * TIPS.y + nose.cross(inside) * turns * TIPS.z
+			wearer.shut[i] = 0.35
+			continue
+		if has and snap.ball.how == 1:
+			# Each palm on its own side of the ball; the fingers go on the way his forearm comes, and a little up.
+			var on := snap.ball.place_of(i) - snap.ball.at
+			if p[7 + i].distance_to(ball_at + on) < 0.09:
+				wearer.spots[i] = ball_at + snap.ball.edge(on.normalized())
+				wearer.palms[i] = -on.normalized()
+			else:
+				wearer.palms[i] = ball_at - p[7 + i]
+			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized() + body.facing.y * 0.35
 			wearer.shut[i] = 0.35
 			continue
 		if passes and wearer.spots[i].is_finite():
@@ -212,10 +237,19 @@ func _hands(wearer: BseWearer, body: BseAthlete, p: PackedVector3Array, ball_at:
 			wearer.palms[i] = ball_at - p[7 + i]
 			wearer.tips[i] = (p[7 + i] - p[5 + i]).normalized() if snap.ball.how == 0 else Vector3.UP + front * 0.6
 			wearer.shut[i] = 0.35
-		elif free and p[7 + i].distance_to(ball_at) < 0.9:
-			wearer.palms[i] = ball_at - p[7 + i]
-			wearer.tips[i] = Vector3.UP + (p[7 + i] - p[5 + i]).normalized() * 0.7
-			wearer.shut[i] = 0.25
+		elif free and body.hand_to[i].is_finite() and p[7 + i].distance_to(ball_at) < OPENS_AT:
+			# Open hands wait for it: above his lower chest the fingers up and the thumbs in, below it palms up and the little fingers in.
+			var below := smoothstep(0.0, -0.22 * body.size, (p[7 + i] - p[1]).dot(body.facing.y))
+			var along := (p[7 + i] - p[5 + i]).normalized()
+			var inward := body.facing.x * (-1.0 if i == 0 else 1.0)
+			var comes := (ball_at - p[7 + i]).normalized()
+			wearer.palms[i] = (comes + inward * 0.35).lerp(Vector3.UP + comes * 0.6 + inward * 0.25, below)
+			wearer.tips[i] = (body.facing.y + along * 0.5).lerp(along + front * 0.6, below)
+			wearer.shut[i] = 0.08
+
+
+## How near the ball is when the hands that go for it open, in metres.
+const OPENS_AT := 4.0
 
 
 ## How far a point is outside the ball as it is drawn now.

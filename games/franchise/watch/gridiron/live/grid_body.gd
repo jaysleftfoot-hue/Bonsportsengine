@@ -32,12 +32,14 @@ var _tucks := false
 ## Under which arm he carries it, 0 left and 1 right.
 var tucks := 1
 static var CARRIES := Vector3(-0.08, -0.28, 0.32)
-static var CARRY_ELBOW := Vector3(1.0, -0.6, -0.3)
+## He still has it between both hands.
+var in_both := false
 
 
 func make_pose(step: float) -> void:
-	clamps = tucks if pose == "carry" else -1
-	if pose == "carry":
+	var tucked := pose == "carry" and not in_both
+	clamps = tucks if tucked else -1
+	if tucked:
 		var nest := BseOval.tucked(self, tucks)
 		hand_to[tucks] = nest[3]
 		elbow_ways[tucks] = nest[4]
@@ -58,6 +60,10 @@ func foot_set(i: int) -> Vector3:
 	if pose in ["split", "gun", "wait"]:
 		return Vector3((1.0 - 2.0 * i) * wider, 0, splits.x if i == front else -splits.y) * size
 	return Vector3(0, 0, -0.24) if pose == "three" and i == hand else Vector3.ZERO
+
+
+func idles() -> float:
+	return 1.0 if pose in ["loose", "hips"] else 0.35 if pose in ["wait", "ready"] else 0.0
 
 
 func hand_rests(i: int, side: float, from: Vector3, tips: Basis, pace: float) -> Vector3:

@@ -1812,7 +1812,7 @@ func _defense(man: Man, qb: Man, hb: Man) -> void:
 		var back := maxf(13.0, deepest.middle.x + 5.0 + maxf(deepest.speed.x, 0.0) * 0.6)
 		# Until he has seen that it is a pass he keeps his own half: the other safety has the other one.
 		# Who runs past everybody at full speed is his: he gets over to him the earlier, the better he reads the game.
-		var threat := smoothstep(5.0, 12.0, deepest.middle.x + deepest.speed.x * man.rating("Defensive IQ", 60.0) * 0.006) * smoothstep(5.0, 8.0, deepest.speed.x)
+		var threat := smoothstep(5.0, 12.0, deepest.middle.x + deepest.speed.x * man.rating("Defensive IQ", 60.0) * 0.006) * smoothstep(5.0, 8.0, deepest.speed.x) * float(time > 1.25 + read * 0.3)
 		var across := clampf(deepest.middle.z * lerpf(0.35, 0.65, threat), -12.0, 12.0) if time > 1.25 + read * 0.3 else _stood[man.id].z * 0.9
 		var there := Vector3(back, 0, across)
 		# Backwards nobody keeps up with a sprinter: then he turns his hips and runs, and looks over his shoulder.
@@ -2142,6 +2142,15 @@ func _in_my_way(man: Man, by: Man, gap: Vector3, line: bool) -> bool:
 
 
 func _chase(man: Man, has: Man, line: bool) -> void:
+	_runs_down(man, has, line)
+	# Whoever keeps his chest to the runner has to be able to go the other way with the next step, so sideways and backwards he goes no
+	# faster than that allows, however fast his feet could.
+	var goes := man.want.normalized()
+	if goes != Vector3.ZERO:
+		man.want *= lerpf(0.55, 1.0, goes.dot(Vector3(sin(man.face), 0, cos(man.face))) * 0.5 + 0.5)
+
+
+func _runs_down(man: Man, has: Man, line: bool) -> void:
 	var gap := _flat(has.middle - man.middle)
 	var far := gap.length()
 	if man.flies >= 0.0 or _dives(man, has, gap):
