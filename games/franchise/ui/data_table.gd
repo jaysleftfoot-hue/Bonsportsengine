@@ -227,6 +227,7 @@ func _cell(look: Look, column: Array, place: Rect2, thing: Variant, color: Color
 		"strong", "bold":
 			look.say(self, place, str(value), look.strong, 17 if baseball else 15, color)
 		"plus":
-			look.say(self, place, "%+d" % int(value), look.label, size_of, color if is_at else (Look.GOOD if int(value) > 0 else (Look.BAD if int(value) < 0 else color)), HORIZONTAL_ALIGNMENT_CENTER)
+			if value != null:
+				look.say(self, place, "%+d" % int(value), look.label, size_of, color if is_at else (Look.GOOD if int(value) > 0 else (Look.BAD if int(value) < 0 else color)), HORIZONTAL_ALIGNMENT_CENTER)
 		_:
 			look.say(self, place, str(value), look.label, size_of, color, HORIZONTAL_ALIGNMENT_CENTER)

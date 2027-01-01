@@ -8,4 +8,6 @@ Covers of the seven games (`art/covers/`): supplied by the maker of the game.
 Recorded motion, the pitch and the throw in `watch/play/clips/pitch.json` (recording 124_01 of the CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, turned into directions of limbs and played on our own bodies):
 - "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 
+The fonts of the newspapers (`bse/presentation/press_fonts`): SIL Open Font License, names and license files in that folder.
+
 Everything else, teams, badges, icons, portraits and backdrops, was made for this game. No real leagues, clubs, schools' marks or players.

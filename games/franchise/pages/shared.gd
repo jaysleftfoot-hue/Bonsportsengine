@@ -29,7 +29,7 @@ static func money_text(man: Man, college: bool) -> String:
 static func desk(world: World, club: Club) -> Array:
 	var notes: Array = []
 	if not world.news.is_empty() and world.cursor > 0:
-		notes.append([world.news[0][1], world.date_text(world.news[0][0]), "calendar", func(app: Control) -> void: app.visit("News")])
+		notes.append([world.news[0][1], world.date_text(world.news[0][0]), "calendar", func(app: Control) -> void: app.visit("Newspaper")])
 	var hurt := club.men.filter(func(man: Man) -> bool: return man.hurt != "")
 	hurt.sort_custom(func(a: Man, b: Man) -> bool: return a.overall > b.overall)
 	if not hurt.is_empty():
