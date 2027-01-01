@@ -311,10 +311,11 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		hand_share[i] = move_toward(hand_share[i], 1.0 if goes else 0.0, time * (9.0 if goes else 4.0))
 		var on := after.on_left if i == 0 else after.on_right
 		var gets := 1.0 if on else 0.0
-		if on and hand_ball[i] < 1.0 and not after.dribbles:
-			# The nearer hand has it first. The other one is on it when it got there.
-			var away := body.palms[i].distance_to(ball_at + body.ahead)
-			if away >= 0.24 and away > body.palms[1 - i].distance_to(ball_at + body.ahead):
+		if on and not after.dribbles:
+			# The nearer hand has it first. The other one is on it when it got there, and no longer when it can't keep up.
+			var ball_is := ball_at + (body.ahead if hand_ball[i] < 1.0 else ball_aside)
+			var away := body.palms[i].distance_to(ball_is)
+			if away >= 0.24 and away > body.palms[1 - i].distance_to(ball_is):
 				gets = 0.5
 		hand_ball[i] = move_toward(hand_ball[i], gets, time * 10.0)
 	var near := INF

@@ -1056,11 +1056,16 @@ func _out_of_hands(skeleton: Skeleton3D, out: Transform3D, into: Transform3D, of
 		_ball_was = wanted
 		return off
 	# Between them it rolls to its place, and doesn't jump there.
-	first = first.move_toward(wanted, maxf(ROLLS, (far - 0.1) * 9.0) * _time)
+	first = first.move_toward(wanted, maxf(ROLLS, far * 14.0) * _time)
 	var round := Ball.RADIUS / size
 	var ball := into * first
 	var parts: Array = []
 	for i in 2:
+		if has[i] < 0.5 and has[1 - i] > has[i]:
+			# The hand that lets go makes room for the one that has it.
+			continue
+		# Fingers open for it. Only what can't make room holds it off.
+		_fingers.fold(skeleton, i, true, ball, round, 0.0001)
 		for part: Array in _fingers.segments(skeleton, i):
 			parts.append([part[0], part[1], round + (SKIN_FINGER if part[2] else SKIN_PALM) / size])
 		var wrist := skeleton.get_bone_global_pose(_arm[i]["end"]).origin
