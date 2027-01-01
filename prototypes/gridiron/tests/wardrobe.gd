@@ -246,7 +246,7 @@ func _measured(man: GridironFigure, who: String, pose: String, found: Dictionary
 			parts[name] = _drawn(man._parts[name])
 	var shirt: Dictionary = parts["shirt"]
 	var legs: Dictionary = parts["trousers_short"]
-	var low := 1.088
+	var low := 1.120
 	var shown := func(part: Dictionary, i: int) -> bool: return 1.0 - part["uv"][i].y > low
 	var trousers := _rays(legs, all)
 	var cloth := _rays(shirt, shown)
@@ -255,10 +255,11 @@ func _measured(man: GridironFigure, who: String, pose: String, found: Dictionary
 			_add(found, "sock through trousers", who, pose, _comes_out(parts[name], all, trousers))
 	_add(found, "arm through sleeve", who, pose, _comes_out(parts["arms"], func(part: Dictionary, i: int) -> bool: return absf(part["rest"][i].x) > 0.20, _rays(shirt, func(part: Dictionary, i: int) -> bool: return 1.0 - part["uv2"][i].y > 0.02), 0.03))
 	_add(found, "chest and neck through shirt", who, pose, _comes_out(parts["arms"], func(part: Dictionary, i: int) -> bool: return absf(part["rest"][i].x) <= 0.20, cloth))
-	var strap := _rays(parts["belt"], all)
-	var near := func(part: Dictionary, i: int) -> bool: return absf(part["rest"][i].y - 1.10) < 0.045 and part["rest"][i].y > low
+	# The strap itself: buckle and loops stand on it.
+	var strap := _rays(parts["belt"], func(part: Dictionary, i: int) -> bool: return part["color"][i].g < 0.1)
+	var near := func(part: Dictionary, i: int) -> bool: return part["rest"][i].y > low and part["rest"][i].y < 1.140
 	_add(found, "shirt through belt", who, pose, _comes_out(shirt, near, strap, 0.03))
-	_add(found, "trousers through belt", who, pose, _comes_out(legs, func(part: Dictionary, i: int) -> bool: return part["rest"][i].y > 1.07, strap, 0.03))
+	_add(found, "trousers through belt", who, pose, _comes_out(legs, func(part: Dictionary, i: int) -> bool: return part["rest"][i].y > 1.116 and part["rest"][i].y < 1.140, strap, 0.03))
 	# The head, with its neck, has other shapes than the bodies, but hangs on the same bones.
 	var head := _drawn(man.looks.head)
 	_add(found, "neck through collar", who, pose, _comes_out(head, func(part: Dictionary, i: int) -> bool: return part["rest"][i].y < 1.66, cloth, 0.05))
