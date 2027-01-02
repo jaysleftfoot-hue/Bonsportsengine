@@ -172,7 +172,7 @@ func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZER
 	super(seed_used, call["kind"], own)
 	# Football players are up again quickly.
 	for man in crowd.men:
-		man.springs = 1.25
+		man.springs = 1.5
 	_early = call.get("early", {})
 	if _early.is_empty():
 		return
@@ -198,6 +198,9 @@ func step() -> void:
 		for man in crowd.men:
 			if man.limp and man.rises < 0:
 				_goes_flat(man)
+	# While the play is on everybody wants back into it. After the whistle there is no hurry.
+	for man in crowd.men:
+		man.hurries = 1.0 if over < 0.0 else 0.5
 	if _early.is_empty():
 		super()
 		return
