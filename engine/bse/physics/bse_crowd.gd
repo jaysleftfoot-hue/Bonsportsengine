@@ -195,7 +195,7 @@ func tick(step: float, extra := Callable()) -> void:
 		man.check_fall(now, step)
 		man.breathe(step)
 	for i in range(holds.size() - 1, -1, -1):
-		if holds[i].man.limp and holds[i].man.down_at < now - 4.0:
+		if holds[i].man.limp and holds[i].man.down_at < now - 4.0 or _out_of_reach(holds[i]):
 			holds.remove_at(i)
 
 
@@ -508,7 +508,7 @@ const LETS_GO := 0.08
 func _out_of_reach(hold: Hold) -> bool:
 	var a := hold.on.x[BseAthlete.PARTS[hold.part * 2]]
 	var b := hold.on.x[BseAthlete.PARTS[hold.part * 2 + 1]]
-	return hold.man.x[7 + hold.hand].distance_to(a.lerp(b, hold.at)) > skin_of(hold.on, hold.part) + 0.06 + LETS_GO * (2.0 if hold.rests else 1.0)
+	return hold.man.x[7 + hold.hand].distance_to(a.lerp(b, hold.at)) > skin_of(hold.on, hold.part) + 0.06 + LETS_GO
 
 
 func _keep(hold: Hold, h: float) -> void:
