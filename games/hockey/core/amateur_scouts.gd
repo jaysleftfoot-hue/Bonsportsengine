@@ -17,7 +17,7 @@ const GROUPS := {"F": "forwards", "D": "defensemen", "G": "goalies"}
 const NEW_LEVEL := 15
 const LEVEL_SPREAD := 4.5
 ## How many skill points of each scout a new GM can spend again.
-const HANDED_OVER := 3
+const HANDED_OVER := 6
 ## The scouting points every scout brings for each of his levels.
 const POINTS_PER_LEVEL := 1
 ## How fast reports come in without anyone there, with a scout of NEW_LEVEL, and what his level, home and favorite players add.
@@ -78,11 +78,15 @@ static func _new_scout(league: League, dice: RandomNumberGenerator, home: String
 ## Gives a scout a taste and skills to go with his level. The last few are for the GM to choose.
 static func complete(league: League, scout: Scout) -> void:
 	var branches := SkillTree.branches("scout").keys()
-	if scout.favorite in branches or branches.is_empty():
+	if branches.is_empty():
 		return
-	var is_new := scout.favorite == ""
-	scout.favorite = branches[absi(hash("favorite/" + scout.name)) % branches.size()]
+	var is_new := scout.favorite == "" and scout.skills.is_empty() and scout.old_skills.is_empty()
+	if not scout.favorite in branches:
+		scout.favorite = branches[absi(hash("favorite/" + scout.name)) % branches.size()]
+	SkillTree.round_out(scout)
+	SkillTree.convert(scout)
 	if is_new:
+		SkillTree.open_own(scout)
 		SkillTree.spend_own(scout)
 		if not league.scouts_decide:
 			Staff.give_back(scout, HANDED_OVER)
@@ -95,6 +99,8 @@ static func new_year(league: League) -> void:
 	_regulars(league)
 	for scout: Scout in league.scouts.duplicate():
 		scout.age += 1
+		scout.book["years"] = int(scout.book["years"]) + 1
+		scout.book["restarted"] = false
 		if scout.age >= 68 and dice.randf() < 0.4:
 			var place := league.scouts.find(scout)
 			league.scouts[place] = _new_scout(league, dice, REGIONS.keys()[dice.randi() % REGIONS.size()], scout.region, [32, 50])
@@ -104,10 +110,8 @@ static func new_year(league: League) -> void:
 # --- Experience and skills ---
 
 ## Gives a scout experience. Ordinary work teaches a good one less, see Staff.routine().
-static func reward(league: League, scout: Scout, xp: int, is_routine := false) -> void:
-	var before := Staff.level(scout)
-	scout.xp += maxi(roundi(xp * (1.0 + gives(scout, "learning")) * (Staff.routine(scout) if is_routine else 1.0)), 1)
-	if Staff.level(scout) == before:
+static func reward(league: League, scout: Scout, xp: int, is_routine := false, deed := "") -> void:
+	if SkillTree.of("scout").reward([scout.book], maxf(xp * (1.0 + gives(scout, "learning")) * (Staff.routine(scout) if is_routine else 1.0), 1.0), {deed: 1} if deed != "" else {}).is_empty():
 		return
 	if league.scouts_decide:
 		SkillTree.spend_own(scout)
@@ -125,7 +129,7 @@ static func best_for(league: League, player: Player) -> Scout:
 static func drafted(league: League, player: Player) -> void:
 	var scout := best_for(league, player)
 	if scout and Scouting.share(player) >= WORKOUT_FROM:
-		reward(league, scout, A_PICK)
+		reward(league, scout, A_PICK, false, "picks")
 
 
 ## The young players the user drafted who are good enough by now make a name for those who found them.
@@ -137,7 +141,7 @@ static func _regulars(league: League) -> void:
 			continue
 		var scout := best_for(league, player)
 		if scout:
-			reward(league, scout, A_REGULAR)
+			reward(league, scout, A_REGULAR, false, "finds")
 
 
 ## What one scout's skills give of something, and what those of all of them do together.

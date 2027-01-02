@@ -51,6 +51,11 @@ var against := {}
 var natures: Array = NATURES
 ## What an ordinary assistant earns a year, in thousands.
 var wage := 400.0
+## All the experience it takes to get to each level, from level 0 on. Empty for the usual way up, see xp_for(). A game whose
+## coaches learn at a pace of their own says so here, and then asks need(), level_of() and progress_of().
+var curve := PackedInt32Array()
+## What the others on the staff learn while the head coach learns everything.
+var watching := WATCHING
 var problems: Array[String] = []
 var _skills := {}
 var _kinds := {}
@@ -58,14 +63,19 @@ var _kinds := {}
 
 ## Reads a tree. `own` is the file of a mod, whose kinds replace those with the same id and can be new.
 static func read(path: String, own := "") -> BseCoachTree:
-	var tree := BseCoachTree.new()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary:
-		tree.problems.append("%s can't be read." % path)
-		return tree
+		var none := BseCoachTree.new()
+		none.problems.append("%s can't be read." % path)
+		return none
+	return make(data, JSON.parse_string(FileAccess.get_file_as_string(own)) if own != "" and FileAccess.file_exists(own) else {}, own)
+
+
+## The same from what was in the files. `own` is only for the words when something is wrong with `more`.
+static func make(data: Dictionary, more: Variant = {}, own := "") -> BseCoachTree:
+	var tree := BseCoachTree.new()
 	var list: Array = data.get("kinds", [])
-	if own != "" and FileAccess.file_exists(own):
-		var more: Variant = JSON.parse_string(FileAccess.get_file_as_string(own))
+	if not (more is Dictionary and (more as Dictionary).is_empty()):
 		if more is Dictionary:
 			for key: String in ["jobs", "tastes", "natures", "wage"]:
 				if more.get(key) is Array:
@@ -153,7 +163,7 @@ static func points_at(at: int) -> int:
 
 
 func points(coach: Dictionary) -> int:
-	return points_at(level(coach)) - int(coach.get("lost", 0)) - spent(coach)
+	return points_at(level_of(coach)) - int(coach.get("lost", 0)) - spent(coach)
 
 
 func spent(coach: Dictionary) -> int:
@@ -163,6 +173,25 @@ func spent(coach: Dictionary) -> int:
 			for i in mini(int(coach["owned"][id]), STEPS):
 				sum += PRICES[i]
 	return sum
+
+
+## The same three for a game with a curve of its own.
+func need(at: int) -> int:
+	return xp_for(at) if curve.is_empty() else curve[clampi(at, 0, TOP)]
+
+
+func level_of(coach: Dictionary) -> int:
+	if curve.is_empty():
+		return level(coach)
+	var at := 1
+	while at < TOP and int(coach["xp"]) >= curve[at + 1]:
+		at += 1
+	return at
+
+
+func progress_of(coach: Dictionary) -> float:
+	var now := level_of(coach)
+	return 1.0 if now >= TOP else clampf(float(int(coach["xp"]) - need(now)) / (need(now + 1) - need(now)), 0.0, 1.0)
 
 
 # Learning
@@ -243,7 +272,7 @@ static func liking(coach: Dictionary, id: String) -> float:
 
 ## What he wants a year, in thousands.
 func pay(coach: Dictionary) -> int:
-	return maxi(roundi(wage * exp((level(coach) - USUAL) * 0.055) * float(nature(coach).get("pay", 1.0)) * (0.92 + 0.16 * (hash(coach["name"]) % 100) / 100.0) / 5.0), 1) * 5
+	return maxi(roundi(wage * exp((level_of(coach) - USUAL) * 0.055) * float(nature(coach).get("pay", 1.0)) * (0.92 + 0.16 * (hash(coach["name"]) % 100) / 100.0) / 5.0), 1) * 5
 
 
 ## How much of what a coach knows counts, by his place on the staff.
@@ -347,16 +376,16 @@ func gives(staff: Array) -> Dictionary:
 	return sum
 
 
-## The same for a whole league, by school. What counts against others is measured from the ordinary staff.
+## The same for a whole league, by school or whatever stands for a team. What counts against others is measured from the ordinary staff.
 func compare(staffs: Dictionary) -> Dictionary:
 	var all := {}
 	var usual := {}
-	for school: String in staffs:
+	for school: Variant in staffs:
 		all[school] = gives(staffs[school])
 		for effect: String in all[school]:
 			if against.has(effect):
 				usual[effect] = float(usual.get(effect, 0.0)) + float(all[school][effect]) / staffs.size()
-	for school: String in all:
+	for school: Variant in all:
 		for effect: String in usual:
 			all[school][effect] = float(all[school].get(effect, 0.0)) - usual[effect]
 	return all
@@ -364,12 +393,14 @@ func compare(staffs: Dictionary) -> Dictionary:
 
 # Staffs
 
-## "+8%", or "+1" for what is counted.
+## "+8%", "+1" for what is counted, or "+0.24" for a skill that says how many "digits" it wants.
 static func amount(skill_: Dictionary, steps: int) -> String:
 	var each: float = (skill_["gives"] as Dictionary).values()[0]
 	var sign_: String = skill_.get("sign", "+")
 	if skill_.get("count", false):
 		return "%s%d" % [sign_, roundi(each * steps)]
+	if skill_.has("digits"):
+		return sign_ + String.num(each * steps, int(skill_["digits"]))
 	return "%s%d%%" % [sign_, roundi(each * steps * 100.0)]
 
 
@@ -398,7 +429,7 @@ func new_coach(name: String, age: int, at: int, job: int, rng: RandomNumberGener
 		taste = kinds.map(func(one: Dictionary) -> String: return one["id"])
 	var first: String = taste[rng.randi_range(0, taste.size() - 1)]
 	var second: String = kinds[rng.randi_range(0, kinds.size() - 1)]["id"]
-	return {"name": name, "age": age, "face": rng.randi_range(0, 9999), "xp": xp_for(at) + rng.randi_range(0, maxi(xp_for(at + 1) - xp_for(at) - 1, 0)) if at < TOP else xp_for(TOP),
+	return {"name": name, "age": age, "face": rng.randi_range(0, 9999), "xp": need(at) + rng.randi_range(0, maxi(need(at + 1) - need(at) - 1, 0)) if at < TOP else need(TOP),
 		"kind": first, "second": second, "nature": "" if job == 0 and at < USUAL and age < 36 else natures[rng.randi_range(0, natures.size() - 1)]["id"], "talent": rng.randf_range(0.8, 1.2), "seat": job, "owned": {}, "opened": [], "deeds": {}, "lost": 0, "restarted": false, "years": 0, "won": 0, "beaten": 0}
 
 
@@ -413,16 +444,17 @@ func grown_coach(name: String, age: int, at: int, job: int, rng: RandomNumberGen
 
 
 ## Experience for everybody, and what they have done. Returns who has reached a new level: [[place, level]].
-func reward(staff: Array, xp: float, done := {}) -> Array:
+## `worth` says how much of it still teaches somebody: (coach) -> 0 to 1.
+func reward(staff: Array, xp: float, done := {}, worth := Callable()) -> Array:
 	var news: Array = []
 	var help := staff.map(func(coach: Dictionary) -> float: return float(nature(coach).get("helps", 0.0)))
 	for i in staff.size():
 		var coach: Dictionary = staff[i]
-		var before := level(coach)
-		coach["xp"] = int(coach["xp"]) + roundi(xp * (1.0 if i == 0 else WATCHING) * float(nature(coach).get("learns", 1.0)) * float(coach.get("talent", 1.0)) * (1.0 + help.reduce(func(a: float, b: float) -> float: return a + b, 0.0) - help[i]))
+		var before := level_of(coach)
+		coach["xp"] = int(coach["xp"]) + roundi(xp * (1.0 if i == 0 else watching) * (float(worth.call(coach)) if worth.is_valid() else 1.0) * float(nature(coach).get("learns", 1.0)) * float(coach.get("talent", 1.0)) * (1.0 + help.reduce(func(a: float, b: float) -> float: return a + b, 0.0) - help[i]))
 		for deed: String in done:
 			coach["deeds"][deed] = int(coach["deeds"].get(deed, 0)) + int(done[deed])
-		var now := level(coach)
+		var now := level_of(coach)
 		if now > before:
 			news.append([i, now])
 	return news

@@ -29,6 +29,8 @@ var _order := 0
 var _loans: VBoxContainer
 ## What the user chose there, or null.
 var _loan_choice: Variant
+## Whether the new league gets sandbox mode.
+var _sandbox := false
 ## Holds the choice of difficulty, which starts with what the pack says, and what the user chose there, or null.
 var _level: VBoxContainer
 var _level_choice: Variant
@@ -83,6 +85,7 @@ func _build_side(side: VBoxContainer) -> void:
 	_pack_select.visible = ready_league == null
 	_level = UiKit.column(box, 4)
 	_loans = UiKit.column(box, 4)
+	_add_sandbox(UiKit.column(box, 4))
 	# A little in from the sides, so that its slanted ends stay inside the panel.
 	_start = UiKit.main_button(UiKit.margin(box, 5, 0), "START LEAGUE", _on_start)
 	_start.add_theme_font_override("font", UiKit.head_font)
@@ -172,6 +175,11 @@ func _show_loans() -> void:
 	LoanSetting.add(_loans, _league, func(every_team: bool) -> void: _loan_choice = every_team)
 
 
+func _add_sandbox(box: VBoxContainer) -> void:
+	OptionRow.toggle(box, BseSandbox.NAME, _sandbox, func(on: bool) -> void: _sandbox = on).narrow(130)
+	UiKit.paragraph(box, "%s %s" % [BseSandbox.ABOUT, BseSandbox.WARNING], UiKit.SMALL, UiKit.MUTED)
+
+
 func _list_teams() -> void:
 	var teams := _league.teams.duplicate()
 	if _order == 1:
@@ -244,6 +252,7 @@ func _on_start() -> void:
 	if _league == null or _team == null:
 		return
 	Owner.hire(_league, _team)
+	_league.sandbox = _sandbox
 	league_ready.emit(_league)
 
 

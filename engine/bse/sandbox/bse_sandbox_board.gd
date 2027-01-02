@@ -322,9 +322,12 @@ func _number(page: Control, room: Rect2, field: Dictionary) -> void:
 	show.call()
 	_shows.append(show)
 	var typed := func() -> void:
-		if not line.text.strip_edges().is_valid_float():
-			show.call()
+		# Leaving the field as it is must not round what it stands for.
+		var typed_in := line.text
+		show.call()
+		if line.text == typed_in or not typed_in.strip_edges().is_valid_float():
 			return
+		line.text = typed_in
 		var value := clampf(float(line.text), field["least"], field["most"])
 		if not is_equal_approx(value, float(field["now"].call())):
 			_put(field, value)

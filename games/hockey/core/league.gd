@@ -83,6 +83,14 @@ var pro_known := {}
 var pro_seen := {}
 ## Whether the user's head coach picks his own skills.
 var coach_decides := false
+## Whether the user may change everything in this league, see Sandbox. Once it is on it stays on.
+var sandbox := false:
+	set(on):
+		sandbox = sandbox or on
+## In sandbox mode: other teams accept every trade with the user that the rules allow.
+var any_trade := false
+## The assistants who can be hired between seasons, see Staff.
+var coach_market: Array[Coach] = []
 ## The farm league, junior leagues and leagues abroad. Null for packs that turn them off.
 var world: World
 ## The newspaper desk: recent editions and the running counts they are written from. See Newsroom.
@@ -445,7 +453,7 @@ func to_dict() -> Dictionary:
 		"draft": draft.to_dict() if draft else null, "last_generational": last_generational, "playoffs": playoffs.to_dict() if playoffs else null,
 		"market": market, "talent": talent, "overall_scale": overall_scale, "bids": bid_data, "trade_offers": offer_data,
 		"history": history, "retired": retired, "news": news, "owner": owner, "scouting_focus": scouting_focus, "scouting_board": scouting_board,
-		"scouts": scouts.map(func(scout: Scout) -> Dictionary: return scout.to_dict()), "scouts_decide": scouts_decide, "workouts": workouts, "pro_board": pro_board, "pro_known": pro_known, "pro_seen": pro_seen, "coach_decides": coach_decides,
+		"scouts": scouts.map(func(scout: Scout) -> Dictionary: return scout.to_dict()), "scouts_decide": scouts_decide, "workouts": workouts, "pro_board": pro_board, "pro_known": pro_known, "pro_seen": pro_seen, "coach_decides": coach_decides, "sandbox": sandbox, "any_trade": any_trade, "coach_market": coach_market.map(func(one: Coach) -> Dictionary: return one.to_dict()),
 		"world": world.to_dict(self) if world else null, "paper": paper.to_dict(),
 	}
 
@@ -516,6 +524,11 @@ static func from_dict(data: Dictionary) -> League:
 	league.pro_known = data.get("pro_known", {})
 	league.pro_seen = data.get("pro_seen", {})
 	league.coach_decides = bool(data.get("coach_decides", false))
+	league.sandbox = bool(data.get("sandbox", false))
+	league.any_trade = bool(data.get("any_trade", false))
+	for entry: Variant in data["coach_market"] if data.get("coach_market") is Array else []:
+		if entry is Dictionary:
+			league.coach_market.append(Coach.from_dict(entry))
 	league.scouts_decide = bool(data.get("scouts_decide", false))
 	if data.get("world") != null:
 		league.world = World.from_dict(data["world"], league)
@@ -539,5 +552,7 @@ static func from_dict(data: Dictionary) -> League:
 		# Only for a save from before there were scouts, or with some of them missing.
 		if not data.has("scouts") or not league.scouts.is_empty():
 			AmateurScouts.fill(league)
+		if not data.has("coach_market"):
+			Staff.open_market(league)
 	league.find_graphics()
 	return league

@@ -205,6 +205,8 @@ static func answer(league: League, offer: TradeOffer, team: Team, margin := MARG
 	var side := offer.side_of(team)
 	var gives: Array = offer.assets[side]
 	var gets: Array = offer.assets[1 - side]
+	if league.sandbox and league.any_trade and offer.side_of(league.user_team) >= 0 and team != league.user_team and not offer.is_empty():
+		return {"accepted": true, "reason": "Whatever you say, boss.", "short": 0.0, "share": 1.0}
 	if gives.is_empty():
 		return _no("There is nothing in it for you. Ask for something in return.", 0.0) if gets.is_empty() else _judge_gift(league, team, gets)
 	if gets.is_empty():

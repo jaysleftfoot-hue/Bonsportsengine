@@ -13,9 +13,9 @@ var _points: Label
 var _table_view: StatTable
 var _report: VBoxContainer
 var _team: Team
-## The scout whose skills are shown, and the skill the panel at the bottom is about.
+## The scout whose skills are shown, and the kind of skills on the right.
 var _scout: Scout
-var _skill := ""
+var _kind := ""
 
 
 func _ready() -> void:
@@ -294,7 +294,7 @@ func _free_points() -> int:
 
 func _where_points_come_from() -> String:
 	var skills := AmateurScouts.extra_points(league) - AmateurScouts.points_for_levels(league)
-	return "%d points a week: %d for everyone, %d for your scouts' levels and %d for their skills." % [Scouting.points(league), int(league.rules["scouting_points"]), AmateurScouts.points_for_levels(league), skills]
+	return "%d points a week: %d, plus %d for levels and %d for skills." % [Scouting.points(league), int(league.rules["scouting_points"]), AmateurScouts.points_for_levels(league), skills]
 
 
 func _build_scout(parent: Node, scout: Scout) -> void:
@@ -303,7 +303,7 @@ func _build_scout(parent: Node, scout: Scout) -> void:
 	badge.custom_minimum_size.x = 78
 	badge.size_flags_horizontal = Control.SIZE_FILL
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge.tooltip_text = "A better scout brings more points, works faster and is closer to the truth. " + SkillBoard.level_tip(scout)
+	badge.tooltip_text = "A better scout brings more points, works faster and is closer to the truth. " + _level_tip(scout)
 	var level := UiKit.label(badge, "Level %d" % Staff.level(scout), UiKit.TITLE)
 	level.add_theme_font_override("font", UiKit.head_font)
 	Meter.make(badge, Staff.progress(scout), 1.0, UiKit.TEAM_MARK, 6.0)
@@ -394,22 +394,40 @@ func _build_skills() -> void:
 		return
 	if not _scout in league.scouts:
 		_scout = league.scouts[0]
-	var people := UiKit.scroll(_body)
-	people.add_theme_constant_override("separation", UiKit.SPACE)
-	var frame := people.get_parent() as Control
-	frame.custom_minimum_size.x = 300
-	frame.size_flags_horizontal = Control.SIZE_FILL
-	for scout in league.scouts:
-		var free := SkillTree.points(scout)
-		var specialty := SkillTree.specialty(scout)
-		SkillBoard.card(people, scout, "In " + str(AmateurScouts.REGIONS[scout.region][0]), "%d, best with %s, %s" % [scout.age, AmateurScouts.GROUPS[scout.knack], str(SkillTree.branches("scout")[specialty]["title"]).to_lower()],
-			[[UiKit.plural(free, "skill point") + " to spend", UiKit.go_ink() if free > 0 else UiKit.MUTED]], scout == _scout, false, func() -> void:
-				_scout = scout
-				refresh.call_deferred())
-	UiKit.paragraph(people, "Scouts learn from every week on the road, full reports, the gems and busts they call, and the players you draft because of them.", UiKit.SMALL, UiKit.MUTED)
-	var board := SkillBoard.make(_body, _scout, _skill, not league.scouts_decide)
-	_skill = board.chosen
-	board.picked.connect(func(id: String) -> void:
-		_skill = id
+	var room := Control.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(room)
+	room.resized.connect(_show_board.bind(room), CONNECT_DEFERRED)
+
+
+## The page of one scout, as big as the room there is.
+func _show_board(room: Control) -> void:
+	if room.is_queued_for_deletion() or not room.is_inside_tree() or room.size.x < 700.0:
+		return
+	UiKit.clear(room)
+	var board := CoachPage.make("scout", league.scouts, league.scouts.find(_scout), _kind, league.user_team)
+	board.has_boss = false
+	board.may = not league.scouts_decide
+	board.names = league.scouts.map(func(scout: Scout) -> String: return scout.name)
+	board.facts_of = func(book: Dictionary) -> Array:
+		for scout in league.scouts:
+			if is_same(scout.book, book):
+				return [["Works in", AmateurScouts.REGIONS[scout.region][0]], ["Best with", AmateurScouts.GROUPS[scout.knack]]]
+		return []
+	board.changed.connect(func(words: String) -> void:
+		_kind = board.chosen
+		changed.emit.call_deferred(words))
+	board.coach_chosen.connect(func(which: int) -> void:
+		_scout = league.scouts[which]
+		_kind = ""
 		refresh.call_deferred())
-	board.learned.connect(func(text: String) -> void: changed.emit.call_deferred(text))
+	board.size = room.size
+	room.add_child(board)
+
+
+static func _level_tip(scout: Scout) -> String:
+	var now := Staff.level(scout)
+	if now >= Staff.TOP_LEVEL:
+		return "He is as good as it gets."
+	return "%d more experience to level %d. Most scouts start around level %d, and level %d is for the Hall of Fame." % [Staff.xp_for(now + 1) - scout.xp, now + 1, AmateurScouts.NEW_LEVEL, Staff.TOP_LEVEL]
