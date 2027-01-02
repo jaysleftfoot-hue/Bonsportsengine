@@ -852,7 +852,7 @@ func _keeps_arms_round() -> void:
 			var far := (mid - man.chest()).normalized()
 			var own := (man.x[3 + k] - man.x[4 - k]).slide(far).normalized()
 			var past := smoothstep(0.02, 0.10, (man.x[7 + k] - mid).dot(far) + 0.06)
-			man.hand_to[k] = mid + (own * lerpf(1.0, 0.5, past) + far * lerpf(0.2, 0.9, past)) * (has.thick[part] + 0.04)
+			man.hand_to[k] = mid + (own * lerpf(1.0, 0.5, past) + far * lerpf(0.2, 0.9, past)) * (BseCrowd.skin_of(has, part) + 0.04)
 			man.hand_to[k].y = maxf(man.hand_to[k].y, man.ground[7 + k] + 0.05)
 			_opens_elbows(man)
 			man.hugs = true
@@ -2349,6 +2349,32 @@ func _run_with(man: Man) -> void:
 		man.lean = 0.42 + 0.06 * hang
 		man.low = 0.90 - 0.035 * hang
 		man.want *= 1.0 - 0.13 * hang
+		_legs_give(man)
+	else:
+		_carried = maxf(_carried - STEP * 0.5, 0.0)
+
+
+## Nobody runs on for long with men hanging on him. Each one who has lost his feet and holds on counts with all he weighs, one who stands and
+## has both arms round him with a part of it. So long do the runner's legs take one man of his own weight, in seconds: at no rating, and for
+## each point of breaking tackles and of strength. He sinks as they tire, and then they give. Estimates.
+const LEGS_TAKE := Vector3(0.10, 0.0040, 0.0015)
+const STANDS_ON_HIM := 0.60
+const SINKS := 0.22
+var _carried := 0.0
+func _legs_give(man: Man) -> void:
+	var load := 0.0
+	for other in crowd.men:
+		if other.team == man.team:
+			continue
+		var hands := crowd.hands_on(other, man)
+		if hands > 0 and other.limp or hands == 2:
+			load += other.weight / man.weight * (1.0 if other.limp else STANDS_ON_HIM)
+	_carried = _carried + STEP * load if load > 0.0 else maxf(_carried - STEP * 0.5, 0.0)
+	var takes := LEGS_TAKE.x + man.rating("Break tackle", 60.0) * LEGS_TAKE.y + man.rating("Strength", 60.0) * LEGS_TAKE.z
+	man.low -= SINKS * smoothstep(0.2, 1.0, _carried / takes)
+	if _carried > takes:
+		_carried = 0.0
+		man.goes_down(crowd.now)
 
 
 func _defense(man: Man, qb: Man, hb: Man) -> void:
@@ -2657,7 +2683,7 @@ func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 ## How long until a dive arrives, in seconds, and how far beyond his arms it takes him in that time, in metres.
 const DIVE_TAKES := 0.30
 ## How long he lets himself be dragged before he hangs on with all his weight, in seconds, less what a good tackler knows; an estimate.
-const HANGS_ON := 1.0
+const HANGS_ON := 0.65
 const DRAGGED := 1.3
 ## How much more two arms closed round a man hold than each hand alone; an estimate.
 const WRAP := 2.2
@@ -2740,7 +2766,8 @@ func _drag_down(man: Man, has: Man) -> void:
 	for hold in crowd.holds:
 		locked = locked or hold.man == man and hold.on == has and _wrapped.has(hold)
 	var dragged := _flat(has.speed).dot(through) > 1.5
-	if since > (HANGS_ON if locked and dragged else DRAGGED if dragged else 1.6) - man.rating("Tackling", 55.0) * 0.003 and has.speed.length() > 1.0:
+	var tackles := man.rating("Tackling", 55.0) * 0.003
+	if since > (DRAGGED if dragged else 1.6) - tackles and has.speed.length() > 1.0 or locked and since > HANGS_ON - tackles:
 		man.goes_down(crowd.now)
 
 
@@ -2764,7 +2791,7 @@ const AGAINST_HIM := 0.06
 
 
 ## A hand that has him doesn't stay where it landed: it slides along his body, each on its own side, until the two meet behind him.
-const SLIDES_ROUND := 0.7
+const SLIDES_ROUND := 0.95
 const HANDS_MEET := 0.35
 ## The runner's lean in the crowd while he hardly gets ahead, in radians; an estimate.
 const SLOW_LEAN := 0.50
@@ -2786,7 +2813,7 @@ func _other_arm(man: Man, has: Man, hold: BseCrowd.Hold) -> void:
 	_opens_elbows(man)
 	var far := _flat(at - man.chest()).normalized()
 	var own := Vector3(far.z, 0, -far.x) * (1.0 - 2.0 * k)
-	var wide := has.thick[hold.part] + 0.04
+	var wide := BseCrowd.skin_of(has, hold.part) + 0.04
 	# Beside him first, and behind him once the hand is past his side.
 	var past := smoothstep(0.02, 0.10, _flat(man.x[7 + k] - at).dot(far) + 0.06)
 	man.hand_to[k] = at + (own * lerpf(1.0, 0.5, past) + far * lerpf(0.2, 0.9, past)) * wide
@@ -2807,7 +2834,7 @@ func _grabs_legs(has: Man) -> void:
 				# In front of him, and no further than a bent arm gets.
 				if far < best and far < ARMS_LENGTH * man.size and (at - from).dot(man.facing.z) > 0.0:
 					best = far
-					man.hand_to[k] = at + (at - from).normalized() * has.thick[part]
+					man.hand_to[k] = at + (at - from).normalized() * BseCrowd.skin_of(has, part)
 			if best < INF:
 				man.hugs = true
 				crowd.take_hold(man, k, has, GRABS_WITH, [8, 9, 10, 11], _grabs_from(man))
@@ -2826,7 +2853,7 @@ func _slides_round(man: Man, has: Man, hold: BseCrowd.Hold) -> Vector3:
 	_opens_elbows(man)
 	crowd.slides_on(hold, ON_SHINS if hold.part >= 10 else ON_HIM)
 	var at := has.x[Man.PARTS[hold.part * 2]].lerp(has.x[Man.PARTS[hold.part * 2 + 1]], hold.at)
-	var wide := has.thick[hold.part] + 0.04
+	var wide := BseCrowd.skin_of(has, hold.part) + 0.04
 	if hold.part >= 8:
 		# Round both legs, not round one of them.
 		var other := hold.part ^ 1
