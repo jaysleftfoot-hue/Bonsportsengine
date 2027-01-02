@@ -18,6 +18,8 @@ uniform vec3 mark_color : source_color = vec3(0.1);
 uniform float cut = 0.0;
 // Sleeves: from where to where along the arm or leg.
 uniform vec2 run = vec2(0.0, 1.0);
+// On a leg: where the shorts end, as far down it as 1 is the ankle.
+uniform float hem = 0.0;
 
 // Pushes it out, for a headband over thick hair.
 uniform float outward = 0.0;
@@ -27,6 +29,10 @@ uniform bool trousers = false;
 void vertex() {
 	// Off the skin, which bends in its own way. A pad on a limb is a close sleeve, 7 mm over the skin and thinner at its ends.
 	VERTEX += NORMAL * (part == 4 ? 0.0024 - 0.0026 * step(0.008, outward) * smoothstep(0.022, 0.0, 1.0 - UV2.y) : outward);
+	if (part == 4) {
+		// Under the shorts it gives way like the leg it is on (limb.gdshader), or a thigh that comes up would push it through the cloth.
+		VERTEX -= NORMAL * (0.024 * smoothstep(hem - 0.015, hem - 0.055, UV.x) + 0.030 * smoothstep(hem - 0.040, hem - 0.110, UV.x));
+	}
 	if (trousers) {
 		VERTEX += NORMAL * 0.027 * smoothstep(0.040, 0.085, 1.0 - UV.y);
 	}

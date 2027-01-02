@@ -25,6 +25,9 @@ var speed := 1
 var is_paused := false
 ## For tests and films: the game that is played, and no replays.
 var game_seed := 0
+## For a guest from another game, see GuestGame: what television shows, and how big the place is.
+var shown_by := {}
+var size := -1
 var replays := true
 
 var bug: BseScorebug
@@ -71,7 +74,7 @@ func _ready() -> void:
 	sim.happened.connect(_on_happened)
 	sim.begin(fixture.home, fixture.away, fixture.neutral, game_seed)
 	var host := fixture.home
-	_gym = Gym.make(host.school, host.name, host.primary, host.secondary, league.sponsors, [], GymScreen.size_of(league, host))
+	_gym = Gym.make(host.school, host.name, host.primary, host.secondary, league.sponsors, [], size if size >= 0 else GymScreen.size_of(league, host), sim.rules)
 	add_child(_gym)
 	_gym.fill([host.primary, host.secondary, fixture.away.primary, fixture.away.secondary] as Array[Color], host.id.hash())
 	camera = LiveCamera.new()
@@ -205,7 +208,7 @@ func _picture() -> LiveFrame:
 
 ## 1 in the last minutes of a close game.
 func _nerves() -> float:
-	if sim.period() < 2:
+	if not sim.rules.is_late(sim.period()):
 		return 0.0
 	return smoothstep(240.0, 60.0, sim.seconds_left()) * smoothstep(12.0, 5.0, absf(sim.squad(0).points - sim.squad(1).points))
 
@@ -454,20 +457,21 @@ func end_replay() -> void:
 
 func _state() -> BugState:
 	var state := BugState.new()
+	state.rules = sim.rules
 	for side in 2:
 		var team := sim.squad(side)
 		state.points[side] = team.points
 		state.fouls[side] = team.fouls
 		state.timeouts[side] = team.timeouts
-	state.period = BugState.period_text(sim.period())
+	state.period = sim.rules.short_name(sim.period())
 	var left := sim.seconds_left()
 	state.clock = BugState.clock_text(left if left < 60.0 else ceilf(left))
-	state.share = snappedf(left / (1200.0 if sim.period() <= 2 else 300.0), 0.002)
+	state.share = snappedf(left / sim.rules.length_of(sim.period()), 0.002)
 	state.ball = sim.attack if sim.phase != LiveGame.Phase.BREAK else -1
 	state.shot_clock = ceili(sim.shot_clock) if sim.shot_clock < left and sim.phase == LiveGame.Phase.LIVE else -1
 	if left <= 0.0 and sim.phase == LiveGame.Phase.BREAK:
-		state.clock = "HALF" if sim.period() == 1 else "END"
-		state.period = "" if sim.period() == 1 else state.period
+		state.clock = sim.rules.break_name(sim.period())
+		state.period = "" if sim.rules.is_half(sim.period()) else state.period
 		state.ball = -1
 	if sim.phase == LiveGame.Phase.OVER:
 		return BugState.final(sim.result, state)
@@ -486,6 +490,8 @@ func _show_score(delta: float) -> void:
 		var text := str(log[-1][3])
 		if speed <= 4 and ("foul" in text.to_lower() or "timeout" in text.to_lower() or "steal" in text.to_lower() or "block" in text.to_lower()):
 			bug.tell(text)
+	for basket in _gym.court.baskets:
+		basket.show_time(state.shot_clock)
 	var mark := floorf(sim.seconds_left()) + sim.period() * 10000.0 + state.points[0] * 0.01 + state.points[1] * 0.0001
 	if mark != _shown and _gym.scoreboard or mark != _shown and not _gym.walls.is_empty():
 		_shown = mark
@@ -496,8 +502,9 @@ func _board(state: BugState) -> Dictionary:
 	var teams: Array[Team] = [fixture.home, fixture.away]
 	var data := Jumbotron.empty_data(teams[0].school, teams[0].primary, CourtPrints.ink_on(teams[0].primary, teams[0].secondary), teams[1].school, teams[1].primary, CourtPrints.ink_on(teams[1].primary, teams[1].secondary))
 	data["clock"] = state.clock
-	data["period"] = "1st half" if sim.period() == 1 else ("2nd half" if sim.period() == 2 else "Overtime")
+	data["period"] = sim.rules.board_name(sim.period())
 	data["ball"] = state.ball
+	data["many_fouls"] = sim.rules.foul_limit - 1
 	for side in 2:
 		var players: Array = []
 		for man: LiveMan in sim.fives[side]:
@@ -519,7 +526,7 @@ func _build_hud() -> void:
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_cover)
 	_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bug = Scorebug.create(Networks.plan(league, fixture), fixture.home, fixture.away)
+	bug = Scorebug.create(Networks.plan(league, fixture) if shown_by.is_empty() else shown_by, fixture.home, fixture.away, sim.rules)
 	bug.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(bug)
 	bug.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

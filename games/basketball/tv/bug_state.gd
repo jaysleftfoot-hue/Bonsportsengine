@@ -3,7 +3,8 @@ extends BseBugState
 ## What a score graphic shows at one moment of a basketball game, with fouls and timeouts. See BseBugState.
 ## The game engine of today fills it from its log. The 3D game will fill it from the live game, with the shot clock.
 
-const TIMEOUTS := 4
+## The rules of the game it shows.
+var rules := GameRules.new()
 
 ## Team fouls of this half.
 var fouls: Array[int]:
@@ -14,7 +15,7 @@ var fouls: Array[int]:
 
 
 func _init() -> void:
-	timeouts = [TIMEOUTS, TIMEOUTS]
+	timeouts = [rules.timeouts, rules.timeouts]
 
 
 ## The state after line `index` of a game's log. After the last one the game is over.
@@ -47,7 +48,7 @@ static func final(result: GameResult, last: BugState = null) -> BugState:
 	state.finished = true
 	state.winner = result.winner()
 	state.clock = "FINAL"
-	state.period = result.overtime_text()
+	state.period = result.overtime_text() if not state.rules.is_pro else _pro_overtime(result)
 	state.share = 0.0
 	state.ball = -1
 	state.shot_clock = -1
@@ -55,12 +56,19 @@ static func final(result: GameResult, last: BugState = null) -> BugState:
 	return state
 
 
+static func _pro_overtime(result: GameResult) -> String:
+	var extra := result.periods.size() - 4
+	return "" if extra < 1 else ("OT" if extra == 1 else "%dOT" % extra)
+
+
 ## "BONUS" for a side whose opponents have fouled too often, or "".
 func bonus(side: int) -> String:
 	if finished or clock == "HALF":
 		return ""
 	var against := fouls[1 - side]
-	return "DOUBLE BONUS" if against >= 10 else ("BONUS" if against >= 7 else "")
+	if against < rules.bonus:
+		return ""
+	return "DOUBLE BONUS" if against >= rules.double_bonus and not rules.is_pro else "BONUS"
 
 
 ## Minutes and seconds, or tenths in the last minute when the time isn't whole.

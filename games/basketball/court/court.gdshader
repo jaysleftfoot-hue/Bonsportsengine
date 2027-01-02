@@ -1,11 +1,17 @@
 shader_type spatial;
-// A college court. All sizes are in feet and follow the men's rule book, so every line is sharp from any distance.
+// A court, as made that of a college. All sizes are in feet and follow the rule books, so every line is sharp from any distance.
 
 uniform vec3 paint : source_color = vec3(0.1, 0.2, 0.5);
 uniform vec3 line : source_color = vec3(1.0);
 uniform vec3 wood : source_color = vec3(0.74, 0.49, 0.27);
 // The school's logo and words, over the whole floor.
 uniform sampler2D prints : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+// From the middle of the lane to its line, and the three-point line: from the basket, from the middle in the corners, and how deep
+// those go.
+uniform float lane_line = 6.0;
+uniform float arc = 22.146;
+uniform float corner = 21.656;
+uniform float corner_deep = 9.88;
 uniform vec2 floor_size = vec2(114.0, 66.0);
 
 varying vec3 place;
@@ -59,7 +65,7 @@ void fragment() {
 
 	// Paint: the lanes and everything outside the lines. The grain shows through a little.
 	float in_court = band(abs(p.x), -1.0, 47.0) * band(side, -1.0, 25.0);
-	float lane = band(deep, 0.0, 19.0) * band(side, -1.0, 6.0) * in_court;
+	float lane = band(deep, 0.0, 19.0) * band(side, -1.0, lane_line) * in_court;
 	float painted = max(lane, 1.0 - in_court);
 	color = mix(color, paint * (1.0 + grain * 0.10 * near), painted);
 
@@ -72,16 +78,16 @@ void fragment() {
 	mark = max(mark, band(side, 25.0, 25.0 + W) * band(abs(p.x), -1.0, 47.0 + W));
 	mark = max(mark, band(p.x, -W * 0.5, W * 0.5) * band(side, -1.0, 25.0));
 	mark = max(mark, band(length(p), 6.0 - W, 6.0));
-	mark = max(mark, band(side, 6.0 - W, 6.0) * band(deep, 0.0, 19.0));
-	mark = max(mark, band(deep, 19.0 - W, 19.0) * band(side, -1.0, 6.0));
+	mark = max(mark, band(side, lane_line - W, lane_line) * band(deep, 0.0, 19.0));
+	mark = max(mark, band(deep, 19.0 - W, 19.0) * band(side, -1.0, lane_line));
 	mark = max(mark, band(length(vec2(deep - 19.0, side)), 6.0 - W, 6.0) * step(19.0, deep));
 	// Where players stand for free throws.
 	float spots = band(deep, 7.0, 8.0) + band(deep, 11.0, 11.0 + W) + band(deep, 14.17, 14.17 + W) + band(deep, 17.33, 17.33 + W);
-	mark = max(mark, clamp(spots, 0.0, 1.0) * band(side, 6.0, 6.67));
-	// The three-point line: 22 feet and 1 3/4 inches from the basket, straight in the corners.
+	mark = max(mark, clamp(spots, 0.0, 1.0) * band(side, lane_line, lane_line + 0.67));
+	// The three-point line, straight in the corners.
 	vec2 hoop = vec2(deep - 5.25, side);
 	float far = length(hoop);
-	mark = max(mark, deep < 9.88 ? band(side, 21.656 - W, 21.656) * band(deep, 0.0, 20.0) : band(far, 22.146 - W, 22.146));
+	mark = max(mark, deep < corner_deep ? band(side, corner - W, corner) * band(deep, 0.0, 20.0) : band(far, arc - W, arc));
 	// The arc under the basket where no charge is called.
 	mark = max(mark, deep > 5.25 ? band(far, 4.0, 4.0 + W) : band(side, 4.0, 4.0 + W) * band(deep, 4.0, 6.0));
 	// Coaching boxes, on the side with the benches.

@@ -129,6 +129,49 @@ func apply(model: Node3D, skeleton: Skeleton3D, rest: Dictionary) -> void:
 		skeleton.set_bone_pose_position(index, now.origin)
 
 
+## His trunk in his jersey and shorts, measured on the model, from the bottom up: [bone, how high, half as wide, back, front].
+const TRUNK := [
+	["pelvis", 0.95, 0.245, -0.176, 0.103], ["pelvis", 1.02, 0.230, -0.183, 0.098], ["pelvis", 1.09, 0.205, -0.175, 0.098],
+	["spine", 1.17, 0.197, -0.150, 0.118], ["spine", 1.24, 0.190, -0.143, 0.116], ["spine", 1.31, 0.168, -0.150, 0.107],
+	["chest", 1.38, 0.168, -0.152, 0.105], ["chest", 1.45, 0.190, -0.152, 0.103], ["chest", 1.52, 0.162, -0.155, 0.100],
+]
+## The same for a leg of the shorts, from the hip to the knee: the middle of it at both ends, and how thick it and the bare leg are.
+const LEG_FROM := Vector3(0.150, 0.95, -0.032)
+const LEG_TO := Vector3(0.172, 0.60, -0.018)
+const CLOTH := 0.118
+const BARE := 0.078
+## Where each length of shorts ends on that line.
+const HEMS := {"short": 0.50, "medium": 0.74, "long": 1.0}
+
+
+## The shape his own arms stay out of, for `BseOwnBody`. rest holds the rests as they were modelled.
+func own_body(skeleton: Skeleton3D, rest: Dictionary, shorts: String) -> BseOwnBody:
+	var at := {}
+	for index in skeleton.get_bone_count():
+		var parent := skeleton.get_bone_parent(index)
+		at[skeleton.get_bone_name(index)] = (at[skeleton.get_bone_name(parent)] as Transform3D if parent >= 0 else Transform3D()) * (rest[skeleton.get_bone_name(index)] as Transform3D)
+	var rings := []
+	for row: Array in TRUNK:
+		var bone: String = row[0]
+		var from: Transform3D = at[bone]
+		var thicker: Vector2 = (THICKER[bone] as Vector2) * heavy + (FRAME[bone] as Vector2) + Vector2.ONE * float(LOOSER.get(bone, 0.0)) * fit
+		var wide := (1.0 + thicker.x) * (1.0 + shoulders / SHOULDER * 0.8 if bone == "chest" else 1.0)
+		var deep := 1.0 + thicker.y
+		var middle := Vector3(0, (float(row[1]) - from.origin.y) * trunk, ((float(row[3]) + float(row[4])) * 0.5 - from.origin.z) * deep)
+		var back := from.basis.orthonormalized().inverse()
+		rings.append([skeleton.find_bone(bone), Transform3D(back, back * middle), Vector2(float(row[2]) * wide, (float(row[4]) - float(row[3])) * 0.5 * deep)])
+	var tubes := []
+	var thick := 1.0 + (THICKER["thigh"] as Vector2).x * heavy
+	for side: String in ["_L", "_R"]:
+		var from: Transform3D = at["thigh" + side]
+		var mirror := Vector3(1.0 if side == "_L" else -1.0, 1, 1)
+		var line := ((at["shin" + side] as Transform3D).origin - from.origin).normalized()
+		var size := _stretched(line, legs, thick)
+		var back := from.basis.inverse()
+		tubes.append([skeleton.find_bone("thigh" + side), back * (size * (LEG_FROM * mirror - from.origin)), back * (size * (LEG_TO * mirror - from.origin)), CLOTH * thick, BARE * thick, HEMS[shorts]])
+	return BseOwnBody.new(rings, tubes)
+
+
 ## The skin of a model stretched to fit this build.
 func fitted(skin: Skin) -> Skin:
 	var starts := {}

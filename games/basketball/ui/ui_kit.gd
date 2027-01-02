@@ -593,8 +593,14 @@ static func save_options() -> void:
 	file.save(OPTIONS_PATH)
 
 
+## Crests of teams that come from another game, by their id: see GuestGame.
+static var guests := {}
+
+
 ## The school's crest in its colors.
 static func team_picture(team: Team, size := 18) -> Texture2D:
+	if guests.has(team.id):
+		return guests[team.id]
 	var key := "%s/%s/%s/%s/%d" % [LeagueLoader.in_use, team.id, team.primary.to_html(), team.secondary.to_html(), size]
 	if not _pictures.has(key):
 		# A logo of its own goes before the drawn crest.

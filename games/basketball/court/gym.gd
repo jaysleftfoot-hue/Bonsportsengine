@@ -23,12 +23,12 @@ var seats: Array[Transform3D] = []
 var crowd: Crowd
 
 
-static func make(school: String, nickname: String, color: Color, second: Color, sponsors: Array = [], banners: Array = [], size := 2) -> Gym:
+static func make(school: String, nickname: String, color: Color, second: Color, sponsors: Array = [], banners: Array = [], size := 2, rules: GameRules = null) -> Gym:
 	var made := Gym.new()
 	made.primary = color
 	made.rows = ROWS_BY_SIZE[clampi(size, 0, 2)]
 	made.secondary = second
-	made.court = Court.make(school, nickname, color, second, str(sponsors[0]["name"]) if not sponsors.is_empty() else "")
+	made.court = Court.make(school, nickname, color, second, str(sponsors[0]["name"]) if not sponsors.is_empty() else "", rules)
 	made.add_child(made.court)
 	made._light()
 	made._walls()

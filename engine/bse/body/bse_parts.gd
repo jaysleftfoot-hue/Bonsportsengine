@@ -46,6 +46,15 @@ var skin := SKIN
 ## How far ahead he sees somebody coming, and how much sooner that lets him make room.
 var ahead := AHEAD
 var sooner := SOONER
+## How much further than from the rest of him a hand stays away from somebody's head, in metres.
+var off_heads := 0.0
+## The real shape of his trunk, when it is known: hands of others stop at that, and not at the round one.
+var shape: BseOwnBody
+## How much further than the rest of them two heads stay from each other.
+var heads_apart := 0.0
+## How much of a body each part weighs. What is left are the hands and the feet.
+const WEIGHS := {"trunk": 0.50, "head": 0.08, "upper arm_L": 0.027, "upper arm_R": 0.027, "forearm_L": 0.022, "forearm_R": 0.022,
+	"thigh_L": 0.10, "thigh_R": 0.10, "calf_L": 0.061, "calf_R": 0.061}
 var most: Array[float] = MOST.duplicate()
 ## The same as lists: every bone once and where it is now, and per part its name, which two of them it joins and how thick it is.
 var _used := PackedInt32Array()
@@ -105,6 +114,25 @@ func measure(time := 0.0) -> void:
 		_part("foot" + side, foot.origin + down * 0.035 * size - ahead * 0.02 * size, foot.origin + down * 0.045 * size + ahead * 0.15 * size, 0.042 * size)
 
 
+## How far his weight is off his feet along the floor, one way: below 0 behind his heels, above 0 ahead of his toes, and 0 over them. Nobody
+## stands like that without falling.
+func off_balance(way: Vector3) -> float:
+	var weight := 0.0
+	var all := 0.0
+	for name: String in WEIGHS:
+		weight += (parts[name][3] as Vector3).dot(way) * float(WEIGHS[name])
+		all += float(WEIGHS[name])
+	weight /= all
+	var back := INF
+	var front := -INF
+	for name: String in ["foot_L", "foot_R"]:
+		for end in 2:
+			var at := (parts[name][end] as Vector3).dot(way)
+			back = minf(back, at)
+			front = maxf(front, at)
+	return minf(weight - back, 0.0) + maxf(weight - front, 0.0)
+
+
 ## Puts a part where it is now, with its middle and how far it goes from there.
 func _part(name: String, from: Vector3, to: Vector3, thick: float) -> void:
 	var middle := (from + to) * 0.5
@@ -133,13 +161,15 @@ static func meet(one: BseParts, two: BseParts) -> void:
 		for with: String in two.parts:
 			var b: Array = two.parts[with]
 			var there: Vector3 = b[3]
-			var room: float = long + b[4]
+			var room: float = long + b[4] + (one.heads_apart if name == "head" else 0.0)
 			if half.distance_squared_to(there) > room * room:
 				continue
 			var near := Geometry3D.get_closest_points_between_segments(a[0], a[1], b[0], b[1])
 			var gap := near[0] - near[1]
 			var deep: float = a[2] + b[2] + one.skin - gap.length()
 			var his: int = MOVES[with]
+			if name == "head" and with == "head":
+				deep += maxf(one.heads_apart, two.heads_apart)
 			var out := gap.normalized()
 			deep += clampf(((b[5] as Vector3) - (a[5] as Vector3)).dot(out) * one.ahead, 0.0, one.sooner)
 			if out.length_squared() < 0.5:
@@ -189,7 +219,8 @@ func _stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, thick: float, tim
 				continue
 			var part: Array = other.parts[name]
 			var by: Vector3 = (part[5] as Vector3) * on
-			var room: float = part[4] + 0.30
+			var more := off_heads if name == "head" else 0.0
+			var room: float = part[4] + more + 0.30
 			if (wrist + goes).distance_squared_to((part[3] as Vector3) + by) > room * room:
 				continue
 			for turn in 2:
@@ -197,11 +228,17 @@ func _stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, thick: float, tim
 				var to := (wrist if turn == 0 else knuckles) + goes
 				var ends := Geometry3D.get_closest_points_between_segments(from, to, (part[0] as Vector3) + by, (part[1] as Vector3) + by)
 				var gap := ends[0] - ends[1]
-				var deep: float = (part[2] as float) + thick - gap.length()
+				var deep: float = (part[2] as float) + more + thick - gap.length()
 				if deep > 0.0 and gap.length_squared() > 0.000001:
 					# Near the elbow the wrist has further to go for the same way out.
 					var share := 1.0 if turn == 1 else clampf(ends[0].distance_to(from) / maxf(from.distance_to(to), 0.01), 0.4, 1.0)
 					goes += gap.normalized() * deep / share
+				if turn == 1 and name == "trunk" and other.shape != null and gap.length_squared() > 0.000001:
+					var out := gap.normalized()
+					var inside := 0.0
+					for share: float in [0.0, 1.0, 1.7]:
+						inside = maxf(inside, other.shape.world_out((wrist + goes).lerp(knuckles + goes, share) - by, thick * 0.7, out))
+					goes += out * inside
 	return goes
 
 

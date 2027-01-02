@@ -8,5 +8,5 @@ const GOAL_TIME := 2.4
 
 
 ## The design for a game. `shown` comes from Networks.plan().
-static func create(shown: Dictionary, home: Team, away: Team) -> BseScorebug:
-	return make_bug(BasketballBug.new(), shown, home, away)
+static func create(shown: Dictionary, home: Team, away: Team, rules: GameRules = null) -> BseScorebug:
+	return make_bug(BasketballBug.new(rules), shown, home, away)

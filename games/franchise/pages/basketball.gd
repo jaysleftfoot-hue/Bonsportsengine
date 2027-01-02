@@ -68,7 +68,10 @@ static func frame(on: Canvas) -> void:
 	elif not app.trail.is_empty():
 		Press.make(on, Rect2(24, 60, 110, 34), "Back", app.back)
 	if app.section != 0 or not app.trail.is_empty() or world.phase != "season":
-		Press.make(on, Rect2(1032, 60, 224, 34), Season.button(world), app.play, "main")
+		var can_watch := world.alive_now()
+		Press.make(on, Rect2(1032, 60, 148 if can_watch else 224, 34), Season.button(world), app.play, "main")
+		if can_watch:
+			Press.make(on, Rect2(1184, 60, 72, 34), "Watch", app.watch, "main")
 		if world.phase in ["season", "playoffs"]:
 			Press.make(on, Rect2(912, 60, 114, 34), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
 
@@ -103,8 +106,9 @@ static func home(on: Canvas) -> void:
 			look.say(to, Rect2(x - 6, room.position.y + 128, 162, 22), "%s   %d OVR" % [one.record(), one.overall], look.label, 15, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
 		look.say(to, Rect2(room.position.x, room.position.y + 30, room.size.x, 44), "AT", look.head_tilted, 28, look.quiet, HORIZONTAL_ALIGNMENT_CENTER)
 		FranchiseBug.sign_on(to, world.sport, shown["network"], Vector2(room.get_center().x, room.position.y + 84), 26))
-	Press.make(on, Rect2(36, 268, 236, 52), Season.button(world), app.play, "main")
-	Press.make(on, Rect2(280, 268, 112, 52), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
+	Press.make(on, Rect2(36, 268, 160, 52), Season.button(world), app.play, "main")
+	Press.make(on, Rect2(202, 268, 88, 52), "Watch", app.watch, "main")
+	Press.make(on, Rect2(296, 268, 96, 52), "Sim ahead", func() -> void: app.dive(Office.ahead, "Sim ahead"), "plain")
 	# What wants an answer.
 	on.paint(func(to: Canvas) -> void: look.panel(to, Rect2(24, 342, 380, 334), "On your desk"))
 	var notes := Shared.desk(world, club)

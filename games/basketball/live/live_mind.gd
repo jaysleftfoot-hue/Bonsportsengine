@@ -205,8 +205,9 @@ func set_up_free() -> void:
 	# His toes stay behind the line.
 	shooter.goal = game.spot(side, LiveGame.LINE + 0.29, 0)
 	var last := game.frees_left <= 1
-	var lane := [Vector2(0.9, 2.15), Vector2(0.9, -2.15), Vector2(2.85, 2.15), Vector2(2.85, -2.15)]
-	var ours := [Vector2(1.85, 2.15), Vector2(1.85, -2.15)]
+	var beside := game.rules.lane + 0.32
+	var lane := [Vector2(0.9, beside), Vector2(0.9, -beside), Vector2(2.85, beside), Vector2(2.85, -beside)]
+	var ours := [Vector2(1.85, beside), Vector2(1.85, -beside)]
 	var mine: Array = game.fives[side].filter(func(man: LiveMan) -> bool: return man != shooter)
 	mine.reverse()
 	var theirs: Array = game.fives[1 - side].duplicate()
@@ -238,10 +239,20 @@ func new_possession(side: int) -> void:
 	play = {"start": game.time, "side": side, "action": "", "next": game.time + 6.0 - int(game.squad(side).plan["pace"]) * 0.7, "drives": 0}
 	play["spots"] = []
 	for one: Vector2 in spots:
+		one = _past_the_line(one)
 		play["spots"].append(Vector2(one.x, one.y * flip))
 	for man in game.men:
 		man.job = ""
 		man.job_until = 0.0
+
+
+## A place for a three behind the line that this game is played with.
+func _past_the_line(one: Vector2) -> Vector2:
+	if not game.rules.is_pro:
+		return one
+	if absf(one.y) > 6.6:
+		return Vector2(one.x, signf(one.y) * 7.0)
+	return one * game.rules.arc / 6.75 if one.length() > 6.75 else one
 
 
 func place_of(man: LiveMan) -> Vector2:
@@ -300,11 +311,11 @@ func on_shot(by: LiveMan) -> void:
 func _worth(side: int) -> float:
 	var left := minf(game.shot_clock, game.seconds_left())
 	var pace: int = game.squad(side).plan["pace"]
-	var worth := 1.06 - (pace - 2) * 0.035
+	var worth := game.rules.patience - (pace - 2) * 0.035
 	worth -= 0.32 * (1.0 - clampf((left - 6.5) / 10.0, 0.0, 1.0))
 	worth -= 0.55 * (1.0 - clampf((left - 1.2) / 5.0, 0.0, 1.0))
 	var lead: int = game.squad(side).points - game.squad(1 - side).points
-	if game.period() >= 2 and game.seconds_left() < 120.0:
+	if game.rules.is_late(game.period()) and game.seconds_left() < 120.0:
 		if lead > 0:
 			worth += 0.10
 		elif lead < 0:
@@ -319,7 +330,7 @@ func shot_value(man: LiveMan, at: Vector2, room: float, moving := false) -> floa
 	if far > 9.5:
 		return 0.05
 	var three := game.is_three(man.side, at)
-	var error := ShotTouch.jumper(man.player, far)
+	var error := ShotTouch.jumper(man.player, far, game.rules.back())
 	error *= 1.0 + 0.62 * clampf((2.5 - room) / 1.5, 0.0, 1.0)
 	if moving:
 		error *= 1.1
@@ -330,7 +341,7 @@ func shot_value(man: LiveMan, at: Vector2, room: float, moving := false) -> floa
 	# What the coach asks for.
 	var taste: int = game.squad(man.side).plan["shots"]
 	if three:
-		value *= [0.97, 1.03, 1.10][taste]
+		value *= [0.97, 1.03, 1.10][taste] * game.rules.likes_threes
 	elif far > 3.2:
 		value *= [1.14, 1.09, 0.98][taste]
 	return value
@@ -829,7 +840,7 @@ func _bring_up(man: LiveMan, goal: Vector2, far: float) -> void:
 		var side := Vector2(-out.y, out.x)
 		var wave := sin(game.time * 1.7 + man.spot)
 		man.want = side * wave * 0.7 + game.handle.sway(man)
-		if far < 6.9:
+		if far < 6.9 + game.rules.arc - 6.75:
 			man.want -= out * 1.0
 		if man.at.y > 6.3 and man.want.y > 0.0 or man.at.y < -6.3 and man.want.y < 0.0:
 			man.want.y = 0.0
@@ -936,7 +947,7 @@ func _without_ball(man: LiveMan) -> void:
 			to = game.spot(man.side, 0.9, signf(man.at.y + 0.01) * 0.9)
 			pace = 0.95
 		"pop":
-			to = goal + (man.at - goal).normalized() * 7.2
+			to = goal + (man.at - goal).normalized() * (7.2 + game.rules.arc - 6.75)
 			pace = 0.8
 		"cut":
 			to = game.spot(man.side, 0.8, signf(man.at.y) * 0.8)
@@ -1121,7 +1132,7 @@ func _defend(man: LiveMan) -> void:
 
 ## Behind with little time, the only way to get the ball back is to stop the clock.
 func _foul_on_purpose(man: LiveMan, foe: LiveMan) -> void:
-	if game.period() < 2 or game.seconds_left() > 42.0 or game.seconds_left() < 1.5:
+	if not game.rules.is_late(game.period()) or game.seconds_left() > 42.0 or game.seconds_left() < 1.5:
 		return
 	var behind: int = game.squad(foe.side).points - game.squad(man.side).points
 	if behind < 1 or behind > 10 or (behind <= 3 and game.seconds_left() > 30.0):
