@@ -48,7 +48,7 @@ godot --headless --path . --import
 godot --headless --path . --script res://tests/test_league.gd
 ```
 
-The others are `test_sim`, `test_season`, `test_players`, `test_court`, `test_menus`, `test_mods` and `test_live`. Each ends with `ALL PASSED`. `test_live` is long: `-- play`, `-- joints`, `-- throws` or `-- watch` runs one part of it, so that the parts can run side by side.
+The others are `test_sim`, `test_season`, `test_players`, `test_court`, `test_menus`, `test_mods` and `test_live`. Each ends with `ALL PASSED`. `test_live` is long: `-- play`, `-- joints`, `-- throws`, `-- cores` or `-- watch` runs one part of it, so that the parts can run side by side.
 How players run, slide, dribble, shoot and lay the ball up comes from `live/motion.json`, made from recordings of real players; `mocap/make_motion/README.md` says how.
 `tests/measure.gd` plays seasons and prints the averages. `tests/measure_live.gd` does the same for the 3D game. `tests/measure_frame.gd` measures the milliseconds a frame takes.
 `tests/film_dribble.gd` films one player alone who dribbles or shoots, and `tests/measure_joints.gd` measures how far every joint bends in a live game.

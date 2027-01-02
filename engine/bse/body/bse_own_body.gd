@@ -19,7 +19,14 @@ var _rings: Array[Transform3D] = []
 var _low := Vector3.ZERO
 var _up := Vector3.UP
 var _long := 1.0
-var _tubes: Array = []
+## The thighs: where each begins and where it goes from there, the square of how long that is, how thick it is, how thick below the cloth,
+## and where the cloth ends.
+var _tops := PackedVector3Array()
+var _lines := PackedVector3Array()
+var _squares := PackedFloat64Array()
+var _rounds := PackedFloat64Array()
+var _bare := PackedFloat64Array()
+var _cloth := PackedFloat64Array()
 ## Where his skeleton stood in the world then.
 var stands := Transform3D.IDENTITY
 
@@ -32,21 +39,33 @@ func _init(rings: Array, legs: Array) -> void:
 		_local.append(ring[1])
 		_half.append(ring[2])
 	_legs = legs
+	for leg: Array in legs:
+		_rounds.append(leg[3])
+		_bare.append(leg[4])
+		_cloth.append(leg[5])
 	_rings.resize(_bones.size())
 
 
-func measure(skeleton: Skeleton3D) -> void:
-	stands = skeleton.global_transform
+## stood is where the skeleton stands, for somebody who is worked out on another core: only the first one may ask for it.
+func measure(skeleton: Skeleton3D, stood: Variant = null) -> void:
+	stands = skeleton.global_transform if stood == null else (stood as Transform3D)
 	for i in _bones.size():
 		_rings[i] = skeleton.get_bone_global_pose(_bones[i]) * _local[i]
 	_low = _rings[0].origin
 	var all := _rings[_rings.size() - 1].origin - _low
 	_long = all.length()
 	_up = all / _long
-	_tubes.clear()
-	for leg: Array in _legs:
+	_tops.resize(_legs.size())
+	_lines.resize(_legs.size())
+	_squares.resize(_legs.size())
+	for i in _legs.size():
+		var leg: Array = _legs[i]
 		var at := skeleton.get_bone_global_pose(leg[0])
-		_tubes.append([at * (leg[1] as Vector3), at * (leg[2] as Vector3), leg[3], leg[4], leg[5]])
+		var top := at * (leg[1] as Vector3)
+		var line := at * (leg[2] as Vector3) - top
+		_tops[i] = top
+		_lines[i] = line
+		_squares[i] = line.length_squared()
 
 
 ## How far something this thick at this place has to go that way to be out of him, or 0.
@@ -63,55 +82,52 @@ func _from_trunk(at: Vector3, thick: float, way: Vector3) -> float:
 	var k := mini(int(on), last - 1)
 	var share := on - k
 	var ring := _rings[k]
-	var next := _rings[k + 1]
 	var half := _half[k].lerp(_half[k + 1], share) + Vector2(thick, thick)
-	var off := at - ring.origin.lerp(next.origin, share)
+	var off := at - ring.origin.lerp(_rings[k + 1].origin, share)
 	var across := ring.basis.x
 	var ahead := ring.basis.z
-	return _leaves(Vector2(off.dot(across) / half.x, off.dot(ahead) / half.y), Vector2(way.dot(across) / half.x, way.dot(ahead) / half.y))
+	# From a place in the circle of size 1 that way to its edge.
+	var is_at := Vector2(off.dot(across) / half.x, off.dot(ahead) / half.y)
+	var c := is_at.length_squared() - 1.0
+	if c >= 0.0:
+		return 0.0
+	var goes := Vector2(way.dot(across) / half.x, way.dot(ahead) / half.y)
+	var a := goes.length_squared()
+	if a < 0.0001:
+		return 0.0
+	var b := is_at.dot(goes)
+	return (-b + sqrt(maxf(b * b - a * c, 0.0))) / a
 
 
 func _from_legs(at: Vector3, thick: float, way: Vector3) -> float:
 	var most := 0.0
-	for tube: Array in _tubes:
-		var from: Vector3 = tube[0]
-		var line: Vector3 = (tube[1] as Vector3) - from
-		var long := line.length_squared()
-		var share := (at - from).dot(line) / long
+	for i in _tops.size():
+		var hip := at - _tops[i]
+		var line := _lines[i]
+		var long := _squares[i]
+		var share := hip.dot(line) / long
 		if share > 1.0:
 			continue
 		if share < 0.0:
 			# The hip is round, and the cloth over it: between the trunk and a thigh that is bent there is no way in.
-			var hip := at - from
-			var ball: float = (tube[2] as float) + thick
+			var ball := _rounds[i] + thick
 			var left := hip.length_squared() - ball * ball
 			if left < 0.0:
 				var on := hip.dot(way)
 				most = maxf(most, -on + sqrt(on * on - left))
 			continue
-		var round: float = (tube[2] if share < tube[4] else tube[3]) + thick
-		var off := at - from - line * share
-		if off.length_squared() >= round * round:
+		var round := (_rounds[i] if share < _cloth[i] else _bare[i]) + thick
+		var off := hip - line * share
+		var far := off.length_squared()
+		if far >= round * round:
 			continue
 		var goes := way - line * (way.dot(line) / long)
 		var a := goes.length_squared()
 		if a < 0.05:
 			continue
 		var b := off.dot(goes)
-		most = maxf(most, (-b + sqrt(maxf(b * b - a * (off.length_squared() - round * round), 0.0))) / a)
+		most = maxf(most, (-b + sqrt(maxf(b * b - a * (far - round * round), 0.0))) / a)
 	return most
-
-
-## From a place in the circle of size 1 that way to its edge.
-static func _leaves(at: Vector2, way: Vector2) -> float:
-	var c := at.length_squared() - 1.0
-	if c >= 0.0:
-		return 0.0
-	var a := way.length_squared()
-	if a < 0.0001:
-		return 0.0
-	var b := at.dot(way)
-	return (-b + sqrt(maxf(b * b - a * c, 0.0))) / a
 
 
 ## The way out for an arm: one that hangs at his side goes out to that side, one in front of him goes ahead. side is 1 for the left arm.
@@ -126,13 +142,12 @@ func away(elbow: Vector3, wrist: Vector3, side: float, pushed := Vector3.ZERO) -
 
 ## How far a wrist has to go that way until the forearm and the hand are out of him. Near the elbow it has further to go for the same.
 func stops(elbow: Vector3, wrist: Vector3, knuckles: Vector3, way: Vector3) -> float:
-	var most := 0.0
-	for look: Array in LOOKS:
-		if look[0] == 1 and look[1] > 0.5:
-			most = maxf(most, way_out(elbow.lerp(wrist, look[1]), look[2], way) / (look[1] as float))
-		elif look[0] == 2:
-			most = maxf(most, way_out(wrist + (knuckles - wrist) * (look[1] as float), look[2], way))
-	return most
+	# The places of LOOKS from the middle of the forearm on, one by one, because this is asked all the time.
+	var hand := knuckles - wrist
+	var most := maxf(way_out(elbow.lerp(wrist, 0.6), 0.034, way) / 0.6, way_out(elbow.lerp(wrist, 0.9), 0.028, way) / 0.9)
+	most = maxf(most, way_out(wrist + hand * 0.5, 0.020, way))
+	most = maxf(most, way_out(wrist + hand * 1.0, 0.016, way))
+	return maxf(maxf(most, way_out(wrist + hand * 1.75, 0.008, way)), 0.0)
 
 
 ## How an elbow gets out of him with the hand staying where it is: round the line from the shoulder to the wrist, the way that is better,
@@ -162,7 +177,7 @@ func elbow_in(shoulder: Vector3, elbow: Vector3, wrist: Vector3, way: Vector3) -
 
 ## How far a place in the world has to go that way, in the world, to be out of his trunk.
 func world_out(at: Vector3, thick: float, way: Vector3) -> float:
-	if _tubes.is_empty():
+	if _tops.is_empty():
 		return 0.0
 	var size := stands.basis.get_scale().y
 	var back := stands.affine_inverse()
@@ -185,6 +200,5 @@ func deepest(shoulder: Vector3, elbow: Vector3, wrist: Vector3, knuckles: Vector
 
 ## A place on the cloth of a thigh, this share of the way down it, on the side that looks that way. i is 0 for the left leg.
 func on_leg(i: int, share: float, way: Vector3) -> Vector3:
-	var tube: Array = _tubes[i]
-	var line: Vector3 = (tube[1] as Vector3) - (tube[0] as Vector3)
-	return (tube[0] as Vector3) + line * share + way.slide(line.normalized()).normalized() * (tube[2] if share < tube[4] else tube[3])
+	var line := _lines[i]
+	return _tops[i] + line * share + way.slide(line.normalized()).normalized() * (_rounds[i] if share < _cloth[i] else _bare[i])

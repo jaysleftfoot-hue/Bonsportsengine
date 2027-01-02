@@ -213,6 +213,8 @@ func _nerves() -> float:
 	return smoothstep(240.0, 60.0, sim.seconds_left()) * smoothstep(12.0, 5.0, absf(sim.squad(0).points - sim.squad(1).points))
 
 
+## Who minds the ball, while all are worked out on many cores. Nobody else is told meanwhile where it went.
+var _minds: Array[LiveBody] = []
 ## The edges of what the camera shows.
 var _sees: Array[Plane] = []
 
@@ -278,6 +280,8 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 		figure.ball_speed = two.pace
 		figure.ball_loose = not one.held and not two.held
 	_sees = camera.get_frustum() if camera and camera.is_inside_tree() else ([] as Array[Plane])
+	# Everybody who moves in this picture, seen or not: the engine works them all out at the end of it, in this order.
+	var moved: Array[LiveBody] = []
 	# Whoever has it moves first: where his hands take the ball, everybody else's hands make room for it in the same picture.
 	var order := figures.keys()
 	for id: int in two.men:
@@ -296,6 +300,7 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 			figure.show_between(one.men.get(id, after), after, share, figure.waited, _ball_wanted)
 			if hides:
 				figure.skeleton.advance(figure.waited)
+			moved.append(figure.body)
 			figure.waited = 0.0
 		else:
 			figure.waited = 0.0
@@ -314,7 +319,15 @@ func _draw_between(one: LiveFrame, two: LiveFrame, share: float, passed: float) 
 			figure.show_between(one.others.get(who.id, after), after, share, figure.waited, _ball_wanted)
 			if stands:
 				figure.skeleton.advance(figure.waited)
+			moved.append(figure.body)
 			figure.waited = 0.0
+	if LiveCores.on:
+		var groups := LiveCores.groups_of(moved)
+		_minds = groups[0]
+		LiveCores.work_out(groups)
+		_minds = []
+	for figure: LiveFigure in _everybody():
+		figure.ball_aside = _ball_off
 
 
 ## Whether nobody can see who stands there, nor his shadow. He is worked out at every third picture then.
@@ -328,6 +341,10 @@ func _out_of_sight(place: Vector2) -> bool:
 ## Called as soon as the hands of the man who has it are where they are.
 func _ball_taken(off: Vector3) -> void:
 	_ball_off = off
+	if _minds:
+		for body in _minds:
+			body.figure.ball_aside = off
+		return
 	for figure: LiveFigure in _everybody():
 		figure.ball_aside = off
 

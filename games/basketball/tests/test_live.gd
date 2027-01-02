@@ -15,7 +15,7 @@ func _run() -> void:
 	for team in _league.teams.slice(0, 60):
 		team.set_order()
 		team.rotation()
-	# One part on its own, so that the parts can run side by side: play, steps, joints, throws or watch.
+	# One part on its own, so that the parts can run side by side: play, steps, joints, throws, cores or watch.
 	var part: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else ""
 	if part in ["", "play"]:
 		_games()
@@ -25,6 +25,8 @@ func _run() -> void:
 		await _joints()
 	if part in ["", "throws"]:
 		await _free_throws()
+	if part in ["", "cores"]:
+		await _cores()
 	if part in ["", "watch"]:
 		await _watched()
 	_finish()
@@ -491,6 +493,66 @@ func _joints_at(uneven: bool) -> void:
 
 
 ## Sends five men to the line and looks at how they stand, dip and let go.
+## The same game twice side by side, one worked out on one core and one on many: nobody stands any different.
+func _cores() -> void:
+	var views: Array[LiveView] = []
+	var fixture := Fixture.new()
+	fixture.home = _league.teams[3]
+	fixture.away = _league.teams[40]
+	for which in 2:
+		var view := LiveView.new()
+		view.league = _league
+		view.fixture = fixture
+		view.game_seed = 5
+		root.add_child(view)
+		view.set_process(false)
+		views.append(view)
+	var alike := 0
+	var other := 0
+	var ahead := 0
+	for picture in 600:
+		for which in 2:
+			seed(picture)
+			LiveCores.on = which == 1
+			views[which]._process(1.0 / 60.0)
+		for figure: LiveFigure in views[1]._everybody():
+			if figure.body._found and figure.body._found_in == Engine.get_process_frames():
+				ahead += 1
+		await process_frame
+		if picture % 3 == 0:
+			var one: Array = views[0]._everybody()
+			var two: Array = views[1]._everybody()
+			for i in one.size():
+				var a: LiveBody.Pose = one[i].body._found
+				var b: LiveBody.Pose = two[i].body._found
+				if a and b:
+					if a.at == b.at and a.turned == b.turned:
+						alike += 1
+					else:
+						other += 1
+	LiveCores.on = true
+	# Somebody who got up from the bench knows one who doesn't know him: they still belong together, and nobody is in two groups.
+	var bodies: Array[LiveBody] = []
+	for figure: LiveFigure in views[0].figures.values():
+		if figure.pose:
+			figure.body.solid.near.clear()
+			bodies.append(figure.body)
+	bodies[-1].solid.near.append(bodies[0].solid)
+	var placed := {}
+	var twice := 0
+	var together := false
+	for group: Array in LiveCores.groups_of(bodies):
+		together = together or (group.has(bodies[0]) and group.has(bodies[-1]))
+		for body: LiveBody in group:
+			twice += 1 if placed.has(body) else 0
+			placed[body] = true
+	_check(together and twice == 0 and placed.size() == bodies.size(), "everybody is in one group with all he touches")
+	_check(ahead > 2000, "many cores work the players out (%d times)" % ahead)
+	_check(alike > 2000 and other == 0, "on many cores everybody stands as on one (%d alike, %d not)" % [alike, other])
+	for view in views:
+		view.queue_free()
+
+
 func _free_throws() -> void:
 	var fixture := Fixture.new()
 	fixture.home = _league.teams[3]

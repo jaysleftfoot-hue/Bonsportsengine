@@ -90,10 +90,11 @@ func _init(of: Skeleton3D, body := BODY) -> void:
 
 
 ## time is how long ago he was measured last. With it he sees somebody coming, and not only when they touch.
-func measure(time := 0.0) -> void:
+## at is where his skeleton stands, for somebody who is worked out on another core: only the first one may ask for it.
+func measure(time := 0.0, at: Variant = null) -> void:
 	_took = time
 	_when = Engine.get_process_frames()
-	var out := skeleton.global_transform
+	var out: Transform3D = skeleton.global_transform if at == null else at
 	var size := out.basis.get_scale().y
 	for i in _used.size():
 		_places[i] = out * skeleton.get_bone_global_pose(_used[i]).origin
@@ -153,11 +154,20 @@ func _felt(what: int, deep: float, out: Vector3) -> void:
 static func meet(one: BseParts, two: BseParts) -> void:
 	var apart: Vector3 = (one.parts["trunk"][0] as Vector3) - (two.parts["trunk"][0] as Vector3)
 	apart = Vector3(apart.x, 0, apart.z).normalized()
+	# A ball round all of the other one: what isn't in it touches none of his parts.
+	var trunk: Vector3 = two.parts["trunk"][3]
+	var around := maxf(one.heads_apart, 0.0) + 0.001
+	var widest := 0.0
+	for b: Array in two.parts.values():
+		widest = maxf(widest, trunk.distance_to(b[3]) + b[4])
+	around += widest
 	for name: String in one.parts:
 		var a: Array = one.parts[name]
-		var mine: int = MOVES[name]
 		var half: Vector3 = a[3]
 		var long: float = a[4] + one.skin + one.sooner
+		if half.distance_squared_to(trunk) > (long + around) * (long + around):
+			continue
+		var mine: int = MOVES[name]
 		for with: String in two.parts:
 			var b: Array = two.parts[with]
 			var there: Vector3 = b[3]
