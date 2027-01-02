@@ -500,6 +500,8 @@ func make_pose(step: float) -> void:
 			turned = clampf(FEET_LEAD - ahead_by, 0.0, turned)
 		else:
 			turned = -clampf(FEET_LEAD + ahead_by, 0.0, -turned)
+	if whips == 0.0 and flies < 0.0 and speed.length() > 1.5:
+		turned = _as_far_as_his_legs_cross(turned)
 	_yaw = wrapf(_yaw + turned, -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
@@ -685,7 +687,7 @@ func make_pose(step: float) -> void:
 			apart = lerpf(apart, SHUFFLES, _strides)
 		var foot := Vector3((1.0 - 2.0 * i) * apart * size, 0.09, 0) + (dir * along + Vector3(0, lift, 0)) * moves
 		foot += foot_set(i)
-		foot += Vector3(_feet.x, 0, _feet.y * (1.0 - ahead if _feet.y < 0.0 else 1.0))
+		foot += Vector3(_beside(i, foot.x), 0, _feet.y * (1.0 - ahead if _feet.y < 0.0 else 1.0))
 		if stands_still and foot_to[i].is_finite():
 			foot = turn.inverse() * (foot_to[i] - Vector3(hips().x, 0, hips().z))
 			foot.y = 0.09
@@ -821,6 +823,41 @@ func braces() -> bool:
 ## How much he swings them at this speed: somebody who waits for what comes has his hands ready, and uses them to run when he has to run.
 func swings_by(pace: float) -> float:
 	return smoothstep(2.5, 4.5, pace) if pose == "ready" else 1.0
+
+
+## How far over to the other side of him a foot may stand when he turns on it, in metres for a man of 1.93 m.
+const CROSSES_MOST := 0.24
+
+
+## A foot that is down stays where it is while he turns, and so it comes to stand across under him. A hip lets it do that only so far:
+## then his hips wait for the next step. Turned on by force, the leg would lever his trunk over.
+func _as_far_as_his_legs_cross(turned: float) -> float:
+	var goes := Basis(Vector3.UP, _yaw + turned)
+	for i in 2:
+		if not plant[i].is_finite() or _shift[i] >= 0.0:
+			continue
+		var off := Vector3(plant[i].x - hips().x, 0, plant[i].z - hips().z)
+		var out := 1.0 - 2.0 * i
+		var was := off.dot(Basis(Vector3.UP, _yaw).x) * out
+		var now := off.dot(goes.x) * out
+		var most := -CROSSES_MOST * size
+		if now < most and now < was:
+			turned *= clampf((was - most) / (was - now), 0.0, 1.0)
+			goes = Basis(Vector3.UP, _yaw + turned)
+	return turned
+
+
+## How far a foot goes across to the other side of him when he has to step sideways under a push, in metres for a man of 1.93 m.
+const CROSSES := 0.12
+
+
+## How far to the side foot `i` goes for a push, when it would be at `there` without one. The outside foot steps out as far as the push
+## needs; the inside one stays under him. Put across just as far, it would pull its thigh up against the end of what his hip allows,
+## and that lever throws his trunk over: he fell on his face in a cut that nobody touched him in.
+func _beside(i: int, there: float) -> float:
+	var out := 1.0 - 2.0 * i
+	var goes := _feet.x * out
+	return maxf(goes, minf(-CROSSES * size - there * out, 0.0)) * out
 
 
 ## How much of the ground's speed a foot has when it lands, from 0 to 1.
