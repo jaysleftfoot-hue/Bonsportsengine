@@ -3891,7 +3891,7 @@
 			"team": "FOR",
 			"about": "Split one off from the herd and go right past him.",
 			"signature": ["Veer", "Crack Toss", "Go Routes"],
-			"mix": {"inside": 19.4, "outside": 16.5, "option": 23.3, "quarterback": 4.9, "quick": 7.5, "middle": 10.3, "deep": 5.3, "screen": 3.1, "action": 9.7},
+			"mix": {"inside": 19.4, "outside": 13.5, "option": 23.3, "quarterback": 4.9, "quick": 8.5, "middle": 12.3, "deep": 5.3, "screen": 3.1, "action": 9.7},
 			"seconds": 2,
 			"pages": {
 				"Split Backs": ["Veer", "Crack Toss", "Go Routes", "Tackle Trap", "Cross Country", "Out and Up", "Fade", "Trap Sweep", "Split Zone", "Drive", "Play Action Comeback", "Deep Comebacks", "Isolation", "Flea Flicker", "Speed Outs", "Reverse", "Quarterback Sneak", "Quarterback Keep", "Scissors", "Trap Option"],
@@ -3916,7 +3916,7 @@
 			"team": "IOW",
 			"about": "It pulls you in one way and takes you out the other.",
 			"signature": ["Veer", "Quick Outs", "Speed Option"],
-			"mix": {"inside": 19.2, "outside": 13.5, "option": 23.1, "quarterback": 4.8, "quick": 11.3, "middle": 10.1, "deep": 5.4, "screen": 3, "action": 9.6},
+			"mix": {"inside": 19.2, "outside": 10.5, "option": 23.1, "quarterback": 4.8, "quick": 12.3, "middle": 12.1, "deep": 5.4, "screen": 3, "action": 9.6},
 			"seconds": 2,
 			"pages": {
 				"Split Backs": ["Veer", "Quick Outs", "Quick Toss", "Stretch", "Smash Return", "Speed Outs", "Smash", "Play Action Comeback", "Fullback Dive", "Quarterback Sneak", "Mills", "Outside Veer", "Scissors", "Quarterback Keep", "Power O Weak", "Flea Flicker"],
@@ -3943,7 +3943,7 @@
 			"team": "HON",
 			"about": "Catch him if you can.",
 			"signature": ["Veer", "Quarterback Counter", "Post and Wheel"],
-			"mix": {"inside": 19.2, "outside": 13.5, "option": 23.1, "quarterback": 8.7, "quick": 7.4, "middle": 10.2, "deep": 5.2, "screen": 3.1, "action": 9.6},
+			"mix": {"inside": 19.2, "outside": 10.5, "option": 23.1, "quarterback": 8.7, "quick": 8.4, "middle": 12.2, "deep": 5.2, "screen": 3.1, "action": 9.6},
 			"seconds": 0,
 			"pages": {
 				"Split Backs": ["Veer", "Post and Wheel", "Toss Sweep", "Trap", "Long Trap", "Trap Option", "Duo", "Four Verticals", "Counter", "Counter Trey", "Quick Curls", "Waggle", "Bootleg", "Fade", "Sail", "Deep Comebacks", "Quarterback Sneak", "Quarterback Keep", "Stretch", "Go Routes"],
@@ -3968,7 +3968,7 @@
 			"team": "LOU",
 			"about": "Hover, then straight down.",
 			"signature": ["Veer", "Inside Zone", "Double Post"],
-			"mix": {"inside": 19.4, "outside": 13.6, "option": 23.3, "quarterback": 4.9, "quick": 8.3, "middle": 10.9, "deep": 6.7, "screen": 3.2, "action": 9.7},
+			"mix": {"inside": 19.4, "outside": 10.6, "option": 23.3, "quarterback": 4.9, "quick": 9.3, "middle": 12.9, "deep": 6.7, "screen": 3.2, "action": 9.7},
 			"seconds": 1,
 			"pages": {
 				"Split Backs": ["Veer", "Inside Zone", "Double Post", "Bootleg", "Zone Slice", "Hitches", "Quarterback Sneak", "Stretch", "Deep Comebacks", "Go Routes", "Quarterback Keep", "Waggle", "Post Curl", "Trap Option", "Texas", "Outside Zone", "Fade"],
@@ -3994,7 +3994,7 @@
 			"team": "BOU",
 			"about": "It gets loud on the edge.",
 			"signature": ["Veer", "Toss Sweep", "Bootleg"],
-			"mix": {"inside": 19, "outside": 18.1, "option": 22.9, "quarterback": 4.8, "quick": 7.4, "middle": 10.1, "deep": 5.2, "screen": 3.1, "action": 9.5},
+			"mix": {"inside": 19, "outside": 15.1, "option": 22.9, "quarterback": 4.8, "quick": 8.4, "middle": 12.1, "deep": 5.2, "screen": 3.1, "action": 9.5},
 			"seconds": 1,
 			"pages": {
 				"Split Backs": ["Veer", "Toss Sweep", "Bootleg", "Quick Toss", "Belly", "Outside Veer", "Double Corner", "Fade", "Sail", "Play Action Cross", "Snag", "Split Zone", "Counter Trey", "Quarterback Keep", "Post and Wheel", "Cross Country", "Spot Shallow", "Quarterback Sneak", "Angle", "Slant and Flat"],
@@ -5124,7 +5124,7 @@
 			"team": "BIR",
 			"about": "Takes up both lanes.",
 			"signature": ["Outside Zone", "Pin and Pull", "Bootleg"],
-			"mix": {"inside": 16.5, "outside": 31.1, "option": 1, "quarterback": 1, "quick": 11.9, "middle": 12.7, "deep": 5.5, "screen": 4.9, "action": 15.5},
+			"mix": {"inside": 16.5, "outside": 28.1, "option": 1, "quarterback": 1, "quick": 12.9, "middle": 14.7, "deep": 5.5, "screen": 4.9, "action": 15.5},
 			"seconds": 1,
 			"pages": {
 				"Singleback Ace": ["Outside Zone", "Pin and Pull", "Bootleg", "Tight End Screen", "Power", "Yankee", "Curl and Flat", "Quick Outs", "Double Corner", "Play Action Dig", "Deep Comebacks", "Inside Zone Weak", "Drive", "Fake Counter Post", "Slip Screen", "Slant and Flat"],
@@ -5151,7 +5151,7 @@
 			"team": "FAY",
 			"about": "Sideways until it's straight ahead.",
 			"signature": ["Stretch", "Play Action Cross", "Jet Sweep"],
-			"mix": {"inside": 16.5, "outside": 28.2, "option": 1, "quarterback": 1, "quick": 11.8, "middle": 12.7, "deep": 5.6, "screen": 4.9, "action": 18.4},
+			"mix": {"inside": 16.5, "outside": 25.2, "option": 1, "quarterback": 1, "quick": 12.8, "middle": 14.7, "deep": 5.6, "screen": 4.9, "action": 18.4},
 			"seconds": 2,
 			"pages": {
 				"Singleback Ace": ["Stretch", "Play Action Cross", "Y Cross", "Inside Zone Weak", "Isolation", "Pin and Pull", "Play Action Post", "Post and Wheel", "Fullback Trap", "Play Action Corner", "Flood", "Flea Flicker", "Snag", "Zone Slice", "Fake Counter Post", "Bench", "Draw", "Double Corner", "Tight End Screen", "Fullback Screen", "Veer"],
