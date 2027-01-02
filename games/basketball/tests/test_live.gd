@@ -238,7 +238,8 @@ func _steps_seen() -> void:
 					if pivot < 0 and down[1 - i] == was[1 - i]:
 						pivot = i
 					elif pivot == i and came_up:
-						again += 1
+						# A drawn foot leaves the floor a step later than the game's own, so the pivot seen here can be his free foot.
+						again += int(holder.steps.pivot == i)
 		if pivot >= 0 and down[pivot] and not came_up and holder.steps.feet[pivot].is_down:
 			apart = maxf(apart, figure.feet[pivot].at.distance_to(holder.steps.feet[pivot].at))
 		was = down
