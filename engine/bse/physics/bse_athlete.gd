@@ -1869,12 +1869,18 @@ func limit() -> void:
 	# that throws him: a limit takes away the movement into it and gives nothing back.
 	_before = x.duplicate()
 	_limits()
+	# His own joints never move the whole of him: what one part loses by this the others share, or a man who lies there alone would set off.
+	var whole := Vector3.ZERO
 	for i in POINTS:
 		var by := x[i] - _before[i]
 		var far := by.length()
 		if far < 0.00001:
 			continue
-		prev[i] += by * maxf(1.0 - (_before[i] - prev[i]).length() / far, 0.0)
+		var gives := by * maxf(1.0 - (_before[i] - prev[i]).length() / far, 0.0)
+		prev[i] += gives
+		whole += gives * SHARE[i]
+	for i in POINTS:
+		prev[i] -= whole
 
 
 ## Where the joints of a man end who falls or lies there, however hard he is hit, pulled or lain on. Nothing may take a limb past these. On
@@ -2094,6 +2100,13 @@ func land(rough: float, h := 1.0 / 240) -> void:
 	if rises >= 0:
 		_stands_on_it(h)
 	var lifted := 0.0
+	var slides := limp and rises < 0
+	var going := Vector3.ZERO
+	if slides:
+		for i in POINTS:
+			going += (x[i] - prev[i]) * mass[i]
+		going.y = 0.0
+	var rubbed := Vector3.ZERO
 	for i in POINTS:
 		var deep := ground[i] - x[i].y
 		if deep <= 0.0:
@@ -2106,11 +2119,22 @@ func land(rough: float, h := 1.0 / 240) -> void:
 		var holds := deep * (rough if limp or i < 13 else 0.05)
 		var far := slid.length()
 		if far > 0.0001:
-			x[i] -= slid * minf(holds / far, 1.0)
+			var rubs := slid * minf(holds / far, 1.0)
+			x[i] -= rubs
+			rubbed -= rubs * mass[i]
 		if not limp and i in [0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12] and not hand_down:
 			knee_down = true
 	if limp and rises < 0 and lifted > 0.0:
 		_stays_down(lifted / weight, h)
+		_only_slows(rubbed / weight, going / weight)
+
+
+## Turf slows a man who slides over it. It never drives him on, whatever his joints press into it: nobody swims over the grass.
+func _only_slows(rubbed: Vector3, going: Vector3) -> void:
+	var way := going.normalized()
+	var too_much := rubbed - way * clampf(rubbed.dot(way), -going.length(), 0.0)
+	for i in POINTS:
+		prev[i] += too_much
 
 
 ## The ground stops a man who has lost his feet, but it doesn't throw him up again. Joints and men on top of him may press a hand or a knee
@@ -2403,10 +2427,14 @@ func _flails() -> void:
 	for i in POINTS:
 		all += v[i] * SHARE[i]
 	var too_high := maxf(all.y - THROWN_UP, 0.0)
+	var lost := Vector3.ZERO
 	for i in POINTS:
 		var own := v[i] - all
 		if own.length_squared() > most * most:
 			v[i] = all + own.limit_length(most)
+			lost += (own - own.limit_length(most)) * SHARE[i]
+	for i in POINTS:
+		v[i] += lost
 		v[i].y -= too_high
 
 

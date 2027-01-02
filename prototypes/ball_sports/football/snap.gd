@@ -671,6 +671,10 @@ func _think() -> void:
 	for man in crowd.men:
 		if man.limp:
 			man.want = Vector3.ZERO
+			if man.rises < 0:
+				# Whoever he was after has gone on: his arms reach for nobody, unless what follows gives them somebody to hold now.
+				man.hand_to = [Vector3.INF, Vector3.INF]
+				man.hugs = false
 			# Nobody stays down who can get up; whoever still holds on to the runner or lies under somebody can't yet.
 			if (man != ball.holder and not _lies_on(man) or over >= 0.0 and time > over + LIES_FOR) and crowd.now > man.down_at + 0.45 and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
 				man.get_up()
