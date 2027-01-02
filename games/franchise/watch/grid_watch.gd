@@ -277,7 +277,10 @@ func _film(delta: float) -> void:
 			_near = lerpf(_near, 1.0 if shown.ball.holder and shown.time > 1.0 or shown.over >= 0.0 else 0.0, 1.0 - exp(-delta * 1.1))
 			camera.fov = 38.0
 			camera.position = _look + Vector3(lerpf(-16.0, -8.5, _near), lerpf(7.0, 3.6, _near), 0.01)
-			camera.look_at(_look + Vector3(3.0, 0, 0))
+			# Once he is down he stays in the middle of the picture, with room for those who get there late.
+			var ended := smoothstep(0.0, 1.0, float(now["at"]) - shown.over) if shown.over >= 0.0 else 0.0
+			camera.position.x -= 1.5 * ended
+			camera.look_at(_look + Vector3(3.0 - 2.4 * ended, -0.25 * ended, 0))
 		"side":
 			camera.fov = 24.0
 			camera.position = Vector3(_look.x * 0.8 - 1.0, 15.0, 37.0)

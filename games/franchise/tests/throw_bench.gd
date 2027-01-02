@@ -63,7 +63,6 @@ func stage(way: String, hold := "") -> Stage:
 	match way:
 		"on the run right": play.moves = Vector3(1.2, 0, 4.2)
 		"on the run left": play.moves = Vector3(1.0, 0, -4.0)
-		"off the back foot": play.hurry = true
 		"touch": play.far = 38.0
 	play.clear_out()
 	while play.time < 7.0 and (play._threw < 0.0 or play.time < play._threw + ENDS):

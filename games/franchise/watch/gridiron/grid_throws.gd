@@ -19,8 +19,8 @@ const WAYS := {
 	"long windup": {"often": 0.09, "tall": 0.3, "heavy": 0.3, "arm": 0.3},
 	"sidearm": {"often": 0.06, "tall": -0.4, "heavy": -0.1, "arm": 0.3},
 }
-## With somebody on him, and for a ball that has to come down behind a defender.
-const RUSHED := "off the back foot"
+## With somebody on him he gets rid of it quickly. And for a ball that has to come down behind a defender.
+const RUSHED := "quick"
 const OVER := "touch"
 ## Who throws like this anyway needs no other way then.
 const QUICK_ANYWAY: Array[String] = ["quick", "flick"]
@@ -36,7 +36,7 @@ const IN_THE_WAY := 1.6
 const HOLDS := {
 	"shoulder": {"often": 0.40, "ball": Vector3.ZERO},
 	"by the ear": {"often": 0.30, "ball": Vector3(-0.05, 0.10, -0.02)},
-	"chest": {"often": 0.30, "ball": Vector3(0.04, -0.08, 0.07)},
+	"chest": {"often": 0.30, "ball": Vector3(0.03, -0.055, 0.05)},
 }
 const SIDE_ROLLS := 0.6
 static var _clips := {}
