@@ -1902,6 +1902,20 @@ const FALLEN_EASES := 0.10
 var _fallen_for := 0.0
 
 
+func fallen_for() -> float:
+	return _fallen_for if limp else 0.0
+
+
+## From an ankle to the tip of the toes: flat ahead of whoever stands, and hanging a little from somebody who lies there.
+func toe(i: int) -> Vector3:
+	var shin := (x[13 + i] - x[11 + i]).normalized()
+	var fore := shin.cross(facing.x)
+	if limp:
+		return (shin * 0.124 + fore.normalized() * 0.131) * size
+	fore.y = 0.0
+	return (fore.normalized() * 0.17 + Vector3.DOWN * 0.03) * size
+
+
 func _fallen_limits(loose: float) -> void:
 	for i in 2:
 		_within(3 + i, 7 + i, (long[15 + i] + long[17 + i]) * lerpf(FALLEN_ELBOW, 1.0, loose))

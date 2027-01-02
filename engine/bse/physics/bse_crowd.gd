@@ -51,6 +51,13 @@ const ROUNDS := 2
 const RUB := 0.45
 ## How much thicker a shin is down at the shoe, in metres.
 const SHOE := 0.055
+## How much further out the flesh of somebody lying there goes than his solid parts do, in metres, in the order of the parts: he is no stick
+## that fits beside another one. Measured on the drawn body. It comes in over this time in seconds, and throws nobody.
+const FLESH: Array[float] = [0.03, 0.015, 0.03, 0.01, 0.01, 0.01, 0.005, 0.005, 0.025, 0.025, 0.01, 0.01]
+const FLESH_IN := 0.25
+## Shoes are two more parts, from the ankle to the toes, and only between men of whom one is down. How thick.
+const SHOES := 12
+const SHOE_THICK := 0.045
 
 var men: Array[BseAthlete] = []
 var holds: Array[Hold] = []
@@ -304,6 +311,12 @@ func _measure(i: int) -> void:
 		swings.append(maxf((man.v[BseAthlete.PARTS[a * 2]] - man.speed).length(), (man.v[BseAthlete.PARTS[a * 2 + 1]] - man.speed).length()) * _step)
 		halves.append(from.distance_to(to) * 0.5)
 		reach = maxf(reach, mids[a].distance_to(man.middle) + halves[a] + man.thick[a])
+	for k in 2:
+		var toe := man.toe(k)
+		mids.append(man.x[13 + k] + toe * 0.5)
+		swings.append(swings[10 + k])
+		halves.append(toe.length() * 0.5)
+		reach = maxf(reach, mids[SHOES + k].distance_to(man.middle) + halves[SHOES + k] + SHOE_THICK)
 	_swings[i] = swings
 	_mids[i] = mids
 	_halves[i] = halves
@@ -321,20 +334,21 @@ func _find_for(i: int) -> void:
 		var near := one.middle.distance_to(two.middle)
 		if near > 2.6 * (one.size + two.size) * 0.5 + (one.speed - two.speed).length() * _step:
 			continue
-		var margin := (0.05 if not one.limp and not two.limp else 0.05 + SHOE) + (one.speed - two.speed).length() * _step
+		var margin := (0.05 if not one.limp and not two.limp else 0.05 + SHOE + 0.06) + (one.speed - two.speed).length() * _step
 		var reach: float = _reach[k]
 		if near > _reach[i] + reach + margin + 0.2:
 			continue
 		var others: PackedVector3Array = _mids[k]
 		var other_halves: PackedFloat64Array = _halves[k]
 		var other_swings: PackedFloat64Array = _swings[k]
-		for a in mids.size():
+		var parts := SHOES + 2 if one.limp or two.limp else SHOES
+		for a in parts:
 			var am := mids[a]
-			var ar := halves[a] + one.thick[a] + margin
+			var ar := halves[a] + (one.thick[a] if a < SHOES else SHOE_THICK) + margin
 			if am.distance_to(two.middle) > ar + reach + swings[a] + 0.2:
 				continue
-			for b in others.size():
-				var most := ar + other_halves[b] + two.thick[b] + swings[a] + other_swings[b]
+			for b in parts:
+				var most := ar + other_halves[b] + (two.thick[b] if b < SHOES else SHOE_THICK) + swings[a] + other_swings[b]
 				if am.distance_squared_to(others[b]) < most * most:
 					pairs.append(i)
 					pairs.append(a)
@@ -352,25 +366,33 @@ func _meets(g: int) -> void:
 
 
 func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float, group := 0, pushed := {}) -> void:
-	var i := BseAthlete.PARTS[a * 2]
-	var j := BseAthlete.PARTS[a * 2 + 1]
-	var k := BseAthlete.PARTS[b * 2]
-	var l := BseAthlete.PARTS[b * 2 + 1]
+	var i := BseAthlete.PARTS[a * 2] if a < SHOES else 1 + a
+	var j := BseAthlete.PARTS[a * 2 + 1] if a < SHOES else i
+	var k := BseAthlete.PARTS[b * 2] if b < SHOES else 1 + b
+	var l := BseAthlete.PARTS[b * 2 + 1] if b < SHOES else k
 	var p := one.x[i]
-	var q := one.x[j]
+	var q := one.x[j] if a < SHOES else p + one.toe(a - SHOES)
 	var r := two.x[k]
-	var s := two.x[l]
+	var s := two.x[l] if b < SHOES else r + two.toe(b - SHOES)
 	var at := BseSolid.nearest(p, q, r, s)
 	var u := at.x
 	var w := at.y
 	var way := r.lerp(s, w) - p.lerp(q, u)
 	var far := way.length()
-	var deep := one.thick[a] + two.thick[b] - far
+	var deep := (one.thick[a] if a < SHOES else SHOE_THICK) + (two.thick[b] if b < SHOES else SHOE_THICK) - far
 	if one != two and (one.limp or two.limp):
 		# A shin ends in a shoe: nobody stands with his foot in somebody who lies there.
-		deep += (SHOE * u if a >= 10 else 0.0) + (SHOE * w if b >= 10 else 0.0)
+		deep += (SHOE * u if a == 10 or a == 11 else 0.0) + (SHOE * w if b == 10 or b == 11 else 0.0)
+		deep += ((FLESH[a] if a < SHOES else 0.0) + (FLESH[b] if b < SHOES else 0.0)) * smoothstep(0.0, FLESH_IN, maxf(one.fallen_for(), two.fallen_for()))
 	if deep <= 0.0 or far < 0.00001:
 		return
+	# A shoe goes where its ankle goes.
+	if a >= SHOES:
+		u = 0.0
+		q = p
+	if b >= SHOES:
+		w = 0.0
+		s = r
 	var n := way / far
 	var mi := one.light[i]
 	var mj := one.light[j]
@@ -403,6 +425,11 @@ func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float, group := 
 
 # --- Holding on ---
 
+## How far from its middle a part can be held: on the flesh of whoever lies there.
+static func skin_of(on: BseAthlete, part: int) -> float:
+	return on.thick[part] + FLESH[part] * smoothstep(0.0, FLESH_IN, on.fallen_for())
+
+
 ## How fast an arm that is round somebody slides off under a pull it can't hold, a second: about 0.15 s at most.
 const WRAPS_GIVE := 7.0
 
@@ -420,7 +447,7 @@ func take_hold(man: BseAthlete, hand: int, on: BseAthlete, most: float, parts: A
 		var a := on.x[BseAthlete.PARTS[part * 2]]
 		var b := on.x[BseAthlete.PARTS[part * 2 + 1]]
 		var share := clampf((spot - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0, 1)
-		var gap := spot.distance_to(a.lerp(b, share)) - on.thick[part] - 0.045
+		var gap := spot.distance_to(a.lerp(b, share)) - skin_of(on, part) - 0.045
 		if gap < best:
 			best = gap
 			found = part
@@ -443,14 +470,14 @@ func take_hold(man: BseAthlete, hand: int, on: BseAthlete, most: float, parts: A
 func slides_on(hold: Hold, parts: Array[int]) -> void:
 	var spot := hold.man.x[7 + hold.hand]
 	var on := hold.on
-	var best := spot.distance_to(on.x[BseAthlete.PARTS[hold.part * 2]].lerp(on.x[BseAthlete.PARTS[hold.part * 2 + 1]], hold.at)) - on.thick[hold.part] - 0.01
+	var best := spot.distance_to(on.x[BseAthlete.PARTS[hold.part * 2]].lerp(on.x[BseAthlete.PARTS[hold.part * 2 + 1]], hold.at)) - skin_of(on, hold.part) - 0.01
 	for part in parts:
 		if part == hold.part:
 			continue
 		var a := on.x[BseAthlete.PARTS[part * 2]]
 		var b := on.x[BseAthlete.PARTS[part * 2 + 1]]
 		var share := clampf((spot - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0, 1)
-		var gap := spot.distance_to(a.lerp(b, share)) - on.thick[part]
+		var gap := spot.distance_to(a.lerp(b, share)) - skin_of(on, part)
 		if gap < best:
 			best = gap
 			hold.part = part
@@ -477,7 +504,7 @@ const LETS_GO := 0.08
 func _out_of_reach(hold: Hold) -> bool:
 	var a := hold.on.x[BseAthlete.PARTS[hold.part * 2]]
 	var b := hold.on.x[BseAthlete.PARTS[hold.part * 2 + 1]]
-	return hold.man.x[7 + hold.hand].distance_to(a.lerp(b, hold.at)) > hold.on.thick[hold.part] + 0.06 + LETS_GO * (2.0 if hold.rests else 1.0)
+	return hold.man.x[7 + hold.hand].distance_to(a.lerp(b, hold.at)) > skin_of(hold.on, hold.part) + 0.06 + LETS_GO * (2.0 if hold.rests else 1.0)
 
 
 func _keep(hold: Hold, h: float) -> void:
@@ -489,7 +516,7 @@ func _keep(hold: Hold, h: float) -> void:
 	var on := hold.on
 	var way := on.x[k].lerp(on.x[l], u) - man.x[i]
 	var far := way.length()
-	var most := on.thick[hold.part] + 0.06
+	var most := skin_of(on, hold.part) + 0.06
 	hold.pull = 0.0
 	if far <= most:
 		return

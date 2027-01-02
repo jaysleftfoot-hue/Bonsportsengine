@@ -195,7 +195,7 @@ func _row(s: Snap, h: Man) -> Dictionary:
 				hands += 1
 				row.force = maxf(row.force, hold.real / maxf(hold.most, 1.0))
 				var part := h.x[Man.PARTS[hold.part * 2]].lerp(h.x[Man.PARTS[hold.part * 2 + 1]], hold.at)
-				row.out = maxf(row.out, m.x[7 + hold.hand].distance_to(part) - h.thick[hold.part] - 0.06)
+				row.out = maxf(row.out, m.x[7 + hold.hand].distance_to(part) - BseCrowd.skin_of(h, hold.part) - 0.06)
 		if hands == 0 and push < 0.5:
 			continue
 		row.men[m.id] = {"hands": hands, "push": push, "body": s.crowd.bodies.get(key, 0.0), "gap": Snap._body_gap(m, h), "span": rad_to_deg(flat(m.x[7] - h.middle).angle_to(flat(m.x[8] - h.middle))), "flies": m.flies >= 0.0}
