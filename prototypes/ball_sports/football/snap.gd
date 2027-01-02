@@ -113,6 +113,7 @@ const LETS_GO := 0.48
 ## Held before this moment of the throw, he can't throw any more.
 const ARM_GOES := 0.20
 var _covers_up := false
+var _free_for := 0.0
 ## How far across his chest his free hand goes along with the ball before it lets go, in metres from the middle.
 const REACHES_OVER := 0.10
 ## After the ball has left: when his arm has come through and he stands balanced again.
@@ -1347,6 +1348,12 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		qb.foot_to = [Vector3.INF, Vector3.INF]
 		ball.arm = qb.tucks
 		ball.regrip(1)
+	# Whoever had him has fallen off: he plays on.
+	_free_for = _free_for + STEP if _covers_up and crowd.held(qb) == 0 and qb.on_feet and not qb.limp else 0.0
+	if _free_for > 0.30:
+		_covers_up = false
+		_free_for = 0.0
+		_note("he is free again")
 	if _covers_up:
 		_run_with(qb)
 		_is_sacked(qb)
