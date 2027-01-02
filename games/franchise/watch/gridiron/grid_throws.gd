@@ -19,23 +19,26 @@ const WAYS := {
 	"long windup": {"often": 0.09, "tall": 0.3, "heavy": 0.3, "arm": 0.3},
 	"sidearm": {"often": 0.06, "tall": -0.4, "heavy": -0.1, "arm": 0.3},
 }
-## With somebody on him, and for a long ball with air under it.
+## With somebody on him, and for a ball that has to come down behind a defender.
 const RUSHED := "off the back foot"
-const DEEP := "touch"
+const OVER := "touch"
 ## Who throws like this anyway needs no other way then.
 const QUICK_ANYWAY: Array[String] = ["quick", "flick"]
-const DEEP_ANYWAY: Array[String] = ["over the top", "long windup"]
-## How near the nearest one is when he begins, and how far away it is to come down, in metres. In 32 real passes the nearest was 1.8 to
+## How near the nearest one is when he begins, and how far a ball over a defender goes, in metres. In 32 real passes the nearest was 1.8 to
 ## 8.3 away.
 const TOO_NEAR := 3.0
-const FAR := 30.0
+const OVER_FROM := 15.0
+const OVER_TO := 28.0
+## How near to the line of the throw that defender is.
+const IN_THE_WAY := 1.6
 ## How he waits for his throw: where the ball is, from where it was before, to his left, up and ahead in metres. His feet stay as they
 ## are: a wider stance was tried, and the step into it held up one throw in three by up to 0.4 s.
 const HOLDS := {
 	"shoulder": {"often": 0.40, "ball": Vector3.ZERO},
 	"by the ear": {"often": 0.30, "ball": Vector3(-0.05, 0.10, -0.02)},
-	"chest": {"often": 0.30, "ball": Vector3(0.07, -0.13, 0.04)},
+	"chest": {"often": 0.30, "ball": Vector3(0.04, -0.08, 0.07)},
 }
+const SIDE_ROLLS := 0.6
 static var _clips := {}
 
 var way := TODAY
@@ -83,19 +86,38 @@ static func clip_of(name: String) -> BseClip:
 	if name == TODAY:
 		return GridSnap.THROW
 	if not _clips.has(name):
-		_clips[name] = BseClip.from_file(FOLDER + name.replace(" ", "_") + ".json")
+		var file := FOLDER + name.replace(" ", "_") + ".json"
+		# Without the file he throws like before, and the game goes on.
+		_clips[name] = BseClip.from_file(file) if FileAccess.file_exists(file) else GridSnap.THROW
 	return _clips[name]
 
 
 ## His way in this moment.
-func _fits(near: float, far: float) -> String:
+func _fits(near: float, over: bool) -> String:
 	if forced != "":
 		return forced
 	if near < TOO_NEAR and not way in QUICK_ANYWAY:
 		return RUSHED
-	if far > FAR and not way in DEEP_ANYWAY:
-		return DEEP
-	return way
+	return OVER if over else way
+
+
+## Whether somebody stands in the way of a ball of medium length, so that it has to go over him.
+static func _over(snap: GridSnap, qb: GridBody) -> bool:
+	if snap.target == null:
+		return false
+	var from := qb.middle.slide(Vector3.UP)
+	var goes: Vector3 = (snap._lead(qb, snap.target)["to"] as Vector3).slide(Vector3.UP) - from
+	var far := goes.length()
+	if far < OVER_FROM or far > OVER_TO:
+		return false
+	for man in snap.crowd.men:
+		if man.team != 1 or man.limp:
+			continue
+		var at := man.middle.slide(Vector3.UP) - from
+		var along := at.dot(goes / far)
+		if along > far * 0.4 and along < far - 2.5 and at.distance_to(goes / far * along) < IN_THE_WAY:
+			return true
+	return false
 
 
 ## All of him at one moment of the throw: `t` is 0 when the ball leaves, and `into` how far he is out of his stance.
@@ -105,11 +127,29 @@ func throws(snap: GridSnap, qb: GridBody, yaw: float, t: float, into: float, par
 		for man in snap.crowd.men:
 			if man.team == 1 and not man.limp:
 				near = minf(near, man.middle.distance_to(qb.middle))
-		now = _fits(near, (snap._lead(qb, snap.target)["to"] as Vector3).distance_to(qb.middle) if snap.target else 0.0)
+		now = _fits(near, _over(snap, qb))
 	qb.plays(clip_of(now), t, yaw, into, true)
 	qb.clip_arm(1, into, 0.04)
 	if parted:
 		qb.clip_arm(0, into)
+		_keeps_up(qb, t)
+
+
+## The recorded men are pitchers, who tuck the other hand away behind them. A passer keeps it up: bent in front of his chest and open until
+## the ball is gone, then it sinks. Measured on a football throw filmed from the front.
+func _keeps_up(qb: GridBody, t: float) -> void:
+	var share := smoothstep(-0.26, -0.13, t) * (1.0 - smoothstep(0.14, 0.50, t))
+	if share <= 0.0:
+		return
+	var spot := qb.x[3] + qb.facing * Vector3(0.10, -0.18 - 0.12 * smoothstep(0.05, 0.30, t), 0.34)
+	qb.hand_to[0] = qb.hand_to[0].lerp(spot, share)
+	qb.elbow_ways[0] = qb.elbow_ways[0].normalized().slerp((qb.facing * Vector3(0.45, -0.85, -0.25)).normalized(), share)
+
+
+## How far his hand turns the ball to his man before it leaves, from 0 to 1. From the side the ball already points across him, and his wrist
+## can only follow part of the way.
+func rolls(goes: float) -> float:
+	return goes * (SIDE_ROLLS if now == "sidearm" else 1.0)
 
 
 ## Where he holds the ball while he waits, after GridSnap put it where everybody has it.

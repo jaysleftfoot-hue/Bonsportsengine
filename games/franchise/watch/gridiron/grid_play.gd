@@ -233,6 +233,25 @@ func _throwing_arm(qb: GridBody, yaw: float, t: float, into: float, parted: bool
 	throws.throws(self, qb, yaw, t, into, parted)
 
 
+var _fore_was := Vector3.INF
+var _fore_at := -9.0
+
+
+func _grips(qb: GridBody, to_him: Vector3, into: float, goes: float) -> void:
+	super(qb, to_him, into, throws.rolls(goes))
+	# The ball is laid where the forearm is before this step; when the arm whips through, it has turned on by the time he is drawn.
+	var fore := (qb.x[8] - qb.x[6]).normalized()
+	if _fore_was.is_finite() and time - _fore_at < 0.03 and time > _fore_at:
+		var turns := Quaternion(_fore_was, fore)
+		var on := Basis(turns.slerp(Quaternion.IDENTITY, 1.0 - into))
+		ball.points = on * ball.points
+		ball.grips = on * ball.grips
+		ball.fingers = on * ball.fingers
+		ball.laces = on * ball.laces
+	_fore_was = fore
+	_fore_at = time
+
+
 func _holds_high(qb: GridBody) -> void:
 	super(qb)
 	throws.holds(qb)
