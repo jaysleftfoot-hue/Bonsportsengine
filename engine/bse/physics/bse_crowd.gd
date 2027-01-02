@@ -54,7 +54,7 @@ const SHOE := 0.055
 ## How much further out the flesh of somebody lying there goes than his solid parts do, in metres, in the order of the parts: he is no stick
 ## that fits beside another one. Measured on the drawn body. It comes in over this time in seconds, and throws nobody.
 const FLESH: Array[float] = [0.03, 0.015, 0.03, 0.01, 0.01, 0.01, 0.005, 0.005, 0.025, 0.025, 0.01, 0.01]
-const FLESH_IN := 0.25
+const FLESH_IN := 0.35
 ## Shoes are two more parts, from the ankle to the toes, and only between men of whom one is down. How thick.
 const SHOES := 12
 const SHOE_THICK := 0.045

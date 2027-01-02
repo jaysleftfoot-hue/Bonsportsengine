@@ -886,10 +886,55 @@ const SITS_BACK := -0.22
 const SITS_LOW := 0.88
 
 
+## A runner doesn't run up the back of his own man. He takes off so much speed that he comes to him softly: a good one sees it earlier.
+const SEES_BACKS := Vector2(0.16, 0.30)
+func _runs_behind(man: Man) -> void:
+	var fast := man.want.length()
+	if fast < 2.0:
+		return
+	var way := man.want / fast
+	for other in crowd.men:
+		if other.team != man.team or other == man or other.limp:
+			continue
+		var to := _flat(other.middle - man.middle)
+		var ahead := to.dot(way)
+		if ahead < 0.1 or ahead > 3.0 or (to - way * ahead).length() > 0.55:
+			continue
+		var room := maxf(_body_gap(man, other) - 0.10, 0.0)
+		var sees := lerpf(SEES_BACKS.y, SEES_BACKS.x, man.rating("Offensive IQ") * 0.01)
+		fast = minf(fast, maxf(_flat(other.speed).dot(way), 0.0) + 0.8 + room / sees)
+	man.want = way * fast
+
+
+## A blocker on his way to somebody never goes through his own runner. Who would be in his way within this time, in seconds, stops and
+## steps out of his lane, to the side he is on.
+const SEES_HIM_COME := 0.8
+func _clears_the_lane(man: Man) -> bool:
+	var has := ball.holder
+	if has == null or has == man or has.team != man.team or _in_pocket(has) or man.drives or over >= 0.0:
+		return false
+	var runs := _flat(has.speed)
+	var to := _flat(man.middle - has.middle)
+	if runs.length() < 2.5 or to.length() > 6.0 or to.dot(runs) < 0.0:
+		return false
+	var by := runs - _flat(man.speed)
+	var soon := clampf(to.dot(by) / maxf(by.length_squared(), 0.04), 0.0, SEES_HIM_COME)
+	if soon >= SEES_HIM_COME or (to - by * soon).length() > 1.0:
+		return false
+	var lane := runs.normalized()
+	var side := Vector3(lane.z, 0, -lane.x)
+	man.want = side * (signf(to.dot(side)) if absf(to.dot(side)) > 0.02 else 1.0) * minf(man.top, 5.0) + lane * 1.0
+	return true
+
+
 ## Whoever runs looks where he runs: he goes round a man he would run into, and round one who lies there. Not round the one he
 ## is after: the runner he tackles, or the man he blocks.
 func _room(man: Man) -> void:
+	if man == ball.holder and over < 0.0:
+		_runs_behind(man)
 	var fast := man.want.length()
+	if _clears_the_lane(man):
+		return
 	if fast < 2.5 or man == ball.holder or man.drives or man.pose == "block":
 		return
 	# With a runner to stop nobody goes round a blocker: he takes him on.
