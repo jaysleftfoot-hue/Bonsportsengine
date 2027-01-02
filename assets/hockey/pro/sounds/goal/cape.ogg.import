@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://cvadruua35pmm"
-path="res://.godot/imported/cape.ogg-97c9b3cba3373513ef3f1171d66769f9.oggvorbisstr"
+path="res://.godot/imported/cape.ogg-e0f92b90c50ac86351af064faaa8eea7.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/cape.ogg"
-dest_files=["res://.godot/imported/cape.ogg-97c9b3cba3373513ef3f1171d66769f9.oggvorbisstr"]
+dest_files=["res://.godot/imported/cape.ogg-e0f92b90c50ac86351af064faaa8eea7.oggvorbisstr"]
 
 [params]
 

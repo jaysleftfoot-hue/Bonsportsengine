@@ -84,7 +84,7 @@ func _user_part() -> int:
 func _show_conference() -> void:
 	var bracket: Bracket = league.conference_brackets.get(_conference)
 	if bracket == null:
-		_note.text = "The conference tournaments start on %s. All ten teams play: the winner goes to %s, whatever its record. After that, %d more teams are invited." % [UiKit.date(league, League.CONFERENCE_WEEK_START), league.playoffs_nickname(), League.PLACES_IN_FIELD - league.conferences.size()]
+		_note.text = "The conference tournaments start on %s. The best ten teams play: the winner goes to %s, whatever its record. After that, %d more teams are invited." % [UiKit.date(league, League.CONFERENCE_WEEK_START), league.playoffs_nickname(), League.PLACES_IN_FIELD - league.conferences.size()]
 		bracket = Bracket.conference(str(league.conference(_conference)["name"]), league.table(_conference), League.CONFERENCE_WEEK_START)
 	else:
 		_note.text = "%s tournament. The winner goes to %s." % [league.conference(_conference)["name"], league.playoffs_nickname()]

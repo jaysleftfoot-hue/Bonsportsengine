@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ia8ghli3rv5j"
-path="res://.godot/imported/drum.webp-3f0667efb94e464c5d451b29273e7118.ctex"
+path="res://.godot/imported/drum.webp-7696c198880fa8531254d7014ddd9a80.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/drum.webp"
-dest_files=["res://.godot/imported/drum.webp-3f0667efb94e464c5d451b29273e7118.ctex"]
+dest_files=["res://.godot/imported/drum.webp-7696c198880fa8531254d7014ddd9a80.ctex"]
 
 [params]
 

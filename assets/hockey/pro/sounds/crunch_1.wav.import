@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://5kumihiyrug8"
-path="res://.godot/imported/crunch_1.wav-e73568478d5c53ce027109774bc8bb7d.sample"
+path="res://.godot/imported/crunch_1.wav-25d83db1fd13c3e812b28d90bc4ae72f.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/crunch_1.wav"
-dest_files=["res://.godot/imported/crunch_1.wav-e73568478d5c53ce027109774bc8bb7d.sample"]
+dest_files=["res://.godot/imported/crunch_1.wav-25d83db1fd13c3e812b28d90bc4ae72f.sample"]
 
 [params]
 

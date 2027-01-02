@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://im6tqgqy5ktq"
-path="res://.godot/imported/pacific.ogg-d40968c0a4aa9bbd6d7fa3555b4b5715.oggvorbisstr"
+path="res://.godot/imported/pacific.ogg-db32de19f486a84517acfd4b377d10aa.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/pacific.ogg"
-dest_files=["res://.godot/imported/pacific.ogg-d40968c0a4aa9bbd6d7fa3555b4b5715.oggvorbisstr"]
+dest_files=["res://.godot/imported/pacific.ogg-db32de19f486a84517acfd4b377d10aa.oggvorbisstr"]
 
 [params]
 

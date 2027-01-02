@@ -265,9 +265,10 @@ static func start(on: Canvas) -> void:
 	_focus(first)
 	var small: Array = [["%d saved" % saves.size(), "Load dynasty", "leather", "clipboard", func() -> void: app.dive(func(next: Canvas) -> void: Office.files(next), "Saved franchises")],
 		["Rosters, logos and", "Mods", "navy", "people", func() -> void: app.dive(func(next: Canvas) -> void: ModPages.desk(next), "Mods and rosters")],
-		["Pro, baseball, basketball", "All games", "red", "trophy", func() -> void:
-			app.only = ""
-			app.title()],
+		["All seven games", "Game gallery", "red", "trophy", func() -> void: app.to_gallery()],
 		["Save and", "Quit", "navy", "portal", func() -> void: app.quit()]]
+	if app.gallery() == "":
+		small.remove_at(2)
+	var wide := (1152.0 - 12.0 * (small.size() - 1)) / small.size()
 	for i in small.size():
-		_tile(on, Rect2(64 + i * 291, 362, 279, 308), small[i][0], small[i][1], small[i][2], small[i][3], small[i][4])
+		_tile(on, Rect2(64 + i * (wide + 12), 362, wide, 308), small[i][0], small[i][1], small[i][2], small[i][3], small[i][4])

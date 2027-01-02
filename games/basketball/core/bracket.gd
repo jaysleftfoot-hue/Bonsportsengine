@@ -22,18 +22,24 @@ static func game(a := "", seed_a := 0, b := "", seed_b := 0) -> Dictionary:
 	return {"a": a, "b": b, "seed_a": seed_a, "seed_b": seed_b, "fixture": 0, "winner": ""}
 
 
-## Ten teams, best first: seeds 7 to 10 play an extra game, and seeds 1 and 2 meet one of the winners.
+## The best ten teams, best first: seeds 7 to 10 play an extra game, and seeds 1 and 2 meet one of the winners. With nine
+## teams only one of these games is played, and with eight none.
 static func conference(name: String, seeds: Array[Team], first_day: int) -> Bracket:
 	var made := Bracket.new()
 	made.title = name
 	made.round_names = ["First round", "Quarterfinals", "Semifinals", "Final"]
 	made.days = [[first_day], [first_day + 1], [first_day + 2], [first_day + 3]]
 	var at := func(place: int) -> String: return seeds[place - 1].id
-	made.extra = [game(at.call(8), 8, at.call(9), 9), game(at.call(7), 7, at.call(10), 10)]
-	var first := game(at.call(1), 1)
-	first["b_from"] = 0
-	var last := game(at.call(2), 2)
-	last["b_from"] = 1
+	var first := game(at.call(1), 1, at.call(8), 8)
+	var last := game(at.call(2), 2, at.call(7), 7)
+	if seeds.size() > 8:
+		made.extra.append(game(at.call(8), 8, at.call(9), 9))
+		first = game(at.call(1), 1)
+		first["b_from"] = 0
+	if seeds.size() > 9:
+		made.extra.append(game(at.call(7), 7, at.call(10), 10))
+		last = game(at.call(2), 2)
+		last["b_from"] = 1
 	made.rounds = [[first, game(at.call(4), 4, at.call(5), 5), game(at.call(3), 3, at.call(6), 6), last], [game(), game()], [game()]]
 	return made
 

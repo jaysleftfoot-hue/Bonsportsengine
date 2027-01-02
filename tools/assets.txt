@@ -1,0 +1,20 @@
+# Which part of `assets` each game gets, as links inside its own assets folder (tools/link.sh) or as copies in a release.
+# <game> <folder in assets>
+hockey shared/fonts
+hockey shared/players
+hockey shared/sounds
+hockey hockey
+basketball shared/fonts
+basketball shared/players
+basketball shared/sounds
+basketball shared/coaches
+basketball shared/body
+basketball basketball/college
+franchise shared/fonts
+franchise shared/players
+franchise shared/coaches
+franchise shared/body
+franchise shared/wear
+franchise baseball
+franchise football
+franchise basketball/pro

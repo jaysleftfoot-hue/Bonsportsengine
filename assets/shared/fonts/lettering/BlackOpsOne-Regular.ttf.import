@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://qtes2ga7h0i8"
-path="res://.godot/imported/BlackOpsOne-Regular.ttf-809393ce97eba1987a7e8d53e21958e0.fontdata"
+path="res://.godot/imported/BlackOpsOne-Regular.ttf-f0a8fa9e1bbebce9c427e1dae2b9b36f.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/lettering/BlackOpsOne-Regular.ttf"
-dest_files=["res://.godot/imported/BlackOpsOne-Regular.ttf-809393ce97eba1987a7e8d53e21958e0.fontdata"]
+dest_files=["res://.godot/imported/BlackOpsOne-Regular.ttf-f0a8fa9e1bbebce9c427e1dae2b9b36f.fontdata"]
 
 [params]
 

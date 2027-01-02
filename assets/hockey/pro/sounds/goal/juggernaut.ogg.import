@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://dp3db33p0yi7p"
-path="res://.godot/imported/juggernaut.ogg-d7080387674069c328541d00fefb5176.oggvorbisstr"
+path="res://.godot/imported/juggernaut.ogg-15ae163ca4991056e172876547fd868e.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/juggernaut.ogg"
-dest_files=["res://.godot/imported/juggernaut.ogg-d7080387674069c328541d00fefb5176.oggvorbisstr"]
+dest_files=["res://.godot/imported/juggernaut.ogg-15ae163ca4991056e172876547fd868e.oggvorbisstr"]
 
 [params]
 

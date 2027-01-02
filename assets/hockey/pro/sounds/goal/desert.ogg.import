@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://pxt8ffmbjm5s"
-path="res://.godot/imported/desert.ogg-2ee0352998bed15af0c451a47507a823.oggvorbisstr"
+path="res://.godot/imported/desert.ogg-5f8dbe749d16429ed8e0cc8d2f9428ae.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/desert.ogg"
-dest_files=["res://.godot/imported/desert.ogg-2ee0352998bed15af0c451a47507a823.oggvorbisstr"]
+dest_files=["res://.godot/imported/desert.ogg-5f8dbe749d16429ed8e0cc8d2f9428ae.oggvorbisstr"]
 
 [params]
 

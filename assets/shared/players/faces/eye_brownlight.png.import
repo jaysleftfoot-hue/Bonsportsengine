@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm173jvgujwsk"
-path.s3tc="res://.godot/imported/eye_brownlight.png-ff3e85198336f800a1a8af44346d247f.s3tc.ctex"
+path.s3tc="res://.godot/imported/eye_brownlight.png-550a113bb03cbbd934b7ff71c6523f77.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/eye_brownlight.png"
-dest_files=["res://.godot/imported/eye_brownlight.png-ff3e85198336f800a1a8af44346d247f.s3tc.ctex"]
+dest_files=["res://.godot/imported/eye_brownlight.png-550a113bb03cbbd934b7ff71c6523f77.s3tc.ctex"]
 
 [params]
 

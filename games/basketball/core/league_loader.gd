@@ -265,8 +265,8 @@ static func problem(data: Dictionary) -> String:
 		if wrong != "":
 			return "Rules: " + wrong
 	for key: String in sizes:
-		if sizes[key] != 10:
-			return "Conference %s has %d teams. It needs 10." % [key, sizes[key]]
+		if sizes[key] < 8 or sizes[key] > 18:
+			return "Conference %s has %d teams. It needs 8 to 18." % [key, sizes[key]]
 	if sizes.size() < 7 or sizes.size() > 32:
 		return "There must be 7 to 32 conferences."
 	return Sponsors.problem(data.get("sponsors", []))

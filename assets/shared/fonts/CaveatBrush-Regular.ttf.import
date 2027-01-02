@@ -3,12 +3,17 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://doyic50157hg5"
-path="res://.godot/imported/CaveatBrush-Regular.ttf-caf7e129bd7b0b46b2d05466d3095527.fontdata"
+path="res://.godot/imported/CaveatBrush-Regular.ttf-a5805dba6b8952ff0a125911b2248b67.fontdata"
 
 [deps]
 
+<<<<<<<< HEAD:assets/hockey/pro/themes/future/fonts/BonAir-Medium.ttf.import
+source_file="res://assets/hockey/pro/themes/future/fonts/BonAir-Medium.ttf"
+dest_files=["res://.godot/imported/BonAir-Medium.ttf-90bfcc9e07c66d345168a1b4a2652eb6.fontdata"]
+========
 source_file="res://assets/shared/fonts/CaveatBrush-Regular.ttf"
-dest_files=["res://.godot/imported/CaveatBrush-Regular.ttf-caf7e129bd7b0b46b2d05466d3095527.fontdata"]
+dest_files=["res://.godot/imported/CaveatBrush-Regular.ttf-a5805dba6b8952ff0a125911b2248b67.fontdata"]
+>>>>>>>> origin/main:assets/shared/fonts/CaveatBrush-Regular.ttf.import
 
 [params]
 

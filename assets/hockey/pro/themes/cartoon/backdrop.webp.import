@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwnhmx6i60152"
-path="res://.godot/imported/backdrop.webp-435df224dfc4695f1e827f2502595bd5.ctex"
+path="res://.godot/imported/backdrop.webp-732df60c3a0106d5004b8850cff5bae6.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/themes/cartoon/backdrop.webp"
-dest_files=["res://.godot/imported/backdrop.webp-435df224dfc4695f1e827f2502595bd5.ctex"]
+dest_files=["res://.godot/imported/backdrop.webp-732df60c3a0106d5004b8850cff5bae6.ctex"]
 
 [params]
 

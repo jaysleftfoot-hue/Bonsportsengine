@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csx7yvxb6oj4a"
-path.s3tc="res://.godot/imported/skin_detail.png-18beda41da66ab795de082b65ee5e49a.s3tc.ctex"
+path.s3tc="res://.godot/imported/skin_detail.png-7eea19191e09cb25db6a2eae8a91cd44.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/skin_detail.png"
-dest_files=["res://.godot/imported/skin_detail.png-18beda41da66ab795de082b65ee5e49a.s3tc.ctex"]
+dest_files=["res://.godot/imported/skin_detail.png-7eea19191e09cb25db6a2eae8a91cd44.s3tc.ctex"]
 
 [params]
 

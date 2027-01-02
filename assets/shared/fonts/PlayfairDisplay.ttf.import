@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://cxundixxbox8g"
-path="res://.godot/imported/PlayfairDisplay.ttf-f67e357f5c8321142165503425185071.fontdata"
+path="res://.godot/imported/PlayfairDisplay.ttf-c71124f9ba317e661cc33bdf6c7130a0.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/PlayfairDisplay.ttf"
-dest_files=["res://.godot/imported/PlayfairDisplay.ttf-f67e357f5c8321142165503425185071.fontdata"]
+dest_files=["res://.godot/imported/PlayfairDisplay.ttf-c71124f9ba317e661cc33bdf6c7130a0.fontdata"]
 
 [params]
 

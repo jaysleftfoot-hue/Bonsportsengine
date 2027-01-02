@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddsuh14p5m5h1"
-path="res://.godot/imported/basket_soft.webp-204e447becd26c8d3b871190a85dc79a.ctex"
+path="res://.godot/imported/basket_soft.webp-1d3da69c91955e9bc9745f2ce9a4ada2.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/basketball/college/backdrops/basket_soft.webp"
-dest_files=["res://.godot/imported/basket_soft.webp-204e447becd26c8d3b871190a85dc79a.ctex"]
+dest_files=["res://.godot/imported/basket_soft.webp-1d3da69c91955e9bc9745f2ce9a4ada2.ctex"]
 
 [params]
 

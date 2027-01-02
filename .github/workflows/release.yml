@@ -1,0 +1,49 @@
+# Builds the installer and every game, and puts them on the Releases page. It runs when a version tag such as v2027.01.01 is pushed.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as they are
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          f=Godot_v4.8-stable_win64.exe.zip
+          curl -sSfL -o $f https://github.com/godotengine/godot/releases/download/4.8-stable/$f
+          echo "77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a *$f" | sha512sum -c -
+          /c/Windows/System32/tar.exe -xf $f
+      - name: Build
+        env:
+          FROM: HEAD
+          REPO: ${{ github.repository }}
+        run: |
+          export GODOT="$(cygpath -u "$RUNNER_TEMP")/godot/Godot_v4.8-stable_win64.exe"
+          sh tools/release/build.sh "${GITHUB_REF_NAME#v}" "$(cygpath -u "$RUNNER_TEMP")/out" "" 2>&1 | tee "$RUNNER_TEMP/build.txt"; [ -f "$RUNNER_TEMP/out/files/release.json" ]
+      - name: Test the installer
+        run: node tools/release/test.mjs "$(cygpath -m "$RUNNER_TEMP")/out/files/BonSportsSetup.exe" "$(cygpath -m "$RUNNER_TEMP")/try" | tee "$RUNNER_TEMP/test.txt"; grep -q "ALL GOOD" "$RUNNER_TEMP/test.txt"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$(cygpath -u "$RUNNER_TEMP")/out/files"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "BON SPORTS ${GITHUB_REF_NAME#v}" --notes "Download BonSportsSetup.exe and start it. It installs all seven games and keeps them up to date. The other files are what it loads by itself."
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" *
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Leave a note about how it went
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/note" && cd "$RUNNER_TEMP/note"
+          { echo "$GITHUB_REF_NAME ${{ job.status }}"; date -u; tail -n 60 "$RUNNER_TEMP/build.txt"; cat "$RUNNER_TEMP/test.txt"; tail -n 20 "$RUNNER_TEMP"/out/import_*.txt; ls -l "$RUNNER_TEMP/out/files"; } > RESULT.txt 2>&1 || true
+          git init -q -b build-log . && git add RESULT.txt && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "How the last release build went"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" build-log

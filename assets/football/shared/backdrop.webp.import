@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br0ls1tobdb5p"
-path="res://.godot/imported/backdrop.webp-dde31c77c20f40fe5b5e319a60f50b6f.ctex"
+path="res://.godot/imported/backdrop.webp-41586e43c4e9fa01d0918e0de87b1b0f.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/football/shared/backdrop.webp"
-dest_files=["res://.godot/imported/backdrop.webp-dde31c77c20f40fe5b5e319a60f50b6f.ctex"]
+dest_files=["res://.godot/imported/backdrop.webp-41586e43c4e9fa01d0918e0de87b1b0f.ctex"]
 
 [params]
 

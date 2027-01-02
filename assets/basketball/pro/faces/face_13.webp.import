@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crjs2mrotvftd"
-path="res://.godot/imported/face_13.webp-9eded5ad4e83a0dc2926a600348e3e97.ctex"
+path="res://.godot/imported/face_13.webp-c587bfc69be9c4cd8c0b266361b4090a.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/basketball/pro/faces/face_13.webp"
-dest_files=["res://.godot/imported/face_13.webp-9eded5ad4e83a0dc2926a600348e3e97.ctex"]
+dest_files=["res://.godot/imported/face_13.webp-c587bfc69be9c4cd8c0b266361b4090a.ctex"]
 
 [params]
 

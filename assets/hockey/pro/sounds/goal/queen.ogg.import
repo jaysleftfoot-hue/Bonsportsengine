@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://byi6tla0toejj"
-path="res://.godot/imported/queen.ogg-4d91d7176352c50fd107fbc059e3df4c.oggvorbisstr"
+path="res://.godot/imported/queen.ogg-06156a0a9c5d4a58db210d5c149b7d17.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/queen.ogg"
-dest_files=["res://.godot/imported/queen.ogg-4d91d7176352c50fd107fbc059e3df4c.oggvorbisstr"]
+dest_files=["res://.godot/imported/queen.ogg-06156a0a9c5d4a58db210d5c149b7d17.oggvorbisstr"]
 
 [params]
 

@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://doe7cm8dkadqg"
-path="res://.godot/imported/stride_4.wav-ee43ad0d8361c26375edfcfec7c057d8.sample"
+path="res://.godot/imported/stride_4.wav-3f2153d01b58af3158600c6703d003d4.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/stride_4.wav"
-dest_files=["res://.godot/imported/stride_4.wav-ee43ad0d8361c26375edfcfec7c057d8.sample"]
+dest_files=["res://.godot/imported/stride_4.wav-3f2153d01b58af3158600c6703d003d4.sample"]
 
 [params]
 

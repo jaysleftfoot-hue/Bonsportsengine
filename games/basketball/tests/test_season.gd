@@ -25,7 +25,7 @@ func _init() -> void:
 	for team in league.teams:
 		won += team.wins
 		lost += team.losses
-	_check(won == lost and won == 320 * 15, "every game has a winner and a loser")
+	_check(won == lost and won == league.fixtures.filter(func(fixture: Fixture) -> bool: return fixture.kind in [Fixture.Kind.REGULAR, Fixture.Kind.CONFERENCE]).size(), "every game has a winner and a loser")
 	_check(league.teams.filter(func(team: Team) -> bool: return team.rank > 0).size() == 25, "a Top 25")
 	while league.phase == League.CONFERENCE_WEEK:
 		league.advance()

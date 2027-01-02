@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cq6padqvnnm1l"
-path="res://.godot/imported/buzzer.wav-2dd9ed8c0fc10c99ff5279a9bd90ea75.sample"
+path="res://.godot/imported/buzzer.wav-70a686f5ce23e1d57dd8285c8f841809.sample"
 
 [deps]
 
 source_file="res://assets/shared/sounds/buzzer.wav"
-dest_files=["res://.godot/imported/buzzer.wav-2dd9ed8c0fc10c99ff5279a9bd90ea75.sample"]
+dest_files=["res://.godot/imported/buzzer.wav-70a686f5ce23e1d57dd8285c8f841809.sample"]
 
 [params]
 

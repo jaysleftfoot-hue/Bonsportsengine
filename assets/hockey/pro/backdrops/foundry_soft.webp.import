@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfit3y2x702h6"
-path="res://.godot/imported/foundry_soft.webp-df90fa49629a484ebd2e83c67e3c8f65.ctex"
+path="res://.godot/imported/foundry_soft.webp-fd9fa358775d4ad06516fee523549a6a.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/foundry_soft.webp"
-dest_files=["res://.godot/imported/foundry_soft.webp-df90fa49629a484ebd2e83c67e3c8f65.ctex"]
+dest_files=["res://.godot/imported/foundry_soft.webp-fd9fa358775d4ad06516fee523549a6a.ctex"]
 
 [params]
 

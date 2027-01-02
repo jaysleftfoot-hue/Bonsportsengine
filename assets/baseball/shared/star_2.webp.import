@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://buah65sq13qlr"
-path="res://.godot/imported/star_2.webp-7265004f23e070fb2f2032aca55db3b0.ctex"
+path="res://.godot/imported/star_2.webp-9875ad54b2115f75a2f892a09c0131f9.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/baseball/shared/star_2.webp"
-dest_files=["res://.godot/imported/star_2.webp-7265004f23e070fb2f2032aca55db3b0.ctex"]
+dest_files=["res://.godot/imported/star_2.webp-9875ad54b2115f75a2f892a09c0131f9.ctex"]
 
 [params]
 

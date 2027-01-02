@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://c16it0qem6gga"
-path="res://.godot/imported/ice_2.wav-25e534e5552c631d016c06253e0cf88c.sample"
+path="res://.godot/imported/ice_2.wav-4da8d2b84bca3fb65cb9885ce7c5f79a.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/ice_2.wav"
-dest_files=["res://.godot/imported/ice_2.wav-25e534e5552c631d016c06253e0cf88c.sample"]
+dest_files=["res://.godot/imported/ice_2.wav-4da8d2b84bca3fb65cb9885ce7c5f79a.sample"]
 
 [params]
 

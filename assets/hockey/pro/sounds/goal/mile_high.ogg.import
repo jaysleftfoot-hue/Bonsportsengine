@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://c3eap61rio70k"
-path="res://.godot/imported/mile_high.ogg-fa68f5eb4160eb3320e4c50e395a52cd.oggvorbisstr"
+path="res://.godot/imported/mile_high.ogg-9721f5dd605cdb6348e55db0ece523e8.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/mile_high.ogg"
-dest_files=["res://.godot/imported/mile_high.ogg-fa68f5eb4160eb3320e4c50e395a52cd.oggvorbisstr"]
+dest_files=["res://.godot/imported/mile_high.ogg-9721f5dd605cdb6348e55db0ece523e8.oggvorbisstr"]
 
 [params]
 

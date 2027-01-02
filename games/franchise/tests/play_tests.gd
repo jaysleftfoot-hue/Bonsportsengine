@@ -117,6 +117,11 @@ func _initialize() -> void:
 		app.play("end")
 		await rest()
 	check(w.phase == "playoffs", "Sim to the playoffs")
+	# Nobody plays on with a roster against the rules, and pressing every button may have left one.
+	if Season.trouble(w, w.user) != "":
+		print("  The roster first: ", Season.trouble(w, w.user))
+		Season.tidy(w, w.user)
+		check(Season.trouble(w, w.user) == "", "The roster is in order again")
 	app.play("end")
 	await rest()
 	check(w.phase == "awards", "Sim the playoffs")

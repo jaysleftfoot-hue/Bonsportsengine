@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://js003jmdrsao"
-path="res://.godot/imported/BonOrbit.ttf-48dfe2cf6ea896028d750ac737fa20ac.fontdata"
+path="res://.godot/imported/BonOrbit.ttf-38d816dca35108a1d6443b4d932468da.fontdata"
 
 [deps]
 
 source_file="res://assets/hockey/pro/themes/future/fonts/BonOrbit.ttf"
-dest_files=["res://.godot/imported/BonOrbit.ttf-48dfe2cf6ea896028d750ac737fa20ac.fontdata"]
+dest_files=["res://.godot/imported/BonOrbit.ttf-38d816dca35108a1d6443b4d932468da.fontdata"]
 
 [params]
 

@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://bqc5yxcb3vho0"
-path="res://.godot/imported/falcon.ogg-d74887dfb132e476adc5557eac2dfbeb.oggvorbisstr"
+path="res://.godot/imported/falcon.ogg-d1a2c5a5697ac96d5236f6248384629c.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/falcon.ogg"
-dest_files=["res://.godot/imported/falcon.ogg-d74887dfb132e476adc5557eac2dfbeb.oggvorbisstr"]
+dest_files=["res://.godot/imported/falcon.ogg-d1a2c5a5697ac96d5236f6248384629c.oggvorbisstr"]
 
 [params]
 

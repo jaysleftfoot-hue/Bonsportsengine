@@ -148,7 +148,7 @@ static func build(says: Dictionary) -> Dictionary:
 			loads = Vector2(-0.80 - early * 0.12, -0.48)
 			step.call(loads.x, {})
 			step.call(-0.48, loaded.merged({"fl": still["fl"] + Vector3(0.03, 0.05, 0), "flr": Vector2(still["flr"].x - 0.04, 0.24 + lift * 0.14)}))
-			step.call(-0.33, {"fl": (still["fl"] as Vector3).lerp(land, 0.6) + Vector3(0, 0.05, 0), "flr": Vector2(still["flr"].x, 0.15)})
+			step.call(-0.36, {"fl": (still["fl"] as Vector3).lerp(land, 0.6) + Vector3(0, 0.05, 0), "flr": Vector2(still["flr"].x, 0.15)})
 		1:
 			# The toe goes back, touches the ground, waits there and then steps.
 			var tap := Vector3(half - 0.10 - lift * 0.09, 0, lead * 0.35)

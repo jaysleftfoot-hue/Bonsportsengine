@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://bf6kw7b0wu7ds"
-path="res://.godot/imported/SquadaOne-Regular.ttf-f767b9e52c6d0b516c54abbc3ebfe9f3.fontdata"
+path="res://.godot/imported/SquadaOne-Regular.ttf-b4c39aaad7d91a0f5c6e8142d60de756.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/lettering/SquadaOne-Regular.ttf"
-dest_files=["res://.godot/imported/SquadaOne-Regular.ttf-f767b9e52c6d0b516c54abbc3ebfe9f3.fontdata"]
+dest_files=["res://.godot/imported/SquadaOne-Regular.ttf-b4c39aaad7d91a0f5c6e8142d60de756.fontdata"]
 
 [params]
 

@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://da0kku6gkctr1"
-path.s3tc="res://.godot/imported/brow_4.png-d4bc1ec8dca0a1583eeef3c1fcd2ca66.s3tc.ctex"
+path.s3tc="res://.godot/imported/brow_4.png-1b65c21cebed7b060233854c511361b2.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/brow_4.png"
-dest_files=["res://.godot/imported/brow_4.png-d4bc1ec8dca0a1583eeef3c1fcd2ca66.s3tc.ctex"]
+dest_files=["res://.godot/imported/brow_4.png-1b65c21cebed7b060233854c511361b2.s3tc.ctex"]
 
 [params]
 

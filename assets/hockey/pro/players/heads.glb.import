@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ciyps278cr0rd"
-path="res://.godot/imported/heads.glb-57dfab4ea28b41f4e2929539db1d0520.scn"
+path="res://.godot/imported/heads.glb-a977e0b21c71326e60f10d43af227fa5.scn"
 
 [deps]
 
 source_file="res://assets/hockey/pro/players/heads.glb"
-dest_files=["res://.godot/imported/heads.glb-57dfab4ea28b41f4e2929539db1d0520.scn"]
+dest_files=["res://.godot/imported/heads.glb-a977e0b21c71326e60f10d43af227fa5.scn"]
 
 [params]
 

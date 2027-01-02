@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://bsmqehrpfbjfp"
-path="res://.godot/imported/surge.ogg-03974566f25f4ae10f2d3fbe875c1821.oggvorbisstr"
+path="res://.godot/imported/surge.ogg-59688b1585b288abf890e1795c784d82.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/surge.ogg"
-dest_files=["res://.godot/imported/surge.ogg-03974566f25f4ae10f2d3fbe875c1821.oggvorbisstr"]
+dest_files=["res://.godot/imported/surge.ogg-59688b1585b288abf890e1795c784d82.oggvorbisstr"]
 
 [params]
 

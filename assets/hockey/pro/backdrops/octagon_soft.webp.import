@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5gxgrw1cuswg"
-path="res://.godot/imported/octagon_soft.webp-cf9d9c1bf017d04ecb339c66215ed308.ctex"
+path="res://.godot/imported/octagon_soft.webp-326ea28438e27479295426dc19d8ff3d.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/octagon_soft.webp"
-dest_files=["res://.godot/imported/octagon_soft.webp-cf9d9c1bf017d04ecb339c66215ed308.ctex"]
+dest_files=["res://.godot/imported/octagon_soft.webp-326ea28438e27479295426dc19d8ff3d.ctex"]
 
 [params]
 

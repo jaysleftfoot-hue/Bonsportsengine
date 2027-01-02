@@ -2,7 +2,7 @@ class_name MenuLook
 extends RefCounted
 ## What a menu theme can change besides colors: fonts, the shapes of panels, buttons and bars, the backdrop
 ## and small movements. This class itself is the game's usual look, in which every function leaves the
-## drawing to whoever asks. A theme is a folder here with
+## drawing to whoever asks. A theme is a folder in assets/hockey/pro/themes with
 ##   theme.json    its colors, as in ui/theme.json, and "_look": its name, fonts and what kind of theme it is
 ##   look.gd       a script that extends MenuLook, for the shapes
 ##   backdrop.webp the picture behind the pages, made by tools/make_theme_art.gd
@@ -10,7 +10,7 @@ extends RefCounted
 ## To leave a theme out of a version of the game, delete its folder. Themes with "roblox": false are for fans of
 ## one real club and must not go into the Roblox version: `for_roblox()` lists the ones that may.
 
-const FOLDER := "res://ui/themes/"
+const FOLDER := "res://assets/hockey/pro/themes/"
 const DEFAULT := "default"
 ## In the order Settings shows them.
 const ORDER: Array[String] = [DEFAULT, "future", "vintage", "cartoon", "tampa", "chicago"]

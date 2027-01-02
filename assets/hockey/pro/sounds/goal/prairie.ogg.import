@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://dv484fefj585f"
-path="res://.godot/imported/prairie.ogg-0aecaf7fbdd285b2a507549f188b05c3.oggvorbisstr"
+path="res://.godot/imported/prairie.ogg-3fca0ab756fd6825a082cfc7c49cc195.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/prairie.ogg"
-dest_files=["res://.godot/imported/prairie.ogg-0aecaf7fbdd285b2a507549f188b05c3.oggvorbisstr"]
+dest_files=["res://.godot/imported/prairie.ogg-3fca0ab756fd6825a082cfc7c49cc195.oggvorbisstr"]
 
 [params]
 

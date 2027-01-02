@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://c6g6v83dospne"
-path="res://.godot/imported/BonProgram.ttf-7e047ac63274fdd083ac61835b0bbe6c.fontdata"
+path="res://.godot/imported/BonProgram.ttf-6f83012806133b627dd24cab0b848abb.fontdata"
 
 [deps]
 
 source_file="res://assets/hockey/pro/themes/vintage/fonts/BonProgram.ttf"
-dest_files=["res://.godot/imported/BonProgram.ttf-7e047ac63274fdd083ac61835b0bbe6c.fontdata"]
+dest_files=["res://.godot/imported/BonProgram.ttf-6f83012806133b627dd24cab0b848abb.fontdata"]
 
 [params]
 

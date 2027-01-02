@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkvpi275nw3ls"
-path.bptc="res://.godot/imported/skin_light_0.jpg-b2132d7792b66a0130c5bf30a2cf8fc7.bptc.ctex"
+path.bptc="res://.godot/imported/skin_light_0.jpg-93412c26a79a28f98f3f85607fb97be2.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/skin_light_0.jpg"
-dest_files=["res://.godot/imported/skin_light_0.jpg-b2132d7792b66a0130c5bf30a2cf8fc7.bptc.ctex"]
+dest_files=["res://.godot/imported/skin_light_0.jpg-93412c26a79a28f98f3f85607fb97be2.bptc.ctex"]
 
 [params]
 

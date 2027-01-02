@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://eu52g5ouwio8"
-path.bptc="res://.godot/imported/glasshouse.webp-b55d99f0702537b642ee848bd90f0cb0.bptc.ctex"
+path.bptc="res://.godot/imported/glasshouse.webp-723f40f9f2891213a74b995dde70b2a3.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/glasshouse.webp"
-dest_files=["res://.godot/imported/glasshouse.webp-b55d99f0702537b642ee848bd90f0cb0.bptc.ctex"]
+dest_files=["res://.godot/imported/glasshouse.webp-723f40f9f2891213a74b995dde70b2a3.bptc.ctex"]
 
 [params]
 

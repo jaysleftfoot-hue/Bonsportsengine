@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://q60va78xlj48"
-path="res://.godot/imported/cheer_2.wav-70caaa21756ae90b67053bd092affdd0.sample"
+path="res://.godot/imported/cheer_2.wav-3de9a74d1db9705e53b04e67150738d4.sample"
 
 [deps]
 
 source_file="res://assets/shared/sounds/cheer_2.wav"
-dest_files=["res://.godot/imported/cheer_2.wav-70caaa21756ae90b67053bd092affdd0.sample"]
+dest_files=["res://.godot/imported/cheer_2.wav-3de9a74d1db9705e53b04e67150738d4.sample"]
 
 [params]
 

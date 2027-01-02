@@ -23,6 +23,7 @@ var _shown_name := ""
 ## Where this franchise is saved. Empty means it isn't (only in tests).
 var path := ""
 var _worn := ""
+var _from_gallery := false
 ## What is being played right now: how far, and where it started.
 var _playing := {}
 ## The game on screen, if one is being watched.
@@ -45,7 +46,12 @@ func _ready() -> void:
 		if "=" in word:
 			options[word.get_slice("=", 0)] = word.get_slice("=", 1)
 	get_tree().auto_accept_quit = false
-	only = options.get("game", "")
+	_from_gallery = "gallery" in OS.get_cmdline_user_args()
+	only = options.get("game", "baseball_pro")
+	# Started without a game: the gallery is where one is chosen. Tests have a script of their own and stay here.
+	if options.is_empty() and get_tree().get_script() == null and gallery() != "":
+		to_gallery.call_deferred()
+		return
 	if options.has("edition"):
 		var wanted: String = options["edition"]
 		show_world(World.make(wanted.get_slice("_", 0), wanted.ends_with("college"), options.get("team", "")))
@@ -62,7 +68,7 @@ func title() -> void:
 	path = ""
 	trail.clear()
 	_worn = ""
-	wear(only if only != "" else "baseball_pro")
+	wear(only)
 	_open(Office.title)
 
 
@@ -138,6 +144,20 @@ func keep() -> void:
 func quit() -> void:
 	keep()
 	get_tree().quit()
+
+
+## The folder of the launcher with the gallery of all games, or nothing if this game is on the computer without it.
+func gallery() -> String:
+	var folder := ProjectSettings.globalize_path("res://").path_join("../../launcher").simplify_path()
+	return folder if FileAccess.file_exists(folder.path_join("project.godot")) else ""
+
+
+## Back to the gallery. If this game was started from there, it is still open behind this window.
+func to_gallery() -> void:
+	if not _from_gallery and OS.create_process(OS.get_executable_path(), ["--path", gallery()]) < 0:
+		say("The game gallery could not be started.")
+		return
+	quit()
 
 
 func _notification(what: int) -> void:

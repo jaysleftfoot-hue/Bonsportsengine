@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cokj0khksut71"
-path="res://.godot/imported/whistle_4.wav-ad81d09d381db4f0868c4ca8f41d4a97.sample"
+path="res://.godot/imported/whistle_4.wav-a31fab0b57e482f7794fbecedff074e3.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/whistle_4.wav"
-dest_files=["res://.godot/imported/whistle_4.wav-ad81d09d381db4f0868c4ca8f41d4a97.sample"]
+dest_files=["res://.godot/imported/whistle_4.wav-a31fab0b57e482f7794fbecedff074e3.sample"]
 
 [params]
 

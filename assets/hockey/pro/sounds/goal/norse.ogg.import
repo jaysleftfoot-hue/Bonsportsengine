@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://biri7q8n3qno7"
-path="res://.godot/imported/norse.ogg-c52f79dc865f56550a245fbc207a83a4.oggvorbisstr"
+path="res://.godot/imported/norse.ogg-4237ee690c07eb595fbebe645673bfb0.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/norse.ogg"
-dest_files=["res://.godot/imported/norse.ogg-c52f79dc865f56550a245fbc207a83a4.oggvorbisstr"]
+dest_files=["res://.godot/imported/norse.ogg-4237ee690c07eb595fbebe645673bfb0.oggvorbisstr"]
 
 [params]
 

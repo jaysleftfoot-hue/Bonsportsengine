@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://co8jred8yq5d0"
-path="res://.godot/imported/face_23_tint.webp-9c67c5d52b7ec233af3a99d0bbf63740.ctex"
+path="res://.godot/imported/face_23_tint.webp-3b05f10f3cfbca9db218114811c89e4a.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/baseball/shared/face_23_tint.webp"
-dest_files=["res://.godot/imported/face_23_tint.webp-9c67c5d52b7ec233af3a99d0bbf63740.ctex"]
+dest_files=["res://.godot/imported/face_23_tint.webp-3b05f10f3cfbca9db218114811c89e4a.ctex"]
 
 [params]
 

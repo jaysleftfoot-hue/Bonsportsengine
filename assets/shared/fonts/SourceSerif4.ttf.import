@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://c02isfgjn6e6x"
-path="res://.godot/imported/SourceSerif4.ttf-8ca9bac7e46e4d7ea22b887c4ecdd633.fontdata"
+path="res://.godot/imported/SourceSerif4.ttf-bf1a471c22868879e246a259b93a15e7.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/SourceSerif4.ttf"
-dest_files=["res://.godot/imported/SourceSerif4.ttf-8ca9bac7e46e4d7ea22b887c4ecdd633.fontdata"]
+dest_files=["res://.godot/imported/SourceSerif4.ttf-bf1a471c22868879e246a259b93a15e7.fontdata"]
 
 [params]
 

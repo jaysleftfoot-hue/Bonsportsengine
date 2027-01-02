@@ -13,17 +13,14 @@ func _initialize() -> void:
 	root.add_child(app)
 	await process_frame
 	if words[1] == "menus":
-		for one: Array in MainMenu.GAMES:
-			if (one[5] as Array).is_empty():
-				app.only = one[0]
-				app.title()
-				await snap("main_" + one[0])
-				app.dive(func(on: Canvas) -> void: Office.choose(on, (one[0] as String).get_slice("_", 0), (one[0] as String).ends_with("college")))
-				await snap("choose_" + one[0])
-				app.back()
-		app.only = ""
-		app.title()
-		await snap("main_all")
+		for one: Array in app.EDITIONS:
+			var edition := "%s_%s" % [one[0], "college" if one[1] else "pro"]
+			app.only = edition
+			app.title()
+			await snap("main_" + edition)
+			app.dive(func(on: Canvas) -> void: Office.choose(on, one[0], one[1]))
+			await snap("choose_" + edition)
+			app.back()
 		quit()
 		return
 	if words[1] == "menu":
@@ -33,9 +30,6 @@ func _initialize() -> void:
 		app.dive(func(on: Canvas) -> void: Office.choose(on, "football", true))
 		await snap("menu_choose_football_college")
 		app.back()
-		app.only = ""
-		app.title()
-		await snap("menu_all")
 		quit()
 		return
 	if words[1] == "start":

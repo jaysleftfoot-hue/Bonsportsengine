@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b2gmr6ek3mq2b"
-path="res://.godot/imported/official.glb-278f1ef7ac6211e66606d041a4aa3ba5.scn"
+path="res://.godot/imported/official.glb-a4348c39a1d34dd2194032830c469366.scn"
 
 [deps]
 
 source_file="res://assets/hockey/pro/players/official.glb"
-dest_files=["res://.godot/imported/official.glb-278f1ef7ac6211e66606d041a4aa3ba5.scn"]
+dest_files=["res://.godot/imported/official.glb-a4348c39a1d34dd2194032830c469366.scn"]
 
 [params]
 

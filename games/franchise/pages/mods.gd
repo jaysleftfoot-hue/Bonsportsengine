@@ -32,7 +32,7 @@ static func desk(on: Canvas, edition := "") -> void:
 	var all := _room(on, "Mods and rosters")
 	var editions: Array = on.app.EDITIONS.map(func(one: Array) -> String: return "%s_%s" % [one[0], "college" if one[1] else "pro"])
 	if edition == "":
-		edition = editions[0]
+		edition = on.app.only
 	on.tabs(Rect2(all.position, Vector2(all.size.x, 40)), editions.map(func(one: String) -> String: return _edition_name(on, one)), editions.find(edition), func(i: int) -> void:
 		on.app._shown = func(next: Canvas) -> void: desk(next, editions[i])
 		on.app.again())

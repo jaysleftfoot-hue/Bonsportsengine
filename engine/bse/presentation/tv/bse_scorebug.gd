@@ -7,8 +7,8 @@ extends Control
 ## comes first. A team is any object with id, name, primary, secondary, full_name() and record_text().
 
 const FOLDER := "res://bse/presentation/tv/bugs/"
-## A game keeps the fonts in one of these.
-const FONT_FOLDERS: Array[String] = ["res://ui/fonts/", "res://fonts/"]
+## Where the fonts are kept.
+const FONT_FOLDERS: Array[String] = ["res://assets/shared/fonts/"]
 ## How far graphics stay from the edge of the picture.
 const EDGE := 18.0
 ## Alerts look the same on every network.

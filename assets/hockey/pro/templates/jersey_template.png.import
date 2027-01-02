@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djycealugk8o8"
-path="res://.godot/imported/jersey_template.png-012f4cedd128524732507313f1998549.ctex"
+path="res://.godot/imported/jersey_template.png-57ed44075d5bbb8dd02d329af5e5e0e2.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/templates/jersey_template.png"
-dest_files=["res://.godot/imported/jersey_template.png-012f4cedd128524732507313f1998549.ctex"]
+dest_files=["res://.godot/imported/jersey_template.png-57ed44075d5bbb8dd02d329af5e5e0e2.ctex"]
 
 [params]
 

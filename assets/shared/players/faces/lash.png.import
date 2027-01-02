@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8kudnvwuoir7"
-path.s3tc="res://.godot/imported/lash.png-11129ea31b4a72f526956243db0d5e56.s3tc.ctex"
+path.s3tc="res://.godot/imported/lash.png-029a55868526ec8666e15563e9dce034.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/lash.png"
-dest_files=["res://.godot/imported/lash.png-11129ea31b4a72f526956243db0d5e56.s3tc.ctex"]
+dest_files=["res://.godot/imported/lash.png-029a55868526ec8666e15563e9dce034.s3tc.ctex"]
 
 [params]
 

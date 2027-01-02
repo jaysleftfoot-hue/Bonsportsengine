@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d12v3thfagpiy"
-path.bptc="res://.godot/imported/timber.webp-18dd854144d80bbb0bbb323357c4603c.bptc.ctex"
+path.bptc="res://.godot/imported/timber.webp-f63ceaa81a6d1434f4c4c69319d7ba02.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/timber.webp"
-dest_files=["res://.godot/imported/timber.webp-18dd854144d80bbb0bbb323357c4603c.bptc.ctex"]
+dest_files=["res://.godot/imported/timber.webp-f63ceaa81a6d1434f4c4c69319d7ba02.bptc.ctex"]
 
 [params]
 

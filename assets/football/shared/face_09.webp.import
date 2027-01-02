@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://df1pmepmar23w"
-path="res://.godot/imported/face_09.webp-cd4d6d9487d73d91f6dd82e484dc05b0.ctex"
+path="res://.godot/imported/face_09.webp-1689ebec8a49a0ff871f10979a6d52de.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/football/shared/face_09.webp"
-dest_files=["res://.godot/imported/face_09.webp-cd4d6d9487d73d91f6dd82e484dc05b0.ctex"]
+dest_files=["res://.godot/imported/face_09.webp-1689ebec8a49a0ff871f10979a6d52de.ctex"]
 
 [params]
 

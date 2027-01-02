@@ -10,7 +10,7 @@ import sys
 import bpy
 import numpy as np
 
-OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "players", "materials")
+OUTPUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "shared", "players", "materials")
 PICTURES = {"leather": "Leather025", "nylon": "Fabric081A", "mesh": "Fabric070", "plastic": "Plastic013B", "rubber": "Rubber004"}
 
 

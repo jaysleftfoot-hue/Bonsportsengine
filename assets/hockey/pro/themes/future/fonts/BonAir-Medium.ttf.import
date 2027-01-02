@@ -3,12 +3,17 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://doqt0so31o8pf"
-path="res://.godot/imported/BonAir-Medium.ttf-90bfcc9e07c66d345168a1b4a2652eb6.fontdata"
+path="res://.godot/imported/BonAir-Medium.ttf-72722f611a6df8e221d5d428df258aef.fontdata"
 
 [deps]
 
+<<<<<<<< HEAD:assets/shared/fonts/lettering/BlackOpsOne-Regular.ttf.import
+source_file="res://assets/shared/fonts/lettering/BlackOpsOne-Regular.ttf"
+dest_files=["res://.godot/imported/BlackOpsOne-Regular.ttf-809393ce97eba1987a7e8d53e21958e0.fontdata"]
+========
 source_file="res://assets/hockey/pro/themes/future/fonts/BonAir-Medium.ttf"
-dest_files=["res://.godot/imported/BonAir-Medium.ttf-90bfcc9e07c66d345168a1b4a2652eb6.fontdata"]
+dest_files=["res://.godot/imported/BonAir-Medium.ttf-72722f611a6df8e221d5d428df258aef.fontdata"]
+>>>>>>>> origin/main:assets/hockey/pro/themes/future/fonts/BonAir-Medium.ttf.import
 
 [params]
 

@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://yo4j7fn7bgdq"
-path="res://.godot/imported/islanders.ogg-d47688ca9eb5601cb9552f3ecaf7f5b0.oggvorbisstr"
+path="res://.godot/imported/islanders.ogg-4c8c586c1c364c61a4aa790d2d8fd279.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/islanders.ogg"
-dest_files=["res://.godot/imported/islanders.ogg-d47688ca9eb5601cb9552f3ecaf7f5b0.oggvorbisstr"]
+dest_files=["res://.godot/imported/islanders.ogg-4c8c586c1c364c61a4aa790d2d8fd279.oggvorbisstr"]
 
 [params]
 

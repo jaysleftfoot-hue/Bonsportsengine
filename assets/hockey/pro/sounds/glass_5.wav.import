@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://bwwu4c36dlokh"
-path="res://.godot/imported/glass_5.wav-65e7632055f4aa58ae24af7a900b4990.sample"
+path="res://.godot/imported/glass_5.wav-0428aefcad45cb35b5410f1c31f92aad.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/glass_5.wav"
-dest_files=["res://.godot/imported/glass_5.wav-65e7632055f4aa58ae24af7a900b4990.sample"]
+dest_files=["res://.godot/imported/glass_5.wav-0428aefcad45cb35b5410f1c31f92aad.sample"]
 
 [params]
 

@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://63u2yjp5eb5y"
-path="res://.godot/imported/coach_03.webp-66c7697ca682cb58009dfa9a9396ab44.ctex"
+path="res://.godot/imported/coach_03.webp-cec6d8c1cd88da3ec61ecb3b9f2ba18e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/coaches/coach_03.webp"
-dest_files=["res://.godot/imported/coach_03.webp-66c7697ca682cb58009dfa9a9396ab44.ctex"]
+dest_files=["res://.godot/imported/coach_03.webp-cec6d8c1cd88da3ec61ecb3b9f2ba18e.ctex"]
 
 [params]
 

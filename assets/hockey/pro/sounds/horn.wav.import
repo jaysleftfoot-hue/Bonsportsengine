@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://pexim2hb6alo"
-path="res://.godot/imported/horn.wav-d593d2e140d5b72193a96bb3f5ad26da.sample"
+path="res://.godot/imported/horn.wav-7e254f3786c52bddffc8eaf1083dffc2.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/horn.wav"
-dest_files=["res://.godot/imported/horn.wav-d593d2e140d5b72193a96bb3f5ad26da.sample"]
+dest_files=["res://.godot/imported/horn.wav-7e254f3786c52bddffc8eaf1083dffc2.sample"]
 
 [params]
 

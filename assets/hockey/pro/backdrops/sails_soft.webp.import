@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hebr82g0ldgr"
-path="res://.godot/imported/sails_soft.webp-a46fe346151a252149c73f358ec4dd1b.ctex"
+path="res://.godot/imported/sails_soft.webp-d749fd9d931c6e31d4ce1801010285d8.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/sails_soft.webp"
-dest_files=["res://.godot/imported/sails_soft.webp-a46fe346151a252149c73f358ec4dd1b.ctex"]
+dest_files=["res://.godot/imported/sails_soft.webp-d749fd9d931c6e31d4ce1801010285d8.ctex"]
 
 [params]
 

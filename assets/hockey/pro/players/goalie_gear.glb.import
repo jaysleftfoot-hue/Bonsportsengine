@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dho4yq4oo0xyy"
-path="res://.godot/imported/goalie_gear.glb-b53dbbbbd4d619cfd2e8d48a77cb5e78.scn"
+path="res://.godot/imported/goalie_gear.glb-0690ddaf22cbe06f2441de0807413b35.scn"
 
 [deps]
 
 source_file="res://assets/hockey/pro/players/goalie_gear.glb"
-dest_files=["res://.godot/imported/goalie_gear.glb-b53dbbbbd4d619cfd2e8d48a77cb5e78.scn"]
+dest_files=["res://.godot/imported/goalie_gear.glb-0690ddaf22cbe06f2441de0807413b35.scn"]
 
 [params]
 

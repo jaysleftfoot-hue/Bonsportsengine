@@ -1,10 +1,11 @@
 class_name ScheduleBuilder
 extends RefCounted
-## Makes the regular season: games outside the conference from the holidays to February, then everyone in the conference twice.
+## Makes the regular season: games outside the conference from the holidays to February, then 18 rounds inside it.
 
 ## The games in a conference start on the Sunday week that has this day.
 const CONFERENCE_START := 48
 const WEEK := 7
+const ROUNDS := 18
 
 
 static func build(league: League) -> Array[Fixture]:
@@ -96,23 +97,59 @@ static func _mend(pairs: Array, met: Dictionary) -> void:
 				break
 
 
-## Everyone twice, once at home, two games a week: on Tuesday or Wednesday, and on Saturday or Sunday.
+## Everyone meets everyone, and then again with the other team at home, until the rounds are over: ten teams meet twice, more
+## only once or a little more. Two games a week: on Tuesday or Wednesday, and on Saturday or Sunday. With an odd number of
+## teams, a different one rests each time.
 static func _inside(league: League, teams: Array[Team], made: Array[Fixture]) -> void:
-	var circle := teams.duplicate()
+	var circle: Array = teams.duplicate()
 	for i in range(circle.size() - 1, 0, -1):
 		var other := league.rng.randi_range(0, i)
-		var kept: Team = circle[i]
+		var kept: Variant = circle[i]
 		circle[i] = circle[other]
 		circle[other] = kept
+	if circle.size() % 2 == 1:
+		circle.append(null)
 	var single := circle.size() - 1
 	var sunday := CONFERENCE_START + (7 - league.weekday(CONFERENCE_START)) % 7
-	for number in single * 2:
+	var own: Array[Fixture] = []
+	for number in ROUNDS:
 		var day := sunday + number / 2 * WEEK + (2 if number % 2 == 0 else 6)
 		for i in circle.size() / 2:
 			var a: Team = circle[i]
 			var b: Team = circle[circle.size() - 1 - i]
+			if a == null or b == null:
+				continue
 			var flip := (number + i) % 2 == 0 if i > 0 else number % 2 == 0
+			var turn := number % single
 			if number >= single:
-				flip = (number - single + i) % 2 == 1 if i > 0 else (number - single) % 2 == 1
-			_add(league, made, day + (i + number) % 2, a if flip else b, b if flip else a, Fixture.Kind.CONFERENCE)
+				flip = ((turn + i) % 2 == 0 if i > 0 else turn % 2 == 0) != (number / single % 2 == 1)
+			own.append(_add(league, made, day + (i + number) % 2, a if flip else b, b if flip else a, Fixture.Kind.CONFERENCE))
 		circle.insert(1, circle.pop_back())
+	_share_home(own)
+
+
+## Who is at home too often gives a game to somebody who is there too seldom. Teams that meet twice keep one home game each.
+static func _share_home(own: Array[Fixture]) -> void:
+	var extra := {}
+	var meetings := {}
+	for fixture in own:
+		extra[fixture.home] = int(extra.get(fixture.home, 0)) + 1
+		extra[fixture.away] = int(extra.get(fixture.away, 0)) - 1
+		var pair := [mini(fixture.home.get_instance_id(), fixture.away.get_instance_id()), maxi(fixture.home.get_instance_id(), fixture.away.get_instance_id())]
+		if not meetings.has(pair):
+			meetings[pair] = []
+		meetings[pair].append(fixture)
+	var moved := true
+	while moved:
+		moved = false
+		for games: Array in meetings.values():
+			if games.size() % 2 == 0:
+				continue
+			var one: Fixture = games[-1]
+			if extra[one.home] - extra[one.away] > 2:
+				var host := one.home
+				one.home = one.away
+				one.away = host
+				extra[one.home] += 2
+				extra[one.away] -= 2
+				moved = true

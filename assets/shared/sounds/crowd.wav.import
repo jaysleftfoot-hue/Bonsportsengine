@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cmsfljwthy8rt"
-path="res://.godot/imported/crowd.wav-4797aefbb8242e0dda403a0d25fe7064.sample"
+path="res://.godot/imported/crowd.wav-92979c921474d0cc6499eec983264745.sample"
 
 [deps]
 
 source_file="res://assets/shared/sounds/crowd.wav"
-dest_files=["res://.godot/imported/crowd.wav-4797aefbb8242e0dda403a0d25fe7064.sample"]
+dest_files=["res://.godot/imported/crowd.wav-92979c921474d0cc6499eec983264745.sample"]
 
 [params]
 

@@ -24,7 +24,7 @@ func _initialize() -> void:
 		stage.add_child(canvas)
 		for i in 4:
 			await process_frame
-		var path := "res://ui/themes/%s/backdrop.webp" % name
+		var path := "res://assets/hockey/pro/themes/%s/backdrop.webp" % name
 		print("%s: %s" % [path, error_string(stage.get_texture().get_image().save_webp(path, true, 0.9))])
 		stage.queue_free()
 	quit()

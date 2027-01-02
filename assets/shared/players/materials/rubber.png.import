@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd7a4vmmltq13"
-path.bptc="res://.godot/imported/rubber.png-40a3417d97317e904e050cc2e39fa6e3.bptc.ctex"
+path.bptc="res://.godot/imported/rubber.png-3238b665031c53f17b4a178903be192e.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/materials/rubber.png"
-dest_files=["res://.godot/imported/rubber.png-40a3417d97317e904e050cc2e39fa6e3.bptc.ctex"]
+dest_files=["res://.godot/imported/rubber.png-3238b665031c53f17b4a178903be192e.bptc.ctex"]
 
 [params]
 

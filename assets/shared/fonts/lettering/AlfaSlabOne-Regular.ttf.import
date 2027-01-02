@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://cm081m8yfw223"
-path="res://.godot/imported/AlfaSlabOne-Regular.ttf-0a62be8f85e82d3f6c374d5592810302.fontdata"
+path="res://.godot/imported/AlfaSlabOne-Regular.ttf-dcc17a014f1f622f539babf1d992d0a9.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/lettering/AlfaSlabOne-Regular.ttf"
-dest_files=["res://.godot/imported/AlfaSlabOne-Regular.ttf-0a62be8f85e82d3f6c374d5592810302.fontdata"]
+dest_files=["res://.godot/imported/AlfaSlabOne-Regular.ttf-dcc17a014f1f622f539babf1d992d0a9.fontdata"]
 
 [params]
 

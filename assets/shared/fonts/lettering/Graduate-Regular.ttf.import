@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://cmtn4i3khxorv"
-path="res://.godot/imported/Graduate-Regular.ttf-7c0d21f2434a467eb0977bfdcfcc02eb.fontdata"
+path="res://.godot/imported/Graduate-Regular.ttf-29ef2c2da2daf8008a120ff76e53d2df.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/lettering/Graduate-Regular.ttf"
-dest_files=["res://.godot/imported/Graduate-Regular.ttf-7c0d21f2434a467eb0977bfdcfcc02eb.fontdata"]
+dest_files=["res://.godot/imported/Graduate-Regular.ttf-29ef2c2da2daf8008a120ff76e53d2df.fontdata"]
 
 [params]
 

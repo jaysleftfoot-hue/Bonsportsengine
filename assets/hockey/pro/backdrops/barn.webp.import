@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b05hek1bu6f7e"
-path.bptc="res://.godot/imported/barn.webp-571a2d70c0b8a1a85e22715475b19273.bptc.ctex"
+path.bptc="res://.godot/imported/barn.webp-cd91f1111ca7a7aa0e6ca1ae118fadb5.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/barn.webp"
-dest_files=["res://.godot/imported/barn.webp-571a2d70c0b8a1a85e22715475b19273.bptc.ctex"]
+dest_files=["res://.godot/imported/barn.webp-cd91f1111ca7a7aa0e6ca1ae118fadb5.bptc.ctex"]
 
 [params]
 

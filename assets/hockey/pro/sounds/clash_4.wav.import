@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://c3p0eb50hqg64"
-path="res://.godot/imported/clash_4.wav-9ef8a406f09913a32e7f27a1f2eedadc.sample"
+path="res://.godot/imported/clash_4.wav-398370a0d315903f1fd0045dd00b7331.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/clash_4.wav"
-dest_files=["res://.godot/imported/clash_4.wav-9ef8a406f09913a32e7f27a1f2eedadc.sample"]
+dest_files=["res://.godot/imported/clash_4.wav-398370a0d315903f1fd0045dd00b7331.sample"]
 
 [params]
 

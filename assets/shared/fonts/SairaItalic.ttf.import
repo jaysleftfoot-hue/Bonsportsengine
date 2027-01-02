@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://b6fbg1wgt3a1e"
-path="res://.godot/imported/SairaItalic.ttf-8dbcead105c317c3e6563ec64b31d4d1.fontdata"
+path="res://.godot/imported/SairaItalic.ttf-f494208d7ccc696e00763cf9bbddbb64.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/SairaItalic.ttf"
-dest_files=["res://.godot/imported/SairaItalic.ttf-8dbcead105c317c3e6563ec64b31d4d1.fontdata"]
+dest_files=["res://.godot/imported/SairaItalic.ttf-f494208d7ccc696e00763cf9bbddbb64.fontdata"]
 
 [params]
 

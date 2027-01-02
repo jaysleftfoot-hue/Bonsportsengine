@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://cg7igbkcu8b5v"
-path="res://.godot/imported/motor.ogg-c1d988fae34106e141a808258c4aec45.oggvorbisstr"
+path="res://.godot/imported/motor.ogg-62919f8e96a6aad0da8a786dbab829ee.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/motor.ogg"
-dest_files=["res://.godot/imported/motor.ogg-c1d988fae34106e141a808258c4aec45.oggvorbisstr"]
+dest_files=["res://.godot/imported/motor.ogg-62919f8e96a6aad0da8a786dbab829ee.oggvorbisstr"]
 
 [params]
 

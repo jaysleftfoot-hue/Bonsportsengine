@@ -4,13 +4,13 @@ extends "res://tests/test_base.gd"
 
 func _init() -> void:
 	var league := _new_league()
-	_check(league.teams.size() == 320 and league.conferences.size() == 32, "320 schools in 32 conferences")
-	_check(league.conferences.all(func(entry: Dictionary) -> bool: return league.teams_in(entry["id"]).size() == 10), "ten in each")
+	_check(league.teams.size() == 362 and league.conferences.size() == 32, "362 schools in 32 conferences")
+	_check(league.conferences.all(func(entry: Dictionary) -> bool: return league.teams_in(entry["id"]).size() in range(8, 19)), "8 to 18 in each")
 	for what in ["id", "school"]:
 		var names := {}
 		for team in league.teams:
 			names[team.get(what)] = true
-		_check(names.size() == 320, "every %s is used once" % what)
+		_check(names.size() == 362, "every %s is used once" % what)
 	var broken := _broken_rules(league)
 	_check(broken.is_empty(), "nothing is wrong with the rosters %s" % [broken.slice(0, 5)])
 	_check(_state(league) == _state(_new_league()), "the same seed gives the same league")
@@ -35,7 +35,7 @@ func _lineups(league: League) -> void:
 			var away := Team.misfit(team.rotation()[spot], spot)
 			out += int(away > 0)
 			strange += int(away > 2)
-	_check(out < 320 and strange == 0, "coaches start players at their own spots (%d of 1600 are somewhere else, %d far away)" % [out, strange])
+	_check(out < 362 and strange == 0, "coaches start players at their own spots (%d of 1810 are somewhere else, %d far away)" % [out, strange])
 	var team := league.teams[5]
 	var center := team.rotation()[4]
 	center.injury_days = 20
@@ -50,12 +50,19 @@ func _schedule(league: League) -> void:
 	for team in league.teams:
 		var games := league.games_of(team)
 		var inside := games.filter(func(fixture: Fixture) -> bool: return fixture.kind == Fixture.Kind.CONFERENCE)
-		wrong += int(games.size() != 30 or inside.size() != 18 or inside.filter(func(fixture: Fixture) -> bool: return fixture.home == team).size() != 9)
+		var size := league.teams_in(team.conference).size()
+		var at_home := inside.filter(func(fixture: Fixture) -> bool: return fixture.home == team).size()
+		var rests := 18 - inside.size()
+		wrong += int(games.size() - inside.size() != 12 or rests > (0 if size % 2 == 0 else 2) or absi(at_home * 2 - inside.size()) > 2)
+		for other in league.teams_in(team.conference):
+			if other != team:
+				var times := inside.filter(func(fixture: Fixture) -> bool: return fixture.other(team) == other).size()
+				wrong += int(times < 1 or times > (3 if size < 10 else 2))
 		var days := {}
 		for fixture in games:
 			clash += int(days.has(fixture.day))
 			days[fixture.day] = true
-	_check(wrong == 0, "everybody has 30 games, 18 in the conference and nine of those at home")
+	_check(wrong == 0, "12 games outside, 16 to 18 inside, half of them at home (one more or less), and everybody is met (%d wrong)" % wrong)
 	_check(clash == 0, "nobody plays twice on a day")
 
 

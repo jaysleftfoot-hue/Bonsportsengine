@@ -19,3 +19,5 @@ prototypes/football/physics/
 prototypes/gridiron/physics/
 prototypes/gridiron/watch
 prototypes/gridiron/fonts
+# The assets each game needs are linked from the one assets folder by tools/link.sh.
+games/*/assets/

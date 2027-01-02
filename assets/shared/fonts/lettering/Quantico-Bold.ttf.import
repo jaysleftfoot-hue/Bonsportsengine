@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://csmufi1f0376s"
-path="res://.godot/imported/Quantico-Bold.ttf-a701acc34425e2cbf97ee4b080d3e85a.fontdata"
+path="res://.godot/imported/Quantico-Bold.ttf-1aefcb75717c207207d85c2371fa774c.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/lettering/Quantico-Bold.ttf"
-dest_files=["res://.godot/imported/Quantico-Bold.ttf-a701acc34425e2cbf97ee4b080d3e85a.fontdata"]
+dest_files=["res://.godot/imported/Quantico-Bold.ttf-1aefcb75717c207207d85c2371fa774c.fontdata"]
 
 [params]
 

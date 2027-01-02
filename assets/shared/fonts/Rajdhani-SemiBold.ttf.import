@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://dejoc27ic6vaw"
-path="res://.godot/imported/Rajdhani-SemiBold.ttf-7fc35540c1b0b909935f8b2ef2c21933.fontdata"
+path="res://.godot/imported/Rajdhani-SemiBold.ttf-bcf2cd694c20d8ce24363e8b5457d555.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/Rajdhani-SemiBold.ttf"
-dest_files=["res://.godot/imported/Rajdhani-SemiBold.ttf-7fc35540c1b0b909935f8b2ef2c21933.fontdata"]
+dest_files=["res://.godot/imported/Rajdhani-SemiBold.ttf-bcf2cd694c20d8ce24363e8b5457d555.fontdata"]
 
 [params]
 

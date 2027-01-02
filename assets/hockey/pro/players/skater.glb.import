@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dykqyn31rnkj1"
-path="res://.godot/imported/skater.glb-f400eb00dd43f663f0b710da55febe1c.scn"
+path="res://.godot/imported/skater.glb-be536ff238556f811ddeeb73849d5267.scn"
 
 [deps]
 
 source_file="res://assets/hockey/pro/players/skater.glb"
-dest_files=["res://.godot/imported/skater.glb-f400eb00dd43f663f0b710da55febe1c.scn"]
+dest_files=["res://.godot/imported/skater.glb-be536ff238556f811ddeeb73849d5267.scn"]
 
 [params]
 

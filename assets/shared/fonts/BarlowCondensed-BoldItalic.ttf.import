@@ -3,12 +3,12 @@
 importer="font_data_dynamic"
 type="FontFile"
 uid="uid://fw5dwbpps758"
-path="res://.godot/imported/BarlowCondensed-BoldItalic.ttf-acd21a5bc1f508092d825fd109b728e5.fontdata"
+path="res://.godot/imported/BarlowCondensed-BoldItalic.ttf-65cae9d3bbabb8116acdd85fd851fccc.fontdata"
 
 [deps]
 
 source_file="res://assets/shared/fonts/BarlowCondensed-BoldItalic.ttf"
-dest_files=["res://.godot/imported/BarlowCondensed-BoldItalic.ttf-acd21a5bc1f508092d825fd109b728e5.fontdata"]
+dest_files=["res://.godot/imported/BarlowCondensed-BoldItalic.ttf-65cae9d3bbabb8116acdd85fd851fccc.fontdata"]
 
 [params]
 

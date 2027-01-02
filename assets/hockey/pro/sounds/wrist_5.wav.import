@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://13novd5hfabd"
-path="res://.godot/imported/wrist_5.wav-87a20033f3767adda9bdb3f941f71f9e.sample"
+path="res://.godot/imported/wrist_5.wav-e1b354be4c9bb3c6c2d666baa5103719.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/wrist_5.wav"
-dest_files=["res://.godot/imported/wrist_5.wav-87a20033f3767adda9bdb3f941f71f9e.sample"]
+dest_files=["res://.godot/imported/wrist_5.wav-e1b354be4c9bb3c6c2d666baa5103719.sample"]
 
 [params]
 

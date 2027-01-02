@@ -87,7 +87,7 @@ static func resume(league: League) -> Dictionary:
 			value[winner] += 0.9
 		elif loser.power_rank <= 75:
 			value[winner] += 0.4
-		if winner.power_rank > 160:
+		if winner.power_rank > league.teams.size() / 2:
 			value[loser] -= 0.8
 	return value
 

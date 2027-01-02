@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddprcmr27gn2p"
-path="res://.godot/imported/depth_defense_0.webp-e226505a92cfb77422e44fa05ea2477d.ctex"
+path="res://.godot/imported/depth_defense_0.webp-718254b8099f14b9750e4e0ad0b2f125.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/football/shared/depth_defense_0.webp"
-dest_files=["res://.godot/imported/depth_defense_0.webp-e226505a92cfb77422e44fa05ea2477d.ctex"]
+dest_files=["res://.godot/imported/depth_defense_0.webp-718254b8099f14b9750e4e0ad0b2f125.ctex"]
 
 [params]
 

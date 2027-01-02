@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5biofgvt01rt"
-path.bptc="res://.godot/imported/bowl.webp-493ed321f3cf94bdf3f6e3095f70ad59.bptc.ctex"
+path.bptc="res://.godot/imported/bowl.webp-346a4363c243ce8a9da7e7fdb6abf4ef.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/bowl.webp"
-dest_files=["res://.godot/imported/bowl.webp-493ed321f3cf94bdf3f6e3095f70ad59.bptc.ctex"]
+dest_files=["res://.godot/imported/bowl.webp-346a4363c243ce8a9da7e7fdb6abf4ef.bptc.ctex"]
 
 [params]
 

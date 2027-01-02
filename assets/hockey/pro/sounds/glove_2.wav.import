@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://b6losbxr7k2pa"
-path="res://.godot/imported/glove_2.wav-207523500510f8a50c3b93c155f5541a.sample"
+path="res://.godot/imported/glove_2.wav-2e32536435fcc8ea4e70b0f363c57258.sample"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/glove_2.wav"
-dest_files=["res://.godot/imported/glove_2.wav-207523500510f8a50c3b93c155f5541a.sample"]
+dest_files=["res://.godot/imported/glove_2.wav-2e32536435fcc8ea4e70b0f363c57258.sample"]
 
 [params]
 

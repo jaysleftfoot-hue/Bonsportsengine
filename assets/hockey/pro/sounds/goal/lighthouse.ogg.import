@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://ciaypoywcu3kc"
-path="res://.godot/imported/lighthouse.ogg-b27f74859e167afde68d40acfe4fe538.oggvorbisstr"
+path="res://.godot/imported/lighthouse.ogg-d2ba5a9c7cfac0450903c2dbea5f8b1c.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/lighthouse.ogg"
-dest_files=["res://.godot/imported/lighthouse.ogg-b27f74859e167afde68d40acfe4fe538.oggvorbisstr"]
+dest_files=["res://.godot/imported/lighthouse.ogg-d2ba5a9c7cfac0450903c2dbea5f8b1c.oggvorbisstr"]
 
 [params]
 

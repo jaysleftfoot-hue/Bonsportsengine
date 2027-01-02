@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nexswctrcfmt"
-path.bptc="res://.godot/imported/skin_asian_0.jpg-b51fa6ef1de23026108119f3706f9957.bptc.ctex"
+path.bptc="res://.godot/imported/skin_asian_0.jpg-20528900da6412b1e97cc2fe39ee773b.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/skin_asian_0.jpg"
-dest_files=["res://.godot/imported/skin_asian_0.jpg-b51fa6ef1de23026108119f3706f9957.bptc.ctex"]
+dest_files=["res://.godot/imported/skin_asian_0.jpg-20528900da6412b1e97cc2fe39ee773b.bptc.ctex"]
 
 [params]
 

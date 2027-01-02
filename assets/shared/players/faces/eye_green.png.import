@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbndudnigfkvn"
-path.s3tc="res://.godot/imported/eye_green.png-207ec7bf48b39358799d8f3efa0e738a.s3tc.ctex"
+path.s3tc="res://.godot/imported/eye_green.png-a5b45863503e759ac75631ec16910e48.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/eye_green.png"
-dest_files=["res://.godot/imported/eye_green.png-207ec7bf48b39358799d8f3efa0e738a.s3tc.ctex"]
+dest_files=["res://.godot/imported/eye_green.png-a5b45863503e759ac75631ec16910e48.s3tc.ctex"]
 
 [params]
 

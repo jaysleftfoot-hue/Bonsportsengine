@@ -2,16 +2,26 @@
 
 importer="texture"
 type="CompressedTexture2D"
+<<<<<<<< HEAD:games/franchise/watch/gridiron/paint.png.import
 uid="uid://bcsokkar1buan"
 path="res://.godot/imported/paint.png-bc4084812d3f5f969fdb911f049495b2.ctex"
+========
+uid="uid://8ndvs6lkrhn7"
+path="res://.godot/imported/football.webp-fe0658bf979beab145969e2a75dbc737.ctex"
+>>>>>>>> origin/main:launcher/looks/football.webp.import
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
+<<<<<<<< HEAD:games/franchise/watch/gridiron/paint.png.import
 source_file="res://watch/gridiron/paint.png"
 dest_files=["res://.godot/imported/paint.png-bc4084812d3f5f969fdb911f049495b2.ctex"]
+========
+source_file="res://looks/football.webp"
+dest_files=["res://.godot/imported/football.webp-fe0658bf979beab145969e2a75dbc737.ctex"]
+>>>>>>>> origin/main:launcher/looks/football.webp.import
 
 [params]
 

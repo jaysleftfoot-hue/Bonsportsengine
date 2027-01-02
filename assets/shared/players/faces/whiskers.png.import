@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clvjonikntsdy"
-path.bptc="res://.godot/imported/whiskers.png-88fcfbc06b39b9732c9b43be4add6278.bptc.ctex"
+path.bptc="res://.godot/imported/whiskers.png-e0561b9680f31f12253ae793919d9a05.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/faces/whiskers.png"
-dest_files=["res://.godot/imported/whiskers.png-88fcfbc06b39b9732c9b43be4add6278.bptc.ctex"]
+dest_files=["res://.godot/imported/whiskers.png-e0561b9680f31f12253ae793919d9a05.bptc.ctex"]
 
 [params]
 

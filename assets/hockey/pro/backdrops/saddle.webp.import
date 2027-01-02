@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy6v4pdtfj3xh"
-path="res://.godot/imported/saddle.webp-877b809d23f4082a725a418646d9a13d.ctex"
+path="res://.godot/imported/saddle.webp-d15d792fb8f321a751bcbe6effc0d530.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/hockey/pro/backdrops/saddle.webp"
-dest_files=["res://.godot/imported/saddle.webp-877b809d23f4082a725a418646d9a13d.ctex"]
+dest_files=["res://.godot/imported/saddle.webp-d15d792fb8f321a751bcbe6effc0d530.ctex"]
 
 [params]
 

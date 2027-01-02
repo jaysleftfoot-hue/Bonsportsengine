@@ -7,6 +7,8 @@ extends Node3D
 ## horn, see GoalHorn. This only listens: it has its own luck, and a game goes the same way with and without it.
 
 const FOLDER := "res://assets/hockey/pro/sounds/"
+## The crowd and the whistle, which other sports use too.
+const SHARED := "res://assets/shared/sounds/"
 const SETTINGS := "user://settings.cfg"
 const CHOICES: Array[String] = ["Off", "Low", "Medium", "High"]
 const LOUDNESS := {ICE: [-80.0, -3.0, 5.0, 10.0], CROWD: [-80.0, -10.0, -2.0, 3.0]}
@@ -428,6 +430,8 @@ static func versions(what: String) -> int:
 static func _sound(file: String) -> AudioStream:
 	if not _kept.has(file):
 		var path := FOLDER + file + ".wav"
+		if not ResourceLoader.exists(path):
+			path = SHARED + file + ".wav"
 		_kept[file] = load(path) if ResourceLoader.exists(path) else null
 	return _kept[file]
 

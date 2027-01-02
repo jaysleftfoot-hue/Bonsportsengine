@@ -3,12 +3,12 @@
 importer="oggvorbisstr"
 type="AudioStreamOggVorbis"
 uid="uid://5ggqwr3dqb3j"
-path="res://.godot/imported/lake.ogg-364a16575ff36cb874bb2a26b4057e3a.oggvorbisstr"
+path="res://.godot/imported/lake.ogg-c1e77d573e90ed68a80fba9b18ff3f6c.oggvorbisstr"
 
 [deps]
 
 source_file="res://assets/hockey/pro/sounds/goal/lake.ogg"
-dest_files=["res://.godot/imported/lake.ogg-364a16575ff36cb874bb2a26b4057e3a.oggvorbisstr"]
+dest_files=["res://.godot/imported/lake.ogg-c1e77d573e90ed68a80fba9b18ff3f6c.oggvorbisstr"]
 
 [params]
 
