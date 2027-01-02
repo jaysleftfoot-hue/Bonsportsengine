@@ -676,6 +676,8 @@ func _think() -> void:
 		man.tilts = Vector3.ZERO
 		man.hand_to[0] = Vector3.INF
 		man.hand_to[1] = Vector3.INF
+		man.hugs = false
+		man.dips = false
 		if over >= 0.0:
 			_after_whistle(man)
 			_keeps_to_grass(man)
@@ -692,8 +694,25 @@ func _think() -> void:
 			_defense(man, qb, hb)
 		_room(man)
 		_keeps_to_grass(man)
+	# Nobody carries a man who has lost his feet.
+	if ball.holder != null:
+		for hold in crowd.holds:
+			if hold.on == ball.holder and hold.man.team != hold.on.team and not _in_pocket(ball.holder):
+				hold.lifts = LIFTS if hold.on.limp else LIFTS_UP
+	# Who goes down with him keeps squeezing until they both lie there.
+	if KEEPS_ON > 0.0 and over < 0.0 and ball.holder != null and not _in_pocket(ball.holder):
+		for hold in crowd.holds:
+			if hold.man.limp and hold.on == ball.holder and hold.man.team != hold.on.team:
+				hold.man.hand_to[hold.hand] = _slides_round(hold.man, ball.holder, hold)
+				hold.man.hugs = true
+				if crowd.hands_on(hold.man, hold.on) < 2 or hold.man.middle.y < hold.on.middle.y - UNDER_HIM:
+					continue
+				crowd.pull_in(hold.man, hold.on, hold.part, hold.most * ARMS_PULL * KEEPS_ON)
+				_closes_round(hold, ball.holder)
 	if over >= 0.0:
 		for i in range(crowd.holds.size() - 1, -1, -1):
+			# He lies there, so the arms round him go loose and don't drag him up off the grass again.
+			crowd.holds[i].most *= LOOSENS
 			if time > over + 0.25:
 				crowd.holds.remove_at(i)
 
@@ -831,6 +850,12 @@ func _after_whistle(man: Man) -> void:
 		# He lets himself run out over some steps.
 		var goes := _flat(man.speed)
 		man.want = goes.move_toward(Vector3.ZERO, 0.38) if goes.length() > 0.7 else Vector3.ZERO
+		# Not over those who lie there.
+		if man.want != Vector3.ZERO:
+			var fast := man.want.length()
+			_gives_way(man)
+			if fast > 1.9 and man.want.length() < fast:
+				man.want = man.want.normalized() * maxf(man.want.length(), fast * 0.8)
 		return
 	var middle := Vector3(spot * 0.9144 + (-7.5 if man.team == 0 else 5.5), 0, clampf(ball.at.z, -3.0, 3.0))
 	var turn := (man.id % 11) * TAU / 11.0
@@ -1980,7 +2005,8 @@ func _run_with(man: Man) -> void:
 			if to.dot(man.ahead()) > -0.3:
 				tight = maxf(tight, 1.0 - smoothstep(COVERS.x, COVERS.y, to.length()))
 	_tight = move_toward(_tight, tight, 4.0 * STEP)
-	man.lean = lerpf(0.50, 0.72, _tight)
+	# Pads down only as far as his feet can follow: stuck in the crowd he would go over his own toes.
+	man.lean = lerpf(0.50, lerpf(SLOW_LEAN, 0.72, smoothstep(1.5, 4.0, _flat(man.speed).length())), _tight)
 	man.low = lerpf(0.90, 0.83, _tight)
 	man.pads_down = _tight
 	if man.place == "HB" and _hand_off >= 0.0 and time < _hand_off + CLAMPS:
@@ -2391,8 +2417,8 @@ func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 ## How long until a dive arrives, in seconds, and how far beyond his arms it takes him in that time, in metres.
 const DIVE_TAKES := 0.30
 ## How long he lets himself be dragged before he hangs on with all his weight, in seconds, less what a good tackler knows; an estimate.
-static var HANGS_ON := 0.50
-static var DRAGGED := float(OS.get_environment("DR")) if OS.has_environment("DR") else 1.0
+static var HANGS_ON := float(OS.get_environment("HO")) if OS.has_environment("HO") else 1.0
+static var DRAGGED := float(OS.get_environment("DR")) if OS.has_environment("DR") else 1.3
 ## How much more two arms closed round a man hold than each hand alone; an estimate.
 const WRAP := 2.2
 ## How fast arms slide down a leg, in lengths of a thigh or shin a second; an estimate.
@@ -2413,6 +2439,11 @@ const STRIKES := 1.9
 
 ## Whoever has him doesn't run along: he sinks, digs his feet in and pulls. If that is not enough he goes down and hangs on with all he
 ## weighs. A good tackler does it at once.
+static var GOES_ALONG := float(OS.get_environment("GA")) if OS.has_environment("GA") else 0.25
+## A tackler who lies further under the runner than this, in metres, no longer squeezes: the runner rolls off him.
+static var UNDER_HIM := float(OS.get_environment("UH")) if OS.has_environment("UH") else 0.30
+## When the runner last stood.
+var has_gone := 0.0
 func _drag_down(man: Man, has: Man) -> void:
 	if crowd.hands_on(man, has) == 0:
 		_has_since.erase(man.id)
@@ -2423,8 +2454,10 @@ func _drag_down(man: Man, has: Man) -> void:
 	var sacks := _in_pocket(has)
 	var since: float = time - _has_since[man.id]
 	# After the hit his hips come in under him and his chest comes up: so he can drive.
-	man.low = 0.74
-	man.lean = 0.62 if sacks else LEANS_ON
+	var rises := smoothstep(0.10, 0.60, since)
+	man.low = 0.74 if sacks else lerpf(STRIKES_LOW, 0.74, rises)
+	man.lean = 0.62 if sacks else lerpf(STRIKES_LEAN, LEANS_ON, rises)
+	man.dips = not sacks
 	man.drives = true
 	# He keeps his feet going and runs through him, and pulls the thighs in to his own chest.
 	var through := _flat(has.middle - man.middle).normalized()
@@ -2435,7 +2468,7 @@ func _drag_down(man: Man, has: Man) -> void:
 		var pulls := man.chest().lerp(man.hips(), 0.45) + through * 0.26
 		for hold in crowd.holds:
 			if hold.man == man and hold.on == has:
-				if not sacks and not man.limp:
+				if not sacks and not man.limp and (not has.limp or man.middle.y > has.middle.y - UNDER_HIM):
 					crowd.pull_in(man, has, hold.part, hold.most * ARMS_PULL)
 				man.hand_to[hold.hand] = pulls + man.facing.x * (0.14 - 0.28 * hold.hand) if sacks else _slides_round(man, has, hold)
 				_closes_round(hold, has)
@@ -2443,6 +2476,16 @@ func _drag_down(man: Man, has: Man) -> void:
 		if since > LANDS_ON_HIM - man.rating("Tackling", 55.0) * 0.002:
 			man.goes_down(crowd.now)
 		return
+	# The runner has lost his feet: nobody holds him up. Whoever has him keeps driving over him, lower and lower, and lands on top: he lets
+	# himself go only once the runner is under him.
+	if has.limp:
+		var gone := time - has_gone
+		man.low = lerpf(man.low, 0.50, smoothstep(0.0, 0.25, gone))
+		man.lean = lerpf(man.lean, 1.0, smoothstep(0.0, 0.25, gone))
+		if has.hips().y < man.hips().y - 0.10 or has.hips().y < 0.50 or gone > GOES_ALONG:
+			man.goes_down(crowd.now)
+		return
+	has_gone = time
 	# He stays on his feet and drives. Only with his arms locked round him does he let his weight hang, or when he has been dragged along
 	# behind him for a while and can't run with it any more.
 	var locked := false
@@ -2454,8 +2497,17 @@ func _drag_down(man: Man, has: Man) -> void:
 
 
 ## His lean while he has him, in radians, and how much of what his hands hold his arms pull with; estimates.
-static var LEANS_ON := float(OS.get_environment("LO")) if OS.has_environment("LO") else 0.55
-static var ARMS_PULL := float(OS.get_environment("AP")) if OS.has_environment("AP") else 0.5
+## How far over and how low a sure tackler is when his shoulder meets the runner, and how long before that he starts down, in seconds.
+static var STRIKES_LEAN := float(OS.get_environment("SL")) if OS.has_environment("SL") else 1.0
+static var STRIKES_LOW := float(OS.get_environment("SW")) if OS.has_environment("SW") else 0.66
+static var STRIKES_FOR := float(OS.get_environment("SF")) if OS.has_environment("SF") else 0.28
+static var LEANS_ON := float(OS.get_environment("LO")) if OS.has_environment("LO") else 0.8
+## How much of what his hands pull can lift the runner, once he has lost his feet and before; estimates.
+const LOOSENS := 0.7
+static var LIFTS := float(OS.get_environment("LI")) if OS.has_environment("LI") else 0.15
+static var LIFTS_UP := float(OS.get_environment("LU")) if OS.has_environment("LU") else 0.5
+static var KEEPS_ON := float(OS.get_environment("KO")) if OS.has_environment("KO") else 1.0
+static var ARMS_PULL := float(OS.get_environment("AP")) if OS.has_environment("AP") else 0.8
 ## How much faster than the runner a tackler who has him drives his feet into him, in m/s; an estimate.
 static var DRIVES_ON := float(OS.get_environment("DO")) if OS.has_environment("DO") else 3.0
 ## How far his hands have to be round the man, in radians, and how near his own body, in metres, before two arms hold as a ring does.
@@ -2464,15 +2516,27 @@ const AGAINST_HIM := 0.06
 
 
 ## A hand that has him doesn't stay where it landed: it slides along his body, each on its own side, until the two meet behind him.
-const SLIDES_ROUND := 0.7
+static var SLIDES_ROUND := float(OS.get_environment("SR")) if OS.has_environment("SR") else 0.7
 const HANDS_MEET := 0.35
+## The runner's lean in the crowd while he hardly gets ahead, in radians; an estimate.
+static var SLOW_LEAN := float(OS.get_environment("SX")) if OS.has_environment("SX") else 0.50
+## How far apart two legs may be for arms to close round both, half of it, in metres.
+const BOTH_LEGS := 0.16
 func _slides_round(man: Man, has: Man, hold: BseCrowd.Hold) -> Vector3:
+	crowd.slides_on(hold, [8, 9, 10, 11] if hold.part >= 10 else [8, 9, 2, 0])
 	var at := has.x[Man.PARTS[hold.part * 2]].lerp(has.x[Man.PARTS[hold.part * 2 + 1]], hold.at)
+	var wide := has.thick[hold.part] + 0.04
+	if hold.part >= 8:
+		# Round both legs, not round one of them.
+		var other := hold.part ^ 1
+		var beside := has.x[Man.PARTS[other * 2]].lerp(has.x[Man.PARTS[other * 2 + 1]], hold.at)
+		wide += minf(at.distance_to(beside) * 0.5, BOTH_LEGS)
+		at = at.move_toward(beside, minf(at.distance_to(beside) * 0.5, BOTH_LEGS))
 	var far := _flat(at - man.chest()).normalized()
 	var own := Vector3(far.z, 0, -far.x) * (1.0 - 2.0 * hold.hand)
 	var lies := _flat(man.x[7 + hold.hand] - at)
 	var turn := maxf(atan2(maxf(lies.dot(own), 0.0), lies.dot(far)) - SLIDES_ROUND, HANDS_MEET)
-	return at + (far * cos(turn) + own * sin(turn)) * (has.thick[hold.part] + 0.04)
+	return at + (far * cos(turn) + own * sin(turn)) * wide
 
 
 ## Two arms only hold better than two hands when they are really round him, with the tackler's body against his.
@@ -2611,7 +2675,7 @@ func _lands_with(man: Man, has: Man) -> bool:
 
 ## How much of what his feet can hold is left to a runner somebody has hold of, with hands on him and with arms locked round him.
 static var KEEPS_UP := float(OS.get_environment("KU")) if OS.has_environment("KU") else 1.0
-static var KEEPS_LOCKED := float(OS.get_environment("KL")) if OS.has_environment("KL") else 0.6
+static var KEEPS_LOCKED := float(OS.get_environment("KL")) if OS.has_environment("KL") else 0.4
 
 
 ## How much one arm on a part takes from the stride of who is held: round the trunk or hips little, round a thigh more, round a shin most.
@@ -2748,8 +2812,10 @@ func _mirrors(man: Man, has: Man, gap: Vector3, far: float, knows: float) -> voi
 	var gives := clampf(absf(has.speed.x) * 0.42, 0.0, 3.6) * smoothstep(1.8, MIRRORS.x, far) * _way()
 	man.want = Vector3(gives, 0, aside)
 	man.face = atan2(gap.x, gap.z)
-	man.low = 0.82
-	man.lean = 0.42
+	# Once he strikes, the shoulder goes down, in front of him or not.
+	if not man.dips:
+		man.low = 0.82
+		man.lean = 0.42
 var _mirroring := {}
 
 
@@ -2890,13 +2956,17 @@ func _runs_down(man: Man, has: Man, line: bool) -> void:
 		var on_him := _flat(has.speed).dot(gap / far)
 		var along_with := _flat(has.speed) - gap / far * minf(on_him, 0.0)
 		man.want = (along_with * lerpf(0.5, 1.0, knows) + gap / far * 5.0).limit_length(man.top)
-	if far < STRIKES and not _in_pocket(has):
+	# By time: whoever comes fast has to start down earlier, or he is still upright when they meet.
+	var strikes := maxf(STRIKES, 1.0 + clampf(closing, 0.0, 10.0) * STRIKES_FOR)
+	if far < strikes and not _in_pocket(has):
 		# Pads under his pads: he sinks on the last step, back nearly level, and hits him with the shoulder at the belt. Who tackles badly
 		# stays up and hits him high.
 		var sure := smoothstep(35.0, 80.0, man.rating("Tackling", 55.0))
-		var at := smoothstep(STRIKES, 1.0, far)
-		man.lean = lerpf(man.lean, lerpf(0.62, 1.0, sure), at)
-		man.low = lerpf(man.low, lerpf(0.84, 0.72, sure), at)
+		var at := smoothstep(strikes, lerpf(1.0, strikes, 0.4), far)
+		# The lower the runner comes himself, the lower he has to go.
+		man.lean = lerpf(man.lean, lerpf(0.62, STRIKES_LEAN, sure), at)
+		man.low = lerpf(man.low, lerpf(0.84, STRIKES_LOW, sure), at)
+		man.dips = true
 	if _in_pocket(has) and far < RUNS_THROUGH:
 		_hits_passer(man, has, gap, far)
 	_steers(man, has, gap, knows)

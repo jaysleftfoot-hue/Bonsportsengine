@@ -25,9 +25,12 @@ func _play(kind: String, n: int) -> void:
 	var limp_at := -1.0
 	var stuck := 0.0
 	var fast := 0.0
+	var loose := -1.0
 	while s.time < 14.0:
 		s.step()
 		var has: Man = s.ball.holder
+		if s._is_loose():
+			loose = s.time
 		if limp_at < 0.0 and has and (has.place != "QB" or has.team == 1 or s._sells_run()):
 			if has != last:
 				rows.clear()
@@ -41,6 +44,10 @@ func _play(kind: String, n: int) -> void:
 			stuck = s._stuck
 			fast = maxf(fast, flat(last.speed).length())
 		if limp_at < 0.0 and last.limp:
+			# Who throws himself on a loose ball isn't brought down by anybody.
+			if loose >= 0.0 and s.time < loose + 1.0:
+				print("NOFALL %s %d fell on the loose ball" % [kind, n])
+				return
 			limp_at = s.time
 		if limp_at >= 0.0 and (s._on_ground(last) or s.time > limp_at + 2.0) or s.over >= 0.0:
 			break

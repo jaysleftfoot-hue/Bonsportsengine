@@ -19,6 +19,8 @@ class Hold:
 	## The pull over the last twentieth of a second: fingers slip open, they don't snap at a single jolt.
 	var steady := 0.0
 	## What this hand has pulled already within this short step, and the hardest it really pulled in the last tick, in newtons.
+	## How much of its pull goes into lifting him. Less than one for arms that only hang on.
+	var lifts := 1.0
 	var spent := 0.0
 	var real := 0.0
 
@@ -418,6 +420,24 @@ func take_hold(man: BseAthlete, hand: int, on: BseAthlete, most: float, parts: A
 	return true
 
 
+## A hand that slides along somebody gets from one part of him to the next: from one thigh round the other one. It holds what it lies on.
+func slides_on(hold: Hold, parts: Array[int]) -> void:
+	var spot := hold.man.x[7 + hold.hand]
+	var on := hold.on
+	var best := spot.distance_to(on.x[BseAthlete.PARTS[hold.part * 2]].lerp(on.x[BseAthlete.PARTS[hold.part * 2 + 1]], hold.at)) - on.thick[hold.part] - 0.01
+	for part in parts:
+		if part == hold.part:
+			continue
+		var a := on.x[BseAthlete.PARTS[part * 2]]
+		var b := on.x[BseAthlete.PARTS[part * 2 + 1]]
+		var share := clampf((spot - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0, 1)
+		var gap := spot.distance_to(a.lerp(b, share)) - on.thick[part]
+		if gap < best:
+			best = gap
+			hold.part = part
+			hold.at = share
+
+
 func held(man: BseAthlete) -> int:
 	var count := 0
 	for hold in holds:
@@ -461,6 +481,8 @@ func _keep(hold: Hold, h: float) -> void:
 	by = minf(by, maxf(hold.most * h * h - hold.spent, 0.0))
 	hold.spent += by
 	var push := way / far * by
+	if push.y < 0.0:
+		push.y *= hold.lifts
 	man.x[i] += push * man.light[i]
 	on.x[k] -= push * ((1.0 - u) * on.light[k])
 	on.x[l] -= push * (u * on.light[l])
@@ -499,7 +521,7 @@ func _pulls_in(clinch: Clinch, h: float) -> void:
 	var way := on.x[k].lerp(on.x[l], u) - man.x[1]
 	var far := way.length()
 	var near := on.thick[clinch.part] + man.thick[0]
-	if far <= near or man.limp and on.limp:
+	if far <= near:
 		return
 	# The whole trunk comes along, chest and hips, so that it pulls him and not only bends him.
 	var mine := (man.light[1] + man.light[9] * 0.25 + man.light[10] * 0.25) / 2.25
@@ -507,6 +529,8 @@ func _pulls_in(clinch: Clinch, h: float) -> void:
 	var by := minf((far - near) * PULLS_BY * h / free, maxf(clinch.most * h * h - clinch.spent, 0.0))
 	clinch.spent += by
 	var push := way / far * by
+	# Squeezing brings two men together, it doesn't carry one of them.
+	push.y = maxf(push.y, 0.0)
 	man.x[1] += push * 0.5 * man.light[1]
 	man.x[9] += push * 0.25 * man.light[9]
 	man.x[10] += push * 0.25 * man.light[10]

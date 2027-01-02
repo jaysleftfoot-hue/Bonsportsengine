@@ -149,6 +149,38 @@ func _turn(name: String, own: Basis, above: Basis) -> void:
 	skeleton.set_bone_pose_rotation(_bone[name], (_before[name] as Quaternion) * (above.transposed() * own).get_rotation_quaternion() * (_after[name] as Quaternion))
 
 
+## How far the back of a falling man rounds or arches, turns and leans to the side, at most, in radians between hips and breast.
+const BACK_GIVES := Vector3(0.75, 0.60, 0.40)
+## How much of the turn of his trunk his shoulders are late with, in seconds: whoever is hit in the hips folds over the shoulder.
+const SHOULDERS_LATE := 0.07
+var _gives := Vector3.ZERO
+var _trunk_was := Basis.IDENTITY
+
+## The back of somebody who falls is no board either: legs drawn up round it, legs behind him arch it, shoulders and hips that lie across
+## each other twist it, and his shoulders come after his hips. In radians round his side, his length and his front.
+func _back_gives(p: PackedVector3Array, trunk: Basis, limp: bool, delta: float) -> Vector3:
+	var to := Vector3.ZERO
+	if limp:
+		var legs := Vector3.ZERO
+		for i in 2:
+			legs += (p[11 + i] - p[9 + i]).normalized()
+		legs = trunk.transposed() * legs
+		to.x = atan2(legs.z, maxf(-legs.y, 0.2)) * 0.45
+		var across := trunk.transposed() * (p[3] - p[4])
+		var below := trunk.transposed() * (p[9] - p[10])
+		to.y = wrapf(atan2(-across.z, across.x) - atan2(-below.z, below.x), -PI, PI)
+		to.z = wrapf(atan2(across.y, across.x) - atan2(below.y, below.x), -PI, PI)
+		if delta > 0.0 and _trunk_was != Basis.IDENTITY:
+			var turned := (_trunk_was.transposed() * trunk).get_rotation_quaternion()
+			to -= turned.get_axis().normalized() * wrapf(turned.get_angle(), -PI, PI) / delta * SHOULDERS_LATE if absf(turned.get_angle()) > 0.0001 else Vector3.ZERO
+		to = to.clamp(-BACK_GIVES, BACK_GIVES)
+	_trunk_was = trunk if limp else Basis.IDENTITY
+	_gives = _gives.lerp(to, 1.0 - exp(-delta * 14.0))
+	if _gives.length_squared() < 0.000001:
+		_gives = Vector3.ZERO
+	return _gives
+
+
 ## `p` are the body's points now, in the space of the skeleton's parent, and `limp` whether nobody is at home in it.
 func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 	var small := 1.0 / _scale
@@ -171,6 +203,10 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 	var pelvis := trunk * Basis(Vector3.UP, -stride) * Basis(Vector3.RIGHT, -bends - deep)
 	var spine := trunk * Basis(Vector3.UP, -stride * 0.2)
 	var breast := trunk * Basis(Vector3.UP, stride * 0.5) * Basis(Vector3.RIGHT, bends + deep * 0.35)
+	var gives := _back_gives(p, trunk, limp, delta)
+	if gives != Vector3.ZERO:
+		pelvis = pelvis * Basis.from_euler(gives * -0.5)
+		breast = breast * Basis.from_euler(gives * 0.5)
 	var root := hips * small - pelvis * (((_off["thigh_L"] as Vector3) + (_off["thigh_R"] as Vector3)) * 0.5)
 	skeleton.set_bone_pose_position(_bone["pelvis"], root)
 	_turn("pelvis", pelvis, Basis.IDENTITY)

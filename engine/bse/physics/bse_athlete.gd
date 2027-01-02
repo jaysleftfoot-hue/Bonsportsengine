@@ -67,6 +67,9 @@ var hand_to: Array[Vector3] = [Vector3.INF, Vector3.INF]
 var hand_speed := Vector3.ZERO
 ## Whether he works against somebody with his legs.
 var drives := false
+## He drops his shoulder into somebody: trunk and hips go down much quicker than in running. How quick: radians and shares of his height a second; estimates.
+var dips := false
+const DIPS := Vector2(5.0, 2.0)
 ## How fast hips and shoulders turn when they turn for a swing or a throw, in radians a second; 0 for an ordinary turn.
 var whips := 0.0
 ## How far his shoulders are turned to the left of his hips, in radians: hips lead and shoulders follow in a throw or a swing.
@@ -100,6 +103,8 @@ var shaken := 0.82
 ## Whether a hand on the ground belongs to his stance, so that touching it isn't a fall.
 var hand_down := false
 var limp := false
+## He has his arms round somebody and keeps them there while he falls.
+var hugs := false
 ## How tired he is, or null for somebody who never tires. One that several things share is never put here: it is his own.
 var stamina: BseStamina
 ## While he gets up: which part of it, and how far he is with that, from 0 to 1. -1 when he isn't.
@@ -529,8 +534,8 @@ func make_pose(step: float) -> void:
 	_coil(step)
 	# Whoever turns round comes up first and goes down again on the other side.
 	var comes_up := 1.0 - COMES_UP * smoothstep(0.7, 1.8, absf(angle_difference(_yaw, turns_to))) * float(flies < 0.0 and not drives)
-	_lean = move_toward(_lean, lean * comes_up, (2.6 if flies < 0.0 else 6.0) * step)
-	_low = move_toward(_low, low, 0.9 * step)
+	_lean = move_toward(_lean, lean * comes_up, (DIPS.x if dips else 2.6 if flies < 0.0 else 6.0) * step)
+	_low = move_toward(_low, low, (DIPS.y if dips else 0.9) * step)
 	# The faster he already is, the more upright he runs. What leans him into a start comes with the push, below.
 	var leans := _lean * (1.0 - UPRIGHT * smoothstep(0.5, 0.95, pace / maxf(top, 1.0)) * float(not drives) * (1.0 - pads_down))
 	# Into a start, a stop or a cut, as far as that takes.
@@ -1675,11 +1680,18 @@ func _falls_to(h: float) -> PackedVector3Array:
 	return to
 
 
+## How much of the difference to his falling pose his limbs make up in every short step while he is still in the air. Little: what hits him
+## throws them about, and they come after his trunk instead of turning with it like one piece.
+static var LOOSE := float(OS.get_environment("LS")) if OS.has_environment("LS") else 0.02
+
+
 func _brace(h: float) -> void:
 	var goes_to := _falls_to(h)
-	var clamped := PackedVector3Array()
-	if clamps >= 0 and hand_to[clamps].is_finite():
-		clamped = _bend(x[3 + clamps], hand_to[clamps], long[15 + clamps], long[17 + clamps], facing * _elbow_goes(clamps, facing))
+	# An arm that has somebody keeps him while its man falls: it doesn't go where falling arms go.
+	var clamped: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	for i in 2:
+		if (i == clamps or hugs) and hand_to[i].is_finite():
+			clamped[i] = _bend(x[3 + i], hand_to[i], long[15 + i], long[17 + i], facing * _elbow_goes(i, facing))
 	var over_head := 0.0 if trails != Vector3.ZERO else smoothstep(0.0, 0.5, -facing.y.y)
 	var stretched := 1.0 if trails != Vector3.ZERO else 0.0
 	var sum := Vector3.ZERO
@@ -1700,9 +1712,9 @@ func _brace(h: float) -> void:
 				# Knees to the chest: rolled up like that nobody stands on his head.
 				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
 			kick = (to - x[i]) * lerpf(4.0, 8.0, maxf(over_head, stretched))
-		kick = ((kick + own - v[i]) * lerpf(0.06, 0.12, maxf(over_head, stretched))).limit_length(60.0 * h)
-		if clamped and i >= 5 and i <= 8 and (i - 5) % 2 == clamps:
-			kick = (((clamped[(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
+		kick = ((kick + own - v[i]) * lerpf(0.06 if _lying else LOOSE, 0.12, maxf(over_head, stretched))).limit_length(60.0 * h)
+		if i >= 5 and i <= 8 and not clamped[(i - 5) % 2].is_empty():
+			kick = (((clamped[(i - 5) % 2][(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
 		moved[i] = kick
 		sum += kick * SHARE[i]
 	var twist := Vector3.ZERO
