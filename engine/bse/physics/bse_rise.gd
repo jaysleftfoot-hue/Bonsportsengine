@@ -18,6 +18,11 @@ var _limbs: Array[PackedVector3Array] = []
 var _goes: Array[PackedVector3Array] = []
 ## Which feet stand still on the ground: 1 left + 2 right.
 var _down: Array[PackedInt32Array] = []
+## How much faster somebody in a hurry goes through each moment: the recorded ones took their time, and sat for a while first.
+var _hurry: Array[PackedFloat32Array] = []
+## How fast the limbs of a man in a hurry go, in the recording's own measure, and how much faster than recorded he goes at most.
+const QUICK := 10.0
+const QUICKEST := 2.2
 
 static var _read := {}
 
@@ -51,6 +56,7 @@ static func from_file(path: String) -> BseRise:
 			made._limbs.append(limbs)
 			made._goes.append(goes)
 			made._down.append(down)
+			made._hurry.append(made._quicker(made.names.size() - 1))
 		_read[path] = made
 	return _read[path]
 
@@ -83,6 +89,26 @@ func joins(facing: Basis, limbs: PackedVector3Array) -> Vector3:
 					across += trunk[axis].z * facing[axis].x - trunk[axis].x * facing[axis].z
 				found = Vector3(clip, k, atan2(across, along))
 	return found
+
+
+## Where little moves, he can go faster. What is quick already stays as it was recorded.
+func _quicker(clip: int) -> PackedFloat32Array:
+	var many := _heads[clip].size()
+	var by := PackedFloat32Array()
+	for k in many:
+		var from := maxi(k - 4, 0)
+		var to := mini(k + 4, many - 1)
+		var moves := 0.0
+		for axis in 3:
+			moves += (_trunks[clip][from] as Basis)[axis].distance_squared_to((_trunks[clip][to] as Basis)[axis]) * 2.0
+		for i in 8:
+			moves += _limbs[clip][from * 8 + i].distance_squared_to(_limbs[clip][to * 8 + i]) * (1.0 if i < 4 else 0.5)
+		by.append(clampf(QUICK * (to - from) / rate / maxf(sqrt(moves), 0.01), 1.0, QUICKEST))
+	return by
+
+
+func hurry(clip: int, at: float) -> float:
+	return _hurry[clip][clampi(int(at), 0, _hurry[clip].size() - 1)]
 
 
 func lasts(clip: int) -> float:

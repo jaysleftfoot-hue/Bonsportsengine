@@ -104,6 +104,8 @@ var rises := -1
 var _rise_time := 0.0
 ## How fast he gets up; 1 is somebody ordinary.
 var springs := 1.0
+## How much of a hurry he is in to get up, from 0 to 1: then he doesn't sit there first, and is up before he has stopped sliding.
+var hurries := 0.0
 var down_at := -1.0
 var knee_down := false
 var _hips_then := Vector3.ZERO
@@ -500,6 +502,8 @@ func make_pose(step: float) -> void:
 			turned = clampf(FEET_LEAD - ahead_by, 0.0, turned)
 		else:
 			turned = -clampf(FEET_LEAD + ahead_by, 0.0, -turned)
+	if whips == 0.0 and flies < 0.0 and speed.length() > 1.5:
+		turned = _as_far_as_his_legs_cross(turned)
 	_yaw = wrapf(_yaw + turned, -PI, PI)
 	var turn := Basis(Vector3.UP, _yaw)
 	var way := turn.inverse() * Vector3(speed.x, 0, speed.z)
@@ -685,7 +689,7 @@ func make_pose(step: float) -> void:
 			apart = lerpf(apart, SHUFFLES, _strides)
 		var foot := Vector3((1.0 - 2.0 * i) * apart * size, 0.09, 0) + (dir * along + Vector3(0, lift, 0)) * moves
 		foot += foot_set(i)
-		foot += Vector3(_feet.x, 0, _feet.y * (1.0 - ahead if _feet.y < 0.0 else 1.0))
+		foot += Vector3(_beside(i, foot.x), 0, _feet.y * (1.0 - ahead if _feet.y < 0.0 else 1.0))
 		if stands_still and foot_to[i].is_finite():
 			foot = turn.inverse() * (foot_to[i] - Vector3(hips().x, 0, hips().z))
 			foot.y = 0.09
@@ -823,6 +827,41 @@ func swings_by(pace: float) -> float:
 	return smoothstep(2.5, 4.5, pace) if pose == "ready" else 1.0
 
 
+## How far over to the other side of him a foot may stand when he turns on it, in metres for a man of 1.93 m.
+const CROSSES_MOST := 0.24
+
+
+## A foot that is down stays where it is while he turns, and so it comes to stand across under him. A hip lets it do that only so far:
+## then his hips wait for the next step. Turned on by force, the leg would lever his trunk over.
+func _as_far_as_his_legs_cross(turned: float) -> float:
+	var goes := Basis(Vector3.UP, _yaw + turned)
+	for i in 2:
+		if not plant[i].is_finite() or _shift[i] >= 0.0:
+			continue
+		var off := Vector3(plant[i].x - hips().x, 0, plant[i].z - hips().z)
+		var out := 1.0 - 2.0 * i
+		var was := off.dot(Basis(Vector3.UP, _yaw).x) * out
+		var now := off.dot(goes.x) * out
+		var most := -CROSSES_MOST * size
+		if now < most and now < was:
+			turned *= clampf((was - most) / (was - now), 0.0, 1.0)
+			goes = Basis(Vector3.UP, _yaw + turned)
+	return turned
+
+
+## How far a foot goes across to the other side of him when he has to step sideways under a push, in metres for a man of 1.93 m.
+const CROSSES := 0.12
+
+
+## How far to the side foot `i` goes for a push, when it would be at `there` without one. The outside foot steps out as far as the push
+## needs; the inside one stays under him. Put across just as far, it would pull its thigh up against the end of what his hip allows,
+## and that lever throws his trunk over: he fell on his face in a cut that nobody touched him in.
+func _beside(i: int, there: float) -> float:
+	var out := 1.0 - 2.0 * i
+	var goes := _feet.x * out
+	return maxf(goes, minf(-CROSSES * size - there * out, 0.0)) * out
+
+
 ## How much of the ground's speed a foot has when it lands, from 0 to 1.
 const PULLS_BACK := 1.0
 
@@ -894,6 +933,10 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 		if plant[1 - i].is_finite() or _shift[1 - i] < 0.0 and x[14 - i].y < OTHER_LOW:
 			_shift[i] = 0.0
 			_shift_from[i] = plant[i]
+			plant[i] = Vector3.INF
+			return foot + off
+		if speed.length() > RUNS_FROM * 1.4 and (turn * off).dot(speed) < 0.0:
+			# Behind a runner it has done its work: he lifts it, and is in the air for a moment as in every stride. He doesn't drag it after him.
 			plant[i] = Vector3.INF
 			return foot + off
 		off = off.limit_length(FAR_OFF * size)
@@ -1734,12 +1777,35 @@ func limit() -> void:
 	# that throws him: a limit takes away the movement into it and gives nothing back.
 	_before = x.duplicate()
 	_limits()
+	# What counts is how a limb moves against the rest of him, not how fast all of him falls: else a man who drops at 4 m/s would get up to
+	# that much back from every joint, in any direction.
+	var mid := Vector3.ZERO
+	var goes := Vector3.ZERO
+	for i in POINTS:
+		mid += _before[i] * SHARE[i]
+		goes += (_before[i] - prev[i]) * SHARE[i]
+	var turning := Vector3.ZERO
+	for i in POINTS:
+		turning += (_before[i] - mid).cross(_before[i] - prev[i] - goes) * mass[i]
+	var turns := _eased * turning
+	var took := PackedVector3Array()
+	took.resize(POINTS)
+	var net := Vector3.ZERO
 	for i in POINTS:
 		var by := x[i] - _before[i]
 		var far := by.length()
 		if far < 0.00001:
 			continue
-		prev[i] += by * maxf(1.0 - (_before[i] - prev[i]).length() / far, 0.0)
+		var own := _before[i] - prev[i] - goes - turns.cross(_before[i] - mid)
+		took[i] = by * (clampf(-own.dot(by) / far, 0.0, far) / far)
+		net += took[i] * SHARE[i]
+	# His own joints can't move all of him, nor turn him: that takes the ground or somebody else.
+	turning = Vector3.ZERO
+	for i in POINTS:
+		turning += (_before[i] - mid).cross(took[i] - net) * mass[i]
+	turns = _eased * turning
+	for i in POINTS:
+		prev[i] = x[i] - (_before[i] - prev[i]) - took[i] + net + turns.cross(_before[i] - mid)
 
 
 func _limits() -> void:
@@ -1905,6 +1971,8 @@ func _not_past(from: int, to: int, way: Vector3, most: float) -> void:
 func land(rough: float, h := 1.0 / 240) -> void:
 	if rises >= 0:
 		_stands_on_it(h)
+	elif not limp and flies < 0.0:
+		_stays_planted(h)
 	for i in POINTS:
 		var deep := ground[i] - x[i].y
 		if deep <= 0.0:
@@ -1929,6 +1997,23 @@ const SLIPS := 0.05
 ## How near its place a foot is set down, and how far from it he takes a step, in metres.
 const SETS_DOWN := 0.10
 const STANDS_WRONG := 0.22
+
+
+## A shoe that carries him doesn't slide along under him: his leg keeps it where it came down, as hard as the ground lets it, as long as it
+## reaches that far. The rest of him gets the same push the other way. Held by the ground alone it would brake him in every stride, and a
+## receiver would be 2 m/s slower after a second.
+func _stays_planted(h: float) -> void:
+	var on := int(plant[0].is_finite()) + int(plant[1].is_finite())
+	for i in 2:
+		if not plant[i].is_finite() or tied[i] or x[13 + i].y > ground[13 + i] + 0.05:
+			continue
+		if x[9 + i].distance_to(plant[i]) > long[19 + i] + long[21 + i]:
+			continue
+		var off := Vector3(plant[i].x - x[13 + i].x, 0, plant[i].z - x[13 + i].z)
+		var by := off.limit_length(HOLDS_STILL * G * h * h / (SHARE[13 + i] * on))
+		var back := by * SHARE[13 + i] / (1.0 - SHARE[13 + i])
+		for k in POINTS:
+			x[k] += by if k == 13 + i else -back
 
 
 ## A foot that stands while he gets up doesn't move: the ground holds it as long as the push along it is less than his weight lets it hold.
@@ -1961,7 +2046,7 @@ const RISE_TRIES := 1.6
 
 ## He starts to get up, if he lies still enough to. Whether he makes it depends on what is on top of him.
 func get_up() -> bool:
-	if not limp or rises >= 0 or dazed > 0.0 or speed.length() > 1.2 or spin.length() > 2.5:
+	if not limp or rises >= 0 or dazed > 0.0 or speed.length() > lerpf(1.2, 2.2, hurries) or spin.length() > lerpf(2.5, 3.5, hurries):
 		return false
 	# Only from the ground: with hips or chest still up on somebody he has to get off him first.
 	if hips().y > 0.50 * size or chest().y > 0.55 * size:
@@ -2069,7 +2154,7 @@ func _climb(h: float, grip: float) -> void:
 func _get_on(step: float) -> void:
 	# Whoever is held down or not there yet waits for his body: the recording never runs ahead of him.
 	var behind := maxf(absf(middle.y - _goal_high) / (0.16 * size), tilt / 0.60)
-	var goes := clampf(1.6 - behind, 0.0, 1.0) * springs
+	var goes := clampf(1.6 - behind, 0.0, 1.0) * springs * lerpf(1.0, ways_up.hurry(_rise_way, _rise_at), hurries)
 	_rise_time = 0.0 if goes > 0.3 else _rise_time + step
 	var leg := long[19] + long[21]
 	_rise_spot += Basis(Vector3.UP, _rise_turn) * ways_up.goes(_rise_way, _rise_at) * leg * goes * step
