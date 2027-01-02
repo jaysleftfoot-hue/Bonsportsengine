@@ -231,7 +231,10 @@ func _collect() -> void:
 			_held = {"end": end, "play": best, "its": its}
 			_boot(its, GridGame.EXTRA)
 			return
-	_settle(best.ending() if best else _odds, best)
+		# The very ending the officials ruled on: a new one would be ruled on once more, and the referee would signal something else.
+		_settle(end, best)
+		return
+	_settle(_odds, null)
 
 
 ## The officials saw it too. Who was out there and how far the pass went is known here.
