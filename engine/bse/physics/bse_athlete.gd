@@ -104,6 +104,8 @@ var rises := -1
 var _rise_time := 0.0
 ## How fast he gets up; 1 is somebody ordinary.
 var springs := 1.0
+## How much of a hurry he is in to get up, from 0 to 1: then he doesn't sit there first, and is up before he has stopped sliding.
+var hurries := 0.0
 var down_at := -1.0
 var knee_down := false
 var _hips_then := Vector3.ZERO
@@ -2044,7 +2046,7 @@ const RISE_TRIES := 1.6
 
 ## He starts to get up, if he lies still enough to. Whether he makes it depends on what is on top of him.
 func get_up() -> bool:
-	if not limp or rises >= 0 or dazed > 0.0 or speed.length() > 1.2 or spin.length() > 2.5:
+	if not limp or rises >= 0 or dazed > 0.0 or speed.length() > lerpf(1.2, 2.2, hurries) or spin.length() > lerpf(2.5, 3.5, hurries):
 		return false
 	# Only from the ground: with hips or chest still up on somebody he has to get off him first.
 	if hips().y > 0.50 * size or chest().y > 0.55 * size:
@@ -2152,7 +2154,7 @@ func _climb(h: float, grip: float) -> void:
 func _get_on(step: float) -> void:
 	# Whoever is held down or not there yet waits for his body: the recording never runs ahead of him.
 	var behind := maxf(absf(middle.y - _goal_high) / (0.16 * size), tilt / 0.60)
-	var goes := clampf(1.6 - behind, 0.0, 1.0) * springs
+	var goes := clampf(1.6 - behind, 0.0, 1.0) * springs * lerpf(1.0, ways_up.hurry(_rise_way, _rise_at), hurries)
 	_rise_time = 0.0 if goes > 0.3 else _rise_time + step
 	var leg := long[19] + long[21]
 	_rise_spot += Basis(Vector3.UP, _rise_turn) * ways_up.goes(_rise_way, _rise_at) * leg * goes * step
