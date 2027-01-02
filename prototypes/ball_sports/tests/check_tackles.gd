@@ -114,11 +114,63 @@ func _play(kind: String, n: int) -> void:
 	out.merge({"by": by.place, "tackling": roundi(by.rating("Tackling", 55.0)), "breaks": roundi(last.rating("Break tackle", 60.0)), "time": snappedf(s.time - rows[from].time, 0.01), "body": roundi(sums.body), "all": roundi(sums.all),
 		"near": snappedf(sums.near / 60.0, 0.01), "two": snappedf(sums.two / 60.0, 0.01), "round": snappedf(sums.round / 60.0, 0.01), "hands": sums.hands, "air": air, "tied": sums.tied, "many": work.size(),
 		"far": snappedf(flat(by.middle - last.middle).length(), 0.01), "force": snappedf(sums.force, 0.01), "reach": snappedf(sums.out, 0.01), "ran": snappedf(fast, 0.1) if stuck > 0.0 else 0.0, "goes": snappedf(end.goes, 0.1), "after": snappedf(s.time - limp_at, 0.01)})
+	out.merge(_loose(s, last, rows))
 	print("TACKLE ", JSON.stringify(out))
 
 
+## How far his knees and hips are bent, in degrees, both legs together: a runner always has one leg bent.
+func _bend(h: Man) -> Vector2:
+	var sum := Vector2.ZERO
+	var up := h.chest() - h.hips()
+	for i in 2:
+		var thigh := h.x[11 + i] - h.x[9 + i]
+		sum += Vector2(rad_to_deg(thigh.angle_to(h.x[13 + i] - h.x[11 + i])), rad_to_deg(thigh.angle_to(-up)))
+	return sum * 0.5
+
+
+## When a part of him turns fastest, in seconds, from where it starts to where it ends: between half a second before he lands and a quarter after.
+func _peak(rows: Array, landed: float, one: int, two: int) -> float:
+	var best := 0.0
+	var at := landed
+	for i in range(2, rows.size() - 2):
+		if rows[i].time < landed - 0.5 or rows[i].time > landed + 0.25:
+			continue
+		var fast: float = (rows[i - 2].x[two] - rows[i - 2].x[one]).angle_to(rows[i + 2].x[two] - rows[i + 2].x[one])
+		if fast > best:
+			best = fast
+			at = rows[i].time
+	return at
+
+
+## What makes a fall loose and not stiff: how far his legs give before he lands, how long after his trunk his head, hands and feet follow,
+## and how long he still moves once he lies. Plays on for a second.
+func _loose(s: Snap, h: Man, rows: Array) -> Dictionary:
+	var knee := 0.0
+	var hip := 0.0
+	var both := 0.0
+	for i in range(maxi(rows.size() - 12, 0), rows.size()):
+		knee = maxf(knee, rows[i].bend.x)
+		hip = maxf(hip, rows[i].bend.y)
+		both = maxf(both, minf(rows[i].bend.x, rows[i].bend.y))
+	var landed := s.time
+	var moves := 0.0
+	while s.time < landed + 1.0:
+		s.step()
+		rows.append({"time": s.time, "x": h.x.duplicate()})
+		var fast := 0.0
+		for p in h.v.size():
+			fast += h.v[p].length() / h.v.size()
+		if fast > 0.5 and moves >= s.time - landed - 0.05:
+			moves = s.time - landed
+	var late := []
+	var trunk := (_peak(rows, landed, 9, 3) + _peak(rows, landed, 10, 4)) * 0.5
+	for two: Vector2i in [Vector2i(1, 2), Vector2i(5, 7), Vector2i(6, 8), Vector2i(11, 13), Vector2i(12, 14)]:
+		late.append(snappedf(_peak(rows, landed, two.x, two.y) - trunk, 0.01))
+	return {"knee": roundi(knee), "hip": roundi(hip), "bends": roundi(both), "late": late, "moves": snappedf(moves, 0.01)}
+
+
 func _row(s: Snap, h: Man) -> Dictionary:
-	var row := {"time": s.time, "tilt": tilt(h), "men": {}, "force": 0.0, "out": 0.0, "tied": h.tied[0] or h.tied[1], "goes": flat(h.speed).length(), "over_body": false, "own": 0.0}
+	var row := {"time": s.time, "tilt": tilt(h), "men": {}, "force": 0.0, "out": 0.0, "tied": h.tied[0] or h.tied[1], "goes": flat(h.speed).length(), "over_body": false, "own": 0.0, "bend": _bend(h), "x": h.x.duplicate()}
 	for m: Man in s.crowd.men:
 		if m == h or m.middle.distance_to(h.middle) > 3.0:
 			continue
