@@ -1428,6 +1428,8 @@ func act(h: float, grip: float) -> void:
 ## second each second.
 const FEELS_TIP := Vector2(0.25, 0.60)
 const CATCHES_BY := 60.0
+## How far ahead he feels himself tip, in seconds.
+const FEELS_AHEAD := 0.10
 ## How long after the last hand or hard knock that begins and is all there, in seconds.
 const FINDS_FEET := Vector2(0.03, 0.18)
 ## As fast as a man turns round on his feet, in radians a second.
@@ -1450,10 +1452,14 @@ func _keeps_balance(h: float) -> Vector3:
 		too_fast = -signf(whirls) * minf((absf(whirls) - WHIRLS) * 20.0, CATCHES_BY) * h
 	var over := facing.y.cross(_trunk_goal.y)
 	var off := facing.y.angle_to(_trunk_goal.y)
-	var much := smoothstep(FEELS_TIP.x, FEELS_TIP.y, off) * smoothstep(FINDS_FEET.x, FINDS_FEET.y, steadied)
-	if much <= 0.0 or over.length_squared() < 0.000001:
+	if over.length_squared() < 0.000001:
 		return Vector3(0, too_fast, 0)
 	var way := over.normalized()
+	# He feels how fast he goes over as well, and doesn't wait until he is there.
+	var soon := off + maxf(-trunk_spin.dot(way), 0.0) * FEELS_AHEAD
+	var much := smoothstep(FEELS_TIP.x, FEELS_TIP.y, soon) * smoothstep(FINDS_FEET.x, FINDS_FEET.y, steadied)
+	if much <= 0.0:
+		return Vector3(0, too_fast, 0)
 	return Vector3(0, too_fast, 0) + way * clampf(off * 90.0 - trunk_spin.dot(way) * 14.0, 0.0, CATCHES_BY) * much * h
 
 
@@ -1986,8 +1992,6 @@ func _limits() -> void:
 	var neck_ends := lerpf(FALLEN_NECK, NECK, loose) if fallen else NECK
 	if fallen:
 		_fallen_limits(loose)
-	elif limp:
-		_fallen_hips(0.0)
 	for i in 2:
 		# A knee comes up in front of him only, also on his feet: a thigh that points up along the trunk, beside or behind it, is out of its hip.
 		# Straight in front it folds up as far as a deep crouch needs; whoever lies there doesn't fold that far.
@@ -2281,6 +2285,19 @@ func get_up() -> bool:
 	return true
 
 
+## How far out to the side a thigh goes while he gets up, in shares of its length. The recorded men spread theirs wider than looks right in pads.
+const RISES_OUT := 0.50
+
+
+## The same thigh, no further out than that: what it loses there it gains in front of him.
+func _less_wide(thigh: Vector3, trunk: Basis, side: int) -> Vector3:
+	var out := thigh.dot(trunk.x * side)
+	if out <= RISES_OUT:
+		return thigh
+	var rest := thigh - trunk.x * side * out + trunk.z * (out - RISES_OUT)
+	return trunk.x * side * RISES_OUT + rest.normalized() * sqrt(1.0 - RISES_OUT * RISES_OUT)
+
+
 ## The recorded pose for a body of his lengths, as low as whatever of it is lowest lets it be.
 func _pose_up() -> void:
 	var tips := ways_up.trunk(_rise_way, _rise_at)
@@ -2288,7 +2305,7 @@ func _pose_up() -> void:
 		_goal[i] = tips * ((STAND[i] - Vector3(0, 1.06, 0)) * size)
 	_goal[2] = _goal[1] + ways_up.head(_rise_way, _rise_at) * (STAND[2] - STAND[1]).length() * size
 	for i in 2:
-		_goal[11 + i] = _goal[9 + i] + ways_up.limb(_rise_way, _rise_at, i) * long[19 + i]
+		_goal[11 + i] = _goal[9 + i] + _less_wide(ways_up.limb(_rise_way, _rise_at, i), tips, 1 - 2 * i) * long[19 + i]
 		_goal[13 + i] = _goal[11 + i] + ways_up.limb(_rise_way, _rise_at, 2 + i) * long[21 + i]
 		_goal[5 + i] = _goal[3 + i] + ways_up.limb(_rise_way, _rise_at, 4 + i) * long[15 + i]
 		_goal[7 + i] = _goal[5 + i] + ways_up.limb(_rise_way, _rise_at, 6 + i) * long[17 + i]
@@ -2419,11 +2436,16 @@ func _get_on(step: float) -> void:
 		want = Vector3.ZERO
 		_speed_before = speed
 		make_pose(step)
-	elif _rise_time > RISE_TRIES:
+	elif _rise_time > RISE_TRIES or (facing.y.y < TIPS_OVER and hips().y > x[2].y + 0.10 * size and facing.y.dot(_trunk_goal.y) < 0.75):
+		# Nobody can hold him down for ever, and nobody gets up by way of his own head: he lets himself drop and tries again.
 		rises = -1
 		dazed = 0.6
 	else:
 		_pose_up()
+
+
+## From here on, in how far his trunk points up, he has tipped over on the way up.
+const TIPS_OVER := -0.30
 
 
 ## What the last tick took out of him, and what that leaves of him now.

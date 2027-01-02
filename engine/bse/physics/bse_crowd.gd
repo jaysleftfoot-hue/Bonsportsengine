@@ -119,7 +119,7 @@ func tick(step: float, extra := Callable()) -> void:
 		man.tied = [false, false]
 	for hold in holds:
 		if hold.part >= 8:
-			hold.on.tied[hold.part % 2] = true
+			hold.on.tied[hold.part % 2] = hold.on.tied[hold.part % 2] or hold.most > PLUCKS.y
 	_step = step
 	_each(_poses)
 	_find(step)
@@ -185,7 +185,8 @@ func tick(step: float, extra := Callable()) -> void:
 		hold.man.left_alone = 0.0
 		hold.on.left_alone = 0.0
 		hold.man.steadied = 0.0
-		hold.on.steadied = 0.0
+		# Fingers that only brush along him don't take his balance: what does is how hard they pull.
+		hold.on.steadied = minf(hold.on.steadied, FEET_LEFT * (1.0 - smoothstep(PLUCKS.x, PLUCKS.y, hold.steady)))
 	for two: int in pushes:
 		for id: int in [two / 100, two % 100]:
 			if id < men.size():
@@ -197,6 +198,12 @@ func tick(step: float, extra := Callable()) -> void:
 	for i in range(holds.size() - 1, -1, -1):
 		if holds[i].man.limp and holds[i].man.down_at < now - 4.0 or _out_of_reach(holds[i]):
 			holds.remove_at(i)
+
+
+## How hard a hand has to pull to take a man's balance from him, in newtons: below the first number not at all, above the second wholly.
+## And how long after a touch that took none he is, in seconds.
+const PLUCKS := Vector2(150.0, 450.0)
+const FEET_LEFT := 0.18
 
 
 ## How hard a push within one tick has to be to take a man's balance from him, in m/s: below the first number not at all, above the
