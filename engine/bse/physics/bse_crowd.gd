@@ -15,6 +15,8 @@ class Hold:
 	var most := 900.0
 	## An arm round him and not only fingers on him: the first jolt doesn't tear it off, it slides off when he keeps pulling.
 	var wraps := false
+	## An arm that only lies round him, of two who are on the ground together: it gives way to a pull and stays where it is.
+	var rests := false
 	var pull := 0.0
 	## The pull over the last twentieth of a second: fingers slip open, they don't snap at a single jolt.
 	var steady := 0.0
@@ -145,6 +147,8 @@ func tick(step: float, extra := Callable()) -> void:
 			cost[3] += Time.get_ticks_usec() - t
 		# Nothing solid is inside anything solid: that has the last word, after ground and joints.
 		t = Time.get_ticks_usec()
+		# Before it, the joints of everybody who is down: a pile may press him flat, but it bends no limb further than a body lets it.
+		_each(_last_joints)
 		_each(_meets, _groups.size())
 		_each(_settles)
 		cost[3] += Time.get_ticks_usec() - t
@@ -153,7 +157,7 @@ func tick(step: float, extra := Callable()) -> void:
 		for i in range(holds.size() - 1, -1, -1):
 			holds[i].steady = lerpf(holds[i].steady, minf(holds[i].pull, holds[i].most * 1.5) if holds[i].wraps else holds[i].pull, minf(h * (WRAPS_GIVE if holds[i].wraps else 20.0), 1.0))
 			holds[i].real = maxf(holds[i].real, holds[i].spent / (h * h))
-			if holds[i].steady > holds[i].most or _out_of_reach(holds[i]):
+			if holds[i].steady > holds[i].most and not holds[i].rests or _out_of_reach(holds[i]):
 				holds.remove_at(i)
 				torn += 1
 		if extra.is_valid():
@@ -221,6 +225,17 @@ func _lands(i: int) -> void:
 	men[i].land(rough, _step)
 	men[i].hold()
 	men[i].limit()
+
+
+func _last_joints(i: int) -> void:
+	if men[i].limp and men[i].rises < 0:
+		for r in LAST_ROUNDS:
+			men[i].hold()
+			men[i].limit()
+
+
+## How often the joints of a fallen man are put right at the end of a short step.
+const LAST_ROUNDS := 3
 
 
 func _settles(i: int) -> void:
@@ -458,7 +473,7 @@ const LETS_GO := 0.08
 func _out_of_reach(hold: Hold) -> bool:
 	var a := hold.on.x[BseAthlete.PARTS[hold.part * 2]]
 	var b := hold.on.x[BseAthlete.PARTS[hold.part * 2 + 1]]
-	return hold.man.x[7 + hold.hand].distance_to(a.lerp(b, hold.at)) > hold.on.thick[hold.part] + 0.06 + LETS_GO
+	return hold.man.x[7 + hold.hand].distance_to(a.lerp(b, hold.at)) > hold.on.thick[hold.part] + 0.06 + LETS_GO * (2.0 if hold.rests else 1.0)
 
 
 func _keep(hold: Hold, h: float) -> void:

@@ -1208,6 +1208,7 @@ func act(h: float, grip: float) -> void:
 	if limp and rises >= 0:
 		_climb(h, grip)
 		return
+	_fallen_for = _fallen_for + h if limp else 0.0
 	if limp:
 		_brace(h)
 		for i in POINTS:
@@ -1408,7 +1409,7 @@ func act(h: float, grip: float) -> void:
 	elif flies < 0.0 and dazed == 0.0:
 		_straighten_in_air(h)
 	var rest := ground_turn * h if on_feet else Vector3.ZERO if strides_on else -twist
-	if NO_WHIRL and on_feet and whips == 0.0 and flies < 0.0 and absf(trunk_spin.y) > WHIRLS and twist.y * trunk_spin.y > 0.0:
+	if on_feet and whips == 0.0 and flies < 0.0 and absf(trunk_spin.y) > WHIRLS and twist.y * trunk_spin.y > 0.0:
 		# Studs hold a leg that swings, but they don't whirl him round like a top: beyond what feet can turn, the swing turns the rest of him back.
 		rest.y -= twist.y
 	var whirl := _eased * rest
@@ -1422,8 +1423,7 @@ func act(h: float, grip: float) -> void:
 const FEELS_TIP := Vector2(0.25, 0.60)
 const CATCHES_BY := 60.0
 ## How long after the last hand or hard knock that begins and is all there, in seconds.
-static var FINDS_FEET := Vector2(float(OS.get_environment("G1")) if OS.has_environment("G1") else 0.03, float(OS.get_environment("G2")) if OS.has_environment("G2") else 0.18)
-static var NO_WHIRL := not OS.has_environment("NOWH")
+const FINDS_FEET := Vector2(0.03, 0.18)
 ## As fast as a man turns round on his feet, in radians a second.
 const WHIRLS := 6.0
 ## How much of his speed a foot that stays behind loses in every part of a step.
@@ -1452,7 +1452,7 @@ func _keeps_balance(h: float) -> Vector3:
 
 
 ## How much of his strength against being whirled round his own long axis is left to who is dazed by a hit; an estimate.
-static var DAZED_ROUND := float(OS.get_environment("DZ")) if OS.has_environment("DZ") else 0.35
+const DAZED_ROUND := 0.35
 
 
 ## Hips and back turn the trunk to where he wants it, as hard as muscles can. His legs take up the other end of that.
@@ -1469,14 +1469,13 @@ func _straighten(h: float) -> void:
 		# His back can only turn him as hard as his feet can push off the ground: his weight times how wide he stands.
 		most = minf(most, weight * G * base * _sure * on_his_feet / heavy * h)
 	var change := (((off * (10.0 if whips == 0.0 else 22.0)).limit_length(maxf(7.0, whips)) - trunk_spin) * minf(20.0 * h, 1.0)).limit_length(most)
-	if whips > 0.0 or dazed == 0.0 or DAZED_ROUND > 0.0:
-		var turns := whips if whips > 0.0 else 7.0
-		var quick := 22.0 if whips > 0.0 else 10.0
-		# Round his own long axis he is far lighter, and hips and trunk together turn him there with about 4 Nm for each kilogram.
-		var long_way := facing.y
-		var round_most := weight * 4.0 / (weight * 0.6 * 0.035 * size * size) * h * (1.0 if whips > 0.0 or dazed == 0.0 else DAZED_ROUND)
-		change -= long_way * change.dot(long_way)
-		change += long_way * clampf((clampf(off.dot(long_way) * quick, -turns, turns) - trunk_spin.dot(long_way)) * minf(60.0 * h, 1.0), -round_most, round_most)
+	var turns := whips if whips > 0.0 else 7.0
+	var quick := 22.0 if whips > 0.0 else 10.0
+	# Round his own long axis he is far lighter, and hips and trunk together turn him there with about 4 Nm for each kilogram.
+	var long_way := facing.y
+	var round_most := weight * 4.0 / (weight * 0.6 * 0.035 * size * size) * h * (1.0 if whips > 0.0 or dazed == 0.0 else DAZED_ROUND)
+	change -= long_way * change.dot(long_way)
+	change += long_way * clampf((clampf(off.dot(long_way) * quick, -turns, turns) - trunk_spin.dot(long_way)) * minf(60.0 * h, 1.0), -round_most, round_most)
 	var about := hips()
 	var sum := Vector3.ZERO
 	for i in 11:
@@ -1503,7 +1502,7 @@ const THROWS_HIMSELF := 12.0
 ## How long a stride may have both feet off the ground, in seconds: a sprinter has about 0.13.
 const STRIDE_AIR := 0.22
 ## Up to how far off his balance, in radians, that is still a stride. Beyond it he was knocked off his feet.
-static var IN_BALANCE := float(OS.get_environment("SB")) if OS.has_environment("SB") else 0.35
+const IN_BALANCE := 0.35
 var _in_stride := 0.0
 
 
@@ -1551,13 +1550,12 @@ const SINKS_SINCE := 0.03
 const STEPS_AHEAD := 0.06
 ## How much of the way to there that foot wants to make up in a second; any other limb does 16.
 const CATCHES_QUICK := 30.0
-static var CATCH_STEP := not OS.has_environment("NOCS")
 
 
 ## Knocked off his stride and sinking with no foot under him, he doesn't finish the swing of his legs: the lower foot goes straight for the
 ## ground under his weight. That is how somebody who is tripped stumbles on instead of going down.
 func _catches_step(to: PackedVector3Array) -> void:
-	if on_feet or not CATCH_STEP or hand_down or dazed > 0.2:
+	if on_feet or hand_down or dazed > 0.2:
 		_catching = -1
 		return
 	if _catching < 0:
@@ -1731,7 +1729,13 @@ func _falls_to(h: float) -> PackedVector3Array:
 
 ## How much of the difference to his falling pose his limbs make up in every short step while he is still in the air. Little: what hits him
 ## throws them about, and they come after his trunk instead of turning with it like one piece.
-static var LOOSE := float(OS.get_environment("LS")) if OS.has_environment("LS") else 0.02
+const LOOSE := 0.02
+## A man who falls is loose, not lifeless. From here to here, in shares of a stretched arm, his elbow gives a flung arm less and less way, and
+## his neck brings his head back over his shoulders the harder, the further it is bent, in radians. Estimates.
+const ARM_GIVES := Vector2(0.84, 0.95)
+const ARM_HOLDS := 0.10
+const NECK_GIVES := Vector2(0.15, 0.60)
+const NECK_HOLDS := Vector2(0.03, 0.16)
 
 
 func _brace(h: float) -> void:
@@ -1741,6 +1745,19 @@ func _brace(h: float) -> void:
 	for i in 2:
 		if (i == clamps or hugs) and hand_to[i].is_finite():
 			clamped[i] = _bend(x[3 + i], hand_to[i], long[15 + i], long[17 + i], facing * _elbow_goes(i, facing))
+	# Nobody falls with an arm stretched stiff: his elbows stay bent, whatever he reaches for, and they catch an arm that is flung out.
+	var flung := [0.0, 0.0]
+	for i in 2:
+		var all := long[15 + i] + long[17 + i]
+		var out := goes_to[2 + i] - x[3 + i]
+		if out.length() > ARM_GIVES.x * all:
+			var hand := x[3 + i] + out.normalized() * ARM_GIVES.x * all
+			var both := _bend(x[3 + i], hand, long[15 + i], long[17 + i], facing * _elbow_goes(i, facing))
+			goes_to[i] = both[0]
+			goes_to[2 + i] = both[1]
+		flung[i] = smoothstep(ARM_GIVES.x, ARM_GIVES.y, x[3 + i].distance_to(x[7 + i]) / all)
+	var upright := facing * (STAND[2] - STAND[1])
+	var nods := smoothstep(NECK_GIVES.x, NECK_GIVES.y, (x[2] - x[1]).angle_to(upright))
 	var over_head := 0.0 if trails != Vector3.ZERO else smoothstep(0.0, 0.5, -facing.y.y)
 	var stretched := 1.0 if trails != Vector3.ZERO else 0.0
 	var sum := Vector3.ZERO
@@ -1753,7 +1770,9 @@ func _brace(h: float) -> void:
 			# Chin to the chest, so that he comes down on his shoulders and not on his head.
 			kick = (x[1] + facing * (Vector3(0, 0.20, 0.17) * size) - x[2]) * 9.0 * over_head
 		elif i >= 5 and i <= 8:
-			kick = (goes_to[i - 5] - x[i]) * 5.0
+			kick = (goes_to[i - 5] - x[i]) * lerpf(5.0, 12.0, flung[(i - 5) % 2])
+		elif i == 2:
+			kick = (x[1] + upright.normalized() * x[1].distance_to(x[2]) - x[2]) * 12.0
 		elif i >= 11:
 			var side := 1.0 if i % 2 else -1.0
 			var to := goes_to[i - 7]
@@ -1761,7 +1780,12 @@ func _brace(h: float) -> void:
 				# Knees to the chest: rolled up like that nobody stands on his head.
 				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
 			kick = (to - x[i]) * lerpf(4.0, 8.0, maxf(over_head, stretched))
-		kick = ((kick + own - v[i]) * lerpf(0.06 if _lying else LOOSE, 0.12, maxf(over_head, stretched))).limit_length(60.0 * h)
+		var share := lerpf(0.06 if _lying else LOOSE, 0.12, maxf(over_head, stretched))
+		if i == 2:
+			share = maxf(share, lerpf(NECK_HOLDS.x, NECK_HOLDS.y, nods))
+		elif i >= 5 and i <= 8:
+			share = maxf(share, ARM_HOLDS * flung[(i - 5) % 2])
+		kick = ((kick + own - v[i]) * share).limit_length(60.0 * h)
 		if i >= 5 and i <= 8 and not clamped[(i - 5) % 2].is_empty():
 			kick = (((clamped[(i - 5) % 2][(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
 		moved[i] = kick
@@ -1832,15 +1856,65 @@ func limit() -> void:
 		prev[i] += by * maxf(1.0 - (_before[i] - prev[i]).length() / far, 0.0)
 
 
+## Where the joints of a man end who falls or lies there, however hard he is hit, pulled or lain on. Nothing may take a limb past these. On
+## his feet his muscles and poses keep him well inside them. The neck bends 29 degrees, as the length along it for each length aside. An
+## elbow stays 36 degrees short of straight, as the share of the arm's length from shoulder to palm. The thighs open 97 degrees, as the
+## distance of the knees for thighs of length 1. The rest are sines: an upper arm goes 42 degrees back and 37 across him, a thigh 27 back,
+## 42 out and 22 in.
+const FALLEN_NECK := 1.80
+const FALLEN_ELBOW := 0.951
+const FALLEN_SPLIT := 1.50
+const FALLEN_ARM := Vector2(0.67, 0.60)
+const FALLEN_THIGH := Vector3(0.45, 0.67, 0.38)
+## A runner may lose his feet with a leg or an arm further out than that. It comes back within this time, in seconds, and doesn't snap.
+const FALLEN_EASES := 0.10
+var _fallen_for := 0.0
+
+
+func _fallen_limits(loose: float) -> void:
+	for i in 2:
+		_within(3 + i, 7 + i, (long[15 + i] + long[17 + i]) * lerpf(FALLEN_ELBOW, 1.0, loose))
+		_not_past(3 + i, 5 + i, -facing.z, long[15 + i] * lerpf(FALLEN_ARM.x, 0.85, loose))
+		_not_past(3 + i, 5 + i, facing.x * (2 * i - 1), long[15 + i] * lerpf(FALLEN_ARM.y, 0.75, loose))
+		_not_past(9 + i, 11 + i, -facing.z, long[19 + i] * lerpf(FALLEN_THIGH.x, 0.50, loose))
+		_not_past(9 + i, 11 + i, facing.x * (1 - 2 * i), long[19 + i] * lerpf(FALLEN_THIGH.y, 0.77, loose))
+		_not_past(9 + i, 11 + i, facing.x * (2 * i - 1), long[19 + i] * lerpf(FALLEN_THIGH.z, 0.45, loose))
+	# Both knees come together, each with its hip for a hold.
+	var apart := (x[11] - x[9]) - (x[12] - x[10])
+	var far := apart.length()
+	var most := long[19] * lerpf(FALLEN_SPLIT, 2.0, loose)
+	if far > most:
+		var by := apart * ((far - most) / (far * (light[9] + light[10] + light[11] + light[12])))
+		x[11] -= by * light[11]
+		x[12] += by * light[12]
+		x[9] += by * light[9]
+		x[10] -= by * light[10]
+
+
+func _within(a: int, b: int, most: float) -> void:
+	var way := x[b] - x[a]
+	var far := way.length()
+	if far <= most:
+		return
+	var by := way * ((far - most) / (far * (light[a] + light[b])))
+	x[a] += by * light[a]
+	x[b] -= by * light[b]
+
+
 func _limits() -> void:
+	var fallen := limp and rises < 0
+	var loose := 1.0 - smoothstep(0.0, FALLEN_EASES, _fallen_for)
+	var neck_ends := lerpf(FALLEN_NECK, NECK, loose) if fallen else NECK
+	if fallen:
+		_fallen_limits(loose)
 	# The neck: the head stays away from both shoulders and the lower back.
 	var straight := facing * (STAND[2] - STAND[1]).normalized()
 	var bent := x[2] - x[1]
 	var along := bent.dot(straight)
 	var aside := bent - straight * along
 	var out := aside.length()
-	if along < out * NECK:
-		var to := x[1] + (straight * NECK + aside / out).normalized() * bent.length()
+	if along < out * neck_ends:
+		var to := x[1] + (straight * neck_ends + aside / out).normalized() * bent.length()
 		var move_by := (to - x[2]) / (light[2] + light[1])
 		x[2] += move_by * light[2]
 		x[1] -= move_by * light[1]
@@ -2274,7 +2348,7 @@ func _flails() -> void:
 const TURNS_FALLING := 6.5
 const TURNS_ON_HEAD := 0.6
 ## How far up his back still points when that begins and when it is all there, 1 is upright and 0 level; estimates.
-static var FLAT_FROM := Vector2(float(OS.get_environment("F1")) if OS.has_environment("F1") else 0.70, float(OS.get_environment("F2")) if OS.has_environment("F2") else 0.25)
+const FLAT_FROM := Vector2(0.70, 0.25)
 
 
 ## Somebody who loses his feet lands on his back, his front or his side. He spreads his arms and arches against the turn, so he hardly ever
@@ -2307,7 +2381,7 @@ func _lands_flat() -> void:
 
 
 ## Up to how far from upright a trunk is never one that falls, whatever lean he was after, in radians.
-static var STILL_UP := float(OS.get_environment("UF")) if OS.has_environment("UF") else 0.70
+const STILL_UP := 0.70
 
 
 ## How long somebody can hang near level in the air before he is falling, in seconds.

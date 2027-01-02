@@ -665,7 +665,7 @@ func _think() -> void:
 		if man.limp:
 			man.want = Vector3.ZERO
 			# Nobody stays down who can get up; whoever still holds on to the runner or lies under somebody can't yet.
-			if (man != ball.holder or over >= 0.0 and time > over + 0.9) and crowd.now > man.down_at + 0.45 and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
+			if (man != ball.holder and not _lies_on(man) or over >= 0.0 and time > over + LIES_FOR) and crowd.now > man.down_at + 0.45 and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
 				man.get_up()
 			continue
 		man.drives = false
@@ -703,7 +703,7 @@ func _think() -> void:
 	if KEEPS_ON > 0.0 and over < 0.0 and ball.holder != null and not _in_pocket(ball.holder):
 		for hold in crowd.holds.duplicate():
 			if hold.man.limp and hold.on == ball.holder and hold.man.team != hold.on.team:
-				if OTHER_ARM and crowd.hands_on(hold.man, hold.on) == 1:
+				if crowd.hands_on(hold.man, hold.on) == 1:
 					_other_arm(hold.man, ball.holder, hold)
 				hold.man.hand_to[hold.hand] = _slides_round(hold.man, ball.holder, hold)
 				hold.man.hugs = true
@@ -711,12 +711,85 @@ func _think() -> void:
 					continue
 				crowd.pull_in(hold.man, hold.on, hold.part, hold.most * ARMS_PULL * KEEPS_ON)
 				_closes_round(hold, ball.holder)
+	_keeps_arms_round()
 	if over >= 0.0:
 		for i in range(crowd.holds.size() - 1, -1, -1):
-			# He lies there, so the arms round him go loose and don't drag him up off the grass again.
-			crowd.holds[i].most *= LOOSENS
-			if time > over + 0.25:
+			# He lies there, so the arms round him go loose and don't drag him up off the grass again. But they stay where they are.
+			var hold := crowd.holds[i]
+			var lies: bool = hold.man.limp and hold.on.limp and hold.on == ball.holder
+			if lies:
+				hold.lifts = 0.0
+				hold.rests = true
+				hold.most = maxf(hold.most * 0.90, RESTS)
+			else:
+				hold.most *= LOOSENS
+			if time > over + (ARMS_STAY if lies else 0.25):
 				crowd.holds.remove_at(i)
+
+
+## How long after the whistle the men of a tackle lie there before they get up, how long the arms stay round the runner, in seconds, and how
+## hard arms hold that only rest on him, in newtons. Estimates; the times from Madden 13, where both stay down for about a second.
+const LIES_FOR := 0.9
+const ARMS_STAY := 0.7
+const RESTS := 120.0
+const STAYS_BY := 700.0
+## Who had him and went down with him, and where his arms go: round him, even where a hand was torn off.
+var _down_with := {}
+
+
+func _lies_on(man: Man) -> bool:
+	return _down_with.has(man.id)
+
+
+## Whoever brought him down lands with his arms round him and leaves them there. Nobody lets go in mid-fall to prop himself up.
+func _keeps_arms_round() -> void:
+	var has: Man = ball.holder
+	if has == null or not has.limp:
+		_down_with.clear()
+		return
+	for hold in crowd.holds:
+		if hold.on == has and hold.man.team != has.team and hold.man.limp:
+			_down_with[hold.man.id] = hold.part
+	if over >= 0.0 and time <= over + STEP * 1.5:
+		# The runner has landed, and whoever still has both arms round him comes down with him.
+		for man in crowd.men:
+			if man.team == 1 - has.team and not man.limp and crowd.hands_on(man, has) == 2 and _lands_with(man, has):
+				man.goes_down(crowd.now)
+				_down_with[man.id] = 2
+	if over >= 0.0 and time > over + ARMS_STAY:
+		return
+	for man in crowd.men:
+		if not man.limp or not _down_with.has(man.id) or man.rises >= 0:
+			continue
+		if crowd.hands_on(man, has) > 0 and (over >= 0.0 or crowd.hands_on(man, has) == 1):
+			# His chest stays against him: arms that hold are bent, and only who lies away from him would have to stretch them.
+			crowd.pull_in(man, has, _down_with[man.id], lerpf(STAYS_BY, 0.0, smoothstep(0.25, ARMS_STAY, time - over)) if over >= 0.0 else STAYS_BY)
+		for k in 2:
+			var held := false
+			for hold in crowd.holds:
+				held = held or hold.man == man and hold.hand == k
+			if held and over < 0.0 and not _in_pocket(has):
+				continue
+			var part: int = _down_with[man.id]
+			for hold in crowd.holds:
+				if hold.man == man and hold.hand == k and hold.on == has:
+					part = hold.part
+			var at := BseSolid.nearest(man.x[3 + k], man.x[3 + k], has.x[Man.PARTS[part * 2]], has.x[Man.PARTS[part * 2 + 1]])
+			var mid := has.x[Man.PARTS[part * 2]].lerp(has.x[Man.PARTS[part * 2 + 1]], at.y)
+			if man.x[3 + k].distance_to(mid) > ARMS_LENGTH * man.size:
+				continue
+			# From his own side round the far side of him, in whatever way the two of them lie.
+			var far := (mid - man.chest()).normalized()
+			var own := (man.x[3 + k] - man.x[4 - k]).slide(far).normalized()
+			var past := smoothstep(0.02, 0.10, (man.x[7 + k] - mid).dot(far) + 0.06)
+			man.hand_to[k] = mid + (own * lerpf(1.0, 0.5, past) + far * lerpf(0.2, 0.9, past)) * (has.thick[part] + 0.04)
+			man.hand_to[k].y = maxf(man.hand_to[k].y, man.ground[7 + k] + 0.05)
+			_opens_elbows(man)
+			man.hugs = true
+			if not held and (over < 0.0 or time < over + 0.3):
+				crowd.take_hold(man, k, has, RESTS * 2.0, ON_SHINS if part >= 10 else ON_HIM, 0.05)
+				if over >= 0.0 and crowd.holds.back().man == man:
+					crowd.holds.back().rests = true
 
 
 ## Behind the sidelines stand his team, benches and a wall. Whoever runs out sees them coming: he brakes and turns along the line in time.
@@ -1923,7 +1996,7 @@ static func _cuts(fast: float, man: Man) -> float:
 
 
 ## How much running right into a man of his own counts against a way; an estimate.
-static var OWN_MEN := float(OS.get_environment("OW")) if OS.has_environment("OW") else 2.0
+const OWN_MEN := 2.0
 const LOOKS := 10
 const LOOK := 0.12
 
@@ -2424,8 +2497,8 @@ func _dives(man: Man, has: Man, gap: Vector3) -> bool:
 ## How long until a dive arrives, in seconds, and how far beyond his arms it takes him in that time, in metres.
 const DIVE_TAKES := 0.30
 ## How long he lets himself be dragged before he hangs on with all his weight, in seconds, less what a good tackler knows; an estimate.
-static var HANGS_ON := float(OS.get_environment("HO")) if OS.has_environment("HO") else 1.0
-static var DRAGGED := float(OS.get_environment("DR")) if OS.has_environment("DR") else 1.3
+const HANGS_ON := 1.0
+const DRAGGED := 1.3
 ## How much more two arms closed round a man hold than each hand alone; an estimate.
 const WRAP := 2.2
 ## How fast arms slide down a leg, in lengths of a thigh or shin a second; an estimate.
@@ -2438,7 +2511,7 @@ const STILL_GOES := 1.0
 const STOPPED := 1.8
 static var DIVE_FAR := 0.45
 ## Passing closer than this, in metres from middle to middle, a shoulder gets there and nobody has to dive.
-static var DIVE_MISS := float(OS.get_environment("DM")) if OS.has_environment("DM") else 0.95
+const DIVE_MISS := 0.95
 const DIVE_LAST := 1.10
 ## How fast a tackler who has shortened his steps still comes at the runner, in m/s.
 const COMES_ON := 4.6
@@ -2448,9 +2521,9 @@ const STRIKES := 1.9
 
 ## Whoever has him doesn't run along: he sinks, digs his feet in and pulls. If that is not enough he goes down and hangs on with all he
 ## weighs. A good tackler does it at once.
-static var GOES_ALONG := float(OS.get_environment("GA")) if OS.has_environment("GA") else 0.12
+const GOES_ALONG := 0.12
 ## A tackler who lies further under the runner than this, in metres, no longer squeezes: the runner rolls off him.
-static var UNDER_HIM := float(OS.get_environment("UH")) if OS.has_environment("UH") else 0.15
+const UNDER_HIM := 0.15
 ## When the runner last stood.
 var has_gone := 0.0
 func _drag_down(man: Man, has: Man) -> void:
@@ -2507,28 +2580,28 @@ func _drag_down(man: Man, has: Man) -> void:
 
 ## His lean while he has him, in radians, and how much of what his hands hold his arms pull with; estimates.
 ## How far over and how low a sure tackler is when his shoulder meets the runner, and how long before that he starts down, in seconds.
-static var STRIKES_LEAN := float(OS.get_environment("SL")) if OS.has_environment("SL") else 1.0
-static var STRIKES_LOW := float(OS.get_environment("SW")) if OS.has_environment("SW") else 0.66
-static var STRIKES_FOR := float(OS.get_environment("SF")) if OS.has_environment("SF") else 0.28
-static var LEANS_ON := float(OS.get_environment("LO")) if OS.has_environment("LO") else 0.8
+const STRIKES_LEAN := 1.0
+const STRIKES_LOW := 0.66
+const STRIKES_FOR := 0.28
+const LEANS_ON := 0.8
 ## How much of what his hands pull can lift the runner, once he has lost his feet and before; estimates.
 const LOOSENS := 0.7
-static var LIFTS := float(OS.get_environment("LI")) if OS.has_environment("LI") else 0.0
-static var LIFTS_UP := float(OS.get_environment("LU")) if OS.has_environment("LU") else 0.5
-static var KEEPS_ON := float(OS.get_environment("KO")) if OS.has_environment("KO") else 1.0
-static var ARMS_PULL := float(OS.get_environment("AP")) if OS.has_environment("AP") else 0.8
+const LIFTS := 0.0
+const LIFTS_UP := 0.5
+const KEEPS_ON := 1.0
+const ARMS_PULL := 0.8
 ## How much faster than the runner a tackler who has him drives his feet into him, in m/s; an estimate.
-static var DRIVES_ON := float(OS.get_environment("DO")) if OS.has_environment("DO") else 4.5
+const DRIVES_ON := 4.5
 ## How far his hands have to be round the man, in radians, and how near his own body, in metres, before two arms hold as a ring does.
 const ROUND_HIM := 2.0
 const AGAINST_HIM := 0.06
 
 
 ## A hand that has him doesn't stay where it landed: it slides along his body, each on its own side, until the two meet behind him.
-static var SLIDES_ROUND := float(OS.get_environment("SR")) if OS.has_environment("SR") else 0.7
+const SLIDES_ROUND := 0.7
 const HANDS_MEET := 0.35
 ## The runner's lean in the crowd while he hardly gets ahead, in radians; an estimate.
-static var SLOW_LEAN := float(OS.get_environment("SX")) if OS.has_environment("SX") else 0.50
+const SLOW_LEAN := 0.50
 ## How far apart two legs may be for arms to close round both, half of it, in metres.
 const BOTH_LEGS := 0.16
 ## Where sliding hands may get to: from the shins up to the thighs, and from the thighs up to hips and trunk.
@@ -2536,7 +2609,6 @@ const ON_SHINS: Array[int] = [8, 9, 10, 11]
 const ON_HIM: Array[int] = [8, 9, 2, 0]
 ## Which way the elbows of arms go that close round somebody, in his own space, x to the outside: out, so that the forearm goes round him and
 ## not into him.
-static var OTHER_ARM := not OS.has_environment("NOA")
 
 
 ## Who goes down with one arm round him brings the other one round as well, on its own side.
@@ -2556,7 +2628,7 @@ func _other_arm(man: Man, has: Man, hold: BseCrowd.Hold) -> void:
 	crowd.take_hold(man, k, has, hold.most, ON_SHINS if hold.part >= 10 else ON_HIM, _grabs_from(man))
 ## How near, in metres for a man of 1.85 m, a shoulder has to be for its arm to get round something.
 const ARMS_LENGTH := 0.75
-static var ROUND_ELBOWS := Vector3(1.0, float(OS.get_environment("EY")) if OS.has_environment("EY") else -0.25, float(OS.get_environment("EZ")) if OS.has_environment("EZ") else 0.0)
+const ROUND_ELBOWS := Vector3(1.0, -0.25, 0.0)
 func _opens_elbows(man: Man) -> void:
 	man.elbows = ROUND_ELBOWS
 
@@ -2714,8 +2786,8 @@ func _lands_with(man: Man, has: Man) -> bool:
 
 
 ## How much of what his feet can hold is left to a runner somebody has hold of, with hands on him and with arms locked round him.
-static var KEEPS_UP := float(OS.get_environment("KU")) if OS.has_environment("KU") else 1.0
-static var KEEPS_LOCKED := float(OS.get_environment("KL")) if OS.has_environment("KL") else 0.4
+const KEEPS_UP := 1.0
+const KEEPS_LOCKED := 0.4
 
 
 ## How much one arm on a part takes from the stride of who is held: round the trunk or hips little, round a thigh more, round a shin most.
@@ -3040,9 +3112,9 @@ func _runs_down(man: Man, has: Man, line: bool) -> void:
 
 ## How near a tackler's shoulder has to be before his arms close, in metres.
 ## How long his arms have at most to get round him before they hold what they have, in seconds.
-static var CLOSES_IN := float(OS.get_environment("CI")) if OS.has_environment("CI") else 0.15
+const CLOSES_IN := 0.15
 var _at_him := {}
-static var CLOSES_AT := float(OS.get_environment("CA")) if OS.has_environment("CA") else 0.12
+const CLOSES_AT := 0.12
 
 
 ## From how far off his body a tackler's hand closes on the runner, in metres: open fingers reach further than the palm, and a sure tackler

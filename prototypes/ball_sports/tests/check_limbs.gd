@@ -1,0 +1,54 @@
+extends SceneTree
+## Nobody who falls or lies on the ground has a limb where no body can have it: check_limbs.gd <kind> <from> <to>.
+## Every man, every tick, with half a degree or so of slack for the arithmetic. The limits are BseAthlete's own (FALLEN_...), measured here
+## on the angles themselves and not through its code.
+const SLACK := 3.0
+func _init() -> void:
+	var a := OS.get_cmdline_user_args()
+	var looks := 0
+	var wrong := {}
+	var worst := {}
+	for n in range(int(a[1]), int(a[2]) + 1):
+		var s := Snap.new(n, a[0])
+		s.checks = false
+		while s.time < 14.0 and (s.over < 0.0 or s.time < s.over + 1.0):
+			s.step()
+			for m: Man in s.crowd.men:
+				# In his first tenth of a second a stride that was wider may still come in.
+				if not m.limp or m.rises >= 0 or s.crowd.now - m.down_at < Man.FALLEN_EASES + 0.02:
+					continue
+				looks += 1
+				for what: Array in _looks(m):
+					if what[1] > what[2] + SLACK:
+						wrong[what[0]] = wrong.get(what[0], 0) + 1
+						if what[1] - what[2] > worst.get(what[0], [0.0])[0]:
+							worst[what[0]] = [what[1] - what[2], "%s %d %s %.2f" % [a[0], n, m.place, s.time]]
+	for key: String in wrong:
+		print("FAIL %s: %.2f%% of looks, worst %.0f degrees past it, %s" % [key, 100.0 * wrong[key] / looks, worst[key][0], worst[key][1]])
+	print("LIMBS %s %s to %s: %d looks, %s" % [a[0], a[1], a[2], looks, "ALL GOOD" if wrong.is_empty() else "FAIL"])
+	quit(int(not wrong.is_empty()))
+
+
+## Name, angle and the most it may be, in degrees.
+static func _looks(m: Man) -> Array:
+	var f := m.facing
+	var all := [["neck bent", rad_to_deg((m.x[2] - m.x[1]).angle_to(f * (Man.STAND[2] - Man.STAND[1]))), 30.0]]
+	all.append(["legs split", rad_to_deg((m.x[11] - m.x[9]).angle_to(m.x[12] - m.x[10])), 100.0])
+	for i in 2:
+		var out := f.x * (1 - 2 * i)
+		var upper := (m.x[5 + i] - m.x[3 + i]).normalized()
+		var fore := (m.x[7 + i] - m.x[5 + i]).normalized()
+		var thigh := (m.x[11 + i] - m.x[9 + i]).normalized()
+		var shin := (m.x[13 + i] - m.x[11 + i]).normalized()
+		all.append(["elbow stretched stiff", 35.0 - rad_to_deg(upper.angle_to(fore)), 0.0])
+		all.append(["elbow folded shut", rad_to_deg(upper.angle_to(fore)), 145.0])
+		all.append(["upper arm behind him", rad_to_deg(asin(clampf(-upper.dot(f.z), -1, 1))), 45.0])
+		all.append(["upper arm across him", rad_to_deg(asin(clampf(-upper.dot(out), -1, 1))), 40.0])
+		all.append(["thigh behind him", rad_to_deg(asin(clampf(-thigh.dot(f.z), -1, 1))), 30.0])
+		all.append(["thigh out", rad_to_deg(asin(clampf(thigh.dot(out), -1, 1))), 45.0])
+		all.append(["thigh across", rad_to_deg(asin(clampf(-thigh.dot(out), -1, 1))), 25.0])
+		all.append(["knee folded shut", rad_to_deg(thigh.angle_to(shin)), 145.0])
+		var fore_way := thigh.cross(f.x)
+		if fore_way.length() > 0.3:
+			all.append(["knee bent forwards", rad_to_deg(asin(clampf(shin.dot(fore_way.normalized()), -1, 1))), 3.0])
+	return all

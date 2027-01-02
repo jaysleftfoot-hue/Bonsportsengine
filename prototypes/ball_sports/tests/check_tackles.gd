@@ -114,7 +114,7 @@ func _play(kind: String, n: int) -> void:
 	out.merge({"by": by.place, "tackling": roundi(by.rating("Tackling", 55.0)), "breaks": roundi(last.rating("Break tackle", 60.0)), "time": snappedf(s.time - rows[from].time, 0.01), "body": roundi(sums.body), "all": roundi(sums.all),
 		"near": snappedf(sums.near / 60.0, 0.01), "two": snappedf(sums.two / 60.0, 0.01), "round": snappedf(sums.round / 60.0, 0.01), "hands": sums.hands, "air": air, "tied": sums.tied, "many": work.size(),
 		"far": snappedf(flat(by.middle - last.middle).length(), 0.01), "force": snappedf(sums.force, 0.01), "reach": snappedf(sums.out, 0.01), "ran": snappedf(fast, 0.1) if stuck > 0.0 else 0.0, "goes": snappedf(end.goes, 0.1), "after": snappedf(s.time - limp_at, 0.01)})
-	out.merge(_loose(s, last, rows))
+	out.merge(_loose(s, last, rows, from, limp_at))
 	print("TACKLE ", JSON.stringify(out))
 
 
@@ -144,7 +144,7 @@ func _peak(rows: Array, landed: float, one: int, two: int) -> float:
 
 ## What makes a fall loose and not stiff: how far his legs give before he lands, how long after his trunk his head, hands and feet follow,
 ## and how long he still moves once he lies. Plays on for a second.
-func _loose(s: Snap, h: Man, rows: Array) -> Dictionary:
+func _loose(s: Snap, h: Man, rows: Array, from: int, limp_at: float) -> Dictionary:
 	var knee := 0.0
 	var hip := 0.0
 	var both := 0.0
@@ -152,6 +152,14 @@ func _loose(s: Snap, h: Man, rows: Array) -> Dictionary:
 		knee = maxf(knee, rows[i].bend.x)
 		hip = maxf(hip, rows[i].bend.y)
 		both = maxf(both, minf(rows[i].bend.x, rows[i].bend.y))
+	var falls := 0.0
+	for i in range(from, rows.size()):
+		if rows[i].time >= limp_at - 0.1:
+			falls = maxf(falls, minf(rows[i].bend.x, rows[i].bend.y))
+	# The same while he still ran free, to see that running alone doesn't reach it.
+	var ran := 0.0
+	for i in range(maxi(from - 30, 0), from):
+		ran = maxf(ran, minf(rows[i].bend.x, rows[i].bend.y))
 	var landed := s.time
 	var moves := 0.0
 	while s.time < landed + 1.0:
@@ -166,7 +174,7 @@ func _loose(s: Snap, h: Man, rows: Array) -> Dictionary:
 	var trunk := (_peak(rows, landed, 9, 3) + _peak(rows, landed, 10, 4)) * 0.5
 	for two: Vector2i in [Vector2i(1, 2), Vector2i(5, 7), Vector2i(6, 8), Vector2i(11, 13), Vector2i(12, 14)]:
 		late.append(snappedf(_peak(rows, landed, two.x, two.y) - trunk, 0.01))
-	return {"knee": roundi(knee), "hip": roundi(hip), "bends": roundi(both), "late": late, "moves": snappedf(moves, 0.01)}
+	return {"knee": roundi(knee), "hip": roundi(hip), "bends": roundi(both), "falls": roundi(falls), "free": roundi(ran), "late": late, "moves": snappedf(moves, 0.01)}
 
 
 func _row(s: Snap, h: Man) -> Dictionary:
