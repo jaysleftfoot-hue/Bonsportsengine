@@ -40,6 +40,8 @@ var cloth := {}
 var _early := {}
 var _jumps: GridBody
 var _points: GridBody
+## How this quarterback throws and holds the ball.
+var throws := GridThrows.new()
 ## The official who throws it, when he does so at the whistle.
 var _thrower: GridBody
 const JUMPS_AT := -0.2
@@ -132,6 +134,7 @@ static func sense(man: Man, place: String, form := 0.0, more := {}) -> Dictionar
 ## forms: how well this play goes for the offense and for the defense, in points, and for single ratings in `more`.
 func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZERO, more := {}) -> void:
 	people.assign(call["people"])
+	throws = GridThrows.of(people[6])
 	ahead = 100.0 - spot_now
 	back = spot_now
 	var own := call.duplicate()
@@ -224,6 +227,15 @@ func _run_with(man: GridBody) -> void:
 		var out := Vector3(-push.x, 0, -push.z).rotated(Vector3.UP, -man._yaw)
 		man._feet = man._feet.lerp(Vector2(out.x, out.z), turns * (1.0 - exp(-PLANTS_FAST * STEP)))
 		_run_to = _run_to.lerp(goes.move_toward(to, 1.5), turns)
+
+
+func _throwing_arm(qb: GridBody, yaw: float, t: float, into: float, parted: bool) -> void:
+	throws.throws(self, qb, yaw, t, into, parted)
+
+
+func _holds_high(qb: GridBody) -> void:
+	super(qb)
+	throws.holds(qb)
 
 
 func _sets_off(man: GridBody, since: float) -> void:
