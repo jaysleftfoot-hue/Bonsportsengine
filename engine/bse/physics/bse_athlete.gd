@@ -933,6 +933,10 @@ func _stood(i: int, foot: Vector3, turn: Basis, step: float, still: bool, down: 
 			_shift_from[i] = plant[i]
 			plant[i] = Vector3.INF
 			return foot + off
+		if speed.length() > RUNS_FROM * 1.4 and (turn * off).dot(speed) < 0.0:
+			# Behind a runner it has done its work: he lifts it, and is in the air for a moment as in every stride. He doesn't drag it after him.
+			plant[i] = Vector3.INF
+			return foot + off
 		off = off.limit_length(FAR_OFF * size)
 		plant[i] = under + turn * (foot + off)
 		plant[i].y = 0.09
@@ -1965,6 +1969,8 @@ func _not_past(from: int, to: int, way: Vector3, most: float) -> void:
 func land(rough: float, h := 1.0 / 240) -> void:
 	if rises >= 0:
 		_stands_on_it(h)
+	elif not limp and flies < 0.0:
+		_stays_planted(h)
 	for i in POINTS:
 		var deep := ground[i] - x[i].y
 		if deep <= 0.0:
@@ -1989,6 +1995,23 @@ const SLIPS := 0.05
 ## How near its place a foot is set down, and how far from it he takes a step, in metres.
 const SETS_DOWN := 0.10
 const STANDS_WRONG := 0.22
+
+
+## A shoe that carries him doesn't slide along under him: his leg keeps it where it came down, as hard as the ground lets it, as long as it
+## reaches that far. The rest of him gets the same push the other way. Held by the ground alone it would brake him in every stride, and a
+## receiver would be 2 m/s slower after a second.
+func _stays_planted(h: float) -> void:
+	var on := int(plant[0].is_finite()) + int(plant[1].is_finite())
+	for i in 2:
+		if not plant[i].is_finite() or tied[i] or x[13 + i].y > ground[13 + i] + 0.05:
+			continue
+		if x[9 + i].distance_to(plant[i]) > long[19 + i] + long[21 + i]:
+			continue
+		var off := Vector3(plant[i].x - x[13 + i].x, 0, plant[i].z - x[13 + i].z)
+		var by := off.limit_length(HOLDS_STILL * G * h * h / (SHARE[13 + i] * on))
+		var back := by * SHARE[13 + i] / (1.0 - SHARE[13 + i])
+		for k in POINTS:
+			x[k] += by if k == 13 + i else -back
 
 
 ## A foot that stands while he gets up doesn't move: the ground holds it as long as the push along it is less than his weight lets it hold.
