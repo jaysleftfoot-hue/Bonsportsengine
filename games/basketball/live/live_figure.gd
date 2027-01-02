@@ -92,6 +92,8 @@ var swing := 0.0
 var sway := 0.0
 var drag := Vector2.ZERO
 var alert := 0.0
+## How far he is in the stance of a defender away from the ball: knees soft, both forearms up in front of him.
+var helps := 0.0
 var breath := 0.0
 var strides := 0.0
 
@@ -1112,6 +1114,10 @@ func _shuffle(time: float, wide: float, now: LiveFrame.Pose) -> void:
 
 # --- The rest of him ---
 
+## How much of standing tall a defender away from the ball gives up.
+const HELP_SITS := 0.55
+
+
 func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: float) -> void:
 	var fast := speed.length()
 	var ahead := speed.dot(Vector2(sin(hips), cos(hips))) / maxf(fast, 0.01)
@@ -1142,7 +1148,8 @@ func _choose_move(speed: Vector2, face: Vector2, now: LiveFrame.Pose, time: floa
 		for i in 2:
 			hand_share[i] = maxf(hand_share[i], rests)
 	walk = move_toward(walk, clampf(fast / 1.6, 0.0, 1.0) if move == "stand" and not now.up else 0.0, time * 4.0)
-	tall = move_toward(tall, clampf((1.10 - now.low) / 0.92, 0.0, 1.0) if move in ["ready", "defend"] else 0.0, time * 3.0)
+	helps = move_toward(helps, 1.0 if move == "ready" and now.defends else 0.0, time * 3.0)
+	tall = move_toward(tall, clampf((1.10 - now.low) / 0.92, 0.0, 1.0) * (1.0 - HELP_SITS * smoothstep(0.0, 1.0, helps)) if move in ["ready", "defend"] else 0.0, time * 3.0)
 	if move != _move:
 		play(move, 0.22 if move != "run" else 0.16)
 		_move = move

@@ -651,6 +651,12 @@ func _trunk(skeleton: Skeleton3D, size: float, delta: float) -> void:
 			var up := (one.guards + 1.0) * out * calm * one.guarding
 			_turn_bone(skeleton, _arm[i].upper, Basis(Vector3.RIGHT, -0.20 * up) * Basis(Vector3.BACK, out * (-0.05 + 0.12 * (one.id % 4)) * one.guarding * calm))
 			_turn_bone(skeleton, _arm[i].lower, Basis(Vector3.RIGHT, -0.14 * up))
+		if one.helps > 0.0:
+			# Away from the ball his elbows are bent, his hands open in front of him and a little apart, ready for a pass.
+			var much := smoothstep(0.0, 1.0, one.helps) * calm
+			_turn_bone(skeleton, _arm[i].upper, Basis(Vector3.BACK, out * (0.05 + 0.10 * own - 0.08) * much) * Basis(Vector3.RIGHT, -0.16 * own * much))
+			var fore := (skeleton.get_bone_global_pose(_arm[i].end).origin - skeleton.get_bone_global_pose(_arm[i].lower).origin).normalized()
+			_turn_bone(skeleton, _arm[i].lower, Basis(Vector3.RIGHT, -0.42 * own * much) * Basis(fore, out * HELP_TURNS * much))
 	if moves > 0.0:
 		_swing_arms(skeleton, moves * (1.0 - 0.6 * one.reels))
 	elif one.walk > 0.0:
@@ -716,6 +722,10 @@ func _lie_down(skeleton: Skeleton3D, into: Transform3D) -> void:
 		var to := (turn * Basis(Vector3.RIGHT, part[1]) * skeleton.get_bone_global_rest(part[2]).basis.orthonormalized()).get_rotation_quaternion()
 		var was := skeleton.get_bone_global_pose(part[2]).basis.orthonormalized().get_rotation_quaternion()
 		_aim(skeleton, part[2], Basis(was.slerp(to, much)))
+
+
+## How far a waiting defender's palms turn in, in radians: nobody stands there with his palms up.
+const HELP_TURNS := 0.9
 
 
 func _turn_bone(skeleton: Skeleton3D, bone: int, by: Basis) -> void:

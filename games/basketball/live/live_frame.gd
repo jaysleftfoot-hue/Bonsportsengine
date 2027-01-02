@@ -67,6 +67,8 @@ class Pose:
 	var swing := Vector2.ZERO
 	## The game is on, and he is in it.
 	var alert := false
+	## The other team has the ball.
+	var defends := false
 	## The engine knows where his feet are (see LiveSteps): the places, the way they point, which are down, how far one in the air is,
 	## and how far he is in a double step.
 	var knows_feet := false
@@ -167,6 +169,7 @@ static func take(game: LiveGame) -> LiveFrame:
 		pose.up = man.is_up()
 		pose.tired = 1.0 - man.line.energy if man.line else 0.0
 		pose.alert = man in game.men and (game.phase in [LiveGame.Phase.LIVE, LiveGame.Phase.TIP] or (game.phase == LiveGame.Phase.FREE and man.low > 0.5))
+		pose.defends = pose.alert and man.side != game.attack
 		pose.act = man.act
 		pose.knock = man.knock
 		pose.fall = man.fall
