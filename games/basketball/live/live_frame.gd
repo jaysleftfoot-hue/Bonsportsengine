@@ -74,7 +74,10 @@ class Pose:
 	var foot_yaw: Array[float] = [0.0, 0.0]
 	var foot_down: Array[bool] = [true, true]
 	var foot_share: Array[float] = [0.0, 0.0]
-	var foot_far: Array[float] = [0.0, 0.0]
+	## Where a foot in the air comes down and after how many seconds, or that it only hangs there and nobody knows yet.
+	var foot_to: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+	var foot_left: Array[float] = [0.0, 0.0]
+	var foot_hangs: Array[bool] = [false, false]
 	var phase := 0.0
 	var walks := false
 	## The foot he jumps off in a layup or a dunk off one foot.
@@ -158,7 +161,9 @@ static func take(game: LiveGame) -> LiveFrame:
 				pose.foot_yaw[i] = foot.yaw
 				pose.foot_down[i] = foot.is_down
 				pose.foot_share[i] = foot.share
-				pose.foot_far[i] = foot.from.distance_to(foot.at)
+				pose.foot_left[i] = man.steps.left(i)
+				pose.foot_hangs[i] = man.steps.hangs(i)
+				pose.foot_to[i] = man.steps.lands_at(i)
 		pose.up = man.is_up()
 		pose.tired = 1.0 - man.line.energy if man.line else 0.0
 		pose.alert = man in game.men and (game.phase in [LiveGame.Phase.LIVE, LiveGame.Phase.TIP] or (game.phase == LiveGame.Phase.FREE and man.low > 0.5))

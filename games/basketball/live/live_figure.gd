@@ -12,8 +12,13 @@ class Foot:
 	var from := Vector2.ZERO
 	var from_yaw := 0.0
 	var is_down := true
-	## A single step while he stands: how far it is, from 0 to 1, or -1.
-	var step := -1.0
+	## In the air: how fast it goes and speeds up, where it lands and in how many seconds, and how far it is on its way, from 0 to 1.
+	var speed := Vector2.ZERO
+	var push := Vector2.ZERO
+	var goal := Vector2.ZERO
+	var left := 0.0
+	var way := 0.0
+	var pushes := 0.0
 
 
 ## How far he leans for every metre per second and per second that he speeds up, in radians.
@@ -151,12 +156,14 @@ var _sinking := BseSpring.new()
 var _gives := 0.0
 var _since_down := 9.0
 var _dragging := BseSpring.new()
-var _plants: Array = [null, null]
-var _plant_lift: Array = [0.0, 0.0]
+## Which foot has come down for a jump off both, and nothing when he is in none.
+var _plants: Array = []
+var _lifts: Array[LiveGlide] = [LiveGlide.new(), LiveGlide.new()]
+var _tips: Array[LiveGlide] = [LiveGlide.new(), LiveGlide.new()]
+## How far up each heel has to be because the leg is too short, or down when that is below 0. His body finds that out.
+var heels: Array[float] = [0.0, 0.0]
 var _plant_from := 0.0
 var _first := 0
-## How far each foot still is from where the engine has it. It only goes away while the foot is in the air.
-var _apart: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _follows := false
 ## How far his hips come down because his feet are far apart (metres).
 var spread := 0.0
@@ -253,7 +260,8 @@ func jump_to(now: LiveFrame.Pose) -> void:
 		feet[i].lift = 0.0
 		feet[i].tip = 0.0
 		feet[i].is_down = true
-		feet[i].step = -1.0
+		feet[i].left = 0.0
+		feet[i].speed = Vector2.ZERO
 
 
 static func _yaw(way: Vector2) -> float:
@@ -313,7 +321,8 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 		# Both feet are down where they land. They step from there.
 		for foot in feet:
 			foot.is_down = true
-			foot.step = -1.0
+			foot.left = 0.0
+			foot.speed = Vector2.ZERO
 	toes = lerpf(toes, lerpf(before.toes, after.toes, share), quick)
 	stoop = lerpf(stoop, lerpf(before.stoop, after.stoop, share), quick)
 	var pushing := ((speed - _was) / maxf(time, 0.001)).limit_length(8.0) if time > 0.0 and not after.up else Vector2.ZERO
@@ -456,7 +465,7 @@ func _reel(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, time: fl
 func _tumble(now: LiveFrame.Pose, time: float) -> void:
 	_follows = false
 	_steps = false
-	_plants = [null, null]
+	_plants = []
 	spread = move_toward(spread, 0.0, time * 0.8)
 	motion.weight = move_toward(motion.weight, 0.0, time * 5.0)
 	var size := shape().legs
@@ -466,7 +475,6 @@ func _tumble(now: LiveFrame.Pose, time: float) -> void:
 		var k := LiveFall.L_AHEAD if i == 0 else LiveFall.R_AHEAD
 		var goal := _home(i, fallen[LiveFall.WIDE] - fallen[LiveFall.SHIFT] * (1.0 if i == 0 else -1.0), fallen[k] * size)
 		var gap := goal - foot.at
-		foot.step = -1.0
 		# On his way up his feet stand still, and he comes over them.
 		var stays := tumble > 2.15 and fallen[k + 1] <= 0.01 and gap.length() < 0.24
 		if not stays:
@@ -672,26 +680,139 @@ func _leap_leg(i: int, now: LiveFrame.Pose, lands_soon: bool, time: float) -> vo
 
 ## The last two steps before he jumps off both feet: one after the other comes down under where he will be.
 func _plant(speed: Vector2, leaves: float, time: float) -> void:
-	if _plants[0] == null:
+	if _plants.is_empty():
 		_steps = false
 		_first = 0 if not feet[0].is_down or (feet[1].is_down and feet[0].at.dot(speed) < feet[1].at.dot(speed)) else 1
-		_plants = [feet[0].at, feet[1].at]
-		_plant_lift = [feet[0].lift, feet[1].lift]
+		_plants = [false, false]
 		_plant_from = leaves
 	for i in 2:
 		var foot := feet[i]
 		var starts := _plant_from if i == _first else minf(_plant_from, 0.22)
 		var ends := starts * (0.50 if i == _first else 0.22)
-		var share := clampf((starts - leaves) / maxf(starts - ends, 0.02), 0.0, 1.0)
-		var goal := _home(i, 0.19, 0.06 if i == _first else 0.14) + speed * leaves
-		if share < 1.0:
-			foot.at = (_plants[i] as Vector2).lerp(goal, smoothstep(0.0, 1.0, share))
-		foot.step = -1.0
-		foot.is_down = share >= 1.0 or share <= 0.0
-		foot.lift = lerpf(_plant_lift[i], 0.0, share) + 0.10 * sin(PI * share)
-		foot.yaw = lerp_angle(foot.yaw, hips, 1.0 - exp(-time * 13.4))
-		# Heels first, and up on the toes as he pushes.
-		foot.tip = lerpf(-0.10, 0.0, share) if share < 1.0 else 0.75 * smoothstep(0.09, 0.0, leaves)
+		if not _plants[i] and foot.is_down and leaves <= starts:
+			_takes_off(i, leaves - ends)
+		if not foot.is_down:
+			var goal := _home(i, 0.19, 0.06 if i == _first else 0.14) + speed * leaves
+			# Heels first.
+			_plants[i] = _flies(i, goal, maxf(leaves - ends, 0.0), hips, 0.10 * sin(PI * foot.way), -0.10, time)
+		else:
+			# And up on the toes as he pushes.
+			_rests(i, 0.75 * smoothstep(0.09, 0.0, leaves), time)
+
+
+# A foot is down and stays where it is, or it flies to where it comes down. It always flies on from where it is and as fast as it goes,
+# whoever says where to: the engine, the steps of a run, or a little step as he stands. So no change from one to the other can be seen.
+
+## A foot leaves the floor and is down again after this time.
+func _takes_off(i: int, left: float, pushes := 0.0) -> void:
+	var foot := feet[i]
+	foot.is_down = false
+	foot.from = foot.at
+	foot.from_yaw = foot.yaw
+	foot.left = maxf(left, 0.03)
+	foot.way = 0.0
+	foot.speed = Vector2.ZERO
+	foot.push = Vector2.ZERO
+	foot.pushes = pushes
+	foot.goal = Vector2.INF
+
+
+## A foot in the air goes on towards the place where it lands in `left` seconds, the smoothest way there is from how it moves now. lift and
+## tip are what the recordings or the step have for it. True as it comes down.
+func _flies(i: int, goal: Vector2, left: float, yaw: float, lift: float, tip: float, time: float) -> bool:
+	var foot := feet[i]
+	if time <= 0.0:
+		return false
+	if foot.goal != Vector2.INF:
+		# Where it lands is settled in the last moment.
+		var other := foot.goal.distance_to(goal)
+		if foot.left < 0.05 and other < 0.30:
+			goal = foot.goal
+	foot.goal = goal
+	var lands := left <= time * 0.5 and foot.at.distance_to(goal) < 0.03 + foot.speed.length() * time
+	left = maxf(left, 0.0 if lands else time)
+	if foot.pushes > 0.0 and foot.way == 0.0:
+		# A foot that leaves the floor on the run is fast at once.
+		foot.push = (goal - foot.at) * foot.pushes / maxf(left * left, 0.01)
+	if left > foot.left + 0.02:
+		# It was about to come down and now goes on: it doesn't brake for a landing that isn't there, or it would fly off backwards.
+		foot.push *= foot.left * foot.left / (left * left)
+	if lands:
+		foot.at = goal
+		foot.speed = Vector2.ZERO
+		foot.push = Vector2.ZERO
+		left = 0.0
+	else:
+		var all := left + time
+		var gap := goal - foot.at
+		var goes: Vector2
+		var bends: Vector2
+		var c: Vector2
+		var d: Vector2
+		var e: Vector2
+		# And it brakes as hard just before it is down. So it is never much faster than it has to be.
+		var takes := (left + time) / maxf(1.0 - foot.way, 0.05)
+		var stops := (goal - foot.from) * -foot.pushes / maxf(takes * takes, 0.01)
+		for tries in 8:
+			goes = foot.speed * all
+			bends = foot.push * all * all
+			var ends := stops * all * all
+			c = (gap * 20.0 - goes * 12.0 - bends * 3.0 + ends) * 0.5
+			d = (gap * -30.0 + goes * 16.0 + bends * 3.0 - ends * 2.0) * 0.5
+			e = (gap * 12.0 - goes * 6.0 - bends + ends) * 0.5
+			# If a leg would have to pull harder than legs can, it gets there later.
+			var hard := FOOT_HARD * all * all
+			if (bends + (c * 6.0 + (d * 12.0 + e * 6.0) * 0.3) * 0.3).length() < hard and (bends + (c * 6.0 + (d * 12.0 + e * 15.0) * 0.75) * 0.75).length() < hard:
+				break
+			all *= 1.12
+		left = all - time
+		var u := time / all
+		foot.at += goes * u + bends * (0.5 * u * u) + (c + (d + e * u) * u) * (u * u * u)
+		foot.speed = (goes + bends * u + (c * 3.0 + (d * 4.0 + e * 5.0 * u) * u) * (u * u)) / all
+		foot.push = (bends + (c * 6.0 + (d * 12.0 + e * 20.0 * u) * u) * u) / (all * all)
+	# If it is on its way for longer than it was meant to be, it isn't as far on it, and comes up again.
+	var later := left - (foot.left - time) - 0.02
+	if later > 0.0:
+		var gone := foot.way / maxf(1.0 - foot.way, 0.02) * maxf(foot.left, 0.0)
+		foot.way = minf(foot.way, gone / (gone + left))
+	foot.left = left
+	foot.way = 1.0 if lands else foot.way + (1.0 - foot.way) * time / (left + time)
+	var way := foot.way
+	foot.yaw = rotate_toward(foot.yaw, lerp_angle(foot.from_yaw, yaw, smoothstep(0.0, 0.85, way)), time * 14.0)
+	# It leaves the floor before it goes anywhere, and is over the place where it lands before it comes down.
+	var clears := CLEARS * smoothstep(0.0, 0.16, way) * smoothstep(1.0, 0.74, way)
+	lift *= smoothstep(0.0, 0.20, way) * smoothstep(1.0, 0.80, way)
+	lift = (lift + clears + sqrt((lift - clears) * (lift - clears) + 0.0001 * smoothstep(0.0, 0.2, way) * smoothstep(1.0, 0.8, way))) * 0.5
+	_raise(i, 0.0 if lands else lift, tip, time)
+	foot.is_down = lands
+	return lands
+
+
+## A foot on the floor: only its heel moves.
+func _rests(i: int, tip: float, time: float) -> void:
+	feet[i].left = 0.0
+	feet[i].speed = Vector2.ZERO
+	feet[i].push = Vector2.ZERO
+	_raise(i, 0.0, tip, time)
+
+
+## No foot comes up and no heel turns by jerks.
+func _raise(i: int, lift: float, tip: float, time: float) -> void:
+	var foot := feet[i]
+	if absf(_lifts[i].at - foot.lift) > 0.00001:
+		_lifts[i].put(foot.lift)
+	if absf(_tips[i].at - foot.tip) > 0.00001:
+		_tips[i].put(foot.tip)
+	if heels[i] > 0.0:
+		tip = maxf(tip, heels[i])
+	elif heels[i] < 0.0:
+		tip = minf(tip, heels[i])
+	foot.tip = _tips[i].step(tip, time, 38.0, 9.0)
+	foot.lift = _lifts[i].step(lift, time, 44.0, 2.5)
+	if foot.lift < 0.0:
+		foot.lift = 0.0
+		_lifts[i].at = 0.0
+		_lifts[i].speed = 0.0
 
 
 ## The engine keeps the feet of whoever has the ball or is about to get it. They go exactly there.
@@ -700,7 +821,7 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 	_air = move_toward(_air, 0.0, time * 9.0)
 	knee = move_toward(knee, 0.0, time * 5.0)
 	_steps = false
-	_plants = [null, null]
+	_plants = []
 	var forward := Vector2(sin(hips), cos(hips))
 	if now.act == LiveMan.Do.SHOOT:
 		motion.weight = move_toward(motion.weight, 0.0, time * 4.0)
@@ -711,50 +832,65 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 			motion.weight = move_toward(motion.weight, 0.0, time * 9.0)
 	if now.walks:
 		# The arms and the hips keep time with the feet.
-		var late := fposmod(now.phase - phase + 0.5, 1.0) - 0.5
+		# The engine only knows them once a step: in between they go on evenly, or his hips move by jerks.
+		var beat := now.phase
+		if before.walks:
+			beat = before.phase + (fposmod(now.phase - before.phase + 0.5, 1.0) - 0.5) * share
+		var late := fposmod(beat - phase + 0.5, 1.0) - 0.5
 		phase = fposmod(phase + clampf(late, -0.5 * time, (motion.pace + 1.5) * time), 1.0)
 	motion.feel(phase)
+	var holds := now.has_ball and not now.dribbles
+	var rest := (1.0 - share) * LiveGame.STEP
 	var widest := 0.0
 	for i in 2:
 		var foot := feet[i]
 		var at := before.foot_at[i].lerp(now.foot_at[i], share)
-		var down := before.foot_down[i] and now.foot_down[i]
-		if not _follows:
-			_apart[i] = foot.at - at
-		foot.step = -1.0
-		var far := (foot.at if down and foot.is_down else at).distance_to(place)
-		if down and foot.is_down and _apart[i].length() < 0.45:
+		var down := now.foot_down[i]
+		# Where the engine sets it down, and when.
+		var goal := now.foot_at[i] if down else now.foot_to[i]
+		var left := (0.0 if before.foot_down[i] else rest) if down else now.foot_left[i] + rest
+		if foot.is_down:
+			var off := foot.at.distance_to(goal)
+			var far := foot.at.distance_to(place)
+			if down and (off > 0.45 or (off > 0.10 and far > 0.80) or far > LEFT_BEHIND):
+				# No leg is that long: he takes another step.
+				_takes_off(i, CATCH_TIME, 3.0)
+			elif not down and (now.foot_hangs[i] or left > 0.08 or off > 0.20):
+				# So is one that his body has left behind.
+				_takes_off(i, maxf(left, 0.10), 5.5 * maxf(smoothstep(1.0, 4.5, fast), smoothstep(0.45, 0.80, foot.at.distance_to(place))))
+		if foot.is_down:
 			# It stays where it is and only turns on the ball of the foot.
-			foot.lift = move_toward(foot.lift, 0.0, time * 3.0)
 			foot.yaw = rotate_toward(foot.yaw, now.foot_yaw[i], time * 8.0)
-			var trails := -(at + _apart[i] - place).dot(speed.normalized() if fast > 0.5 else forward)
+			var trails := -(foot.at - place).dot(speed.normalized() if fast > 0.5 else forward)
 			var heel := clampf((trails - 0.20) * 1.7, 0.0, 0.75)
 			if now.act == LiveMan.Do.SHOOT and now.has_ball:
 				heel = maxf(heel * 0.6, smoothstep(0.62, 0.95, now.shot) * 0.6)
 			elif now.leaves > 0.0 and i == now.off_foot or now.feet == 2 and now.leaves > 0.0:
 				heel = maxf(heel, 0.75 * smoothstep(0.09, 0.0, now.leaves))
-			foot.tip = move_toward(foot.tip, heel, time * 9.0)
-			widest = maxf(widest, far - foot.tip * 0.2)
+			_rests(i, heel, time)
+			widest = maxf(widest, foot.at.distance_to(place) - foot.tip * 0.2)
 		else:
-			# In the air, or on its way to where the engine has it.
-			var u := now.foot_share[i] if now.foot_share[i] < before.foot_share[i] or before.foot_down[i] else lerpf(before.foot_share[i], now.foot_share[i], share)
+			if not down and now.foot_hangs[i]:
+				# It is up and doesn't know yet where it comes down.
+				goal = at
+				left = 0.15
+				foot.way = minf(foot.way, 0.45)
+			else:
+				# It is there when the engine has it there, if a leg can do that.
+				var needs := sqrt(5.8 * foot.at.distance_to(goal) / (250.0 if holds else 120.0))
+				left = maxf(left, minf(foot.left - time, needs))
+				# Nobody steps further than a leg goes from where he is by then.
+				var then := place + speed * left
+				if not down or goal.distance_to(then) > LEFT_BEHIND:
+					goal = then + (goal - then).limit_length(LANDS_FAR)
 			# He sets it down beside somebody's shoe and not on it.
 			_beside_him[i] = (_beside_him[i] + dodge[i] * minf(time * 25.0, 1.0)).limit_length(0.16)
 			if dodge[i] == Vector2.ZERO:
 				_beside_him[i] = _beside_him[i].move_toward(Vector2.ZERO, time * 0.25)
-			var still := _apart[i].distance_to(_beside_him[i])
-			_apart[i] = _apart[i].move_toward(_beside_him[i], time * (3.0 + still * 14.0))
-			foot.is_down = down and _apart[i].distance_to(_beside_him[i]) < 0.01
-			foot.yaw = rotate_toward(foot.yaw, now.foot_yaw[i], time * 9.0)
-			var swings := motion.swing(i, clampf(u, 0.0, 1.0))
-			var step := sin(PI * u) * clampf(0.03 + maxf(now.foot_far[i], _apart[i].length()) * 0.13, 0.03, 0.11)
-			var stride := _lifted(swings.y, fast, foot.tip, u)
-			var up := lerpf(step, stride, motion.weight)
-			if down:
-				up = minf(_apart[i].length() * 0.4, 0.06)
-			foot.lift = up if absf(foot.lift - up) < time * 2.5 else move_toward(foot.lift, up, time * 2.5)
-			foot.tip = move_toward(foot.tip, 0.0 if foot.is_down else lerpf(0.12 * sin(PI * u), clampf(swings.z, -0.25, 1.15), motion.weight), time * 16.0)
-		foot.at = at + _apart[i]
+			var u := foot.way
+			var swings := motion.swing(i, u)
+			var step := sin(PI * u) * clampf(0.03 + foot.from.distance_to(goal) * 0.13, 0.03, 0.11)
+			_flies(i, goal + _beside_him[i], left, now.foot_yaw[i], lerpf(step, _lifted(swings.y, fast, foot.tip), motion.weight), lerpf(0.12 * sin(PI * u), clampf(swings.z, -0.25, 1.15), motion.weight), time)
 		dodge[i] = Vector2.ZERO
 	_follows = true
 	# Legs are only so long: with his feet far apart he sinks.
@@ -765,20 +901,23 @@ func _follow(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, speed: V
 
 ## The time of a quick step in between, in seconds.
 const CATCH_TIME := 0.20
+## The hardest a leg pulls its foot along, in metres per second and per second.
+const FOOT_HARD := 190.0
+## The furthest from the middle of him that a foot comes down, in metres.
+const LANDS_FAR := 0.62
+## And how far behind him one on the floor is at the most before he picks it up.
+const LEFT_BEHIND := 0.92
+## How high a shoe is at least as soon as it goes anywhere, in metres.
+const CLEARS := 0.030
 
-
-## How high a shoe is in a step, u from 0 to 1. The recordings have the ankle, and that is already up when the toes leave the floor.
-## Never lower than a shoe needs, and down again as he lands.
-func _lifted(ankle: float, fast: float, tip: float, u: float) -> float:
-	var up := ankle * LiveBody.LEG * shape().legs * sqrt(clampf(fast / 3.5, 0.5, 1.4)) - LiveBody.risen(tip)
-	return maxf(up, 0.028 * sin(PI * u)) * smoothstep(0.0, 0.38, u) * smoothstep(1.0, 0.86, u)
+## How high a shoe is in a step. The recordings have the ankle, and that is already up when the toes leave the floor.
+func _lifted(ankle: float, fast: float, tip: float) -> float:
+	return ankle * LiveBody.LEG * shape().legs * sqrt(clampf(fast / 3.5, 0.5, 1.4)) - LiveBody.risen(tip)
 
 
 ## The shoe came down this far from where it was meant to. There it stays, no shoe slides the rest of the way.
 func landed(i: int, off: Vector2) -> void:
 	feet[i].at += off
-	if _follows:
-		_apart[i] += off
 
 
 func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
@@ -803,7 +942,6 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 		for i in 2:
 			var foot := feet[i]
 			foot.is_down = false
-			foot.step = -1.0
 			# One leg trails, and both reach for the floor on the way down.
 			var trails := i == (now.main_hand if not one_leg else now.off_foot)
 			if now.act == LiveMan.Do.SHOOT and now.form:
@@ -826,10 +964,10 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 			# The leg he jumped off is long, the toes the last to leave the floor.
 			foot.lift = move_toward(foot.lift, (-0.125 * sin(foot.tip) if trails else -0.04) * clampf(high * 9.0, 0.0, 1.0), time * 2.0)
 		return
-	if now.feet == 2 and now.leaves > 0.0 and (fast > 1.0 or _plants[0] != null):
+	if now.feet == 2 and now.leaves > 0.0 and (fast > 1.0 or not _plants.is_empty()):
 		_plant(speed, now.leaves, time)
 		return
-	_plants = [null, null]
+	_plants = []
 	var wide := lerpf(0.15, 0.33, now.low) if fast < 3.0 else lerpf(0.08, 0.14, now.low)
 	# To the side, a dribbler keeps his wide stance for longer than on his way ahead.
 	var planted := now.has_ball and now.dribbles and fast < lerpf(1.1, 1.9, absf(beside) / maxf(fast, 0.1))
@@ -847,9 +985,12 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 	# A foot is off the floor again before the leg is too short for it.
 	var stands := minf(motion.stand, reach_out * minf(1.55, 0.92 / maxf(1.0 - motion.land, 0.3)) * pace / fast)
 	if not stepped:
-		# The foot that is further behind goes first.
-		var behind := 0 if feet[0].at.dot(speed) < feet[1].at.dot(speed) else 1
-		phase = fposmod(stands * 0.97 + motion.gap * behind, 1.0)
+		# A foot that is on its way goes on with it. If both are down the one that is further behind goes first.
+		var first := 0 if feet[0].at.dot(speed) < feet[1].at.dot(speed) else 1
+		phase = fposmod(stands * 0.97 + motion.gap * first, 1.0)
+		if not feet[0].is_down or not feet[1].is_down:
+			first = 0 if not feet[0].is_down and (feet[1].is_down or feet[0].left < feet[1].left) else 1
+			phase = fposmod(1.0 - minf(feet[first].left * pace, (1.0 - stands) * 0.98) + motion.gap * first, 1.0)
 		motion.feel(phase)
 	if now.leaves > 0.0 and one_leg:
 		# The steps are timed so that he leaves from the foot across from the hand he finishes with.
@@ -861,47 +1002,27 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 	for i in 2:
 		var foot := feet[i]
 		var q := fposmod(phase - motion.gap * i, 1.0)
-		if foot.step >= 0.0 and not foot.is_down and stepped:
-			# A quick step in between, because he turned or changed his speed. Then he goes on in time.
-			foot.step += time / CATCH_TIME
-			var c := minf(foot.step, 1.0)
-			var goes := _home(i, wide) + speed * ((1.0 - c) * CATCH_TIME + stands / pace * 0.35)
-			foot.at = foot.from.lerp(goes, c * c * (3.0 - 2.0 * c))
-			foot.yaw = lerp_angle(foot.from_yaw, hips + (0.12 if i == 0 else -0.12), c)
-			foot.lift = sin(PI * c) * minf(0.03 + foot.from.distance_to(goes) * 0.12, 0.10)
-			foot.tip = move_toward(foot.tip, 0.25 * sin(PI * c), time * 9.0)
-			if c >= 1.0:
-				foot.step = -1.0
-				foot.is_down = true
-			continue
-		foot.step = -1.0
-		if q < stands:
-			if not foot.is_down:
-				foot.is_down = true
-				foot.lift = 0.0
-			foot.lift = move_toward(foot.lift, 0.0, time * 3.0)
+		var rests := q < stands
+		var left := 0.0 if rests else (1.0 - q) / pace
+		if foot.is_down:
+			# He can't leave it behind for ever: then he takes a quick step with it, and never drags it.
+			var behind := foot.at.distance_to(_home(i, wide)) > reach_out
+			if not rests and (left > 0.10 or behind):
+				_takes_off(i, maxf(left, 0.12), 5.5 * smoothstep(1.0, 4.5, fast))
+			elif rests and behind:
+				_takes_off(i, CATCH_TIME, 3.0)
+		if foot.is_down:
 			# The heel comes up as he goes past it.
-			foot.tip = move_toward(foot.tip, clampf(motion.rolls(i, q / stands), -0.15, 0.85), time * 11.0)
-			# He can't leave it behind for ever: then he takes a step with it, and never drags it.
-			if foot.at.distance_to(_home(i, wide)) > reach_out:
-				foot.is_down = false
-				foot.from = foot.at
-				foot.from_yaw = foot.yaw
-				foot.step = 0.0
-		else:
-			if foot.is_down:
-				foot.is_down = false
-				foot.from = foot.at
-				foot.from_yaw = foot.yaw
-			var u := (q - stands) / (1.0 - stands)
-			var left := (1.0 - u) * (1.0 - stands) / pace
-			var lands := _home(i, wide) + speed * (left + stands / pace * motion.land)
-			var swings := motion.swing(i, u)
-			foot.at = foot.from.lerp(lands, swings.x)
-			foot.at = _home(i, wide) + (foot.at - _home(i, wide)).limit_length(lerpf(0.36, 0.72, clampf(absf(ahead), 0.0, 1.0)))
-			foot.yaw = lerp_angle(foot.from_yaw, hips + (0.12 if i == 0 else -0.12), minf(u * 1.4, 1.0))
-			foot.lift = _lifted(swings.y, fast, foot.tip, u)
-			foot.tip = move_toward(foot.tip, clampf(swings.z, -0.25, 1.15), time * 16.0)
+			_rests(i, clampf(motion.rolls(i, minf(q / stands, 1.0)), -0.15, 0.85), time)
+			continue
+		# It keeps its own time until it is in step with the others again.
+		var own := foot.left - time
+		if not rests:
+			own = move_toward(own, left, time * 0.6) if absf(own - left) > 0.002 else left
+		var stays := (stands - q) / pace - own if rests else stands / pace
+		var lands := _home(i, wide) + speed * (maxf(own, 0.0) + maxf(stays, 0.06) * motion.land)
+		var swings := motion.swing(i, foot.way)
+		_flies(i, lands, own, hips + (0.12 if i == 0 else -0.12), _lifted(swings.y, fast, foot.tip), clampf(swings.z, -0.25, 1.15), time)
 
 
 ## A shooter at the line knows where it is: no toe of his is on it.
@@ -951,32 +1072,21 @@ func _shuffle(time: float, wide: float, now: LiveFrame.Pose) -> void:
 			home = _home(i, 0.17, 0.05 if i == now.main_hand else -0.05)
 			hurry = 1.0
 			near = 0.05
-		if foot.step < 0.0:
+		if foot.is_down:
 			var other := feet[1 - i]
 			var off := foot.at.distance_to(home)
-			if not foot.is_down or ((off > near or absf(angle_difference(foot.yaw, turned)) > 0.55) and (other.step < 0.0 and other.is_down or (hurry > 1.0 and other.step > 0.55))):
-				foot.step = 0.0
-				foot.from = foot.at
-				foot.from_yaw = foot.yaw
-				foot.is_down = false
+			if (off > near or absf(angle_difference(foot.yaw, turned)) > 0.55) and (other.is_down or (hurry > 1.0 and other.way > 0.55)):
+				_takes_off(i, maxf(STEP_TIME / hurry, sqrt(5.8 * off / 80.0)))
 			else:
-				foot.lift = move_toward(foot.lift, 0.0, time * 2.0)
 				# The heels come up as the legs get straight.
 				var push := smoothstep(0.62, 0.95, now.shot) * 0.6 if now.act == LiveMan.Do.SHOOT and now.has_ball else 0.0
 				if now.free and now.act == LiveMan.Do.SHOOT:
-					foot.tip = 0.6 * toes
+					_rests(i, 0.6 * toes, time)
 					continue
-				foot.tip = move_toward(foot.tip, maxf(push, 0.55 * bend * bend * (0.4 if now.act == LiveMan.Do.SHOOT else 1.0)), time * 7.0)
+				_rests(i, maxf(push, 0.55 * bend * bend * (0.4 if now.act == LiveMan.Do.SHOOT else 1.0)), time)
 				continue
-		foot.step = minf(foot.step + time * hurry / STEP_TIME, 1.0)
-		var u := foot.step
-		foot.at = foot.from.lerp(home, u * u * (3.0 - 2.0 * u))
-		foot.yaw = lerp_angle(foot.from_yaw, turned, u)
-		foot.lift = move_toward(foot.lift, maxf(sin(PI * u) * minf(0.03 + foot.from.distance_to(home) * 0.12, 0.10), 0.0), time * 1.8)
-		foot.tip = move_toward(foot.tip, 0.12 * sin(PI * u), time * 6.0)
-		if u >= 1.0:
-			foot.step = -1.0
-			foot.is_down = true
+		var left := foot.left - time
+		_flies(i, home + now.speed * maxf(left, 0.0), left, turned, sin(PI * foot.way) * minf(0.03 + foot.from.distance_to(home) * 0.12, 0.10), 0.12 * sin(PI * foot.way), time)
 
 
 # --- The rest of him ---
@@ -1101,7 +1211,6 @@ func sit(where: Vector2, passed: float, unseen := false) -> void:
 		foot.lift = 0.0
 		foot.tip = 0.0
 		foot.is_down = true
-		foot.step = -1.0
 	_stand()
 
 

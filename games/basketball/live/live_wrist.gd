@@ -8,6 +8,8 @@ const SPARE := 2.0
 
 ## Where the hand is going in the end. INF when nobody knows.
 var ends := Vector3.INF
+## How late it is for that, 0 to 1. A late hand is no stronger: it takes the straight way there and brakes as late as it can.
+var late := 0.0
 var _ended := Vector3.INF
 
 
@@ -35,4 +37,9 @@ func step(target: Vector3, time: float, most: float, middle := Vector3.ZERO, rea
 			var slower := had + (speed - to * over - had).limit_length(most * time)
 			at += (slower - speed) * time
 			speed = slower
+	if late > 0.0 and far > 0.0001:
+		var wanted := ending + to * minf(far / time, sqrt(1.8 * most * far))
+		var sooner := had + (wanted - had).limit_length(most * time)
+		at += (sooner - speed) * (time * late)
+		speed = speed.lerp(sooner, late)
 	return at

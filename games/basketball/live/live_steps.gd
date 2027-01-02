@@ -87,6 +87,33 @@ func _has_it() -> bool:
 	return game.holder == man and game.phase == LiveGame.Phase.LIVE and man != game.inbound and not (game.dribbling and (game.bouncing or game.dribbles > 0))
 
 
+# --- For whoever draws him ---
+
+## Where a foot in the air comes down, as far as anybody can tell now.
+func lands_at(i: int) -> Vector2:
+	var foot := feet[i]
+	if foot.is_down:
+		return foot.at
+	# It goes from where it was to there, slowly at both ends.
+	var done := foot.share * foot.share * (3.0 - 2.0 * foot.share)
+	if done < 0.12:
+		return home(i, 0.13) + man.speed * (left(i) + 0.07)
+	return foot.from + (foot.at - foot.from) / done
+
+
+## A foot that is up and has no place to go to yet: a pivot after a pass or a shot, a knee on its way up, or a hop into a catch.
+func hangs(i: int) -> bool:
+	if feet[i].is_down:
+		return false
+	if _floats > 0.0 or man.is_up():
+		return true
+	if not holds:
+		return false
+	if _finishes() and man.plan.has("lands"):
+		return not (man.plan["lands"] as Array).any(func(one: Array) -> bool: return one[0] == i)
+	return i == pivot and lifted and slip == "" and held - _came_up < 1.4
+
+
 # --- What his feet let him do ---
 
 ## Before he moves: nobody runs away from a foot that has to stay. The legs brake him over it.
