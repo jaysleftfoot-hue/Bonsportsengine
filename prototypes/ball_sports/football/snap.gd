@@ -2807,9 +2807,15 @@ func _in_pocket(has: Man) -> bool:
 
 ## Nobody has to guess where a passer will be: whoever is free runs through him and not up to him, pads low, and only his arms close.
 const RUNS_THROUGH := 3.4
+## How much of his sideways speed a rusher steers against, with a Defensive IQ of 0 and of 100; estimates.
+const TAKES_OFF := Vector2(0.8, 2.6)
 func _hits_passer(man: Man, has: Man, gap: Vector3, far: float) -> void:
 	var way := gap / maxf(far, 0.1)
 	man.want = way * man.top + _flat(has.speed) * 0.5
+	# Whoever comes round a blocker still goes sideways. He takes that off on the way, or it carries him past: the smarter, the sooner.
+	var aside := _flat(man.speed - has.speed)
+	aside -= way * aside.dot(way)
+	man.want -= aside * lerpf(TAKES_OFF.x, TAKES_OFF.y, man.rating("Defensive IQ") * 0.01)
 	man.face = atan2(way.x, way.z)
 	man.lean = lerpf(0.66, 0.50, smoothstep(0.9, 2.4, far))
 	man.low = lerpf(0.78, 0.90, smoothstep(0.9, 2.4, far))
