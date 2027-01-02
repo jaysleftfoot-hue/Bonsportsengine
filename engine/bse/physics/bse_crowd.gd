@@ -91,7 +91,7 @@ var spreads := true
 ## From this many men on it is worth the trouble.
 const MANY := 6
 var _step := 0.0
-var _own := PackedInt32Array([6, 0, 7, 0, 10, 11, 6, 7, 6, 8, 7, 9, 8, 9])
+var _own := PackedInt32Array([6, 0, 7, 0, 10, 11, 6, 7, 6, 8, 7, 9, 8, 9, 10, 0, 11, 0])
 ## Where the time went, in microseconds: poses, muscles, bones, contacts.
 var cost := PackedFloat64Array([0, 0, 0, 0])
 

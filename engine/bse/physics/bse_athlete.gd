@@ -1895,6 +1895,8 @@ const FALLEN_ARM := Vector2(0.67, 0.60)
 ## An arm that holds somebody works in front of him: its elbow doesn't come up behind his back. The same sine, 20 degrees.
 const HOLDS_IN_FRONT := 0.34
 const FALLEN_THIGH := Vector3(0.45, 0.67, 0.38)
+## How far a knee comes up to the chest, as a sine: a hip bends 125 degrees.
+const FALLEN_KNEE_UP := 0.57
 ## A runner may lose his feet with a leg or an arm further out than that. It comes back within this time, in seconds, and doesn't snap.
 const FALLEN_EASES := 0.10
 var _fallen_for := 0.0
@@ -1909,6 +1911,9 @@ func _fallen_limits(loose: float) -> void:
 		_not_past(9 + i, 11 + i, -facing.z, long[19 + i] * lerpf(FALLEN_THIGH.x, 0.50, loose))
 		_not_past(9 + i, 11 + i, facing.x * (1 - 2 * i), long[19 + i] * lerpf(FALLEN_THIGH.y, 0.77, loose))
 		_not_past(9 + i, 11 + i, facing.x * (2 * i - 1), long[19 + i] * lerpf(FALLEN_THIGH.z, 0.45, loose))
+		# A knee comes up in front of him only: a thigh that points up along the trunk, beside or behind it, is out of its hip.
+		_not_past(9 + i, 11 + i, (facing.y - facing.z) * 0.7071, 0.0)
+		_not_past(9 + i, 11 + i, facing.y, long[19 + i] * FALLEN_KNEE_UP)
 	# Both knees come together, each with its hip for a hold.
 	var apart := (x[11] - x[9]) - (x[12] - x[10])
 	var far := apart.length()

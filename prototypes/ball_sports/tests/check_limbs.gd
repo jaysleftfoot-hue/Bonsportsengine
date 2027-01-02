@@ -47,6 +47,11 @@ static func _looks(m: Man) -> Array:
 		all.append(["thigh behind him", rad_to_deg(asin(clampf(-thigh.dot(f.z), -1, 1))), 30.0])
 		all.append(["thigh out", rad_to_deg(asin(clampf(thigh.dot(out), -1, 1))), 45.0])
 		all.append(["thigh across", rad_to_deg(asin(clampf(-thigh.dot(out), -1, 1))), 25.0])
+		all.append(["thigh up beside or behind him", rad_to_deg(asin(clampf(thigh.dot((f.y - f.z) * 0.7071), -1, 1))), 0.0])
+		all.append(["thigh up in front", rad_to_deg(asin(clampf(thigh.dot(f.y), -1, 1))), 35.0])
+		# Here it is centimetres, not degrees: how deep the middle of a shin is in his own trunk.
+		var near := Geometry3D.get_closest_points_between_segments(m.x[11 + i], m.x[13 + i], m.x[0], m.x[1])
+		all.append(["shin inside his own trunk, cm", 100.0 * ((Man.THICK[0] + Man.THICK[10]) * m.size - near[0].distance_to(near[1])), 1.0])
 		all.append(["knee folded shut", rad_to_deg(thigh.angle_to(shin)), 145.0])
 		var fore_way := thigh.cross(f.x)
 		if fore_way.length() > 0.3:
