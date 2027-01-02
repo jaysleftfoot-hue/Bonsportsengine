@@ -25,11 +25,13 @@ static func joint(top: Vector3, line: Vector3, far: float, a: float, b: float, w
 ## at most. Returns [joint, end, hinge].
 static func solve(top: Vector3, goal: Vector3, a: float, b: float, pole: Vector3, folds: float, straight := 0.997) -> Array[Vector3]:
 	var gap := goal - top
-	var far := clampf(gap.length(), nearest(a, b, folds), (a + b) * straight)
+	# As in `nearest` and `joint`, written out because limbs are bent all the time.
+	var far := clampf(gap.length(), sqrt(a * a + b * b + 2.0 * a * b * cos(folds)), (a + b) * straight)
 	var line := gap.normalized() if gap.length_squared() > 0.0001 else Vector3.DOWN
 	var side := pole - line * pole.dot(line)
 	side = side.normalized() if side.length_squared() > 0.0001 else line.cross(Vector3.RIGHT).normalized()
-	return [joint(top, line, far, a, b, side), top + line * far, side.cross(line).normalized()]
+	var along := (a * a - b * b + far * far) / (2.0 * far)
+	return [top + line * along + side * sqrt(maxf(a * a - along * along, 0.0)), top + line * far, side.cross(line).normalized()]
 
 
 ## How a bone is turned that goes along `along` and folds about `hinge`, from the way it was modelled.

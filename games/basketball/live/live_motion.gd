@@ -147,11 +147,14 @@ func choose(ahead: float, aside: float, low: float, time: float, pushes := 0.0) 
 
 
 ## The body at this point of the cycle.
+## Which values of the trunk and the arms change sides when a recording is turned to the other side.
+static var _trunk_sides := PackedFloat32Array([-1, 1, 1, -1, 1, -1, -1, 1, -1])
+static var _arm_sides := PackedFloat32Array([-1, 1, 1, -1, 1, 1, -1, 1, 1, -1, 1, 1])
+
+
 func feel(phase: float) -> void:
-	for k in TRUNK:
-		trunk[k] = 0.0
-	for k in ARMS:
-		arms[k] = 0.0
+	trunk.fill(0.0)
+	arms.fill(0.0)
 	for i in 6:
 		if shares[i] < 0.02:
 			continue
@@ -163,13 +166,25 @@ func feel(phase: float) -> void:
 		var to := (from + 1) % _parts
 		var on := at - int(at)
 		var most := shares[i] * (1.0 if i < STEP else absf(sideways))
-		for k in TRUNK:
-			var value := lerpf(gait.trunk[from * TRUNK + k], gait.trunk[to * TRUNK + k], on)
-			trunk[k] += value * most * (-1.0 if other and k in [0, 3, 5, 6, 8] else 1.0)
-		for k in ARMS:
-			var here := (k + 6) % ARMS if other else k
-			var value := lerpf(gait.arms[from * ARMS + here], gait.arms[to * ARMS + here], on)
-			arms[k] += value * most * (-1.0 if other and k % 3 == 0 else 1.0)
+		var rows := gait.trunk
+		var a := from * TRUNK
+		var b := to * TRUNK
+		if other:
+			for k in TRUNK:
+				trunk[k] += lerpf(rows[a + k], rows[b + k], on) * most * _trunk_sides[k]
+		else:
+			for k in TRUNK:
+				trunk[k] += lerpf(rows[a + k], rows[b + k], on) * most
+		rows = gait.arms
+		a = from * ARMS
+		b = to * ARMS
+		if other:
+			for k in ARMS:
+				var here := (k + 6) % ARMS
+				arms[k] += lerpf(rows[a + here], rows[b + here], on) * most * _arm_sides[k]
+		else:
+			for k in ARMS:
+				arms[k] += lerpf(rows[a + k], rows[b + k], on) * most
 	for k: int in [0, 3, 5, 6, 8]:
 		trunk[k] *= _much
 	trunk[7] += _leans

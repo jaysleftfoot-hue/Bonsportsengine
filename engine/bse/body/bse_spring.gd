@@ -14,7 +14,7 @@ func reset() -> void:
 
 ## stiff is the pull for every metre it is off (per second, per second), damp what every metre per second loses (per second).
 func step(target: Vector3, time: float, stiff: float, damp: float) -> Vector3:
-	if time <= 0.0:
+	if time <= 0.0 or (speed == Vector3.ZERO and at == target):
 		return at
 	var half := damp * 0.5
 	var off := at - target

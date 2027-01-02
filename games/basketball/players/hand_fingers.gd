@@ -35,6 +35,27 @@ var way_out: Array[Vector3] = [Vector3.UP, Vector3.UP]
 var nearest: Array[int] = [0, 0]
 var _hand: Array[int] = []
 var _fingers: Array = []
+## Whether all fingers of a hand have come to rest.
+var _rests: Array[bool] = [false, false]
+
+
+class Finger:
+	var bones: Array[int] = []
+	var long: Array[float] = []
+	var from := Vector3.ZERO
+	var way := Vector3.ZERO
+	var folds := Vector3.ZERO
+	var turns: Array[Quaternion] = []
+	var hinges: Array[Vector3] = []
+	var is_thumb := false
+	var aside := Vector3.ZERO
+	var spread := 0.0
+	var at := 0
+	var now: Array[float] = [0.2, 0.3, 0.2]
+	var after: Array[float] = [0.2, 0.3, 0.2]
+	var still: Array[Quaternion] = []
+	## How far it is from each joint to the end of each bone after it, when the finger is straight.
+	var reaches: Array = []
 
 
 func _init(skeleton: Skeleton3D) -> void:
@@ -49,7 +70,7 @@ func _init(skeleton: Skeleton3D) -> void:
 		to_pinky = (to_pinky - long_way * to_pinky.dot(long_way)).normalized()
 		# Round this a finger goes to the side of the thumb.
 		var aside := level * (1.0 if level.cross(long_way).dot(to_pinky) < 0.0 else -1.0)
-		var set: Array[Dictionary] = []
+		var set: Array[Finger] = []
 		for name: String in ["thumb", "index", "middle", "ring", "pinky"]:
 			var is_thumb := name == "thumb"
 			var bones: Array[int] = []
@@ -75,7 +96,26 @@ func _init(skeleton: Skeleton3D) -> void:
 				turns.append(before.inverse() * straight)
 				hinges.append(before.inverse() * hinge)
 				before = straight
-			set.append({"bones": bones, "long": long, "from": places[0].origin, "way": way, "folds": folds, "turns": turns, "hinges": hinges, "is_thumb": is_thumb, "aside": aside, "spread": TOGETHER[set.size()], "at": set.size(), "now": [0.2, 0.3, 0.2], "after": [0.2, 0.3, 0.2], "still": []})
+			var one := Finger.new()
+			one.bones = bones
+			one.long = long
+			one.from = places[0].origin
+			one.way = way
+			one.folds = folds
+			one.turns = turns
+			one.hinges = hinges
+			one.is_thumb = is_thumb
+			one.aside = aside
+			one.at = set.size()
+			one.spread = TOGETHER[one.at]
+			for part in 3:
+				var ends: Array[float] = []
+				var far := 0.0
+				for next in range(part, 3):
+					far += long[next]
+					ends.append(far)
+				one.reaches.append(ends)
+			set.append(one)
 		_fingers.append(set)
 
 
@@ -83,6 +123,19 @@ func _init(skeleton: Skeleton3D) -> void:
 ## Folds the fingers of a hand round a ball in the skeleton's space, or lets them hang easy. time 0 does it at once.
 func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float, time: float, hooks := 0, near := false) -> void:
 	clear[i] = 1.0
+	if holds or near or hooks > 0:
+		_rests[i] = false
+	elif _rests[i]:
+		# A free finger that has come to rest stays as it is.
+		for finger: Finger in _fingers[i]:
+			var still := finger.still
+			var bones := finger.bones
+			skeleton.set_bone_pose_rotation(bones[0], still[0])
+			skeleton.set_bone_pose_rotation(bones[1], still[1])
+			skeleton.set_bone_pose_rotation(bones[2], still[2])
+		return
+	var folds_round := holds or near
+	var all_rest := true
 	var middle := Vector3.ZERO
 	var over := 0.0
 	var scale := 1.0
@@ -92,8 +145,9 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 		middle = hand.affine_inverse() * ball
 		over = (round + FINGER) / scale
 	var quick := 1.0 - exp(-time * 34.0) if time > 0.0 else 1.0
-	for finger: Dictionary in _fingers[i]:
-		var is_thumb: bool = finger["is_thumb"]
+	var opens := 1.0 - exp(-time * 20.0) if time > 0.0 else 1.0
+	for finger: Finger in _fingers[i]:
+		var is_thumb := finger.is_thumb
 		var least := THUMB_LEAST if is_thumb else FINGER_LEAST
 		var most := THUMB_MOST if is_thumb else FINGER_MOST
 		var easy := THUMB_RELAXED if is_thumb else RELAXED
@@ -105,30 +159,27 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 			LiveGesture.OPEN:
 				easy = THUMB_FLAT if is_thumb else FLAT
 			LiveGesture.THREE_UP:
-				easy = THUMB_CLOSED if is_thumb else (CLOSED if int(finger["at"]) == 4 else FLAT)
-		var still: Array = finger["still"]
-		if holds or near or hooks > 0:
-			still.clear()
-		elif not still.is_empty():
-			# A free finger that has come to rest stays as it is.
+				easy = THUMB_CLOSED if is_thumb else (CLOSED if finger.at == 4 else FLAT)
+		if folds_round or hooks > 0:
+			finger.still.clear()
+		elif not finger.still.is_empty():
 			for part in 3:
-				skeleton.set_bone_pose_rotation(finger["bones"][part], still[part])
+				skeleton.set_bone_pose_rotation(finger.bones[part], finger.still[part])
 			continue
-		var now: Array = finger["now"]
-		var after: Array = finger["after"]
-		var from: Vector3 = finger["from"]
-		var spread := lerpf(finger["spread"], (SPREAD if holds else TOGETHER)[finger["at"]], 1.0 - exp(-time * 20.0) if time > 0.0 else 1.0)
-		finger["spread"] = spread
-		var to_side := Quaternion(finger["aside"], spread)
-		var way: Vector3 = to_side * (finger["way"] as Vector3)
-		var folds: Vector3 = to_side * (finger["folds"] as Vector3)
+		var now := finger.now
+		var after := finger.after
+		var from := finger.from
+		var spread := lerpf(finger.spread, (SPREAD if holds else TOGETHER)[finger.at], opens)
+		finger.spread = spread
+		var to_side := Quaternion(finger.aside, spread)
+		var way: Vector3 = to_side * finger.way
+		var folds: Vector3 = to_side * finger.folds
 		var sum := 0.0
-		var rests := not holds and not near and absf(spread - float(TOGETHER[finger["at"]])) < 0.002
+		var rests := not folds_round and absf(spread - TOGETHER[finger.at]) < 0.002
 		var turns: Array[Quaternion] = []
 		for part in 3:
-			var long: float = finger["long"][part]
 			var wanted := easy[part]
-			if holds or near:
+			if folds_round:
 				var to := middle - from
 				var x := to.dot(way)
 				var y := to.dot(folds)
@@ -137,49 +188,56 @@ func fold(skeleton: Skeleton3D, i: int, holds: bool, ball: Vector3, round: float
 					# Too far away to touch, he closes his hand a little and no more. The rest of the finger has to fit over the ball
 					# too, even if it stays straight.
 					wanted = 0.75 if holds else easy[part]
-					var far := 0.0
-					for next in range(part, 3):
-						far += finger["long"][next]
-						var off := over + ARCH[next]
-						var need := (far * far + to.length_squared() - off * off) / (2.0 * far)
-						wanted = minf(wanted, atan2(y, x) - acos(clampf(need / reach, -1.0, 1.0)) - sum)
+					var far_off := to.length_squared()
+					var up := atan2(y, x)
+					var ends: Array[float] = finger.reaches[part]
+					for next in 3 - part:
+						var far := ends[next]
+						var off := over + ARCH[part + next]
+						var need := (far * far + far_off - off * off) / (2.0 * far)
+						wanted = minf(wanted, up - acos(clampf(need / reach, -1.0, 1.0)) - sum)
 				wanted = clampf(wanted, least[part], most[part])
-			if (holds or near) and wanted < after[part]:
+			var folded := now[part]
+			if folds_round and wanted < after[part]:
 				# The ball is solid: it pushes a finger open at once. Closing takes its time.
 				after[part] = wanted
-				now[part] = minf(now[part], wanted)
+				folded = minf(folded, wanted)
 			else:
 				after[part] = lerpf(after[part], wanted, quick)
-			now[part] = clampf(lerpf(now[part], after[part], quick), least[part], most[part])
-			sum += now[part]
-			var turned := Quaternion(finger["hinges"][part], now[part]) * (finger["turns"][part] as Quaternion)
+			folded = clampf(lerpf(folded, after[part], quick), least[part], most[part])
+			now[part] = folded
+			sum += folded
+			var turned := Quaternion(finger.hinges[part], folded) * finger.turns[part]
 			if part == 0:
 				turned = to_side * turned
-			skeleton.set_bone_pose_rotation(finger["bones"][part], turned)
-			if holds or near:
-				from += (way * cos(sum) + folds * sin(sum)) * long
+			skeleton.set_bone_pose_rotation(finger.bones[part], turned)
+			if folds_round:
+				from += (way * cos(sum) + folds * sin(sum)) * finger.long[part]
 				var gap := from.distance_to(middle) * scale - round
 				if gap < clear[i]:
 					clear[i] = gap
 					way_out[i] = (from - middle).normalized()
-					nearest[i] = int(finger["at"]) * 10 + part
+					nearest[i] = finger.at * 10 + part
 			else:
-				rests = rests and absf(now[part] - easy[part]) < 0.002
+				rests = rests and absf(folded - easy[part]) < 0.002
 				turns.append(turned)
 		if rests and hooks == 0:
-			finger["still"] = turns
+			finger.still = turns
+		else:
+			all_rest = false
+	_rests[i] = all_rest and not folds_round and hooks == 0
 
 
 ## The bones of a hand as lines in the skeleton's space: [from, to, whether it is a finger].
 func segments(skeleton: Skeleton3D, i: int) -> Array:
 	var found: Array = []
 	var wrist := skeleton.get_bone_global_pose(_hand[i])
-	for finger: Dictionary in _fingers[i]:
+	for finger: Finger in _fingers[i]:
 		var at := wrist
 		var was := wrist.origin
 		for part in 3:
-			at = at * skeleton.get_bone_pose(finger["bones"][part])
-			if part > 0 or not finger["is_thumb"]:
+			at = at * skeleton.get_bone_pose(finger.bones[part])
+			if part > 0 or not finger.is_thumb:
 				found.append([was, at.origin, part > 0])
 			was = at.origin
 		found.append([was, was + at.basis.orthonormalized().y * 0.016, true])
