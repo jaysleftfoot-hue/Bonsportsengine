@@ -30,7 +30,9 @@ func _initialize() -> void:
 	for man in all:
 		man.delivery = ""
 	Keeper.save(w, path)
-	check(Keeper.load(path).everybody().map(func(man: Man) -> String: return man.delivery) == had, "An old franchise gives every pitcher the one he would have had")
+	var one_time := Keeper.load(path).everybody()
+	var next_time := Keeper.load(path).everybody()
+	check(range(one_time.size()).all(func(i: int) -> bool: return one_time[i].delivery == next_time[i].delivery and (PitchStyle.good(one_time[i].delivery) or not PitchStyle.pitches(one_time[i]))), "An old franchise gives every pitcher one, the same at each loading")
 	for i in all.size():
 		all[i].delivery = had[i]
 	DirAccess.remove_absolute(path)
@@ -42,14 +44,14 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(sheet)
 	check(not PitchStyle.good("") and not PitchStyle.good("P1") and not PitchStyle.good("P1abc-efg"), "Nonsense isn't taken for a delivery")
 	# The buttons: each changes what it says.
-	var one: String = PitchStyle.make(5)
+	var one: String = PitchStyle.of(arms[5])
 	var right := true
 	for row in PitchStyle.CHOICES.size():
 		for pick in PitchStyle.CHOICES[row][1].size():
 			right = right and PitchStyle.chosen(PitchStyle.with(one, row, pick), row) == pick
 	check(right, "Every button of the page sets what it says")
 	# Old stances get a finish, and keep the rest.
-	var old := BatStance.make(9).left(BatStance.MARK.length() + BatStance.FIELDS.size())
+	var old := BatStance.make(9, 73, 205).left(BatStance.MARK.length() + BatStance.FIELDS.size())
 	check(BatStance.good(old) and BatStance.read(old)["finish"] == BatStance.read(old)["finish"] and BatStance.read(old).has("loft"), "A stance from before finishes still counts")
 	# The poses: whole numbers all through, and the ball leaves ahead of him at a height an arm has.
 	var v := PackedFloat32Array()

@@ -232,6 +232,12 @@ static func _rating(player: Player, key: String, judged: Callable) -> Dictionary
 			player.stamina_age = player.age
 			judged.call()
 			return "", Stamina.LIMITS[0], Stamina.LIMITS[1], 1.0, true)
+	if key == Skills.DISCIPLINE:
+		# It comes from the way he plays, see Player.rating.
+		return BseSandbox.number(Skills.title(key), func() -> float: return player.rating(key), func(value: float) -> String:
+			player.tendencies[key] = clampi(roundi(50.0 + (value - 72.0) / 27.0 * 50.0), 0, 100)
+			judged.call()
+			return "", 45.0, 99.0, 1.0, true)
 	return BseSandbox.number(Player.rating_title(key), func() -> float: return player.rating(key), func(value: float) -> String:
 		player.set_rating(key, roundi(value))
 		judged.call()
