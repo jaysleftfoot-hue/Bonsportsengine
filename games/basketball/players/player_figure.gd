@@ -231,7 +231,8 @@ func _wear_uniform(kit: Dictionary) -> void:
 	_show("jersey_vee", kit["neck"] == "vee")
 	for length: String in ["short", "medium", "long"]:
 		_show("shorts_" + length, player.gear["shorts"] == length)
-	_skin_material.set_shader_parameter("hem", {"short": 0.31, "medium": 0.40, "long": 0.515}[player.gear["shorts"]])
+	for on_leg: ShaderMaterial in [_skin_material, _worn["leg"], _worn["knee"]]:
+		on_leg.set_shader_parameter("hem", {"short": 0.31, "medium": 0.40, "long": 0.515}[player.gear["shorts"]])
 	var brand := Brands.of(team)
 	for cloth: ShaderMaterial in [_jersey, _shorts]:
 		for part: String in ["trim", "accent"]:

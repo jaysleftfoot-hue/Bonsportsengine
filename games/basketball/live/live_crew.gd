@@ -8,7 +8,10 @@ enum Job {LEAD, TRAIL, CENTER, COACH}
 const STRIPES := "official"
 const SUIT := "coach"
 ## Nobody of the crew comes closer to a player than this, in metres.
-const ROOM := 0.84
+const ROOM := 1.10
+const LEAST := 0.80
+## And from a ball that isn't his, in metres.
+const BALL_ROOM := 0.50
 
 ## One of them.
 class One:
@@ -17,6 +20,8 @@ class One:
 	var side := 0
 	var at := Vector2.ZERO
 	var speed := Vector2.ZERO
+	## How fast he really moves, with the steps out of somebody's way: his feet go along with it.
+	var goes := Vector2.ZERO
 	var face := Vector2.UP
 	var goal := Vector2.ZERO
 	var look := Vector2.ZERO
@@ -177,10 +182,14 @@ func _break_places() -> void:
 			carrier.look = -_hands_over().normalized() if carrier.at.distance_to(carrier.goal) < 0.6 else carrier.look
 
 
+## How far ahead of himself an official holds the ball, in metres: clear of his shirt, and his shoes clear of those of the man who gets it.
+const BALL_AHEAD := 0.46
+
+
 ## Where the official with the ball waits for the man who gets it.
 func _hands_over() -> Vector2:
 	var spot := _sim.handed_at()
-	return Vector2(spot.x, spot.z) + _sim.hands_from() * 0.34
+	return Vector2(spot.x, spot.z) + _sim.hands_from() * BALL_AHEAD
 
 
 ## The ball in a break, and at the opening tip.
@@ -215,7 +224,7 @@ func _carry() -> void:
 
 ## Where the ball is in the hands of whoever of them has it.
 func ball_place(one: One) -> Vector3:
-	var flat := one.at + one.face * 0.34
+	var flat := one.at + one.face * BALL_AHEAD
 	return Vector3(flat.x, 1.06, flat.y)
 
 
@@ -351,8 +360,11 @@ func _walk(one: One) -> void:
 		want = gap / far * minf(top, sqrt(2.0 * 2.6 * maxf(far - 0.05, 0.0)))
 	want = _round(one, want)
 	one.speed = one.speed.move_toward(want, LiveGame.STEP * (4.2 if want.length() > one.speed.length() else 5.0))
+	var was := one.at
 	one.at += one.speed * LiveGame.STEP
+	_clear_of_ball(one)
 	_apart(one)
+	one.goes = one.goes.lerp((one.at - was) / LiveGame.STEP, 0.25).limit_length(5.0)
 	var to := one.turns if one.sign != 0 and one.turns != Vector2.ZERO else one.look
 	if one.sign == LiveGesture.POINT and one.turns != Vector2.ZERO:
 		# He faces the floor and points along it.
@@ -378,10 +390,25 @@ func _round(one: One, want: Vector2) -> Vector2:
 		var along := to.dot(way)
 		if along > 0.0 and along < 1.9:
 			var beside := to - way * along
-			if beside.length() < 0.95:
+			if beside.length() < 1.10:
 				var out := -beside.normalized() if beside.length() > 0.05 else way.orthogonal()
-				want += out * want.length() * (0.95 - beside.length()) * (1.9 - along) * 0.9
+				want += out * want.length() * (1.10 - beside.length()) * (1.9 - along) * 0.9
 	return want
+
+
+## Who doesn't carry the ball steps out of its way, as soon as he sees that it comes to him.
+func _clear_of_ball(one: One) -> void:
+	if one == carrier or _sim.ball.at.y > 2.2 or (carrier == null and _sim.phase == LiveGame.Phase.BREAK):
+		return
+	var ball := _sim.ball
+	var pace := Vector2(ball.speed.x, ball.speed.z)
+	var from := Vector2(ball.at.x, ball.at.z)
+	var gap := one.at - from
+	var soon := clampf(gap.dot(pace) / maxf(pace.length_squared(), 0.01), 0.0, 0.6)
+	gap -= pace * soon
+	if gap.length() < BALL_ROOM:
+		var way := gap.normalized() if gap.length() > 0.02 else (pace.orthogonal().normalized() if pace.length() > 0.1 else -one.face)
+		one.at += way * minf(BALL_ROOM - gap.length(), 2.6 * LiveGame.STEP)
 
 
 ## Nobody of the crew touches a player, and it is always he who gives way.
@@ -389,7 +416,9 @@ func _apart(one: One) -> void:
 	for man: LiveMan in _sim.men + _sim.leaving:
 		var gap := one.at - man.at
 		if gap.length() < ROOM:
-			one.at = man.at + (gap.normalized() if gap.length() > 0.01 else Vector2.DOWN) * ROOM
+			# He steps back in time, and only who is about to be run over is out of the way at once.
+			var clear := maxf(minf(gap.length() + 4.0 * LiveGame.STEP, ROOM), LEAST)
+			one.at = man.at + (gap.normalized() if gap.length() > 0.01 else Vector2.DOWN) * clear
 	for other in all:
 		var gap := one.at - other.at
 		if other != one and gap.length() < 0.8:
@@ -411,7 +440,7 @@ func put(frame: LiveFrame) -> void:
 	for one in all:
 		var pose := LiveFrame.Pose.new()
 		pose.at = one.at
-		pose.speed = one.speed
+		pose.speed = one.goes
 		pose.face = one.face
 		pose.sign = one.sign
 		pose.signed = one.signed

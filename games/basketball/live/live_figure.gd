@@ -215,6 +215,8 @@ func wear(new_player: Player, new_team: Team, which := "home") -> void:
 		(one[1] as Node).add_child(one[0])
 	_spare.clear()
 	super(new_player, new_team, which)
+	body.own = shape().own_body(skeleton, _rest, player.gear["shorts"])
+	body.solid.shape = body.own
 	for part: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if not part.visible and part.get_child_count() == 0 and part != ball:
 			_spare.append([part, part.get_parent()])
@@ -717,12 +719,28 @@ func _takes_off(i: int, left: float, pushes := 0.0) -> void:
 	foot.goal = Vector2.INF
 
 
+## Where a foot comes down it has the room of a shoe: not on his other one, but beside it, on its own side.
+func _beside_other(i: int, goal: Vector2, yaw: float) -> Vector2:
+	if not LiveBody.minds_himself:
+		return goal
+	var other := feet[1 - i]
+	var there := other.at if other.is_down or other.goal == Vector2.INF else other.goal
+	var long := shape().even * shape().feet
+	if goal.distance_squared_to(there) > 0.16 * long * long:
+		return goal
+	var on := Vector2(sin(yaw), cos(yaw)) * long
+	var with := Vector2(sin(other.yaw), cos(other.yaw)) * long
+	var out := Vector2(cos(hips), -sin(hips)) * (1.0 if i == 0 else -1.0)
+	return LiveBody.beside(goal, on, there, with, out, 2.0 * LiveBody.SHOE_WIDE * long + 0.012)
+
+
 ## A foot in the air goes on towards the place where it lands in `left` seconds, the smoothest way there is from how it moves now. lift and
 ## tip are what the recordings or the step have for it. True as it comes down.
 func _flies(i: int, goal: Vector2, left: float, yaw: float, lift: float, tip: float, time: float) -> bool:
 	var foot := feet[i]
 	if time <= 0.0:
 		return false
+	goal = _beside_other(i, goal, yaw)
 	if foot.goal != Vector2.INF:
 		# Where it lands is settled in the last moment.
 		var other := foot.goal.distance_to(goal)
@@ -1072,6 +1090,9 @@ func _shuffle(time: float, wide: float, now: LiveFrame.Pose) -> void:
 			home = _home(i, 0.17, 0.05 if i == now.main_hand else -0.05)
 			hurry = 1.0
 			near = 0.05
+		if not now.free and now.act != LiveMan.Do.SHOOT:
+			# Somebody who pushes his body aside moves his feet too, or he would sit there without a chair.
+			home += Vector2(body.solid.aside[4].x, body.solid.aside[4].z) * 0.9
 		if foot.is_down:
 			var other := feet[1 - i]
 			var off := foot.at.distance_to(home)
