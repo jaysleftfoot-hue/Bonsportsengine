@@ -18,6 +18,9 @@ class Hold:
 	var pull := 0.0
 	## The pull over the last twentieth of a second: fingers slip open, they don't snap at a single jolt.
 	var steady := 0.0
+	## What this hand has pulled already within this short step, and the hardest it really pulled in the last tick, in newtons.
+	var spent := 0.0
+	var real := 0.0
 
 ## Arms that keep somebody off: { man, on, least, most }. As long as they are strong enough, the two chests stay that far apart.
 class Prop:
@@ -26,6 +29,15 @@ class Prop:
 	var least := 0.6
 	## The hardest push they stand, in newtons.
 	var most := 1500.0
+
+## Arms round somebody that bend: they pull the chest of who holds to what he holds, no harder than `most`, and him to the chest.
+class Clinch:
+	var man: BseAthlete
+	var on: BseAthlete
+	var part := 2
+	var at := 0.5
+	var most := 1000.0
+	var spent := 0.0
 
 const STEPS := 4
 const ROUNDS := 2
@@ -38,6 +50,8 @@ var men: Array[BseAthlete] = []
 var holds: Array[Hold] = []
 ## Set anew every tick by whoever props somebody off.
 var props: Array[Prop] = []
+## The same for who pulls himself to somebody.
+var clinches: Array[Clinch] = []
 ## Things in hands that weigh something, such as a bat: act(h), hold(h) and settle(h).
 var things: Array = []
 ## Cleats on turf hold more than their load; an estimate. Shoes that turn are not modelled.
@@ -50,6 +64,8 @@ var now := 0.0
 var pushes := {}
 ## The strongest single meeting so far.
 var hardest := 0.0
+## The share of that which went from body to body, without the arms: same numbers, newton seconds of the last tick.
+var bodies := {}
 var torn := 0
 ## Parts that could touch, for each man with those after him: man, part, man, part, and so on.
 var _found: Array = []
@@ -57,6 +73,7 @@ var _found: Array = []
 var _groups: Array[PackedInt32Array] = []
 var _pushed: Array = []
 var _most: Array = []
+var _bodied: Array = []
 # Where the middle of every part is, half its length, and how far a man reaches from his own middle.
 var _mids: Array = []
 var _halves: Array = []
@@ -82,6 +99,9 @@ func add(man: BseAthlete) -> BseAthlete:
 func tick(step: float, extra := Callable()) -> void:
 	var t := Time.get_ticks_usec()
 	pushes.clear()
+	bodies.clear()
+	for hold in holds:
+		hold.real = 0.0
 	for man in men:
 		man.tied = [false, false]
 	for hold in holds:
@@ -102,6 +122,10 @@ func tick(step: float, extra := Callable()) -> void:
 		t = Time.get_ticks_usec()
 		_each(_joints)
 		cost[2] += Time.get_ticks_usec() - t
+		for hold in holds:
+			hold.spent = 0.0
+		for clinch in clinches:
+			clinch.spent = 0.0
 		for r in ROUNDS:
 			t = Time.get_ticks_usec()
 			for thing in things:
@@ -112,6 +136,8 @@ func tick(step: float, extra := Callable()) -> void:
 				_keep(hold, h)
 			for prop in props:
 				_props(prop, h)
+			for clinch in clinches:
+				_pulls_in(clinch, h)
 			_each(_meets, _groups.size())
 			_each(_lands)
 			cost[3] += Time.get_ticks_usec() - t
@@ -124,31 +150,43 @@ func tick(step: float, extra := Callable()) -> void:
 			thing.settle(h)
 		for i in range(holds.size() - 1, -1, -1):
 			holds[i].steady = lerpf(holds[i].steady, minf(holds[i].pull, holds[i].most * 1.5) if holds[i].wraps else holds[i].pull, minf(h * (WRAPS_GIVE if holds[i].wraps else 20.0), 1.0))
-			if holds[i].steady > holds[i].most:
+			holds[i].real = maxf(holds[i].real, holds[i].spent / (h * h))
+			if holds[i].steady > holds[i].most or _out_of_reach(holds[i]):
 				holds.remove_at(i)
 				torn += 1
 		if extra.is_valid():
 			extra.call(h)
 	for g in _groups.size():
 		pushes.merge(_pushed[g], true)
+		bodies.merge(_bodied[g], true)
 		hardest = maxf(hardest, _most[g])
 	props.clear()
+	clinches.clear()
 	now += step
 	for man in men:
 		man.left_alone += step
+		man.steadied += step
 	for hold in holds:
 		hold.man.left_alone = 0.0
 		hold.on.left_alone = 0.0
+		hold.man.steadied = 0.0
+		hold.on.steadied = 0.0
 	for two: int in pushes:
 		for id: int in [two / 100, two % 100]:
 			if id < men.size():
 				men[id].left_alone = 0.0
+				men[id].steadied = minf(men[id].steadied, 0.35 * (1.0 - smoothstep(JOLTS.x, JOLTS.y, pushes[two] / men[id].weight)))
 	for man in men:
 		man.check_fall(now, step)
 		man.breathe(step)
 	for i in range(holds.size() - 1, -1, -1):
 		if holds[i].man.limp and holds[i].man.down_at < now - 4.0:
 			holds.remove_at(i)
+
+
+## How hard a push within one tick has to be to take a man's balance from him, in m/s: below the first number not at all, above the
+## second wholly. Brushing past somebody throws nobody over. Estimates.
+const JOLTS := Vector2(0.25, 1.0)
 
 
 ## Does one man's part of the work for everybody.
@@ -220,8 +258,10 @@ func _find(step: float) -> void:
 		_groups[place[first]].append_array(_found[i])
 	_pushed.resize(_groups.size())
 	_most.resize(_groups.size())
+	_bodied.resize(_groups.size())
 	for g in _groups.size():
 		_pushed[g] = {}
+		_bodied[g] = {}
 		_most[g] = 0.0
 
 
@@ -335,6 +375,9 @@ func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float, group := 
 		var sum: float = pushed.get(key, 0.0) + push / h
 		pushed[key] = sum
 		_most[group] = maxf(_most[group], sum)
+		if (a < 4 or a > 7) and (b < 4 or b > 7):
+			var all: Dictionary = _bodied[group]
+			all[key] = all.get(key, 0.0) + push / h
 
 
 # --- Holding on ---
@@ -390,6 +433,14 @@ func hands_on(man: BseAthlete, on: BseAthlete) -> int:
 	return count
 
 
+## A hand that far from what it held, in metres beyond its reach, holds nothing any more.
+const LETS_GO := 0.08
+func _out_of_reach(hold: Hold) -> bool:
+	var a := hold.on.x[BseAthlete.PARTS[hold.part * 2]]
+	var b := hold.on.x[BseAthlete.PARTS[hold.part * 2 + 1]]
+	return hold.man.x[7 + hold.hand].distance_to(a.lerp(b, hold.at)) > hold.on.thick[hold.part] + 0.06 + LETS_GO
+
+
 func _keep(hold: Hold, h: float) -> void:
 	var i := 7 + hold.hand
 	var k := BseAthlete.PARTS[hold.part * 2]
@@ -406,7 +457,9 @@ func _keep(hold: Hold, h: float) -> void:
 	var free := man.light[i] + (1.0 - u) * (1.0 - u) * on.light[k] + u * u * on.light[l]
 	var by := (far - most) / free
 	hold.pull = by / (h * h)
-	by = minf(by, hold.most * 1.5 * h * h)
+	# What a hand can pull it can pull once within a step, however often the sums go round.
+	by = minf(by, maxf(hold.most * h * h - hold.spent, 0.0))
+	hold.spent += by
 	var push := way / far * by
 	man.x[i] += push * man.light[i]
 	on.x[k] -= push * ((1.0 - u) * on.light[k])
@@ -422,6 +475,47 @@ func prop_off(man: BseAthlete, on: BseAthlete, least: float, most: float) -> voi
 	prop.least = minf(least, _between(man, on).length() + 0.02)
 	prop.most = most
 	props.append(prop)
+
+
+## Who has his arms round somebody bends them: his shoulders come to the part he holds, and that part to them.
+func pull_in(man: BseAthlete, on: BseAthlete, part: int, most: float) -> void:
+	var clinch := Clinch.new()
+	clinch.man = man
+	clinch.on = on
+	clinch.part = part
+	clinch.most = most
+	var a := on.x[BseAthlete.PARTS[part * 2]]
+	var b := on.x[BseAthlete.PARTS[part * 2 + 1]]
+	clinch.at = clampf((man.x[1] - a).dot(b - a) / maxf((b - a).length_squared(), 0.0001), 0.0, 1.0)
+	clinches.append(clinch)
+
+
+func _pulls_in(clinch: Clinch, h: float) -> void:
+	var man := clinch.man
+	var on := clinch.on
+	var k := BseAthlete.PARTS[clinch.part * 2]
+	var l := BseAthlete.PARTS[clinch.part * 2 + 1]
+	var u := clinch.at
+	var way := on.x[k].lerp(on.x[l], u) - man.x[1]
+	var far := way.length()
+	var near := on.thick[clinch.part] + man.thick[0]
+	if far <= near or man.limp and on.limp:
+		return
+	# The whole trunk comes along, chest and hips, so that it pulls him and not only bends him.
+	var mine := (man.light[1] + man.light[9] * 0.25 + man.light[10] * 0.25) / 2.25
+	var free := mine + (1.0 - u) * (1.0 - u) * on.light[k] + u * u * on.light[l]
+	var by := minf((far - near) * PULLS_BY * h / free, maxf(clinch.most * h * h - clinch.spent, 0.0))
+	clinch.spent += by
+	var push := way / far * by
+	man.x[1] += push * 0.5 * man.light[1]
+	man.x[9] += push * 0.25 * man.light[9]
+	man.x[10] += push * 0.25 * man.light[10]
+	on.x[k] -= push * ((1.0 - u) * on.light[k])
+	on.x[l] -= push * (u * on.light[l])
+
+
+## How fast arms close, as a share of the gap a second; an estimate.
+const PULLS_BY := 12.0
 
 
 func _between(man: BseAthlete, on: BseAthlete) -> Vector3:

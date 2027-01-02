@@ -166,10 +166,15 @@ var stands_tall := 0.0
 var feet_ahead := 9.0
 ## For how many seconds nobody has touched him.
 var left_alone := 9.0
+## The same for his balance: a hold takes it, a push only as far as it was a hard one.
+var steadied := 9.0
 var _yaw := 0.0
 var _into := Vector2.ZERO
 ## Lean and height as they are now: nobody changes his stance in no time.
 var _lean := -1.0
+## Somebody has hold of him and pulls: then his back has only what his feet give it, this many times his weight times half his stance.
+## Zero for everybody nobody pulls at, whose steps always come back under him.
+var on_his_feet := 0.0
 var _low := 0.94
 ## What being tired leaves of his speed, his strength and his balance.
 var _legs := 1.0
@@ -1427,7 +1432,7 @@ func _keeps_balance(h: float) -> Vector3:
 		too_fast = -signf(whirls) * minf((absf(whirls) - WHIRLS) * 20.0, CATCHES_BY) * h
 	var over := facing.y.cross(_trunk_goal.y)
 	var off := facing.y.angle_to(_trunk_goal.y)
-	var much := smoothstep(FEELS_TIP.x, FEELS_TIP.y, off) * smoothstep(0.1, 0.35, left_alone)
+	var much := smoothstep(FEELS_TIP.x, FEELS_TIP.y, off) * smoothstep(0.1, 0.35, steadied)
 	if much <= 0.0 or over.length_squared() < 0.000001:
 		return Vector3(0, too_fast, 0)
 	var way := over.normalized()
@@ -1444,6 +1449,9 @@ func _straighten(h: float) -> void:
 	# A trunk with arms and head turns about as hard as a rod of 0.6 of his weight that stands on the hips.
 	var heavy := weight * 0.6 * 0.16 * size * size
 	var most := weight * STRONG_BACK * (0.2 if dazed > 0.0 else 1.0) / heavy * h
+	if on_his_feet > 0.0:
+		# His back can only turn him as hard as his feet can push off the ground: his weight times how wide he stands.
+		most = minf(most, weight * G * base * _sure * on_his_feet / heavy * h)
 	var change := (((off * (10.0 if whips == 0.0 else 22.0)).limit_length(maxf(7.0, whips)) - trunk_spin) * minf(20.0 * h, 1.0)).limit_length(most)
 	if whips > 0.0 or dazed == 0.0:
 		var turns := whips if whips > 0.0 else 7.0
@@ -2228,7 +2236,7 @@ func _lands_flat() -> void:
 	var back := (x[BREAST] - (x[HIP_L] + x[HIP_R]) * 0.5).normalized()
 	var most := TURNS_FALLING
 	if around.cross(back).y < 0.0:
-		most = lerpf(TURNS_FALLING, TURNS_ON_HEAD, smoothstep(0.35, -0.25, back.y))
+		most = lerpf(TURNS_FALLING, TURNS_ON_HEAD, smoothstep(0.50, 0.05, back.y))
 	if fast <= most:
 		return
 	for i in POINTS:
