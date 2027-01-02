@@ -2159,7 +2159,9 @@ func _bites(man: Man, qb: Man, hb: Man, guess: Dictionary, runs: bool, read: flo
 		# His own man runs a route: that he sees at once, unless he was already sure of the run.
 		return false
 	var primed: float = guess["early"] if runs else 0.0
-	if _fires >= 0.0 and _faked < 0.0 and time > _fires + read * 0.7 * (1.0 - 0.6 * primed) + (0.0 if guess.is_empty() or runs else 0.3 * guess["fooled"] as float):
+	# Linemen come out of their stance on every play. By now a runner would have the ball: whoever reads the game well sees that first.
+	var still_his := time > GIVEN_BY + (1.0 - man.rating("Play recognition", man.rating("Defensive IQ")) * 0.01) * 0.6
+	if _fires >= 0.0 and _faked < 0.0 and not still_his and time > _fires + read * 0.7 * (1.0 - 0.6 * primed) + (0.0 if guess.is_empty() or runs else 0.3 * guess["fooled"] as float):
 		# The line comes at him: he steps up into his gap, the further the surer he is.
 		var reads := smoothstep(0.35, 0.90, man.rating("Play recognition", man.rating("Defensive IQ")) * 0.01)
 		_go(man, Vector3(lerpf(lerpf(3.0, 2.0, reads), 1.6, primed) + deep, 0, at), lerpf(lerpf(3.5, 5.2, reads), 5.8, primed), hb.middle)
@@ -2179,6 +2181,10 @@ func _bites(man: Man, qb: Man, hb: Man, guess: Dictionary, runs: bool, read: flo
 		return false
 	_go(man, Vector3((1.4 if guess["jumps"] else 2.7) + deep, 0, at), 5.0 if guess["jumps"] else 3.0, qb.middle)
 	return true
+
+
+## Seconds after the snap by which the quarterback has handed the ball off in any run.
+const GIVEN_BY := 1.10
 
 
 ## A blocker comes at him: he does not run into him upright. He shortens his steps, sinks, turns to him and gets his hands on him first.
