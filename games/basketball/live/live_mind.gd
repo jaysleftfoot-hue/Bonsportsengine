@@ -604,6 +604,12 @@ func _drive(man: LiveMan, goal: Vector2, far: float) -> void:
 	var fast := man.speed.dot(out)
 	if game.bouncing:
 		return
+	if _means_to_dunk(man, far, fast, out):
+		if man.steps.on and man.steps.may_go():
+			var from := _flies_from(fast)
+			if far < from + 0.25 * fast or float(man.steps.way_up(far, fast, man.ball_hand, _off_both(man, fast), from)[3]) < 0.25:
+				_go_up(man, far, fast)
+		return
 	var takes_off := 0.62 + maxf(fast, 0.8) * 0.42
 	if far < takes_off or (fast > 2.5 and far < 5.5 and far - fast * 0.60 < 1.3):
 		# The last steps, with the ball in both hands. He waits for the one that fits, unless he is too close for that.
@@ -616,6 +622,41 @@ func _drive(man: LiveMan, goal: Vector2, far: float) -> void:
 		_go_up(man, far, fast)
 
 
+## How far from the basket a dunk starts at this speed: what he covers on the way up, and the last bit that his arm does.
+func _flies_from(fast: float) -> float:
+	return 0.46 + 0.38 * fast
+
+
+## On the run he makes up his mind before his last steps: a dunk leaves the floor further out than a layup. Somebody in the way takes
+## it from him, unless he goes over people.
+func _means_to_dunk(man: LiveMan, far: float, fast: float, out: Vector2) -> bool:
+	if man.plan.has("dunks"):
+		return man.plan["dunks"] and fast > 1.8
+	if fast < 2.4 or far > _flies_from(fast) + 0.50 * fast or far < _flies_from(fast) or man.steps == null:
+		return false
+	var skill := man.player.rating("driving_dunk")
+	for foe: LiveMan in game.fives[1 - man.side]:
+		var gap := foe.at - man.at
+		var along := gap.dot(out)
+		if along > 0.3 and along < far and absf(gap.cross(out)) < 0.55 and skill < 82.0:
+			return false
+	man.plan["dunks"] = _tip(man, _jumps_up(skill, true)) > Basket.HEIGHT + 0.10 and game.rng.randf() < _likes_dunks(skill)
+	return man.plan["dunks"]
+
+
+## The share of his best jump that he gets out of this one, how high his hand gets with it, and how often he tries.
+func _jumps_up(skill: float, running: bool) -> float:
+	return (0.93 + (skill - 25) * 0.0029) if running else (0.88 + (skill - 25) * 0.0020)
+
+
+func _tip(man: LiveMan, share: float) -> float:
+	return man.tall * 0.835 + man.arm + man.leap * share * man.fresh()
+
+
+func _likes_dunks(skill: float) -> float:
+	return clampf((skill - 34) / 42.0, 0.03, 0.97)
+
+
 ## Layup or dunk. Who can get the ball over the rim and likes to do it, dunks. The rating is also how far away he takes off, how
 ## hard he goes through people and what it looks like.
 func _go_up(man: LiveMan, far: float, fast: float) -> void:
@@ -626,16 +667,18 @@ func _go_up(man: LiveMan, far: float, fast: float) -> void:
 	if running and (steps == null or not steps.on or not steps.may_go()):
 		running = false
 	var skill := man.player.rating("driving_dunk" if running else "standing_dunk")
-	var share := (0.93 + (skill - 25) * 0.0029) if running else (0.88 + (skill - 25) * 0.0020)
-	var tip := man.tall * 0.835 + man.arm + man.leap * share * man.fresh()
+	var share := _jumps_up(skill, running)
+	var tip := _tip(man, share)
 	var range_now := 0.42 + maxf(fast, 1.0) * (0.22 + sqrt(2.0 * man.leap * share / LiveMan.PULL) * 1.0)
-	var likes := clampf((skill - 34) / 42.0, 0.03, 0.97)
-	if tip > Basket.HEIGHT + 0.10 and far < range_now + 0.2 and game.rng.randf() < likes:
+	# What he made up his mind to on the way in stays.
+	var means: bool = man.plan.get("dunks", false)
+	if means or (not man.plan.has("dunks") and tip > Basket.HEIGHT + 0.10 and far < range_now + 0.2 and game.rng.randf() < _likes_dunks(skill)):
 		var style := _dunk_style(man, running, skill, tip - Basket.HEIGHT)
 		var feet := 1 if running and not _off_both(man, fast) else 2
-		var way := steps.way_up(man.at.distance_to(game.hoop(man.side)), fast, man.ball_hand, feet == 2) if running else []
+		var way := steps.way_up(man.at.distance_to(game.hoop(man.side)), fast, man.ball_hand, feet == 2, _flies_from(fast) if means else 0.0) if running else []
 		game.pick_up()
-		man.begin(LiveMan.Do.DUNK, {"up": way[0] if running else 0.22, "share": share, "running": running, "style": style, "two": style == "two", "feet": feet})
+		man.last_dunk = style
+		man.begin(LiveMan.Do.DUNK, {"up": way[0] if running else 0.22, "share": share, "running": running, "style": style, "two": style in ["two", "back"], "feet": feet})
 		if running:
 			steps.go_up(way)
 		return
@@ -654,17 +697,35 @@ func _off_both(man: LiveMan, fast: float) -> bool:
 	return fast < 4.6 and float(hash(Vector2i(man.player.id, 21)) % 100) < 30.0 + (man.mass - 92.0) * 2.0
 
 
-## What kind of dunk it is. over is how far above the rim his hand gets.
+## What kind of dunk it is: what he can do, what his body is made for, and what is around him. over is how far above the rim his hand
+## gets. He has his favourites, and seldom does the same twice in a row.
 func _dunk_style(man: LiveMan, running: bool, skill: float, over: float) -> String:
-	var styles: Array[String] = ["one"]
-	if skill >= 60 or not running:
-		styles.append("two")
-	if skill >= 72 and over > 0.20:
-		styles.append("tomahawk")
-	if skill >= 86 and over > 0.28 and room(man, man.side) > 1.6:
-		styles.append("windmill")
-		styles.append("reverse")
-	return styles[game.rng.randi() % styles.size()]
+	var alone := room(man, man.side)
+	var heavy := clampf((man.mass - 92.0) / 20.0, 0.0, 1.0)
+	var both := _off_both(man, man.speed.length()) or not running
+	# In traffic and for big men both hands are safer, and a man alone shows what he has.
+	var odds := {"one": 1.0 if running else 0.5, "two": 0.35 + 0.7 * heavy + (0.5 if both else 0.0) + (0.4 if alone < 1.2 else 0.0)}
+	if skill >= 70 and over > 0.16:
+		odds["tomahawk"] = 0.8 * (1.4 if alone > 1.4 else 0.8)
+	if skill >= 74 and over > 0.18 and both:
+		odds["back"] = 0.7 + 0.5 * heavy
+	if skill >= 80 and over > 0.20 and alone > 1.3:
+		# From beside the basket he goes past it and turns his back on it.
+		odds["reverse"] = 1.3 if absf(man.at.y) > 1.6 else 0.5
+	if skill >= 84 and over > 0.28 and alone > 1.6 and running:
+		odds["windmill"] = 0.9
+	var all := 0.0
+	for style: String in odds:
+		odds[style] *= 0.6 + 0.8 * float(hash(Vector2i(man.player.id, style.hash())) % 100) / 100.0
+		if style == man.last_dunk:
+			odds[style] *= 0.25
+		all += odds[style]
+	var at := game.rng.randf() * all
+	for style: String in odds:
+		at -= odds[style]
+		if at <= 0.0:
+			return style
+	return "one"
 
 
 func _try_shot(man: LiveMan, _value: float) -> void:

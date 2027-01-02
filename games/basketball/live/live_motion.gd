@@ -37,6 +37,8 @@ static var _loops := {}
 static var _shots := {}
 static var _parts := 32
 static var _landing := PackedFloat32Array()
+## The body of a jump, a few takes of each way to leave the floor (see mocap/make_motion/jumps.mjs).
+static var _jumps := {}
 ## What both hands do in a pass, a layup and a ball that is brought down: [rows, which row is the moment that counts].
 static var _moves := {}
 
@@ -97,6 +99,8 @@ static func _read() -> void:
 		_loops[name] = PackedFloat32Array(data["dribble"][name])
 	for name: String in data["moves"]:
 		_moves[name] = [PackedFloat32Array(data["moves"][name]["hands"]), int(data["moves"][name]["zero"])]
+	for name: String in data["jumps"]:
+		_jumps[name] = (data["jumps"][name] as Array).map(func(rows: Array) -> PackedFloat32Array: return PackedFloat32Array(rows))
 	for name: String in data["shots"]:
 		_shots[name] = PackedFloat32Array(data["shots"][name])
 
@@ -267,6 +271,36 @@ static func landing(since: float) -> float:
 	if from >= _landing.size() - 1:
 		return 0.0
 	return lerpf(_landing[from], _landing[from + 1], at - from)
+
+
+
+## Off one foot, off both on the run, or from a stand.
+const JUMPS: Array[String] = ["one", "two", "stand"]
+## What one moment of a jump has: the six numbers of a shot, then ahead, up, out and toes of the leg that goes up first and of the
+## one he jumps off, then out, up and ahead of the hand on the side of the first leg and of the other one.
+const JUMP := 20
+enum {FIRST_LEG = 6, LAST_LEG = 10, FIRST_HAND = 14, LAST_HAND = 17}
+
+
+static func takes(kind: int) -> int:
+	_load()
+	return _jumps[JUMPS[kind]].size()
+
+
+## A moment of a recorded jump off the left foot. when goes from -1, a third of a second before he leaves the floor, to 0 as he leaves
+## it, 1 at the top, 2 as he comes down, and 3 at 0.4 seconds after that.
+static func jump(kind: int, take: int, when: float) -> PackedFloat32Array:
+	_load()
+	var list: Array = _jumps[JUMPS[kind]]
+	var rows: PackedFloat32Array = list[take % list.size()]
+	var last := rows.size() / JUMP - 1
+	var at := clampf((when + 1.0) * 8.0 if when < 2.0 else 24.0 + (when - 2.0) * 6.0, 0.0, float(last))
+	var from := mini(int(at), last - 1)
+	var out := PackedFloat32Array()
+	out.resize(JUMP)
+	for k in JUMP:
+		out[k] = lerpf(rows[from * JUMP + k], rows[(from + 1) * JUMP + k], at - from)
+	return out
 
 
 ## The body of a right-handed shooter: hips ahead of his feet (legs), hips and back bent, hips and back turned, and to the side.

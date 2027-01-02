@@ -119,6 +119,14 @@ var tipped := 0.0
 ## How far his legs swing out from under his shoulders while he hangs on the rim, and how far his dunk is.
 var dangles := Vector2.ZERO
 var dunk := -1.0
+## How far he is in a jump (see LiveMotion.jump), below 0 on the floor, and the moment of the recording it looks like.
+var leap := -1.0
+## Whether it is a dunk that his body does.
+var slams := 0.0
+var leaps := PackedFloat32Array()
+var _leap_kind := 2
+var _leap_take := 0
+var _leap_off := 0
 ## What a bump does to him: how far his trunk is thrown out of the upright (radians, in the world), how far it is turned, and how
 ## much he throws his arms out for it.
 var reel := Vector2.ZERO
@@ -272,18 +280,27 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	pose = after
 	body.passes += time
 	var now := before.at.lerp(after.at, share)
-	_slide = _slide.move_toward(Vector2.ZERO, 2.2 * time)
+	# Off the bench he runs to his place, and is there before anybody hands him the ball.
+	var runs := clampf(_slide.length() * 1.5, 2.2, 6.0)
+	_slide = _slide.move_toward(Vector2.ZERO, runs * time)
 	place = now + _slide
 	high = lerpf(before.high, after.high, share)
 	var speed := before.speed.lerp(after.speed, share)
 	if _slide != Vector2.ZERO:
-		speed -= _slide.normalized() * 1.2
+		speed -= _slide.normalized() * runs
 	var face := before.face.slerp(after.face, share) if before.face.dot(after.face) > -0.98 else after.face
 	hand_at[0] = LiveFrame.between(before.left, before.left_pace, after.left, after.left_pace, share)
 	hand_at[1] = LiveFrame.between(before.right, before.right_pace, after.right, after.right_pace, share)
 	ball_at = ball_now
 	dangles = before.swing.lerp(after.swing, share)
 	dunk = lerpf(before.dunk, after.dunk, share) if before.dunk >= 0.0 and after.dunk >= before.dunk else after.dunk
+	leap = lerpf(before.leap, after.leap, share) if before.leap >= 0.0 and after.leap >= before.leap else after.leap
+	if after.up:
+		_leap_kind = after.leap_kind
+		_leap_take = after.leap_take
+		_leap_off = after.off_foot
+	if after.up or high > 0.0:
+		leaps = LiveMotion.jump(_leap_kind, _leap_take, maxf(leap, 0.0) if after.up else 2.0)
 	sits = move_toward(sits, 0.0, time * 1.8)
 	var quick := 1.0 - exp(-time * 20.0)
 	# Legs that push are not late.
@@ -330,11 +347,13 @@ func show_between(before: LiveFrame.Pose, after: LiveFrame.Pose, share: float, t
 	_loosen(speed, pushing, time, after)
 	if tumble > 0.0:
 		_tumble(after, time)
-	elif before.knows_feet and after.knows_feet and not aloft:
+	elif before.knows_feet and after.knows_feet and not aloft and _slide.length() < 0.25:
 		_follow(before, after, share, speed, time)
 	else:
 		_follows = false
 		_step(speed, time, after)
+	if after.free and not aloft:
+		_behind_line(after.rim)
 	_shoot(after, time)
 	_choose_move(speed, face, after, time)
 	for i in 2:
@@ -539,6 +558,10 @@ func _handle(before: LiveFrame.Pose, now: LiveFrame.Pose, share: float, time: fl
 	eyes = move_toward(eyes, clampf((now.handles - 30.0) / 45.0, 0.15, 0.95) if on else 0.0, time * 3.0)
 
 
+## How long before he leaves the floor his body starts a dunk, in seconds.
+const GATHERS := 1.0 / 3.0
+
+
 ## Knees that give, weight that shifts and arms that follow late.
 func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose) -> void:
 	var fast := speed.length()
@@ -580,12 +603,26 @@ func _loosen(speed: Vector2, pushing: Vector2, time: float, now: LiveFrame.Pose)
 func _shoot(now: LiveFrame.Pose, time: float) -> void:
 	_since_up = _since_up + time if aloft else 0.0
 	var off_hand := -1.0 if now.main_hand == 0 else 1.0
-	var finishes := now.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and aloft
+	# The last steps before a dunk belong to it too.
+	var gathers := now.act == LiveMan.Do.DUNK and now.leaves > 0.0 and now.leaves < GATHERS and not aloft
+	var finishes := (now.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and aloft) or gathers
 	flies = move_toward(flies, 1.0 if finishes else 0.0, time * (7.0 if finishes else 4.0))
 	var to := PackedFloat32Array()
-	if finishes and dunk >= 0.0:
-		to.append(0.0)
-		to.append_array(LiveDunk.body(now.feet, now.square, dunk))
+	var dunks := gathers or (finishes and dunk >= 0.0)
+	# His body comes down with him.
+	var lands := slams > 0.5 and not aloft and not gathers and _since_down < 0.3
+	if not lands:
+		slams = move_toward(slams, 1.0 if dunks else 0.0, time * 7.0)
+	if gathers:
+		motion.weight = move_toward(motion.weight, 0.0, time * 6.0)
+		to = LiveDunk.body(LiveMotion.jump(now.leap_kind, now.leap_take, -now.leaves / GATHERS), now.off_foot, now.main_hand, now.square, 0.0)
+	elif finishes and dunk >= 0.0:
+		to = LiveDunk.body(leaps, _leap_off, now.main_hand, now.square, dunk)
+		if _leap_kind == 1:
+			# Nor does he lean back.
+			to[1] += 0.14
+	elif lands:
+		to = LiveDunk.body(LiveMotion.jump(_leap_kind, _leap_take, 2.0 + _since_down / 0.4), _leap_off, now.main_hand, now.square, 2.0)
 	elif finishes:
 		to = LiveMotion.shot("layup", 1.0, _since_up)
 	elif now.act == LiveMan.Do.SHOOT:
@@ -603,26 +640,31 @@ func _shoot(now: LiveFrame.Pose, time: float) -> void:
 	if to.is_empty():
 		return
 	for k in 6:
-		shot_body[k] = lerpf(shot_body[k], to[k] * (off_hand if k >= 3 and now.act != LiveMan.Do.PASS else 1.0), 1.0 - exp(-time * 22.0))
+		shot_body[k] = lerpf(shot_body[k], to[k] * (off_hand if k >= 3 and now.act != LiveMan.Do.PASS and not dunks and not lands else 1.0), 1.0 - exp(-time * 22.0))
 
 
 # --- Feet ---
 
-## A leg in the air in a dunk. It hangs from his hips, and swings with them.
-func _dunk_leg(i: int, now: LiveFrame.Pose, lands_soon: bool, time: float) -> void:
+## A leg in the air, as recorded. In a dunk it hangs from his hips, and swings with them.
+func _leap_leg(i: int, now: LiveFrame.Pose, lands_soon: bool, time: float) -> void:
 	var foot := feet[i]
 	var legs := shape().legs * LiveBody.LEG
-	var goal := LiveDunk.leg(now.feet, i != now.off_foot, dunk)
-	var falls := 1.0 - clampf(high * 2.6, 0.0, 1.0) if lands_soon else 0.0
+	var from := LiveMotion.LAST_LEG if i == _leap_off else LiveMotion.FIRST_LEG
+	var goal := leaps.slice(from, from + 4)
+	var falls := 1.0 - clampf(high * 3.4, 0.0, 1.0) if lands_soon else 0.0
 	var ahead := lerpf(goal[0], 0.05, falls)
-	var up := lerpf(goal[1], 0.02, falls)
+	var up := lerpf(maxf(goal[1], 0.0), 0.02, falls)
+	if _leap_kind == 1:
+		# The recorded men jumped over something and tucked their legs. Under a basket they hang long.
+		up *= 0.35
+		ahead *= 0.7
 	var out := Vector3(sin(dangles.x), 0, sin(dangles.y))
-	var quick := 1.0 - exp(-time * 18.0)
-	# Knees that come up go apart a little, and he lands on both feet, wide.
-	var place_now := _home(i, lerpf(0.12 + 0.10 * up + 0.02 * (id % 3), 0.20, falls), ahead * legs) + Vector2(out.x, out.z) * 1.35 * legs
+	var quick := 1.0 - exp(-time * 30.0)
+	# He lands on both feet, wide.
+	var place_now := _home(i, lerpf(clampf(goal[2], 0.07, 0.30) * legs + 0.01 * (id % 3), 0.20, falls), ahead * legs) + Vector2(out.x, out.z) * 1.35 * legs
 	foot.at = foot.at.lerp(place_now, quick)
 	foot.yaw = rotate_toward(foot.yaw, hips, time * 9.0)
-	foot.tip = lerpf(foot.tip, lerpf(goal[2], 0.20, falls), quick)
+	foot.tip = lerpf(foot.tip, lerpf(clampf(goal[3], 0.0, 1.15), 0.20, falls), quick)
 	# Leaning back on the rim the feet come up with the swing.
 	var lift := up + (1.0 - cos(minf(dangles.length(), 1.2))) * 1.35
 	foot.lift = lerpf(foot.lift, lift * legs - (0.10 * sin(foot.tip) * (1.0 - minf(up * 4.0, 1.0))) * clampf(high * 9.0, 0.0, 1.0), quick)
@@ -753,7 +795,7 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 		motion.choose(speed.dot(forward), beside, maxf(now.low, 0.45 * handling + 0.55 * hunch), time, lean.dot(speed) / maxf(speed.length(), 0.5) / LEANS)
 	motion.feel(phase)
 	var lands_soon := high < _most_high - 0.02 and high < 0.38
-	knee = move_toward(knee, 1.0 if aloft and one_leg and not lands_soon and dunk < 0.0 else 0.0, time * (6.0 if lands_soon else 5.0))
+	knee = move_toward(knee, 1.0 if aloft and one_leg and not lands_soon and leap < 0.0 else 0.0, time * (6.0 if lands_soon else 5.0))
 	var stepped := _steps
 	_steps = false
 	if aloft:
@@ -775,8 +817,8 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 				# Straight legs: his hips went up as far as the heels did (see LiveBody).
 				foot.lift = move_toward(foot.lift, -0.03 * sin(foot.tip) * clampf(high * 9.0, 0.0, 1.0), time * 2.0)
 				continue
-			if dunk >= 0.0:
-				_dunk_leg(i, now, lands_soon, time)
+			if leap >= 0.0 and not leaps.is_empty():
+				_leap_leg(i, now, lands_soon, time)
 				continue
 			foot.at = foot.at.lerp(_home(i, 0.14 + 0.02 * (id % 3), -0.12 if trails else -0.03), 1.0 - exp(-time * 12.0))
 			foot.yaw = rotate_toward(foot.yaw, hips, time * 8.0)
@@ -860,6 +902,15 @@ func _step(speed: Vector2, time: float, now: LiveFrame.Pose) -> void:
 			foot.yaw = lerp_angle(foot.from_yaw, hips + (0.12 if i == 0 else -0.12), minf(u * 1.4, 1.0))
 			foot.lift = _lifted(swings.y, fast, foot.tip, u)
 			foot.tip = move_toward(foot.tip, clampf(swings.z, -0.25, 1.15), time * 16.0)
+
+
+## A shooter at the line knows where it is: no toe of his is on it.
+func _behind_line(rim: Vector3) -> void:
+	for foot in feet:
+		var toe := foot.at.x + sin(foot.yaw) * 0.19 * player.height * 0.0254 / 1.95
+		var over := LiveGame.LINE + 0.01 - absf(rim.x - toe)
+		if over > 0.0 and over < 0.20:
+			foot.at.x -= signf(rim.x) * over
 
 
 ## Standing: a foot only moves when it is no longer where it belongs, one at a time.

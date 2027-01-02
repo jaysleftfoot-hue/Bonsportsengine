@@ -85,8 +85,8 @@ static func play_all(home: Team, away: Team, neutral: bool, game_seed: int, reco
 	var game := LiveGame.new()
 	game.quick = true
 	game.begin(home, away, neutral, game_seed, record)
-	var from := Time.get_ticks_msec()
-	while game.phase != Phase.OVER and game.time < 9000.0 and Time.get_ticks_msec() - from < 60000:
+	# Only its own clock ends a game that never ends: how fast the computer is may not change a result.
+	while game.phase != Phase.OVER and game.time < 9000.0:
 		game.step()
 	return game
 
@@ -296,12 +296,20 @@ const PUSHES_FOR := 0.20
 const FOLLOWS := 0.50
 
 
+## Who had it in both hands last, and when.
+var _had: LiveMan
+var _had_at := -1.0
+
+
 ## Both palms on the ball around a place.
 func _both_hands(man: LiveMan, where: Vector3, line := Vector2.ZERO) -> void:
 	# With the ball in his hands he stands up from the dribble.
 	man.hunch = move_toward(man.hunch, 0.0, 2.6 * STEP)
 	if line == Vector2.ZERO:
 		line = man.face
+	where = man.bring(where, Vector3.INF if man == _had and time - _had_at < STEP * 1.5 else ball.at, STEP)
+	_had = man
+	_had_at = time
 	var right := Vector3(-line.y, 0, line.x) * 0.115
 	man.goes[0] = where - right
 	man.goes[1] = where + right
@@ -634,7 +642,7 @@ func _take_off(man: LiveMan, gap: Vector2) -> void:
 	var top := man.rise / LiveMan.PULL
 	var highest := man.tall * 0.835 + 0.08 + man.rise * man.rise / (2.0 * LiveMan.PULL)
 	var over := highest + sqrt(maxf(man.arm * man.arm - 0.12, 0.0)) - (Basket.HEIGHT + 0.18)
-	var slams := top + minf(sqrt(2.0 * maxf(over, 0.0) / LiveMan.PULL) * (0.60 if style in ["windmill", "tomahawk"] else 0.35), 0.14)
+	var slams := top + minf(sqrt(2.0 * maxf(over, 0.0) / LiveMan.PULL) * (0.60 if style in ["windmill", "tomahawk", "back"] else 0.35), 0.14)
 	man.plan["left_at"] = man.since
 	man.plan["slams"] = slams
 	man.plan["line"] = line
@@ -683,8 +691,16 @@ func _passing(man: LiveMan) -> void:
 	if man != holder:
 		# His arms stay out after the ball and come down together.
 		var after: float = man.since - float(man.plan.get("left", man.since))
+		# After a pass to the side they come back in front of him, each on its own side: the far one never went all the way across.
+		var aside := man.face.angle_to(man.plan.get("line", man.face))
+		var front := man.face.rotated(aside * lerpf(1.0, 0.35, smoothstep(0.02, 0.26, after)))
 		for i in 2:
-			man.goes[i] = man.from_chest(LiveMotion.hand("pass", i, after) + Vector3(0, float(man.plan.get("higher", 0.0)) * smoothstep(0.35, 0.0, after), 0), man.plan.get("line", man.face))
+			var told := LiveMotion.hand("pass", i, after)
+			told.y += float(man.plan.get("higher", 0.0)) * smoothstep(0.35, 0.0, after)
+			# face.rotated turns to his right when it is more than 0.
+			var across := clampf(aside * (1.0 if i == 0 else -1.0), 0.0, 1.1)
+			told.z *= 1.0 - 0.38 * across * smoothstep(0.0, 0.16, after)
+			man.goes[i] = man.from_chest(told, front)
 		if after > FOLLOWS or (after > 0.1 and flight.get("to") == man):
 			man.stop()
 		return

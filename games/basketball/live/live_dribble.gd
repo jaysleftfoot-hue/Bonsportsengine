@@ -29,6 +29,8 @@ var beat := 0.0
 var palm := Vector3(0, PALM, 0)
 
 var _on := 0.3
+## Where on the ball the hand was when he began to dribble. ZERO when the ball came up from the floor.
+var _holds := Vector3.ZERO
 var _start := Vector3.ZERO
 var _start_speed := Vector3.ZERO
 var _end := Vector3.ZERO
@@ -72,6 +74,8 @@ func take(man: LiveMan, fresh := false) -> void:
 		# The first one is out in front of him at once: his pivot foot can't leave before the ball does.
 		_on *= 0.7
 	var side := sign_of(from_hand)
+	var grips := man.hands[from_hand] - game.ball.at
+	_holds = grips.normalized() if fresh and grips.length() > 0.05 and grips.length() < 0.35 else Vector3.ZERO
 	_start = _seen(man, game.ball.at)
 	_start_speed = Vector3.ZERO if fresh else _seen_way(man, game.ball.speed - Vector3(man.speed.x, 0, man.speed.y))
 	_start_speed = _start_speed.limit_length(3.0)
@@ -109,7 +113,11 @@ func step(man: LiveMan) -> void:
 		at.y = signf(at.y) * _eased(absf(at.y), maxf(0.44 * size, absf(_start.y)))
 		var tilt := lerpf(0.15, float(how["tilt"]), smoothstep(0.15, 0.85, u)) if move != Move.POUND else float(how["tilt"]) * sin(PI * u)
 		var out := Vector3(-man.face.y, 0, man.face.x) * side
-		palm = (Vector3.UP * cos(tilt) + out * sin(tilt)) * PALM
+		palm = Vector3.UP * cos(tilt) + out * sin(tilt)
+		if _holds != Vector3.ZERO and _holds.dot(palm) > -0.98:
+			# Out of both hands the palm comes round from the side of the ball to the top of it. It isn't there at once.
+			palm = _holds.slerp(palm, smoothstep(0.0, 0.7, u))
+		palm *= PALM
 		man.goes[from_hand] = man.from_him(at.x, at.y, maxf(at.z, 0.30)) + palm
 		_other_hand(man, 1 - from_hand, u)
 		if u >= 1.0:

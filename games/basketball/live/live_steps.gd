@@ -418,7 +418,7 @@ func _square_up() -> void:
 
 ## Looks for a way to go up from here within the rule. far is how far the rim is, fast how fast he goes there, hand the one he
 ## finishes with. Returns [seconds until he takes off, the foot or -1 for both, the landings as [foot, seconds]], or nothing.
-func way_up(far: float, fast: float, hand: int, both: bool) -> Array:
+func way_up(far: float, fast: float, hand: int, both: bool, from := 0.0) -> Array:
 	var down := [feet[0].is_down, feet[1].is_down]
 	var natural := 0.5 / pace(maxf(fast, 1.0))
 	var ways: Array = []
@@ -438,7 +438,7 @@ func way_up(far: float, fast: float, hand: int, both: bool) -> Array:
 		ways.append([1 - next, [[next, soon], [1 - next, soon + natural]], 0.75, 1.3])
 	var best: Array = []
 	var least := 9.0
-	var wanted := 0.62 + 0.20 * fast
+	var wanted := from if from > 0.0 else 0.62 + 0.20 * fast
 	for one: Array in ways:
 		var last: float = one[1][-1][1]
 		var up := clampf((far - wanted) / maxf(fast, 1.0), maxf(last * float(one[2]) + PUSHES, 0.20), maxf(last * float(one[3]) + PUSHES, 0.20))
