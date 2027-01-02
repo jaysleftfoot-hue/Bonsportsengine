@@ -1734,12 +1734,35 @@ func limit() -> void:
 	# that throws him: a limit takes away the movement into it and gives nothing back.
 	_before = x.duplicate()
 	_limits()
+	# What counts is how a limb moves against the rest of him, not how fast all of him falls: else a man who drops at 4 m/s would get up to
+	# that much back from every joint, in any direction.
+	var mid := Vector3.ZERO
+	var goes := Vector3.ZERO
+	for i in POINTS:
+		mid += _before[i] * SHARE[i]
+		goes += (_before[i] - prev[i]) * SHARE[i]
+	var turning := Vector3.ZERO
+	for i in POINTS:
+		turning += (_before[i] - mid).cross(_before[i] - prev[i] - goes) * mass[i]
+	var turns := _eased * turning
+	var took := PackedVector3Array()
+	took.resize(POINTS)
+	var net := Vector3.ZERO
 	for i in POINTS:
 		var by := x[i] - _before[i]
 		var far := by.length()
 		if far < 0.00001:
 			continue
-		prev[i] += by * maxf(1.0 - (_before[i] - prev[i]).length() / far, 0.0)
+		var own := _before[i] - prev[i] - goes - turns.cross(_before[i] - mid)
+		took[i] = by * (clampf(-own.dot(by) / far, 0.0, far) / far)
+		net += took[i] * SHARE[i]
+	# His own joints can't move all of him, nor turn him: that takes the ground or somebody else.
+	turning = Vector3.ZERO
+	for i in POINTS:
+		turning += (_before[i] - mid).cross(took[i] - net) * mass[i]
+	turns = _eased * turning
+	for i in POINTS:
+		prev[i] = x[i] - (_before[i] - prev[i]) - took[i] + net + turns.cross(_before[i] - mid)
 
 
 func _limits() -> void:
