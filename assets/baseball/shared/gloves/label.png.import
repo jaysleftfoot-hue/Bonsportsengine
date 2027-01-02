@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwpnwbw6dqw1"
-path="res://.godot/imported/label.png-6e4bebe8f7c15896cc53c688b6794636.ctex"
+path="res://.godot/imported/label.png-75a50cfec0c25ce76302500a0f6a14d1.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/baseball/shared/gloves/label.png"
-dest_files=["res://.godot/imported/label.png-6e4bebe8f7c15896cc53c688b6794636.ctex"]
+dest_files=["res://.godot/imported/label.png-75a50cfec0c25ce76302500a0f6a14d1.ctex"]
 
 [params]
 

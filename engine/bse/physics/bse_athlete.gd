@@ -721,7 +721,7 @@ func make_pose(step: float) -> void:
 		if pace > 2.5 and flies < 0.0 and at >= stands and not foot_to[i].is_finite():
 			# Further across than this a leg no longer gets down to the ground before the other one has to leave it.
 			var side := 1.0 - 2.0 * i
-			foot.x = side * maxf(foot.x * side, -CROSSES * size)
+			foot.x = side * maxf(foot.x * side, -SETS_ACROSS * size)
 		_leg(i, _stood(i, foot, turn, step, stands_still, at < stands, clampf((at - stands) / (1.0 - stands), 0.0, 1.0)))
 		if _strides > 0.0 and at >= stands and _shift[i] < 0.0:
 			_folds(i, _sooner((at - stands) / (1.0 - stands), COMES_EARLY * rate / (1.0 - stands)), dir)
@@ -1025,7 +1025,7 @@ func _folds(i: int, share: float, dir: Vector3) -> void:
 ## would get caught behind it, and he would fall over his own feet.
 const PASSES_BY := 0.17
 ## How far past his middle a running man sets a foot across, in metres for a man of 1.93 m; an estimate.
-const CROSSES := 0.24
+const SETS_ACROSS := 0.24
 
 func _goes_round(i: int, turn: Basis, dir: Vector3) -> void:
 	var root := Vector3(hips().x, 0, hips().z)

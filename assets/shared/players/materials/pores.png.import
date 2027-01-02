@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cervwqeyn11ns"
-path.bptc="res://.godot/imported/pores.png-53d6b357a8cdab94ab31a40c9ed60bc1.bptc.ctex"
+path.bptc="res://.godot/imported/pores.png-4c1115e72165de9d465b6abe89277ab6.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/shared/players/materials/pores.png"
-dest_files=["res://.godot/imported/pores.png-53d6b357a8cdab94ab31a40c9ed60bc1.bptc.ctex"]
+dest_files=["res://.godot/imported/pores.png-4c1115e72165de9d465b6abe89277ab6.bptc.ctex"]
 
 [params]
 
