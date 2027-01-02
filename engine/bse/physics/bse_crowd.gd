@@ -254,6 +254,10 @@ func _settles(i: int) -> void:
 func _own_parts(man: BseAthlete) -> void:
 	for k in range(0, _own.size(), 2):
 		_meet(man, _own[k], man, _own[k + 1], _step)
+	if man.limp and man.rises < 0:
+		# Nobody at home holds his arms clear of his head either.
+		_meet(man, 6, man, 3, _step)
+		_meet(man, 7, man, 3, _step)
 
 
 ## Parts that could touch within this tick, and who belongs together because of that.

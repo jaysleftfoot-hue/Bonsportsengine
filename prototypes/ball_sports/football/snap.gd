@@ -1048,6 +1048,8 @@ func _after_whistle(man: Man) -> void:
 	if man.team == 2:
 		_after_play(man, own)
 		return
+	if _steps_off(man):
+		return
 	# Nobody turns round the moment the whistle goes, and not all at once.
 	if since < 1.1 + own or crowd.held(man) > 0:
 		# Whoever still stands chest to chest with somebody lets go of him and steps back.
@@ -1077,6 +1079,81 @@ func _after_whistle(man: Man) -> void:
 		return
 	_go(man, place, 2.3 + (man.id % 5) * 0.25)
 	_gives_way(man)
+
+
+## Nobody stays standing over, on or astride somebody who lies there: he steps back from him, unless he still has him in his hands. From how
+## close on, in metres from his middle to the other one's trunk or legs, and how fast.
+const STANDS_OVER := 0.62
+const STEPS_OFF := 1.5
+
+
+func _steps_off(man: Man) -> bool:
+	if man == ball.holder or crowd.held(man) > 0:
+		return false
+	for hold in crowd.holds:
+		if hold.man == man:
+			return false
+	var off := Vector3.ZERO
+	for other in crowd.men:
+		if other == man or not other.limp or _flat(other.middle - man.middle).length() > 2.0:
+			continue
+		var closest := Vector3.INF
+		for part: int in [0, 3, 8, 9, 10, 11]:
+			var a := _flat(other.x[BseAthlete.PARTS[part * 2]])
+			var b := _flat(other.x[BseAthlete.PARTS[part * 2 + 1]])
+			var from := _flat(man.middle) - Geometry3D.get_closest_point_to_segment(_flat(man.middle), a, b)
+			if from.length() < closest.length():
+				closest = from
+		if closest.length() < STANDS_OVER:
+			# Right over him he goes the way his own middle is from the other one's.
+			var way := closest.normalized() if closest.length() > 0.08 else _flat(man.middle - other.middle).normalized()
+			off += way * (STANDS_OVER - closest.length() + 0.1)
+	if off.length() < 0.02:
+		return _stops_short(man)
+	man.want = off.normalized() * STEPS_OFF
+	return true
+
+
+## Whoever still comes at a run sees them lying there as far ahead as he needs to stop: he runs past beside them, or pulls up when they lie
+## right in his way. How hard he can brake, in metres a second squared, and how much room he leaves them, in metres.
+const PULLS_UP := 5.0
+const LEAVES_ROOM := 0.85
+
+
+func _stops_short(man: Man) -> bool:
+	var goes := _flat(man.speed)
+	var fast := goes.length()
+	if fast < 1.5:
+		return false
+	var way := goes / fast
+	var side := Vector3(way.z, 0, -way.x)
+	var sees := fast * fast / (2.0 * PULLS_UP) + STANDS_OVER
+	var left := -INF
+	var right := INF
+	var first := INF
+	for other in crowd.men:
+		if other == man or not other.limp:
+			continue
+		for i: int in [1, 2, 9, 10, 11, 12, 13, 14]:
+			var to := _flat(other.x[i] - man.middle)
+			var ahead := to.dot(way)
+			if ahead < 0.0 or ahead > sees or absf(to.dot(side)) > LEAVES_ROOM:
+				continue
+			first = minf(first, ahead)
+			left = maxf(left, to.dot(side))
+			right = minf(right, to.dot(side))
+	if first == INF:
+		return false
+	# How far he has to go aside to get past on either side of all of them.
+	var by_left := left + LEAVES_ROOM
+	var by_right := LEAVES_ROOM - right
+	var least := minf(by_left, by_right)
+	var turn := side if by_left < by_right else -side
+	if least < first * 0.7:
+		man.want = (way + turn * clampf(least / maxf(first - STANDS_OVER * 0.5, 0.2), 0.3, 1.2)).normalized() * fast * 0.85
+	else:
+		man.want = (turn * 0.5 - way) * 1.2
+	return true
 
 
 ## After the whistle nobody pushes anybody: he goes round men who stand or lie in his way, and waits when there is no way round.

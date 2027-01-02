@@ -127,6 +127,12 @@ func draw(share: float, delta: float) -> void:
 	ball.transform = at
 	var p := PackedVector3Array()
 	p.resize(BseAthlete.POINTS)
+	var all: Array[BseWearer] = []
+	var heads := PackedVector3Array()
+	for body in snap.crowd.men:
+		all.append(men[body.id].wearer)
+		heads.append(_then[body.id][2].lerp(body.x[2], share))
+	BseWearer.beside_others(all, heads)
 	for body in snap.crowd.men:
 		var was := _then[body.id]
 		for i in BseAthlete.POINTS:

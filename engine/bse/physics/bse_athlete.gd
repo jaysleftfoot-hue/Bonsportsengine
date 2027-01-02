@@ -2039,6 +2039,10 @@ func _hip_rolls(i: int) -> void:
 ## from his middle and ahead of it, and how far it comes at a time, in metres.
 const BEHIND := Vector2(0.12, 0.03)
 const COMES_ROUND := 0.006
+## The same for whoever falls: no arm ends up on his own back, between his shoulder blades or at his nape.
+const FALLEN_BEHIND := Vector2(0.25, 0.0)
+## And above his waist no hand of his is further behind his breast than this, however far out: the shoulder doesn't turn that way.
+const FALLEN_HAND_BACK := 0.10
 const ELBOW_OUT := 0.19
 
 
@@ -2053,10 +2057,19 @@ func _not_behind(i: int) -> void:
 		x[5 + i] += out * light[5 + i]
 		x[1] -= out * light[1]
 	var from := x[7 + i] - x[1]
-	if from.dot(facing.y) > 0.35 * size or from.dot(facing.y) < -0.62 * size:
+	var fallen := limp and rises < 0
+	if from.dot(facing.y) > 0.35 * size and not fallen or from.dot(facing.y) < -0.62 * size:
 		return
-	var over := BEHIND.x * size - from.dot(outwards)
-	var back := BEHIND.y * size - from.dot(facing.z)
+	var most := FALLEN_BEHIND if fallen else BEHIND
+	var over := most.x * size - from.dot(outwards)
+	var back := most.y * size - from.dot(facing.z)
+	if fallen and over <= 0.0 and from.dot(facing.y) > -0.30 * size:
+		var late := back - FALLEN_HAND_BACK * size
+		if late > 0.0:
+			var fore := facing.z * (minf(late, COMES_ROUND) / (light[7 + i] + light[1]))
+			x[7 + i] += fore * light[7 + i]
+			x[1] -= fore * light[1]
+		return
 	if over <= 0.0 or back <= 0.0:
 		return
 	var way := facing.z if back < 0.13 * size else outwards

@@ -44,6 +44,14 @@ static func _looks(m: Man) -> Array:
 		all.append(["elbow folded shut", rad_to_deg(upper.angle_to(fore)), 145.0])
 		all.append(["upper arm behind him", rad_to_deg(asin(clampf(-upper.dot(f.z), -1, 1))), 45.0])
 		all.append(["upper arm across him", rad_to_deg(asin(clampf(-upper.dot(out), -1, 1))), 40.0])
+		# Centimetres again: a hand on his own back, and a forearm in his own helmet.
+		var hand := m.x[7 + i] - m.x[1]
+		if hand.dot(f.z) < -0.06 * m.size and hand.dot(f.y) > -0.5 * m.size:
+			all.append(["hand on his own back, cm", 20.0 - 100.0 * hand.dot(out) / m.size, 0.0])
+		if hand.dot(f.y) > -0.25 * m.size:
+			all.append(["hand behind his shoulders, cm", -100.0 * hand.dot(f.z) / m.size, 14.0])
+		var by_head := Geometry3D.get_closest_point_to_segment(m.x[2], m.x[5 + i], m.x[7 + i]).distance_to(m.x[2])
+		all.append(["forearm in his own helmet, cm", 100.0 * (m.thick[3] + m.thick[6 + i] - by_head), 0.0])
 		all.append(["thigh behind him", rad_to_deg(asin(clampf(-thigh.dot(f.z), -1, 1))), 30.0])
 		all.append(["thigh out", rad_to_deg(asin(clampf(thigh.dot(out), -1, 1))), 45.0])
 		all.append(["thigh across", rad_to_deg(asin(clampf(-thigh.dot(out), -1, 1))), 25.0])

@@ -20,6 +20,11 @@ const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
 var skeleton: Skeleton3D
 ## What he looks at in the world, INF for straight ahead.
 var eyes := Vector3.INF
+## How close his head is to somebody else's, 0 to 1. At 1 it is drawn exactly where the physics has it: on his feet he carries it a little
+## higher and further ahead than that, and two such heads would go into each other.
+var beside := 0.0
+## From this distance between the middles of two heads on, in metres, and up to this one.
+const HEADS_NEAR := Vector2(0.62, 0.36)
 ## How far the fingers are shut, left and right: 0 is flat and 1 a fist.
 var shut: Array[float] = [0.35, 0.35]
 ## Which way the palms go, in the world, or ZERO for as they hang from the arms.
@@ -154,10 +159,21 @@ func _shift(name: String, above: Basis, to: Vector3) -> void:
 	skeleton.set_bone_pose_position(_bone[name], (_before[name] as Quaternion) * (above.transposed() * to))
 
 
+## For everybody at once: who has his head next to another one. `heads` are where they are, in the same order.
+static func beside_others(all: Array[BseWearer], heads: PackedVector3Array) -> void:
+	for i in all.size():
+		var near := INF
+		for k in all.size():
+			if k != i:
+				near = minf(near, heads[i].distance_squared_to(heads[k]))
+		all[i].beside = smoothstep(HEADS_NEAR.x, HEADS_NEAR.y, sqrt(near))
+
+
 ## The middle of a head from the top of its neck, in metres, and how long it takes until somebody who falls is drawn exactly where he is.
 const MIDDLE_OF_HEAD := Vector3(0, 0.108, 0.004)
 const EXACT_IN := 0.15
 var _exact := 0.0
+var _head_off := false
 
 
 ## A shoulder comes up and forward with the arm.
@@ -243,8 +259,6 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 		_shift("spine", pelvis, pelvis * (_off["spine"] as Vector3) + miss * 0.5)
 		_shift("chest", spine, spine * (_off["chest"] as Vector3) + miss * 0.5)
 	_head(p, trunk, breast, limp, delta, at_chest, small)
-	if _exact <= 0.0 and was_exact > 0.0:
-		_shift("head", Basis.IDENTITY, _off["head"])
 	for i in 2:
 		_arm(i, p, at_chest, breast, small, delta)
 		_leg(i, p, root, pelvis, small, limp)
@@ -288,12 +302,16 @@ func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta
 	_look = _look.lerp(goal, 1.0 - exp(-FOLLOWS * delta))
 	var neck := bent.slerp(Basis.IDENTITY, 0.5) * breast * Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, _look.y * 0.4)
 	var head := bent * trunk * Basis(Vector3.UP, _look.x) * Basis(Vector3.RIGHT, _look.y)
-	if _exact > 0.0:
+	var exact := maxf(_exact, beside)
+	if exact <= 0.0 and _head_off:
+		_shift("head", Basis.IDENTITY, _off["head"])
+	_head_off = exact > 0.0
+	if exact > 0.0:
 		# The neck goes from the chest to where his head is.
 		var long: Vector3 = _off["head"]
 		var to := p[2] * small - head * MIDDLE_OF_HEAD - at_chest - breast * (_off["neck"] as Vector3)
 		var from := neck * long
-		to = from.lerp(to, _exact)
+		to = from.lerp(to, exact)
 		if to.length() > 0.02 and from.normalized().dot(to.normalized()) > -0.9:
 			neck = Basis(Quaternion(from.normalized(), to.normalized())) * neck
 		_shift("head", neck, to)
