@@ -1,7 +1,7 @@
 """Skeleton, poses and animations. A pose says where the hips, feet and hands are, and the limbs are solved to reach them, as in
 BonHockey. The ball is a bone too: where each clip wants it, in the player's own space.
 
-No clip leaves the floor by itself: "air" in assets/players/rig.json says when a jump would, so that the game can use its own.
+No clip leaves the floor by itself: "air" in assets/shared/body/rig.json says when a jump would, so that the game can use its own.
 """
 import json
 import math

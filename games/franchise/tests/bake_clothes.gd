@@ -69,7 +69,7 @@ func _initialize() -> void:
 		out.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [shape])
 		out.generate_lods(60.0, 25.0, [])
 		var mesh := out.get_mesh()
-		var error := ResourceSaver.save(mesh, "res://watch/assets/clothes/%s.res" % NAMES[str(part.name)], ResourceSaver.FLAG_COMPRESS)
+		var error := ResourceSaver.save(mesh, "res://assets/shared/wear/clothes/%s.res" % NAMES[str(part.name)], ResourceSaver.FLAG_COMPRESS)
 		print(part.name, " ", flat.size(), " points, saved ", error)
 	quit()
 

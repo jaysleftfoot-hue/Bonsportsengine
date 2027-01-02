@@ -65,7 +65,7 @@ func _initialize() -> void:
 	tool.commit(out)
 	_collars(out, ball)
 	print("SUIT: %d points, %s" % [out.surface_get_array_len(0), out.get_aabb()])
-	print("SUIT: saved ", error_string(ResourceSaver.save(out, "res://stage/suit.res", ResourceSaver.FLAG_COMPRESS)))
+	print("SUIT: saved ", error_string(ResourceSaver.save(out, "res://assets/shared/wear/suit.res", ResourceSaver.FLAG_COMPRESS)))
 	other.free()
 	ball.free()
 	quit()
@@ -94,7 +94,7 @@ func _slim(at: Vector3, held: Dictionary, sleeve: float) -> Vector3:
 
 ## The collar of the white shirt round the neck, folded over, and the collar of the jacket round that.
 func _collars(out: ArrayMesh, ball: Node3D) -> void:
-	var heads: Node3D = load("res://watch/assets/players/heads.glb").instantiate()
+	var heads: Node3D = load("res://assets/shared/body/heads.glb").instantiate()
 	var face: MeshInstance3D = heads.find_child("face", true, false)
 	var middle := Vector2(0, -0.030)
 	var neck := PackedFloat32Array()

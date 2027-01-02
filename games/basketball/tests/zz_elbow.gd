@@ -14,7 +14,7 @@ func _go() -> void:
 	var bends: Array[float] = [3, 30, 60, 90, 120, 145]
 	for row in 2:
 		for col in bends.size():
-			var player: Node3D = (load("res://assets/players/player.glb") as PackedScene).instantiate()
+			var player: Node3D = (load("res://assets/shared/body/player.glb") as PackedScene).instantiate()
 			world.add_child(player)
 			var bones: Skeleton3D = player.find_children("*", "Skeleton3D")[0]
 			for part: MeshInstance3D in player.find_children("*", "MeshInstance3D"):

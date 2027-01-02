@@ -114,7 +114,7 @@ static func number(value: int, font: String, size: Vector2, fill: Color, line: C
 
 static func font_named(name: String) -> Font:
 	if not _fonts.has(name):
-		_fonts[name] = load("res://watch/players/fonts/%s.ttf" % FONTS.get(name, FONTS["college"]))
+		_fonts[name] = load("res://assets/shared/fonts/lettering/%s.ttf" % FONTS.get(name, FONTS["college"]))
 	return _fonts[name]
 
 

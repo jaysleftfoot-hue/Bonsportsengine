@@ -67,7 +67,7 @@ func _paint(on: Control) -> void:
 	for area: Rect2 in [Rect2(END, 0, middle.position.x - END, 2048), Rect2(middle.end.x, 0, 4608 - END - middle.end.x, 2048), Rect2(middle.position.x, 0, middle.size.x, middle.position.y), Rect2(middle.position.x, middle.end.y, middle.size.x, 2048 - middle.end.y)]:
 		on.draw_texture_rect_region(_lines, area, area)
 	var behind := Look.dark_enough(_home.primary, 4.0)
-	var font: Font = load("res://fonts/BarlowCondensed-Bold.ttf")
+	var font: Font = load("res://assets/shared/fonts/BarlowCondensed-Bold.ttf")
 	var ink := _home.secondary if Uniforms.contrast(_home.secondary, behind) > 2.5 else Color("f2f2ec")
 	for k in 2:
 		on.draw_rect(Rect2(0 if k == 0 else 4608 - END, 0, END, 2048), behind)

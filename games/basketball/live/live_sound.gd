@@ -3,7 +3,7 @@ extends Node
 ## What a watched game sounds like: the ball on the floor, the rim and the net, shoes, whistles, the horn and the crowd.
 ## The crowd and the whistle are recordings, see CREDITS.md. The ball is worked out here, from how things ring.
 
-const FOLDER := "res://sounds/"
+const FOLDER := "res://assets/shared/sounds/"
 const RATE := 22050
 
 var is_on := true

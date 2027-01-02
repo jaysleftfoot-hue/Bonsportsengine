@@ -64,7 +64,7 @@ static func make(new_sport: String, is_college: bool, club: Club) -> Look:
 
 static func _wide(weight: int, width: int, tilt := 0.0, family := "Archivo-Variable") -> Font:
 	var font := FontVariation.new()
-	font.base_font = load("res://fonts/%s.ttf" % family)
+	font.base_font = load("res://assets/shared/fonts/%s.ttf" % family)
 	var tags := TextServerManager.get_primary_interface()
 	font.variation_opentype = {tags.name_to_tag("wght"): weight, tags.name_to_tag("wdth"): width}
 	if tilt > 0.0:

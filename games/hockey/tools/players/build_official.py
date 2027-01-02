@@ -1,4 +1,4 @@
-"""Builds assets/players/official.glb: the model and animations that referees and linesmen share.
+"""Builds assets/hockey/pro/players/official.glb: the model and animations that referees and linesmen share.
 
     blender --background --factory-startup --python tools/players/build_official.py -- [preview folder]
 

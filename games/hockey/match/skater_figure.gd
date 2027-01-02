@@ -3,20 +3,20 @@ extends Node3D
 ## A 3D player: the model in team colours, animated to match what the MatchDirector says they're doing.
 ## The models come from tools/players.
 
-const SKATER_MODEL := preload("res://assets/players/skater.glb")
-const GOALIE_MODEL := preload("res://assets/players/goalie.glb")
+const SKATER_MODEL := preload("res://assets/hockey/pro/players/skater.glb")
+const GOALIE_MODEL := preload("res://assets/hockey/pro/players/goalie.glb")
 const JERSEY_SHADER := preload("res://match/jersey.gdshader")
 const GEAR_SHADER := preload("res://match/gear.gdshader")
 const GOALIE_GEAR_SHADER := preload("res://match/goalie_gear.gdshader")
 const MASK_SHADER := preload("res://match/mask.gdshader")
 ## Real surfaces for the gear. Each has a picture, the width of one repeat in metres, and how bumpy it is.
 const MATERIALS := {
-	"leather": [preload("res://assets/players/materials/leather.png"), 0.26, 1.5],
-	"hide": [preload("res://assets/players/materials/leather.png"), 0.12, 0.7],
-	"nylon": [preload("res://assets/players/materials/nylon.png"), 0.30, 1.0],
-	"mesh": [preload("res://assets/players/materials/mesh.png"), 0.15, 1.3],
-	"plastic": [preload("res://assets/players/materials/plastic.png"), 0.30, 0.35],
-	"rubber": [preload("res://assets/players/materials/rubber.png"), 0.12, 1.2],
+	"leather": [preload("res://assets/shared/players/materials/leather.png"), 0.26, 1.5],
+	"hide": [preload("res://assets/shared/players/materials/leather.png"), 0.12, 0.7],
+	"nylon": [preload("res://assets/shared/players/materials/nylon.png"), 0.30, 1.0],
+	"mesh": [preload("res://assets/shared/players/materials/mesh.png"), 0.15, 1.3],
+	"plastic": [preload("res://assets/shared/players/materials/plastic.png"), 0.30, 0.35],
+	"rubber": [preload("res://assets/shared/players/materials/rubber.png"), 0.12, 1.2],
 }
 ## What each part is made of.
 const MADE_OF := {

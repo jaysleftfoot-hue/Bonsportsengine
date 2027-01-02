@@ -6,7 +6,7 @@ extends Node3D
 ## The files in res://sounds are cut out of recordings by tools/cut_sounds.js, see Credits. Every home team has its own goal
 ## horn, see GoalHorn. This only listens: it has its own luck, and a game goes the same way with and without it.
 
-const FOLDER := "res://sounds/"
+const FOLDER := "res://assets/hockey/pro/sounds/"
 const SETTINGS := "user://settings.cfg"
 const CHOICES: Array[String] = ["Off", "Low", "Medium", "High"]
 const LOUDNESS := {ICE: [-80.0, -3.0, 5.0, 10.0], CROWD: [-80.0, -10.0, -2.0, 3.0]}

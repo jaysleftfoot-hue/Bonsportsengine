@@ -79,7 +79,7 @@ func _clips(folder: String) -> void:
 	var n := 0
 	for moment: Array in MOMENTS:
 		if not models.has(moment[0]):
-			var scene: Node3D = (load("res://assets/players/%s.glb" % moment[0]) as PackedScene).instantiate()
+			var scene: Node3D = (load("res://assets/hockey/pro/players/%s.glb" % moment[0]) as PackedScene).instantiate()
 			# The models face +z; turned a little so that both arms show.
 			root.add_child(scene)
 			models[moment[0]] = scene

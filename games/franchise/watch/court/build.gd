@@ -78,7 +78,7 @@ static func solid_box(parent: Node, size: Vector3, at: Vector3) -> CollisionShap
 static func words(parent: Node, text: String, height: float, at: Vector3, color: Color, glow := false) -> Label3D:
 	var made := Label3D.new()
 	made.text = text
-	made.font = load("res://fonts/BarlowCondensed-Bold.ttf")
+	made.font = load("res://assets/shared/fonts/BarlowCondensed-Bold.ttf")
 	made.font_size = 128
 	made.outline_size = 0
 	made.pixel_size = height / 128.0

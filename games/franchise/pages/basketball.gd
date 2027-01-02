@@ -9,7 +9,7 @@ static var _spots: Array = []
 ## A full-size player with his number on his chest. The place should be 11 wide to 15 high.
 static func star(on: Canvas, man: Man, place: Rect2, club: Club, fade := 0.0) -> void:
 	if _spots.is_empty():
-		_spots = JSON.parse_string(FileAccess.get_file_as_string("res://art/basketball/numbers.json"))
+		_spots = JSON.parse_string(FileAccess.get_file_as_string("res://assets/basketball/pro/faces/numbers.json"))
 	Person.make(on, "star_%02d" % man.face, club, place, fade)
 	if club == null or man.number < 0:
 		return

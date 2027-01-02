@@ -1,6 +1,6 @@
 class_name RigData
 extends RefCounted
-## What the player models say about themselves, read from assets/players/rig.json, which the model build writes
+## What the player models say about themselves, read from assets/hockey/pro/players/rig.json, which the model build writes
 ## (tools/players/rig_data.py). Named places on the skeleton, the size and weight of every part of the body, and how far
 ## each joint goes. Ask here instead of writing a bone's axes or a blade's corners into the code.
 ##
@@ -8,7 +8,7 @@ extends RefCounted
 ## Players differ in size (BodyShape): places follow the bones, the sizes of parts are those of the model all players start
 ## from, and build() gives the measures of one player's whole body.
 
-const PATH := "res://assets/players/rig.json"
+const PATH := "res://assets/hockey/pro/players/rig.json"
 
 static var _models := {}
 

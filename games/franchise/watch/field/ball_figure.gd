@@ -16,7 +16,7 @@ var _helmet_right: Mesh
 ## The uniform of the shared body, by the name a part has there and the one it gets here.
 const CLOTHES := {"shirt": "shirt", "pants_long": "trousers_long", "pants_short": "trousers_short", "belt": "belt", "stirrup_L": "stirrup_L", "stirrup_R": "stirrup_R", "skin": "arms", "crew": "crew"}
 ## The same clothes cut for a ball player, made by tests/bake_clothes.gd, with a big belly to mix in.
-const CUT := "res://watch/assets/clothes/%s.res"
+const CUT := "res://assets/shared/wear/clothes/%s.res"
 var _under := _plain("nylon", 0.09)
 var _socks := _plain("nylon", 0.12)
 var _belt_leather := _plain("leather", 0.12)

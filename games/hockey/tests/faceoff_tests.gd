@@ -24,13 +24,13 @@ func _steps(clip: Animation) -> int:
 
 
 func _skeleton() -> Skeleton3D:
-	var scene: Node = (load("res://assets/players/skater.glb") as PackedScene).instantiate()
+	var scene: Node = (load("res://assets/hockey/pro/players/skater.glb") as PackedScene).instantiate()
 	root.add_child(scene)
 	return scene.find_children("*", "Skeleton3D", true, false)[0]
 
 
 func _test_clip() -> void:
-	var scene: Node = (load("res://assets/players/skater.glb") as PackedScene).instantiate()
+	var scene: Node = (load("res://assets/hockey/pro/players/skater.glb") as PackedScene).instantiate()
 	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
 	var clip: Animation = player.get_animation("draw").duplicate(true)
 	var before := _steps(clip)

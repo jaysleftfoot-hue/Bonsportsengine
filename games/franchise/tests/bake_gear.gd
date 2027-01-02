@@ -57,7 +57,7 @@ func _save(name: String, arrays: Array) -> void:
 	mesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
 	mesh.generate_lods(60.0, 25.0, [])
 	print(name, " lighter versions: ", range(mesh.get_surface_lod_count(0)).map(func(l: int) -> int: return mesh.get_surface_lod_indices(0, l).size() / 3))
-	ResourceSaver.save(mesh.get_mesh(), "res://watch/assets/gear/%s.res" % name, ResourceSaver.FLAG_COMPRESS)
+	ResourceSaver.save(mesh.get_mesh(), "res://assets/baseball/shared/gear/%s.res" % name, ResourceSaver.FLAG_COMPRESS)
 
 
 ## A piece laid over a part of the uniform, where it sits on a bone.

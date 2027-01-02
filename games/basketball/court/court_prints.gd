@@ -77,7 +77,7 @@ static func _glyph(letter: String) -> Array:
 		return _glyphs[letter]
 	var text := TextServerManager.get_primary_interface()
 	if _font == null:
-		_font = load("res://ui/fonts/FjallaOne-Regular.ttf")
+		_font = load("res://assets/shared/fonts/FjallaOne-Regular.ttf")
 	var font: RID = _font.get_rids()[0]
 	var index := text.font_get_glyph_index(font, 64, letter.unicode_at(0), 0)
 	var step := text.font_get_glyph_advance(font, 64, index).x / 64.0

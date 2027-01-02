@@ -585,7 +585,7 @@ The bar on the Trades screen shows what the other team gets against what it want
 | `match/` | Draws a match in 3D, with the scoreboard and speed controls. `body_motion.gd` adds lean and balance to the animations; `net_motion.gd`, `ice_spray.gd` and `puck_view.gd` are the goal nets, the snow and the puck, and `post_hug.gd` puts a goalie against his post. The TV score graphics are in `match/scorebugs/`: `scorebug.gd` is what they share, and each design has its own file. The graphics with goals, penalties and players are in `match/lower_thirds/` in the same way: `tv_facts.gd` is what they say and `tv_desk.gd` when they come up |
 | `rink/` | The 3D arena: ice, boards, team benches, penalty boxes, stands, crowd and lights, with one file per arena in `arenas/` |
 | `outside/` | The opening shot: arena exteriors, cities, climates and weather |
-| `assets/players/` | The skater and goalie models, ten heads, and the face pictures in `faces/` |
+| `assets/hockey/pro/players/` | The skater and goalie models, ten heads, and the face pictures in `faces/` |
 | `tools/players/` | Blender scripts that build those models and their animations |
 | `ui/` | Main menu, new league (`start_screen.gd`), settings and the GM's office. `ui_kit.gd` is the look, with every kind of button, and `palette.gd` reads the colors. `stat_table.gd` is the table used everywhere. The screens are in `ui/tabs/` and small parts, such as meters, charts and the team pictures on top of a page, in `ui/parts/`. `portraits.gd` takes the pictures of players and `backdrop.gd` shows the arena behind the pages |
 | `leagues/` | League packs |

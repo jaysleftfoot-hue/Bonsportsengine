@@ -3,7 +3,7 @@ extends SkaterFigure
 ## A referee or linesman in 3D. He skates like the players do, with a model and signals of his own from
 ## tools/players/build_official.py. Officials decides where he goes.
 
-const OFFICIAL_MODEL := preload("res://assets/players/official.glb")
+const OFFICIAL_MODEL := preload("res://assets/hockey/pro/players/official.glb")
 const SHIRT_SHADER := preload("res://match/official_jersey.gdshader")
 ## Clips that play once. All the others go round.
 const ONCE: Array[String] = ["let_go", "stop"]

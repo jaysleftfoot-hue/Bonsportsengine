@@ -39,7 +39,7 @@ func _initialize() -> void:
 			for k in 2:
 				var words := Label.new()
 				words.text = GloveStyle.MAKERS[i][k]
-				words.add_theme_font_override("font", load("res://watch/players/fonts/%s.ttf" % (look[0] if k == 0 else "Quantico-Bold")))
+				words.add_theme_font_override("font", load("res://assets/shared/fonts/lettering/%s.ttf" % (look[0] if k == 0 else "Quantico-Bold")))
 				words.add_theme_color_override("font_color", ink)
 				words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -53,5 +53,5 @@ func _initialize() -> void:
 				words.position = place.position + Vector2(0, i * tall); words.size = place.size
 				view.add_child(words)
 		for i in 5: await process_frame
-		view.get_texture().get_image().save_png("res://watch/assets/gloves/%s.png" % ["label", "stamp"][pass_])
+		view.get_texture().get_image().save_png("res://assets/baseball/shared/gloves/%s.png" % ["label", "stamp"][pass_])
 	quit()

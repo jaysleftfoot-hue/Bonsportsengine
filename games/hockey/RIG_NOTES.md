@@ -44,7 +44,7 @@ code and from the live physics engine, not about how they look.
   `check_rig.py` does the same on a bare skeleton in about ten seconds, for trying poses.
 - `tests/rig_scan.gd` checks the same things on the models as the game loads them.
 
-**Step 2: the models describe themselves** (`rig_data.py`, `assets/players/rig.json`, `match/rig_data.gd`)
+**Step 2: the models describe themselves** (`rig_data.py`, `assets/hockey/pro/players/rig.json`, `match/rig_data.gd`)
 - Named places, for each model: the stick's butt, the usual grips, the blade's heel, middle, toe and tip; the four corners of
   the steel under each skate; shoulders, elbows, wrists, fists, hips, knees, ankles; the top of the head, the face, the front
   of the chest and the middle of the body. `RigData.of("skater").at(skeleton, "blade_heel")` gives one where it is now.

@@ -40,13 +40,13 @@ static func make(model: String, side: String, word: String, team: Color) -> Mesh
 		var colors := GloveStyle.colors(word, team)
 		for i in 4:
 			look.set_shader_parameter(["leather", "palm", "lace", "edge"][i], colors[i])
-		look.set_shader_parameter("grain", load("res://watch/assets/players/materials/leather.png"))
-		look.set_shader_parameter("label", load("res://watch/assets/gloves/label.png"))
-		look.set_shader_parameter("stamp", load("res://watch/assets/gloves/stamp.png"))
+		look.set_shader_parameter("grain", load("res://assets/shared/players/materials/leather.png"))
+		look.set_shader_parameter("label", load("res://assets/baseball/shared/gloves/label.png"))
+		look.set_shader_parameter("stamp", load("res://assets/baseball/shared/gloves/stamp.png"))
 		look.set_shader_parameter("maker", GloveStyle.read(word)[5])
 		_looks[key] = look
 	var made := MeshInstance3D.new()
-	made.mesh = load("res://watch/assets/gloves/%s.res" % model)
+	made.mesh = load("res://assets/baseball/shared/gloves/%s.res" % model)
 	made.material_override = _looks[key]
 	if side == "R":
 		made.scale.x = -1.0

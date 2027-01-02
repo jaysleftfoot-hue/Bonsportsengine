@@ -25,7 +25,7 @@ func dress() -> void:
 	label = _wide(650, 96, 0.0, "NunitoSans")
 	body = label
 	strong = _wide(800, 98, 0.0, "NunitoSans")
-	crest = load("res://watch/players/fonts/AlfaSlabOne-Regular.ttf")
+	crest = load("res://assets/shared/fonts/lettering/AlfaSlabOne-Regular.ttf")
 	ink = Color("f4f4f2")
 	quiet = Color("b9bcc0")
 	box = Color("17181a")

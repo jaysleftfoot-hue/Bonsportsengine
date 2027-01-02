@@ -39,7 +39,7 @@ func backdrop() -> Array:
 
 
 func behind(_on: Node, _world: World) -> Texture2D:
-	return load("res://art/football/studio.webp")
+	return load("res://assets/football/pro/studio.webp")
 
 
 func frame(on: Canvas) -> void:

@@ -3,7 +3,7 @@ extends RefCounted
 ## Whose recordings the game uses. The same list is in sounds/CREDITS.txt, for when the sounds are used somewhere else.
 ## The ones with CC BY have to be named wherever the game goes; CC0 ones do not, but are named all the same.
 
-const FILE := "res://sounds/CREDITS.txt"
+const FILE := "res://assets/hockey/pro/sounds/CREDITS.txt"
 const BY := "CC BY 4.0"
 const BY_LINK := "https://creativecommons.org/licenses/by/4.0/"
 const ZERO := "CC0 1.0"

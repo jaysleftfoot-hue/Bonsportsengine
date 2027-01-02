@@ -295,7 +295,7 @@ func _test_recording() -> void:
 
 # --- The pose at the post ---
 
-const GOALIE := preload("res://assets/players/goalie.glb")
+const GOALIE := preload("res://assets/hockey/pro/players/goalie.glb")
 ## Where the post is from the middle of the figure, how thick it is and how high the crossbar.
 const POST_AT := 0.914 - PostHug.POST_SPOT.y
 const POST_THICK := 0.03

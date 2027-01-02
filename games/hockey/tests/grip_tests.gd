@@ -29,7 +29,7 @@ func _initialize() -> void:
 
 ## The shaft lies in the hollow of a closed fist: nothing of the glove runs through it, and there is glove all round it.
 func _test_gloves() -> void:
-	var model: Node3D = (load("res://assets/players/skater.glb") as PackedScene).instantiate()
+	var model: Node3D = (load("res://assets/hockey/pro/players/skater.glb") as PackedScene).instantiate()
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	for side: String in ["hand_L", "hand_R"]:
 		var nearest := INF

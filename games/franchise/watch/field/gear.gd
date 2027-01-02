@@ -14,10 +14,10 @@ static func make(kind: String, main: Color, second: Color, pads := Color.BLACK, 
 		look.set_shader_parameter("main", main)
 		look.set_shader_parameter("second", pads if kind == "umpire_mask" else second)
 		look.set_shader_parameter("steel", steel)
-		look.set_shader_parameter("grain", load("res://watch/assets/players/materials/leather.png"))
+		look.set_shader_parameter("grain", load("res://assets/shared/players/materials/leather.png"))
 		_looks[key] = look
 	var made := MeshInstance3D.new()
-	made.mesh = load("res://watch/assets/gear/%s.res" % kind)
+	made.mesh = load("res://assets/baseball/shared/gear/%s.res" % kind)
 	made.material_override = _looks[key]
 	return made
 

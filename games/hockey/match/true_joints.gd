@@ -4,7 +4,7 @@ extends RefCounted
 ## a stick he reaches with, his back, his neck and his shoulders stop at the furthest a player's go. The back and the neck are held in before
 ## his arms and legs are put in their places, and the shoulders last of all: a hand that would need more than that comes along with its arm.
 
-## The back and the neck in the order they carry each other. How far each goes is in assets/players/rig.json.
+## The back and the neck in the order they carry each other. How far each goes is in assets/hockey/pro/players/rig.json.
 const COLUMN: Array[String] = ["spine", "chest", "neck", "head"]
 const NECK: Array[String] = ["neck", "head"]
 ## How far behind him an upper arm goes, as the sine of it: hanging, straight out to the side, and above his head.

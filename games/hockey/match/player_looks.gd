@@ -5,9 +5,9 @@ extends RefCounted
 ##
 ## Pictures and gear are shared by everyone. A head is made for each player from one model, see HeadShapes.
 
-const HEADS_MODEL := preload("res://assets/players/heads.glb")
-const GOALIE_MODEL := preload("res://assets/players/goalie_gear.glb")
-const FACES := "res://assets/players/faces/"
+const HEADS_MODEL := preload("res://assets/hockey/pro/players/heads.glb")
+const GOALIE_MODEL := preload("res://assets/hockey/pro/players/goalie_gear.glb")
+const FACES := "res://assets/shared/players/faces/"
 const SKIN_SHADER := preload("res://match/skin.gdshader")
 const HAIR_SHADER := preload("res://match/hair.gdshader")
 const FUZZ_SHADER := preload("res://match/fuzz.gdshader")

@@ -38,10 +38,10 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 		var picture := viewport.get_texture().get_image()
 		picture.convert(Image.FORMAT_RGB8)
-		picture.save_webp("res://ui/backdrops/%s.webp" % name, true, 0.85)
+		picture.save_webp("res://assets/hockey/pro/backdrops/%s.webp" % name, true, 0.85)
 		picture.resize(SOFT.x / 5, SOFT.y / 5, Image.INTERPOLATE_LANCZOS)
 		picture.resize(SOFT.x, SOFT.y, Image.INTERPOLATE_CUBIC)
-		picture.save_webp("res://ui/backdrops/%s_soft.webp" % name, true, 0.9)
+		picture.save_webp("res://assets/hockey/pro/backdrops/%s_soft.webp" % name, true, 0.9)
 		arena.queue_free()
 		await process_frame
 	quit()
