@@ -1056,6 +1056,10 @@ func _block(man: Man, other: Man) -> void:
 		# Between him and the quarterback, waiting for him: he sits in it, knees bent and the back nearly straight.
 		var line := _flat(guards - other.middle).normalized()
 		var to := other.middle + other.speed * 0.25 + line * 0.85
+		# A lineman doesn't go out to meet him: he sets back first and lets him come, on the line between him and the quarterback.
+		var holds_at := _sets_at(man)
+		if to.x > holds_at and line.x < -0.2 and other.middle.x > holds_at:
+			to = other.middle + line * ((holds_at - other.middle.x) / line.x)
 		man.lean = SITS.x
 		man.low = SITS.y
 		_go(man, to, 3.4, other.middle)
@@ -1067,7 +1071,9 @@ func _block(man: Man, other: Man) -> void:
 		if far < 1.25:
 			# Beaten by strength he is walked back.
 			var goes := rush.left_of(man, time).y
-			man.work(other, -_flat(guards - other.middle) if goes == 0.0 else _flat(guards - other.middle), 1.6 if goes == 0.0 else goes)
+			# Otherwise he holds his ground where he has set, and pushes back the harder the further he has been moved from there.
+			var holds := lerpf(HOLDS.x, HOLDS.y, smoothstep(-0.2, HOLDS.z, holds_at - man.middle.x))
+			man.work(other, -_flat(guards - other.middle) if goes == 0.0 else _flat(guards - other.middle), holds if goes == 0.0 else goes)
 	else:
 		var ahead_of := other.middle + other.speed * clampf(far * 0.12, 0.0, 0.5)
 		if far > 1.4:
@@ -1197,6 +1203,20 @@ const GATHERS := 0.42
 const ARMS_OUT := 0.70
 ## Lean and height of a pass blocker who waits for his man.
 const SITS := Vector2(0.28, 0.74)
+
+
+## How far behind his stance a pass blocker sets, in metres, and how long he takes to get there, in seconds.
+const SETS_BACK := {"LT": 1.3, "LG": 0.75, "C": 0.55, "RG": 0.75, "RT": 1.3, "TE": 1.0}
+const SETS_IN := 0.75
+## How fast he pushes forward when he stands where he has set, and when he has been moved back by the third number, in m/s and metres.
+const HOLDS := Vector3(0.3, 1.6, 0.8)
+
+
+## The depth a pass blocker keeps to now. Who is no lineman has none: he steps up to whoever comes.
+func _sets_at(man: Man) -> float:
+	if man.team != 0 or not SETS_BACK.has(man.place):
+		return INF
+	return _stood[man.id].x - (SETS_BACK[man.place] as float) * smoothstep(0.0, SETS_IN, time)
 
 
 func _hands_on(man: Man, other: Man) -> void:
