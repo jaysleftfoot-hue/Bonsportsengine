@@ -116,6 +116,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	LiveCores.let_go(true)
 	RenderingServer.frame_pre_draw.disconnect(_settle_ball)
 
 

@@ -44,21 +44,63 @@ static func _reach(first: BseParts, beside: Dictionary, group_of: Dictionary, gr
 		next.append_array(beside.get(one, []))
 
 
-## Works out all groups for this picture: this core takes the first one, the others take the rest. Does nothing when somebody has to
-## wait for the engine, then it works them out itself.
+## What is left to do in a picture. Every core takes the next group as soon as it is done with one.
+class Work:
+	var groups: Array = []
+	var done := Semaphore.new()
+	var _next := 0
+	var _lock := Mutex.new()
+
+	## Works out the next group, or returns false when somebody has each of them.
+	func takes_one() -> bool:
+		_lock.lock()
+		var number := _next
+		_next += 1
+		_lock.unlock()
+		if number >= groups.size():
+			return false
+		for body: LiveBody in groups[number]:
+			body.work_ahead()
+		return true
+
+	func helps(_number: int) -> void:
+		while takes_one():
+			done.post()
+
+
+## Helpers of the last pictures who haven't been let go yet. One who comes late finds nothing left to do.
+static var _helpers: Array[int] = []
+
+
+## Lets go of all helpers who are done, or waits for all of them when nothing more is to come.
+static func let_go(all := false) -> void:
+	for i in range(_helpers.size() - 1, -1, -1):
+		if all or WorkerThreadPool.is_group_task_completed(_helpers[i]):
+			WorkerThreadPool.wait_for_group_task_completion(_helpers[i])
+			_helpers.remove_at(i)
+
+
+## Works out all groups for this picture: this core the first one, and then it shares the rest with the others. It only waits for groups
+## another core has begun, never for a core that is busy with something else. Does nothing when somebody has to wait for the engine,
+## then that works them out itself.
 static func work_out(groups: Array) -> void:
 	for group: Array[LiveBody] in groups:
 		for body in group:
 			if not body.gets_ready():
 				return
-	var rest := groups.slice(1)
+	let_go()
+	var work := Work.new()
+	work.groups = groups.slice(1)
 	# The long ones first, or the last core to finish has one of them.
-	rest.sort_custom(func(one: Array, two: Array) -> bool: return one.size() > two.size())
-	var work := func(number: int) -> void:
-		for body: LiveBody in rest[number]:
-			body.work_ahead()
-	var task := WorkerThreadPool.add_group_task(work, rest.size(), -1, true) if rest else -1
+	work.groups.sort_custom(func(one: Array, two: Array) -> bool: return one.size() > two.size())
+	var left := work.groups.size()
+	var cores := mini(left, OS.get_processor_count() - 1)
+	# When the others didn't even get to the last two pictures, they are busy, and this one does it alone.
+	if cores > 0 and _helpers.size() < 2:
+		_helpers.append(WorkerThreadPool.add_group_task(work.helps, cores, cores, true))
 	for body: LiveBody in groups[0]:
 		body.work_ahead()
-	if rest:
-		WorkerThreadPool.wait_for_group_task_completion(task)
+	while work.takes_one():
+		left -= 1
+	for group in left:
+		work.done.wait()
