@@ -700,6 +700,10 @@ func _think() -> void:
 			if hold.on == ball.holder and hold.man.team != hold.on.team and not _in_pocket(ball.holder):
 				hold.lifts = LIFTS if hold.on.limp else LIFTS_UP
 	# Who goes down with him keeps squeezing until they both lie there.
+	if over < 0.0 and ball.holder != null and _in_pocket(ball.holder):
+		for hold in crowd.holds.duplicate():
+			if hold.man.limp and hold.on == ball.holder and hold.man.team != hold.on.team and crowd.hands_on(hold.man, hold.on) == 1:
+				_other_arm(hold.man, ball.holder, hold)
 	if KEEPS_ON > 0.0 and over < 0.0 and ball.holder != null and not _in_pocket(ball.holder):
 		for hold in crowd.holds.duplicate():
 			if hold.man.limp and hold.on == ball.holder and hold.man.team != hold.on.team:
@@ -732,13 +736,57 @@ func _think() -> void:
 const LIES_FOR := 0.9
 const ARMS_STAY := 0.7
 const RESTS := 120.0
-const STAYS_BY := 700.0
+const STAYS_BY := 900.0
 ## Who had him and went down with him, and where his arms go: round him, even where a hand was torn off.
 var _down_with := {}
 
 
 func _lies_on(man: Man) -> bool:
 	return _down_with.has(man.id)
+
+
+## Who brings a man down doesn't stay standing over him: this long after the runner has lost his feet, in seconds, the nearest two who have
+## him or lean on him give up their own feet too. Their weight is part of the tackle. Estimates.
+const GIVES_UP_FEET := 0.12
+const TOUCHES := 0.12
+
+
+func over_or(otherwise: float) -> float:
+	return over if over >= 0.0 else otherwise
+
+
+func _go_along(has: Man) -> void:
+	var near: Array[Man] = []
+	var down := 0
+	for man in crowd.men:
+		if man.team != 1 - has.team:
+			continue
+		if man.limp:
+			down += int(_down_with.has(man.id))
+		elif crowd.hands_on(man, has) > 0 or _has_since.has(man.id) and _body_gap(man, has) < TOUCHES:
+			near.append(man)
+	near.sort_custom(func(a: Man, b: Man) -> bool: return crowd.hands_on(a, has) * 10.0 - _body_gap(a, has) > crowd.hands_on(b, has) * 10.0 - _body_gap(b, has))
+	for man: Man in near.slice(0, maxi(0, 2 - down)):
+		var part := 2
+		for hold in crowd.holds:
+			if hold.man == man and hold.on == has:
+				part = hold.part
+		man.goes_down(crowd.now)
+		_down_with[man.id] = part
+
+
+## A runner who is going down covers the ball with his free hand as well, as far as that hand can get there.
+func _covers_ball(has: Man) -> void:
+	var has_it := 0 if has.x[7].distance_to(ball.at) < has.x[8].distance_to(ball.at) else 1
+	var k := 1 - has_it
+	for i in 2:
+		has.hand_to[i] = Vector3.INF
+	if _in_pocket(has) or has.rises >= 0:
+		return
+	var from := has.x[3 + k]
+	var to := ball.at + (from - ball.at).normalized() * 0.11
+	has.hand_to[k] = from + (to - from).limit_length((has.long[15 + k] + has.long[17 + k]) * 0.9)
+	has.hugs = true
 
 
 ## Whoever brought him down lands with his arms round him and leaves them there. Nobody lets go in mid-fall to prop himself up.
@@ -750,6 +798,9 @@ func _keeps_arms_round() -> void:
 	for hold in crowd.holds:
 		if hold.on == has and hold.man.team != has.team and hold.man.limp:
 			_down_with[hold.man.id] = hold.part
+	if crowd.now > has.down_at + GIVES_UP_FEET and time < over_or(INF) + 0.1:
+		_go_along(has)
+	_covers_ball(has)
 	if over >= 0.0 and time <= over + STEP * 1.5:
 		# The runner has landed, and whoever still has both arms round him comes down with him.
 		for man in crowd.men:
@@ -761,9 +812,9 @@ func _keeps_arms_round() -> void:
 	for man in crowd.men:
 		if not man.limp or not _down_with.has(man.id) or man.rises >= 0:
 			continue
-		if crowd.hands_on(man, has) > 0 and (over >= 0.0 or crowd.hands_on(man, has) == 1):
+		if crowd.hands_on(man, has) > 0 or _body_gap(man, has) < 0.3:
 			# His chest stays against him: arms that hold are bent, and only who lies away from him would have to stretch them.
-			crowd.pull_in(man, has, _down_with[man.id], lerpf(STAYS_BY, 0.0, smoothstep(0.25, ARMS_STAY, time - over)) if over >= 0.0 else STAYS_BY)
+			crowd.pull_in(man, has, _down_with[man.id], lerpf(STAYS_BY, 0.0, smoothstep(0.25, ARMS_STAY, time - over)) if over >= 0.0 else STAYS_BY, true)
 		for k in 2:
 			var held := false
 			for hold in crowd.holds:
@@ -788,7 +839,7 @@ func _keeps_arms_round() -> void:
 			man.hugs = true
 			if not held and (over < 0.0 or time < over + 0.3):
 				crowd.take_hold(man, k, has, RESTS * 2.0, ON_SHINS if part >= 10 else ON_HIM, 0.05)
-				if over >= 0.0 and crowd.holds.back().man == man:
+				if over >= 0.0 and not crowd.holds.is_empty() and crowd.holds.back().man == man:
 					crowd.holds.back().rests = true
 
 
@@ -833,7 +884,7 @@ func _room(man: Man) -> void:
 	var fights := ball.holder != null and ball.holder.place != "QB"
 	var aside := Vector3.ZERO
 	for other in crowd.men:
-		if other == man or other == ball.holder and other.team != man.team or fights and other.team != man.team and not other.limp:
+		if other == man or other == ball.holder and other.team != man.team and over < 0.0 or fights and other.team != man.team and not other.limp:
 			continue
 		var to := _flat(other.middle - man.middle)
 		var far := to.length()
@@ -2554,6 +2605,11 @@ func _drag_down(man: Man, has: Man) -> void:
 					crowd.pull_in(man, has, hold.part, hold.most * ARMS_PULL)
 				man.hand_to[hold.hand] = pulls + man.facing.x * (0.14 - 0.28 * hold.hand) if sacks else _slides_round(man, has, hold)
 				_closes_round(hold, has)
+	elif sacks:
+		# One hand on the passer is no sack: the other arm comes round him too.
+		for hold in crowd.holds.duplicate():
+			if hold.man == man and hold.on == has:
+				_other_arm(man, has, hold)
 	if sacks:
 		if since > LANDS_ON_HIM - man.rating("Tackling", 55.0) * 0.002:
 			man.goes_down(crowd.now)

@@ -42,6 +42,8 @@ class Clinch:
 	var at := 0.5
 	var most := 1000.0
 	var spent := 0.0
+	## Both have lost their feet: his arms pull his chest down onto the other one, and his back tips over with it.
+	var bows := false
 
 const STEPS := 4
 const ROUNDS := 2
@@ -388,6 +390,8 @@ func _meet(one: BseAthlete, a: int, two: BseAthlete, b: int, h: float, group := 
 	two.x[k] = r + by * ((1.0 - w) * mk)
 	two.x[l] = two.x[l] + by * (w * ml)
 	if one != two:
+		one.struck = one.struck or not two.limp
+		two.struck = two.struck or not one.limp
 		var key := one.id * 100 + two.id
 		var sum: float = pushed.get(key, 0.0) + push / h
 		pushed[key] = sum
@@ -515,8 +519,9 @@ func prop_off(man: BseAthlete, on: BseAthlete, least: float, most: float) -> voi
 
 
 ## Who has his arms round somebody bends them: his shoulders come to the part he holds, and that part to them.
-func pull_in(man: BseAthlete, on: BseAthlete, part: int, most: float) -> void:
+func pull_in(man: BseAthlete, on: BseAthlete, part: int, most: float, bows := false) -> void:
 	var clinch := Clinch.new()
+	clinch.bows = bows
 	clinch.man = man
 	clinch.on = on
 	clinch.part = part
@@ -539,12 +544,19 @@ func _pulls_in(clinch: Clinch, h: float) -> void:
 	if far <= near:
 		return
 	# The whole trunk comes along, chest and hips, so that it pulls him and not only bends him.
-	var mine := (man.light[1] + man.light[9] * 0.25 + man.light[10] * 0.25) / 2.25
+	var mine := man.light[1] if clinch.bows else (man.light[1] + man.light[9] * 0.25 + man.light[10] * 0.25) / 2.25
 	var free := mine + (1.0 - u) * (1.0 - u) * on.light[k] + u * u * on.light[l]
 	var by := minf((far - near) * PULLS_BY * h / free, maxf(clinch.most * h * h - clinch.spent, 0.0))
 	clinch.spent += by
 	var push := way / far * by
 	# Squeezing brings two men together, it doesn't carry one of them.
+	if clinch.bows:
+		man.x[1] += push * man.light[1]
+		# What pulls the one down on him doesn't hold the other one up: he already lies on him with the rest of his weight.
+		push.y = maxf(push.y, 0.0)
+		on.x[k] -= push * ((1.0 - u) * on.light[k])
+		on.x[l] -= push * (u * on.light[l])
+		return
 	push.y = maxf(push.y, 0.0)
 	man.x[1] += push * 0.5 * man.light[1]
 	man.x[9] += push * 0.25 * man.light[9]
