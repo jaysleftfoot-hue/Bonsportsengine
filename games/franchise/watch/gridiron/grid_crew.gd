@@ -163,7 +163,14 @@ func bring(play: GridPlay, side: int) -> void:
 		men[22 + i] = _officials[i]
 	for man in men:
 		man.visible = true
+		man.wearer.afresh()
+	_cut = true
 	ball.visible = true
+
+
+## Whether the picture has just cut to this play, and in how many goes the hands find what they hold then, before anybody sees them.
+var _cut := false
+const FINDS := 8
 
 
 ## The play at a time of its film, in seconds from its first step.
@@ -173,6 +180,10 @@ func show_at(time: float, delta: float) -> void:
 	play.rewind(int(at))
 	remember()
 	play.rewind(int(at) + 1)
+	if _cut:
+		_cut = false
+		for k in FINDS:
+			draw(at - int(at), 1.0 / 30)
 	draw(at - int(at), delta)
 	for body in play.crowd.men:
 		if not body.limp:

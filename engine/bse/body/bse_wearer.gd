@@ -149,6 +149,20 @@ func _turn(name: String, own: Basis, above: Basis) -> void:
 	skeleton.set_bone_pose_rotation(_bone[name], (_before[name] as Quaternion) * (above.transposed() * own).get_rotation_quaternion() * (_after[name] as Quaternion))
 
 
+## The picture cuts to another moment: nothing of how his arms, hands and eyes were on their way before counts any more.
+func afresh() -> void:
+	for i in 2:
+		_wrist[i] = Vector3.INF
+		_rests[i] = Vector3.INF
+		_pole[i] = Vector3.ZERO
+		_draws[i] = Vector3.ZERO
+		_lies[i] = 0.0
+		_swing[i] = 0.0
+		_back[i] = 0.0
+		_shut_now[i] = -1.0
+	_look = Vector2.ZERO
+
+
 ## `p` are the body's points now, in the space of the skeleton's parent, and `limp` whether nobody is at home in it.
 func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 	var small := 1.0 / _scale
