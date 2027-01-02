@@ -586,12 +586,6 @@ func _note(what: String) -> void:
 	log.append({"what": what, "time": time})
 
 
-## A runner who came down on top of the men who have him lies there: nothing of him touches the grass, but he goes nowhere any more. So
-## long until the whistle then, in seconds, and how low his hips are, in metres. Estimates.
-const LIES_ON_THEM := 0.20
-const LIES_LOW := 0.70
-
-
 func _after() -> void:
 	if checks and tick % 2 == 0:
 		var now := crowd.deepest()
@@ -609,8 +603,8 @@ func _after() -> void:
 	if ball.holder:
 		var man := ball.holder
 		spot = ball.at.x / 0.9144
-		# Held and no longer gaining ground: the whistle goes, also when he still sways to and fro.
-		if spot * _way() > _stuck_at + 0.25 or crowd.held(man) == 0 or man == man_at("QB") or _flat(man.speed).length() > STILL_GOES:
+		# Held and no longer gaining ground: the whistle goes, also when he still sways to and fro. So it does for whoever lies on top of others.
+		if spot * _way() > _stuck_at + 0.25 or not man.limp and (crowd.held(man) == 0 or man == man_at("QB")) or _flat(man.speed).length() > STILL_GOES:
 			_stuck = 0.0
 			_stuck_at = spot * _way()
 		else:
@@ -632,7 +626,7 @@ func _after() -> void:
 					if hold.on == man and hold.man.team == 1 and not hold.man.limp and hold.man.speed.length() > 1.0:
 						hold.man.goes_down(crowd.now)
 			result = "fumble, %s has it" % ["the offense", "the defense"][recovered] if recovered >= 0 else _verdict(man, spot)
-		elif _stuck > (LIES_ON_THEM if man.limp and man.hips().y < LIES_LOW * man.size else STOPPED):
+		elif _stuck > STOPPED:
 			over = time
 			_note("%s is stopped, forward progress %.1f yards" % [man.place, _furthest * _way()])
 			result = _verdict(man, _furthest * _way())
