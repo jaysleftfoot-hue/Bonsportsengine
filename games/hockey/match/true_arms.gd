@@ -27,6 +27,12 @@ const MOST_TWIST := 1.3
 const FOLDED := 0.3
 ## How far his upper arm turns inwards at ease, with the elbow ahead of him and straight out to the side, in radians.
 const EASY_TURN := Vector2(1.5, 1.05)
+## How far to the little finger's side of a fist the wrist is, in metres.
+const LEANS := 0.050
+## How far a hand that holds nothing comes round into line with its forearm: a loose one hangs a little to the side of its little finger.
+const HANGS_IN := 0.45
+## How far a hand on the stick bends towards the palm or the back before it rolls round the shaft instead, in radians.
+const MOST_FLEX := 1.05
 ## How many ways round an elbow is tried where the one it has won't do.
 const TRIES := 24
 ## Half the width and depth of his trunk under his clothes, for his own arms, in metres. A sleeve gives a little.
@@ -124,6 +130,49 @@ func calm_palms(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float
 	# It hangs on his top hand, but is where it should be already.
 	skeleton.set_bone_global_pose(footing._stick, held)
 	_knows_palms = true
+
+
+## Where the wrist is for a hand that is placed by its fist: the heel of a hand that holds a stick lies off to the little finger's
+## side, so that the shaft runs slanted across the palm. The glove is modelled that way (LEANS in tools/players/gloves.py).
+static func wrist_of(hand: Transform3D) -> Vector3:
+	return hand.origin - hand.basis.z.normalized() * LEANS
+
+
+## Brings each forearm to its wrist, the elbow on the same side as before. A hand that holds nothing turns in line with its forearm.
+func meet_wrists(skeleton: Skeleton3D, footing: SkaterFigure.Footing, free: float) -> void:
+	var stick := skeleton.get_bone_global_pose(footing._stick)
+	for which in 2:
+		var limb := footing._arm if which == 0 else footing._top_arm
+		var off := maxf(free, footing.hangs) if which == 0 else top_free
+		var hand := skeleton.get_bone_global_pose(limb[2])
+		var held := hand
+		if off > 0.0:
+			hand = Transform3D(hand.basis.rotated(hand.basis.x.normalized(), atan(LEANS / SkaterFigure.Footing.FIST) * HANGS_IN * off), hand.origin)
+			# It hangs on the wrist where that was.
+			hand.origin += wrist_of(held).lerp(held.origin, off) - wrist_of(hand)
+		var shoulder := skeleton.get_bone_global_pose(limb[0]).origin
+		var elbow := skeleton.get_bone_global_pose(limb[1]).origin
+		var wrist := wrist_of(hand)
+		var line := shoulder.direction_to(wrist)
+		var way := (elbow - shoulder).slide(line)
+		if way.length_squared() < 0.000001:
+			continue
+		way = way.normalized()
+		var a := skeleton.get_bone_rest(limb[1]).origin.length()
+		var b := skeleton.get_bone_rest(limb[2]).origin.length()
+		for again in 3 if off <= 0.0 else 0:
+			var fore := wrist - _elbow(shoulder, wrist, way, a, b)
+			var flex := atan2(fore.dot(hand.basis.x), fore.dot(hand.basis.y))
+			if absf(flex) <= MOST_FLEX + 0.01:
+				break
+			var fist := hand * Vector3(0, SkaterFigure.Footing.FIST, 0)
+			hand.basis = hand.basis.rotated(hand.basis.z.normalized(), -signf(flex) * (absf(flex) - MOST_FLEX))
+			hand.origin = fist - hand.basis.y * SkaterFigure.Footing.FIST
+			wrist = wrist_of(hand)
+			way = way.slide(shoulder.direction_to(wrist)).normalized()
+		_bend(skeleton, limb, shoulder, Transform3D(hand.basis, wrist), way, a, b)
+		skeleton.set_bone_global_pose(limb[2], hand)
+	skeleton.set_bone_global_pose(footing._stick, stick)
 
 
 ## How far his hand had to go for it. Not `moves` is for a hand that was moved already. A picture that is drawn again, with no

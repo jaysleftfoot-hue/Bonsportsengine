@@ -92,6 +92,7 @@ static func nearest(spot: Vector2) -> int:
 static func distances(middle: Vector2, size: float, pixels: int) -> ImageTexture:
 	var image := Image.create(pixels, pixels, false, Image.FORMAT_RF)
 	for y in pixels:
+		var within := false
 		for x in pixels:
 			var spot := middle + (Vector2(x + 0.5, y + 0.5) / pixels - Vector2(0.5, 0.5)) * size
 			var best := 1e9
@@ -107,7 +108,11 @@ static func distances(middle: Vector2, size: float, pixels: int) -> ImageTexture
 				var b := wall[(of + k + 1 + wall.size()) % wall.size()]
 				var near := Geometry2D.get_closest_point_to_segment(spot, a, b)
 				best = minf(best, near.distance_to(spot))
-			image.set_pixel(x, y, Color(best if Geometry2D.is_point_in_polygon(spot, wall) else -best, 0, 0))
+			# So far from the wall he is on the same side as the spot before. Asked about every one, it is wrong now and then, and that
+			# was a hole in the ground next to first base.
+			if x == 0 or best < size / pixels * 1.5:
+				within = Geometry2D.is_point_in_polygon(spot, wall)
+			image.set_pixel(x, y, Color(best if within else -best, 0, 0))
 	return ImageTexture.create_from_image(image)
 
 

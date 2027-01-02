@@ -959,6 +959,7 @@ static func take(w: World, man: Man) -> void:
 	man.pay = maxf(0.8, snappedf(({Sport.FOOTBALL: 9.0, Sport.BASKETBALL: 13.0}.get(w.sport, 6.0) as float) * exp(-w.pick / 14.0), 0.1))
 	man.raw = {}
 	if w.sport == Sport.BASEBALL:
+		GloveStyle.drafted(man)
 		Farm._sign(w, man, 5 if man.age <= 19 else 4)
 		# In July his first season still lies ahead of him.
 		man.seasons = 0 if w.drafting else 1

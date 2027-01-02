@@ -87,9 +87,10 @@ static func _card(on: Canvas, side: Canvas, name: String) -> void:
 
 
 ## The call from behind the defense's line: the offense below, everybody's job drawn out.
-static func diagram(to: Canvas, place: Rect2, name: String) -> void:
+static func diagram(to: Canvas, place: Rect2, name: String, small := false) -> void:
 	var rows := stands(name)
 	to.draw_rect(place, Color("1f5133"))
+	var part := 0.45 if small else 1.0
 	var yard := place.size.x / 54.0
 	var tall := place.size.y / 36.0
 	var line := place.end.y - tall * 8.0
@@ -115,22 +116,24 @@ static func diagram(to: Canvas, place: Rect2, name: String) -> void:
 		var from: Vector2 = at.call(rows[k][1], rows[k][2])
 		if job.begins_with("rush"):
 			var gap := float(job.substr(5))
-			_arrow(to, PackedVector2Array([from, at.call(0.2, gap), at.call(-3.6, gap * 0.6)]), RUSH)
+			_arrow(to, PackedVector2Array([from, at.call(0.2, gap), at.call(-3.6, gap * 0.6)]), RUSH, part)
 		elif job.begins_with("man"):
 			var his: Array = OURS[int(job.substr(4))]
 			to.draw_dashed_line(from, at.call(-his[0], his[1]), MAN, 2.0, 7.0, true, true)
 	for k in 11:
 		var spot: Vector2 = at.call(-OURS[k][0], OURS[k][1])
 		if k < 5:
-			to.draw_rect(Rect2(spot - Vector2(5, 5), Vector2(10, 10)), Color("dfe5ea"))
+			to.draw_rect(Rect2(spot - Vector2(5, 5) * part, Vector2(10, 10) * part), Color("dfe5ea"))
 		else:
-			to.draw_circle(spot, 5.5, Color.WHITE, true, -1, true)
+			to.draw_circle(spot, 5.5 * part, Color.WHITE, true, -1, true)
 	for k in 11:
 		var job := GridCalls.job(name, k)
 		var color := RUSH if job.begins_with("rush") else MAN if job.begins_with("man") else DEEP if GridCalls.zone(job)[3] else ZONE
 		var spot: Vector2 = at.call(rows[k][1], rows[k][2])
-		to.draw_circle(spot, 10.0, Color("0c2416"), true, -1, true)
-		to.draw_circle(spot, 8.8, color, true, -1, true)
+		to.draw_circle(spot, 10.0 * part, Color("0c2416"), true, -1, true)
+		to.draw_circle(spot, 8.8 * part, color, true, -1, true)
+		if small:
+			continue
 		to.look.say(to, Rect2(spot - Vector2(10, 10), Vector2(20, 20)), SPOTS[k], to.look.strong, 12 if SPOTS[k].length() == 1 else 10, Color("0a0d12"), HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -147,8 +150,8 @@ static func stands(name: String) -> Array:
 	return rows
 
 
-static func _arrow(to: Canvas, points: PackedVector2Array, color: Color) -> void:
-	to.draw_polyline(points, color, 2.4, true)
+static func _arrow(to: Canvas, points: PackedVector2Array, color: Color, part := 1.0) -> void:
+	to.draw_polyline(points, color, 2.4 * maxf(part, 0.6), true)
 	var ahead := (points[-1] - points[-2]).normalized()
-	var side := ahead.orthogonal() * 5.0
-	to.draw_colored_polygon(PackedVector2Array([points[-1] + ahead * 7.0, points[-1] + side, points[-1] - side]), color)
+	var side := ahead.orthogonal() * 5.0 * part
+	to.draw_colored_polygon(PackedVector2Array([points[-1] + ahead * 7.0 * part, points[-1] + side, points[-1] - side]), color)

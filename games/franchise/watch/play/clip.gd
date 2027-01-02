@@ -1,46 +1,32 @@
 class_name BallClip
 extends RefCounted
-## A recorded movement that a body aims for. Made by tools/clips/make.mjs of the shared engine, whose BseClip reads the same file: once that
-## is here it can take the place of this reader.
-##
-## Only directions are kept, so it fits every body. x is to his left, y up, and z where it goes.
+## Puts recorded movements (BseClip) under the poses of a ball player. Only directions come from a recording, so it fits every body.
+## x is to his left, y up, and z where the ball goes.
 
-var rate := 60.0
-## The moment of the first frame. 0 is when the ball leaves the hand.
-var starts := 0.0
-var _frames: Array = []
-## In the recorded pitch the fingers let go this much after its moment 0, when the forearm has come up and the hand is fastest.
-const LATE := 0.048
+var clip: BseClip
+## How long after the recording's moment 0 the move has its own: the fingers let go when the forearm has come up and the hand is fastest.
+var late := 0.048
 
 
-func _init(path: String) -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	rate = data["rate"]
-	starts = data["from"]
-	_frames = data["frames"]
-
-
-func _mixed(t: float, part: int, at: int) -> Vector3:
-	var k := clampf((t + LATE - starts) * rate, 0.0, _frames.size() - 1.001)
-	var one: Array = _frames[int(k)][part]
-	var two: Array = _frames[int(k) + 1][part]
-	return Vector3(one[at], one[at + 1], one[at + 2]).lerp(Vector3(two[at], two[at + 1], two[at + 2]), k - floorf(k)).normalized()
+func _init(path: String, after := 0.048) -> void:
+	clip = BseClip.from_file(path)
+	late = after
 
 
 ## Which way the trunk goes up from the hips.
 func up(t: float) -> Vector3:
-	return _mixed(t, 0, 0)
+	return clip.up(t + late)
 
 
 ## How far hips (1) or shoulders (2) are turned to his left, in radians.
 func yaw(t: float, part: int) -> float:
-	var k := clampf((t + LATE - starts) * rate, 0.0, _frames.size() - 1.001)
-	return -deg_to_rad(lerpf(_frames[int(k)][part], _frames[int(k) + 1][part], k - floorf(k)))
+	var both := clip.turns(t + late)
+	return -both.x if part == 1 else -both.y
 
 
 ## 0 thigh, 1 shin, 2 upper arm, 3 forearm; side is 0 for left.
 func limb(t: float, which: int, side: int) -> Vector3:
-	return _mixed(t, 3, (which * 2 + side) * 3)
+	return clip.limb(t + late, which, side)
 
 
 # What a body of BodyPose measures: from the pelvis to a hip, and the thigh, the shin, the two parts of an arm; the shoulder by the chest.
@@ -50,6 +36,10 @@ const SHIN := 0.506
 const UPPER := 0.325
 const FORE := 0.267
 const SHOULDER := Vector3(0.221, 0.237, 0.0)
+## How far the lead arm of a batter is stretched at most.
+const ARM := 0.545
+## And his front leg from hip to ankle when he hits.
+const STIFF := 0.970
 ## How much of a lean is in the hips and how much in the chest: the back bends.
 const LOW := 0.70
 const HIGH := 1.21
@@ -57,14 +47,15 @@ const HIGH := 1.21
 
 ## Puts the recorded pitch under the poses of our own: those say how it begins and ends, how hands, ball and feet are turned, where
 ## the front foot lands and where the ball leaves the hand. What lies between is how a pitcher really does it.
-static func pitch(times: PackedFloat32Array, own: Callable, path: String) -> Array:
-	return _over(times, own, path, {"body": [-1.30, -0.95, 0.30, 0.74], "arms": [-0.86, -0.56, 0.26, 0.62], "legs": true, "trunk": 1.0, "other_arm": 1.0, "after": 0.22})
+## roll: how much farther he leans away from his arm than the recorded man. glove: how much of the recorded glove arm there is.
+static func pitch(times: PackedFloat32Array, own: Callable, path: String, roll := 0.0, glove := 1.0) -> Array:
+	return _over(times, own, path, {"body": [-1.30, -0.95, 0.30, 0.74], "arms": [-0.86, -0.56, 0.26, 0.62], "legs": true, "trunk": 1.0, "other_arm": glove, "after": 0.22, "roll": roll})
 
 
 ## A throw from the field has the trunk and the arms of the recorded one. Its step is shorter, so the legs stay those of our own poses
 ## and the trunk leans less.
-static func throws(times: PackedFloat32Array, own: Callable, path: String) -> Array:
-	return _over(times, own, path, {"body": [-0.44, -0.26, 0.16, 0.50], "arms": [-0.44, -0.20, 0.16, 0.46], "legs": false, "trunk": 0.75, "other_arm": 0.45, "after": 0.12})
+static func throws(times: PackedFloat32Array, own: Callable, path: String, trunk := 0.75) -> Array:
+	return _over(times, own, path, {"body": [-0.44, -0.26, 0.16, 0.50], "arms": [-0.44, -0.20, 0.16, 0.46], "legs": false, "trunk": trunk, "other_arm": 0.45, "after": 0.12})
 
 
 static func _over(times: PackedFloat32Array, own: Callable, path: String, how: Dictionary) -> Array:
@@ -91,6 +82,8 @@ static func _over(times: PackedFloat32Array, own: Callable, path: String, how: D
 			own.call(t, v)
 			var was := BodyPose.chest(v)
 			var body := smoothstep(in_body[0], in_body[1], t) * (1.0 - smoothstep(in_body[2], in_body[3], t))
+			# The lift is his own: the recorded man kicks his leg out and lies back with it.
+			var lift := (1.0 - smoothstep(-0.64, -0.40, t)) if legs else 0.0
 			var arms := smoothstep(in_arms[0], in_arms[1], t) * (1.0 - smoothstep(in_arms[2], in_arms[3], t))
 			var new := clip._row(v, t, lands, plants)
 			if not legs:
@@ -100,17 +93,22 @@ static func _over(times: PackedFloat32Array, own: Callable, path: String, how: D
 					BodyPose.write(new, at, BodyPose.read(v, at).lerp(BodyPose.read(made, at), trunk))
 				for at: int in [BodyPose.HAND_L, BodyPose.HAND_R, BodyPose.ELBOW_L, BodyPose.ELBOW_R]:
 					BodyPose.write(new, at, BodyPose.read(made, at))
+			new[BodyPose.TRUNK + 2] += float(how.get("roll", 0.0)) * smoothstep(-0.24, -0.04, t) * (1.0 - smoothstep(0.03, 0.24, t))
 			if pass_of == 0:
 				# The ball leaves from where it always did.
-				lets_go = was * (BodyPose.read(v, BodyPose.HAND_R) - BodyPose.CHEST) - BodyPose.chest(new) * (BodyPose.read(new, BodyPose.HAND_R) - BodyPose.CHEST)
+				# In a throw from the field his arm is as long as in our own pose, whatever his chest does.
+				var hangs := BodyPose.CHEST + (Vector3.ZERO if legs else Vector3(-SHOULDER.x, SHOULDER.y, SHOULDER.z))
+				lets_go = was.basis * (BodyPose.read(v, BodyPose.HAND_R) - hangs) - BodyPose.chest(new).basis * (BodyPose.read(new, BodyPose.HAND_R) - hangs) if not legs else was * (BodyPose.read(v, BodyPose.HAND_R) - BodyPose.CHEST) - BodyPose.chest(new) * (BodyPose.read(new, BodyPose.HAND_R) - BodyPose.CHEST)
 				break
 			for k in BodyPose.HEAD:
-				new[k] = lerpf(v[k], new[k], body)
+				new[k] = lerpf(v[k], new[k], body * (1.0 - 0.7 * lift))
 			for at: int in [BodyPose.FOOT_L, BodyPose.FOOT_R]:
 				for k in 3:
-					new[at + k] = lerpf(v[at + k], new[at + k], body)
+					new[at + k] = lerpf(v[at + k], new[at + k], body * (1.0 - (lift if at == BodyPose.FOOT_L else 0.0)))
 			for k in 2:
-				new[BodyPose.KNEES + k] = lerpf(v[BodyPose.KNEES + k], new[BodyPose.KNEES + k], body)
+				new[BodyPose.KNEES + k] = lerpf(v[BodyPose.KNEES + k], new[BodyPose.KNEES + k], body * (1.0 - (lift if k == 0 else 0.0)))
+			if legs:
+				_bows(new, t)
 			var chest := BodyPose.chest(new)
 			new[BodyPose.HEAD] += v[BodyPose.PELVIS] + v[BodyPose.TRUNK] - new[BodyPose.PELVIS] - new[BodyPose.TRUNK]
 			var close := smoothstep(-0.20, 0.0, t) * (1.0 - smoothstep(0.0, after, t))
@@ -126,6 +124,12 @@ static func _over(times: PackedFloat32Array, own: Callable, path: String, how: D
 					BodyPose.write(new, elbow, BodyPose.read(v, elbow).normalized().lerp(BodyPose.read(new, elbow), share))
 				else:
 					_arm_between(new, side, BodyPose.read(v, hand), BodyPose.read(v, elbow), goes, BodyPose.read(new, elbow), share)
+					if side == 1:
+						# His arm stays long until it is well past the ball.
+						var from := BodyPose.CHEST + Vector3(-SHOULDER.x, SHOULDER.y, SHOULDER.z)
+						var arm := BodyPose.read(new, hand) - from
+						var out := smoothstep(-0.060, -0.012, t) * (1.0 - smoothstep(0.07, 0.17, t))
+						BodyPose.write(new, hand, from + arm.normalized() * lerpf(arm.length(), maxf(arm.length(), 0.618), out))
 			# His hand is turned to the plate as it always was when the ball leaves, whatever his chest does.
 			var turned := chest.basis.inverse() * was.basis
 			for at: int in [BodyPose.PALM_R, BodyPose.FINGERS_R]:
@@ -134,6 +138,19 @@ static func _over(times: PackedFloat32Array, own: Callable, path: String, how: D
 			made_times.append(t)
 			rows.append(new)
 	return [made_times, rows]
+
+
+## After a hard pitch his chest goes down over the front leg and the foot he pushed off with comes up behind him.
+static func _bows(v: PackedFloat32Array, t: float) -> void:
+	var bow := smoothstep(0.0, 0.20, t) * (1.0 - smoothstep(0.32, 0.68, t))
+	v[BodyPose.PELVIS + 1] = lerpf(v[BodyPose.PELVIS + 1], maxf(v[BodyPose.PELVIS + 1], 1.02), bow)
+	v[BodyPose.TRUNK + 1] = lerpf(v[BodyPose.TRUNK + 1], maxf(v[BodyPose.TRUNK + 1], 0.40), bow)
+	v[BodyPose.PELVIS + 2] *= 1.0 - 0.7 * bow
+	v[BodyPose.TRUNK + 2] *= 1.0 - 0.7 * bow
+	var kick := smoothstep(0.04, 0.25, t) * (1.0 - smoothstep(0.33, 0.64, t))
+	var foot := Vector3(v[BodyPose.HIPS] - 0.16, 0.88, v[BodyPose.HIPS + 2] - 0.60)
+	BodyPose.write(v, BodyPose.FOOT_R, BodyPose.read(v, BodyPose.FOOT_R).lerp(foot, kick))
+	v[BodyPose.FOOT_R + 4] = lerpf(v[BodyPose.FOOT_R + 4], 1.9, kick)
 
 
 ## An arm some way from one pose to another, upper arm and forearm each turning there, so that the elbow never jumps over.
@@ -173,11 +190,13 @@ static func _ankle(v: PackedFloat32Array, side: int) -> Vector3:
 
 
 func _bends(t: float, part: float, yaw_part: int) -> Vector3:
-	var all := up(t)
+	return _bent(up(t), part, yaw(t, yaw_part))
+
+
+static func _bent(all: Vector3, part: float, turns: float) -> Vector3:
 	var tilt := Vector3.UP.angle_to(all)
 	var axis := Vector3.UP.cross(all).normalized()
 	var way := Vector3.UP.rotated(axis, tilt * part) if axis.is_normalized() else Vector3.UP
-	var turns := yaw(t, yaw_part)
 	way = way.rotated(Vector3.UP, -turns)
 	return Vector3(turns, atan2(way.z, way.y), asin(clampf(way.x, -1.0, 1.0)))
 
@@ -233,3 +252,74 @@ func _points_knee(v: PackedFloat32Array, t: float, side: int, _at: Vector3) -> v
 		if way.dot(wants) > best:
 			best = way.dot(wants)
 			v[BodyPose.KNEES + side] = knees
+
+
+## The recorded swing under the poses of a batter. He stands with the plate ahead of him (z) and the pitcher at his left (x), and his own
+## poses say how he loads, where his feet are and how hands and bat go to the ball. How hips and shoulders turn one after the other, how
+## he leans over the plate and back against his front leg, and how far he goes round after it are the recorded ones.
+static func swings(times: PackedFloat32Array, own: Callable, path: String) -> Array:
+	var made := BallClip.new(path, 0.022)
+	var made_times := PackedFloat32Array()
+	var rows: Array[PackedFloat32Array] = []
+	var count := roundi((times[-1] - times[0]) * 60.0)
+	for i in count + 1:
+		var t := times[0] + i / 60.0
+		var v := PackedFloat32Array()
+		v.resize(BodyPose.SIZE)
+		own.call(t, v)
+		made_times.append(t)
+		rows.append(v)
+		var share := smoothstep(-0.34, -0.12, t) * (1.0 - 0.35 * smoothstep(0.30, 0.62, t))
+		if share <= 0.0:
+			continue
+		var was := BodyPose.chest(v)
+		var lean := made.up(t)
+		lean = Vector3(maxf(lean.z, -0.24 + (lean.z + 0.24) * 0.4), lean.y, -lean.x).normalized()
+		var low := _bent(lean, LOW, PI / 2.0 + made.yaw(t, 1))
+		var high := _bent(lean, HIGH, PI / 2.0 + made.yaw(t, 2))
+		BodyPose.write(v, BodyPose.PELVIS, BodyPose.read(v, BodyPose.PELVIS).lerp(low, share))
+		BodyPose.write(v, BodyPose.TRUNK, BodyPose.read(v, BodyPose.TRUNK).lerp(high - low, share))
+		# His head stays where it was, so his hips go out from under it: that is the weight against his front leg.
+		var now := BodyPose.chest(v)
+		for k in 3:
+			v[BodyPose.HIPS + k] += (was.origin[k] - now.origin[k]) * (1.0 if k != 1 else 0.6)
+		now = BodyPose.chest(v)
+		# As far as the arm at the knob lets him.
+		var reach := smoothstep(-0.20, -0.05, t) * (1.0 - smoothstep(0.02, 0.20, t))
+		var arm := was * (BodyPose.read(v, BodyPose.HAND_L) - BodyPose.CHEST) - now * SHOULDER
+		var short := (arm.normalized() * maxf(arm.length() - ARM, 0.0)).limit_length(0.07) * reach
+		for k in 3:
+			v[BodyPose.HIPS + k] += short[k]
+		# Against a front leg that gets straight.
+		var stiff := smoothstep(-0.11, -0.01, t) * (1.0 - smoothstep(0.30, 0.60, t))
+		if stiff > 0.0:
+			var hip := BodyPose.read(v, BodyPose.HIPS) + Vector3(0, BodyPose.HIP_HIGH, -0.03) + BodyPose.turned(v[BodyPose.PELVIS], v[BodyPose.PELVIS + 1], v[BodyPose.PELVIS + 2]) * HIP
+			var leg := hip - BodyPose.read(v, BodyPose.FOOT_L) - _ankle(v, 0)
+			var push := leg.normalized() * maxf(STIFF - leg.length(), 0.0) * stiff
+			for k in 3:
+				v[BodyPose.HIPS + k] += push[k]
+		now = BodyPose.chest(v)
+		# The front foot opens when the shoulders have gone by.
+		v[BodyPose.FOOT_L + 3] += 0.75 * smoothstep(0.04, 0.26, t)
+		v[BodyPose.KNEES] -= 0.15 * smoothstep(0.04, 0.26, t)
+
+		# And his eyes stay on the same spot.
+		var eyes := now.basis.inverse() * was.basis * BodyPose.turned(v[BodyPose.HEAD], v[BodyPose.HEAD + 1], 0.0) * Vector3.BACK
+		v[BodyPose.HEAD] = clampf(atan2(eyes.x, eyes.z), -1.45, 1.45)
+		v[BodyPose.HEAD + 1] = asin(clampf(-eyes.y, -0.95, 0.95))
+		# To the ball hands and bat go their own way; after it they go round with his shoulders.
+		var holds := was.interpolate_with(now, smoothstep(0.04, 0.24, t))
+		var back := now.affine_inverse() * holds
+		for hand: int in [BodyPose.HAND_L, BodyPose.HAND_R]:
+			var at := back * (BodyPose.read(v, hand) - BodyPose.CHEST)
+			var shoulder := Vector3(SHOULDER.x if hand == BodyPose.HAND_L else -SHOULDER.x, SHOULDER.y, SHOULDER.z)
+			# As low as he wanted them, and as far out as the arm goes there.
+			var goes := now.basis * (at - shoulder)
+			if goes.length() > ARM:
+				goes.y = clampf(goes.y, -ARM * 0.70, ARM * 0.70)
+				var flat := Vector3(goes.x, 0, goes.z).normalized() * sqrt(ARM * ARM - goes.y * goes.y)
+				goes = flat + Vector3(0, goes.y, 0)
+			BodyPose.write(v, hand, shoulder + now.basis.inverse() * goes + BodyPose.CHEST)
+		for way: int in [BodyPose.BAT, BodyPose.ELBOW_L, BodyPose.ELBOW_R]:
+			BodyPose.write(v, way, back.basis * BodyPose.read(v, way))
+	return [made_times, rows]

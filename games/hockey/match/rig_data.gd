@@ -162,7 +162,8 @@ func build(player: Player, stance := "ready") -> Dictionary:
 	if base.has("stick"):
 		var ready: Dictionary = base["ready"]
 		# His stance does not widen as much as his arms and stick get longer.
-		made["blade_reach"] = shape.even * float(ready["blade_reach"]) * (1.0 + (arms - 1.0) * 0.3)
+		# And with his elbow where a real one is (BodyShape.ABOVE_ELBOW) his hands are a little closer to him in it. Only the tests read this.
+		made["blade_reach"] = shape.even * float(ready["blade_reach"]) * (1.0 + (arms - 1.0) * 0.3) * 0.965
 		var high := _leg_height(float(ready["hips"]), shape) + above * (float(ready["shoulders"]) - float(ready["hips"]))
 		var long := shape.even * (float(base["arm"]) * arms + float(base["stick"]) + shape.stick)
 		made["blade_reach_most"] = above * float(ready["shoulders_forward"]) + sqrt(maxf(long * long - high * high, 0.0))

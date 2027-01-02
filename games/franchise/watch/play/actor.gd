@@ -36,6 +36,8 @@ var _calm := 0.0
 var style := 0
 ## His stance at the plate, as its place in BattingStances.ALL, and the one he has with two strikes.
 var stance := 0
+## How he pitches, as its place in Deliveries.ALL.
+var delivery := 0
 var _short := 0
 var two_strikes := false
 ## How far he has brought glove and hand together before his chest, to take the ball out. 0 to 1.
@@ -50,6 +52,8 @@ static func make(from: Man, club: Team, which: String, as_role: String) -> BallA
 	made._alive = float(absi(from.id * 6151) % 4000) * 0.01
 	made.style = absi(from.id * 7919 / 13) % BallMoves.STYLES
 	made.take_stance(from.stance if BatStance.good(from.stance) else BatStance.of(from))
+	made.take_delivery(from.delivery if PitchStyle.good(from.delivery) else PitchStyle.of(from))
+	made.figure.leather = from.glove if GloveStyle.good(from.glove) else GloveStyle.of(from)
 	made.add_child(made.figure)
 	made._still = BodyPose.make({}).duplicate()
 	made._goal = made._still.duplicate()
@@ -58,6 +62,10 @@ static func make(from: Man, club: Team, which: String, as_role: String) -> BallA
 	made.set_meta("club", club)
 	made.set_meta("which", which)
 	return made
+
+
+func take_delivery(word: String) -> void:
+	delivery = Deliveries.of(word) if role == "pitcher" else 0
 
 
 func take_stance(word: String) -> void:
@@ -108,14 +116,59 @@ func sweet() -> Vector3:
 	mover.bat_off = Vector3.ZERO
 	mover.runs = 0.0
 	mover.glove = 0.0
-	BallMoves.sample("swing", bats_left, 0.0, mover.pose, 1.0, _own("swing"))
 	mover.look = 0.0
-	mover.advance(0.0)
-	mover.advance(0.0)
-	_sweet = mover.bat_piece.transform * Vector3(0, 0.68, 0)
+	_sweet = _swings_once(Vector3.ZERO) * Vector3(0, 0.68, 0)
 	wear(was)
 	mover.put_back(held)
 	return _sweet
+
+
+## Where his bat is at contact when he goes for a ball that far from his sweet spot. He really swings: a body on its way is not where
+## it would stand.
+func _swings_once(off: Vector3, first := 0, last := 31) -> Transform3D:
+	for k in range(first, last):
+		BallMoves.sample("swing", bats_left, (k - 30) / 120.0, mover.pose, 1.0, _own("swing"))
+		reaches_for(off, (k - 30) / 120.0)
+		if k == 0:
+			mover.reset()
+		mover.advance(1.0 / 120.0)
+	return mover.bat_piece.transform
+
+
+## Before he swings he goes through it once in his mind, and aims a little differently the next time. meets in his own frame.
+func aims(off: Vector3, meets: Vector3) -> Vector3:
+	var held := mover.keep()
+	var had := mover.pose.duplicate()
+	mover.runs = 0.0
+	mover.look = 0.0
+	var bat := _swings_once(off)
+	var on := Geometry3D.get_closest_point_to_segment(meets, bat * Vector3(0, 0.58, 0), bat * Vector3(0, 0.78, 0))
+	mover.put_back(held)
+	BodyPose.mix(mover.pose, had, 1.0)
+	return off + meets - on
+
+
+## The same, a few pictures of it at a time, so that no frame of the game waits for it.
+func _rehearses(act: Dictionary, off: Vector3) -> void:
+	var at: int = act.get("step", 0)
+	var held := mover.keep()
+	var had := mover.pose.duplicate()
+	if at > 0:
+		mover.put_back(act["mind"])
+	mover.runs = 0.0
+	mover.look = 0.0
+	var aim: Vector3 = act.get("aims", off)
+	var bat := _swings_once(aim, at, mini(at + 6, 31))
+	act["step"] = at + 6
+	if at + 6 < 31:
+		act["mind"] = mover.keep()
+	else:
+		var meets: Vector3 = global_transform.affine_inverse() * (act["meets"] as Vector3)
+		act["aims"] = aim + meets - Geometry3D.get_closest_point_to_segment(meets, bat * Vector3(0, 0.58, 0), bat * Vector3(0, 0.78, 0))
+		act["step"] = 0
+		act["tries"] = act.get("tries", 0) + 1
+	mover.put_back(held)
+	BodyPose.mix(mover.pose, had, 1.0)
 
 
 ## Where the ball leaves his hand in his own frame, when he pitches or throws.
@@ -126,7 +179,7 @@ func lets_go(move: String) -> Vector3:
 	mover.runs = 0.0
 	mover.glove = 0.0
 	mover.look = 0.0
-	BallMoves.sample(move, lefty, 0.0, mover.pose, 1.0, style)
+	BallMoves.sample(move, lefty, 0.0, mover.pose, 1.0, _own(move))
 	mover.advance(0.0)
 	var made := mover.in_hand
 	wear(was)
@@ -210,7 +263,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	if not leg.is_empty() and fast > 0.25 and (move == "" or tau > 0.40):
 		strolls = strolls or leg["far"][-1] > 2.5 and time - float(leg["from"]) < 0.8
 	var takes: bool = act.has("glove") and tau > -0.40 and tau < 0.12
-	if takes and fast > 0.8 and move != "dive":
+	if takes and fast > 0.8 and not move in ["dive", "stretch"]:
 		# On the run he turns to the ball only as far as his legs still carry him where he goes.
 		var to_ball := atan2((act["glove"] as Vector3).x - place.x, (act["glove"] as Vector3).z - place.z)
 		var ahead := atan2(pace.x, pace.z)
@@ -243,7 +296,8 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	var travel: Vector3 = BallMoves.TRAVEL.get(move, Vector3.ZERO)
 	var hopped := travel != Vector3.ZERO and (hops if absf(tau - PlayPlan.HOP) < 0.04 else tau >= PlayPlan.HOP)
 	if move != "":
-		BallMoves.sample(drawn, side, tau, _goal, float(act.get("hard", 1.0)), _own(drawn))
+		BallMoves.sample(drawn, side, tau * _tempo(act, drawn), _goal, float(act.get("hard", 1.0)), _which(act, drawn))
+		_varies(act, drawn, tau, side)
 		if hopped:
 			for i: int in [BodyPose.HIPS, BodyPose.FOOT_L, BodyPose.FOOT_R]:
 				_goal[i + 2] -= travel.z
@@ -279,7 +333,15 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	if batting and move != "bunt":
 		_waggles(dt, side, tau if move in ["swing", "take"] else INF, time)
 	# How much of him runs.
-	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "dive", "pitch"] else 0.0
+	var runs := smoothstep(0.10, 0.55, fast) if not (move in ["slide", "dive", "pitch"] or move == "block" and tau < 0.5) else 0.0
+	mover.on_bag = 0.0
+	if move == "stretch":
+		# He may be there in the last moment, but then he stands on the bag.
+		runs *= 1.0 - smoothstep(-0.34, -0.12, tau)
+		if tau > -0.42 and tau < 0.34:
+			mover.bag_foot = 0 if side else 1
+			mover.bag_at = PlayPlan.on_bag(position)
+			mover.on_bag = smoothstep(-0.42, -0.12, tau)
 	_runs = runs if snap else lerpf(_runs, runs, 1.0 - exp(-13.0 * dt))
 	mover.runs = _runs
 	mover.arms_run = _runs * (1.0 - share if move != "" else share) * (1.0 - together)
@@ -296,6 +358,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		eyes = 0.0
 	mover.look = eyes if snap else lerpf(mover.look, eyes, 1.0 - exp(-6.0 * dt))
 	mover.glove = 0.0
+	mover.squats = role == "catcher" and (move == "block" or move == "" and track.still(time) == "crouch")
 	mover.quick = 1.0 if snap else move_toward(mover.quick, 1.0 if move in ["pitch", "throw"] else 0.0, dt * 8.0)
 	mover.steady = batting and move == ""
 	mover.whips = move != "throw" or tau > -0.17
@@ -325,7 +388,12 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 			tags = act["runner"]
 	if act.has("meets") and batting and (act["meets"] as Vector3).is_finite():
 		var off := global_transform.affine_inverse() * (act["meets"] as Vector3) - (sweet() if move == "swing" else _bunt_spot())
-		mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / (0.085 if move == "swing" else 0.35), 2.0))
+		if move == "swing":
+			if act.get("tries", 0) < 3 and tau < -0.22:
+				_rehearses(act, off)
+			reaches_for(act.get("aims", off), tau)
+		else:
+			mover.bat_off = off.limit_length(0.42) * exp(-pow(tau / 0.35, 2.0))
 	mover.bats_left = bats_left
 	figure.bats(bats_left)
 	mover.advance(dt)
@@ -337,6 +405,94 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		_off_him = Vector3.ZERO
 	_scrapes(fast, dt)
 	_blinks()
+
+
+## Nobody does a thing twice in exactly the same way. Which way it is this time belongs to what he does, so a replay shows it again.
+func _way(act: Dictionary) -> int:
+	if not act.has("way"):
+		act["way"] = absi(hash([man.id, act["at"], act["move"]]))
+	return act["way"]
+
+
+## Which of the versions of a move it is.
+func _which(act: Dictionary, drawn: String) -> int:
+	if drawn == "throw":
+		return _way(act) % 2 if act.get("short", false) else 0
+	return _way(act) if drawn in ["strike", "out"] else _own(drawn)
+
+
+## One of his ways from -1 to 1, for each thing that can be different.
+func _differs(act: Dictionary, what: int) -> float:
+	return float(absi(hash([_way(act), what])) % 2001) * 0.001 - 1.0
+
+
+## A little quicker or slower. The moment itself stays where it is.
+func _tempo(act: Dictionary, drawn: String) -> float:
+	return 1.0 if drawn in NEVER_VARIES or drawn == "swing" else 1.0 + 0.07 * _differs(act, 0)
+
+
+const NEVER_VARIES := ["bunt"]
+## Where his feet have to be somewhere.
+const STANDS_RIGHT := ["pitch", "windup", "block", "throw", "stretch", "slide", "slide_pop", "slide_head", "dive", "take", "regrip", "swing", "tag_down"]
+
+
+func _varies(act: Dictionary, drawn: String, tau: float, from_left: bool) -> void:
+	if drawn in NEVER_VARIES:
+		return
+	var much := 0.5 if drawn in ["pitch", "windup", "take", "regrip"] else 1.0
+	# Where the ball leaves his hand, or comes into it, he is where he is needed.
+	var loose := much * (1.0 - 0.85 * exp(-pow(tau / 0.10, 2.0))) if drawn in ["pitch", "windup", "throw", "toss"] else much
+	if drawn == "swing":
+		# All of him is at the ball. How he loads and where he ends are his own.
+		much *= 1.0 - exp(-pow(tau / 0.22, 2.0))
+		loose = much
+	_goal[BodyPose.HIPS + 1] -= 0.022 * (1.0 + _differs(act, 1)) * much
+	_goal[BodyPose.HIPS] += 0.025 * _differs(act, 2) * much
+	_goal[BodyPose.TRUNK] += 0.12 * _differs(act, 3) * loose
+	_goal[BodyPose.TRUNK + 1] += 0.08 * _differs(act, 4) * loose
+	_goal[BodyPose.TRUNK + 2] += 0.07 * _differs(act, 5) * loose
+	_goal[BodyPose.HEAD] -= 0.12 * _differs(act, 3) * loose
+	if not drawn in STANDS_RIGHT:
+		var wide := 0.035 * _differs(act, 6)
+		var ahead := 0.05 * _differs(act, 7)
+		_goal[BodyPose.FOOT_L] += wide
+		_goal[BodyPose.FOOT_R] -= wide
+		_goal[BodyPose.FOOT_L + 2] += ahead
+		_goal[BodyPose.FOOT_R + 2] -= ahead
+		_goal[BodyPose.FOOT_L + 3] += 0.10 * _differs(act, 8)
+		_goal[BodyPose.FOOT_R + 3] += 0.10 * _differs(act, 9)
+	for side in 2:
+		var glove_hand := (side == 1) == from_left
+		if drawn in ["take", "regrip", "swing"] or glove_hand and act.has("glove"):
+			continue
+		var share := (0.45 if glove_hand else 1.0) * loose
+		var hand: int = [BodyPose.HAND_L, BodyPose.HAND_R][side]
+		for k in 3:
+			_goal[hand + k] += [0.045, 0.06, 0.05][k] * _differs(act, 10 + side * 3 + k) * share
+
+
+## The ball is not where his swing goes by itself: he sinks or rises to it, goes out over the plate from the hips, drops the barrel or
+## keeps it up, and only what is left his arms do.
+func reaches_for(off: Vector3, tau: float) -> void:
+	off = off.limit_length(0.42)
+	var body := exp(-pow(tau / 0.16, 2.0))
+	var arms := exp(-pow(tau / 0.085, 2.0))
+	var pose := mover.pose
+	var down := clampf(off.y * 0.45, -0.07, 0.05)
+	var out := clampf(off.z * (0.75 if off.z > 0.0 else 0.35), -0.05, 0.10)
+	pose[BodyPose.HIPS + 1] += down * body
+	pose[BodyPose.HIPS + 2] += out * body
+	# The barrel goes round his hands.
+	var chest := BodyPose.chest(pose)
+	var bat := chest.basis * BodyPose.read(pose, BodyPose.BAT)
+	var tip := clampf(off.y * 0.40, -0.10, 0.08) * arms
+	bat = (bat.normalized() + Vector3(0, tip / BARREL, 0)).normalized()
+	BodyPose.write(pose, BodyPose.BAT, chest.basis.inverse() * bat)
+	mover.bat_off = (off - Vector3(0, clampf(off.y * 0.40, -0.10, 0.08), 0)) * arms - Vector3(0, down, out) * body
+
+
+## From the hand at the knob to where the barrel is best.
+const BARREL := 0.62
 
 
 ## Off both feet, knees up, and down again into his knees. Up in the air his body goes the way anything thrown goes.
@@ -479,6 +635,8 @@ func _lives(dt: float, batting: bool, from_left: bool) -> void:
 func _own(what: String) -> int:
 	if what in BallMoves.AT_BAT:
 		return _short if two_strikes else stance
+	if what in ["pitch", "windup"]:
+		return delivery
 	return style
 
 

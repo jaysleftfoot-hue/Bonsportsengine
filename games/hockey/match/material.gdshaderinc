@@ -8,6 +8,18 @@ uniform float surface_size = 0.15;
 // 0 leaves the part smooth and 1 is as bumpy as the real thing.
 uniform float surface_strength = 0.0;
 
+// How far a picture can be trusted here, 1 to 0. Cloth that is pulled to several times its length, or bunched up to nothing, in a deep
+// bend would smear the picture into streaks or sparkles, so there the surface goes smooth.
+float unstretched(vec3 view_position, vec3 spot) {
+	vec3 across = dFdx(spot);
+	vec3 down = dFdy(spot);
+	vec3 real_across = dFdx(view_position);
+	vec3 real_down = dFdy(view_position);
+	float pulled = max(dot(across, across) / max(dot(real_across, real_across), 1e-14), dot(down, down) / max(dot(real_down, real_down), 1e-14));
+	float share = length(cross(across, down)) / max(length(cross(real_across, real_down)), 1e-14);
+	return (1.0 - smoothstep(2.0, 5.0, pulled)) * smoothstep(0.25, 0.65, share);
+}
+
 // spot is where the point sits on the body at rest. Tilts the normal and returns (roughness change, brightness).
 vec2 cover(inout vec3 normal, vec3 view_position, vec3 spot) {
 	if (surface_strength <= 0.0) {
@@ -26,10 +38,11 @@ vec2 cover(inout vec3 normal, vec3 view_position, vec3 spot) {
 	vec2 a = (from_side.xy * 2.0 - 1.0) * facing.x;
 	vec2 b = (from_top.xy * 2.0 - 1.0) * facing.y;
 	vec2 c = (from_front.xy * 2.0 - 1.0) * facing.z;
-	vec3 slope = surface_strength * vec3(-b.x - c.x, a.y + c.y, b.y - a.x);
+	float trust = unstretched(view_position, spot);
+	vec3 slope = trust * surface_strength * vec3(-b.x - c.x, a.y + c.y, b.y - a.x);
 	normal = slant(normal, view_position, dot(slope, across), dot(slope, down));
 	vec2 rest = from_side.ba * facing.x + from_top.ba * facing.y + from_front.ba * facing.z;
-	return vec2(rest.x - 0.5, rest.y * 2.0);
+	return vec2((rest.x - 0.5) * trust, mix(1.0, rest.y * 2.0, trust));
 }
 
 // A row of thread. off is the distance from the line and along the distance down it, both in metres.

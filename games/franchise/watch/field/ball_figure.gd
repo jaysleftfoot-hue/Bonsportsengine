@@ -6,6 +6,8 @@ extends PlayerFigure
 var mover := BodyMover.new()
 var bat: Node3D
 var glove: Node3D
+## What it looks like, in the writing of GloveStyle.
+var leather := "G1000000"
 const FLAT_HAIR: Array[String] = ["bald", "buzz cut", "crew cut", "caesar", "waves", "fade", "short"]
 var _role := ""
 var _batting_gloves := true
@@ -136,14 +138,17 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	# In the field.
 	_worn_as["field"] = _together(func() -> void: _hat(club, role); if role == "catcher": _armor())
 	_worn_as["bat"] = _together(func() -> void: _hat(club, "batter"))
-	var kind: String = {"catcher": "mitt", "first": "first", "field": "glove"}.get(role, "webbed")
-	glove = Leather.make(kind, mover.glove_side, player.id)
+	var kind := Leather.kind(role, leather)
+	glove = Leather.make(kind, mover.glove_side, leather, club.primary)
 	mover.pocket = Leather.POCKETS[kind]
 	skeleton.add_child(glove)
 	bat = Node3D.new()
 	bat.name = "Bat"
 	skeleton.add_child(bat)
-	bat.add_child(_bat(Build.paint(Color(0.36, 0.20, 0.09).lerp(Color(0.55, 0.36, 0.18), fmod(player.id * 0.37, 1.0)) if player.id % 4 else Color(0.05, 0.045, 0.045), 0.32)))
+	if club.metal_bats:
+		bat.add_child(_metal_bat(player.id, club))
+	else:
+		bat.add_child(_bat(Build.paint(Color(0.36, 0.20, 0.09).lerp(Color(0.55, 0.36, 0.18), fmod(player.id * 0.37, 1.0)) if player.id % 4 else Color(0.05, 0.045, 0.045), 0.32)))
 	# Few hit with bare hands. The others wear white, black or the team's colors.
 	_batting_gloves = player.id % 17 != 3
 	var light := club.primary.lerp(club.secondary, 1.0 if club.secondary.get_luminance() > club.primary.get_luminance() else 0.0)
@@ -286,7 +291,17 @@ const HAT := Vector3(0, 0.132, 0.004)
 
 ## A bat of 34 inches along +y from its knob, turned like a real one.
 static func _bat(wood: Material) -> MeshInstance3D:
-	var outline: Array[Vector2] = [Vector2(0, 0), Vector2(0.021, 0.002), Vector2(0.025, 0.010), Vector2(0.021, 0.019), Vector2(0.0135, 0.030), Vector2(0.0122, 0.10), Vector2(0.0125, 0.25), Vector2(0.016, 0.38), Vector2(0.023, 0.50), Vector2(0.030, 0.60), Vector2(0.033, 0.70), Vector2(0.033, 0.83), Vector2(0.027, 0.858), Vector2(0.012, 0.862), Vector2(0, 0.855)]
+	var piece := MeshInstance3D.new()
+	piece.mesh = _turned(WOOD)
+	piece.material_override = wood
+	return piece
+
+
+const WOOD: Array[Vector2] = [Vector2(0, 0), Vector2(0.021, 0.002), Vector2(0.025, 0.010), Vector2(0.021, 0.019), Vector2(0.0135, 0.030), Vector2(0.0122, 0.10), Vector2(0.0125, 0.25), Vector2(0.016, 0.38), Vector2(0.023, 0.50), Vector2(0.030, 0.60), Vector2(0.033, 0.70), Vector2(0.033, 0.83), Vector2(0.027, 0.858), Vector2(0.012, 0.862), Vector2(0, 0.855)]
+
+
+## What is turned round the long axis of a bat: [how far out, how far along], in metres.
+static func _turned(outline: Array[Vector2]) -> ArrayMesh:
 	var made := SurfaceTool.new()
 	made.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in outline.size() - 1:
@@ -296,10 +311,33 @@ static func _bat(wood: Material) -> MeshInstance3D:
 				made.add_vertex(Vector3(cos(turn) * outline[k.x].x, outline[k.x].y, sin(turn) * outline[k.x].x))
 	made.index()
 	made.generate_normals()
-	var piece := MeshInstance3D.new()
-	piece.mesh = made.commit()
-	piece.material_override = wood
-	return piece
+	return made.commit()
+
+
+## The bats of a college team, aluminum or composite: a thin handle with a wrapped grip, a long barrel in one or two bright paints with a
+## band of the other color, and a cap of plastic at the end. Everything is as thick as the wooden one where hands and ball are.
+const GRIP: Array[Vector2] = [Vector2(0, 0), Vector2(0.021, 0.002), Vector2(0.025, 0.010), Vector2(0.021, 0.019), Vector2(0.0135, 0.030), Vector2(0.0126, 0.10), Vector2(0.0126, 0.25), Vector2(0.0138, 0.315), Vector2(0.0126, 0.320)]
+const TAPER: Array[Vector2] = [Vector2(0.0115, 0.314), Vector2(0.0125, 0.36), Vector2(0.0155, 0.43), Vector2(0.0222, 0.515), Vector2(0.0285, 0.575), Vector2(0.0322, 0.625)]
+const BAND: Array[Vector2] = [Vector2(0.0322, 0.625), Vector2(0.0330, 0.650), Vector2(0.0330, 0.672)]
+const BARREL: Array[Vector2] = [Vector2(0.0330, 0.672), Vector2(0.0330, 0.838)]
+const CAP: Array[Vector2] = [Vector2(0.0330, 0.838), Vector2(0.0318, 0.850), Vector2(0.0262, 0.860), Vector2(0.0200, 0.858), Vector2(0, 0.855)]
+
+
+static func _metal_bat(id: int, club: Team) -> Node3D:
+	var made := Node3D.new()
+	var silver := Color(0.80, 0.82, 0.85)
+	var black := Color(0.045, 0.047, 0.055)
+	var bright := club.primary if club.primary.get_luminance() > 0.03 else club.secondary
+	# [handle end, band, barrel]
+	var paints: Array = [[silver, bright, silver], [black, silver, black], [bright, silver, silver], [Color(0.93, 0.93, 0.94), bright, black], [black, club.secondary, bright], [silver, black, bright]]
+	var paint: Array = paints[(id * 5 + id / 7) % paints.size()]
+	var grips: Array = [black, Color(0.90, 0.90, 0.89), club.primary]
+	for part: Array in [[GRIP, grips[id % 3], 0.85, 0.0], [TAPER, paint[0], 0.24, 0.75], [BAND, paint[1], 0.28, 0.5], [BARREL, paint[2], 0.20, 0.8], [CAP, black, 0.5, 0.0]]:
+		var piece := MeshInstance3D.new()
+		piece.mesh = _turned(part[0])
+		piece.material_override = Build.paint(part[1], part[2], part[3])
+		made.add_child(piece)
+	return made
 
 
 ## Chest protector and leg guards of the catcher.

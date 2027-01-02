@@ -82,6 +82,9 @@ var top := 8.5
 var cuts := 6.0
 ## How quickly he turns himself round, as a share of the ordinary.
 var turns_fast := 1.0
+## From the first speed on, in m/s, he can no longer go sideways with short steps; at the second his hips are at most this far off his way.
+const SIDEWAYS_TO := Vector2(4.4, 5.6)
+const SIDEWAYS_TO_OPEN := 0.85
 ## How hard he stops, in m/s2: short quick steps, not one leg rammed into the ground. Good athletes reach about 0.6 g.
 var brakes := 6.0
 ## The share of his lean he keeps at speed: somebody runs with his pads down, 1, or comes up as he gets fast, 0.
@@ -126,6 +129,9 @@ var tied: Array[bool] = [false, false]
 ## He is run over where he stood: his feet stay behind on the ground while the other one drives his weight away over them. Nobody steps
 ## backwards that fast. How fast and which way he is driven, level, in m/s; ZERO when nobody does.
 var swept := Vector3.ZERO
+## Going down with his arms round somebody who still moves: the way he is pulled, level and as long as one. He hangs there stretched out and
+## his legs trail on the ground.
+var trails := Vector3.ZERO
 ## How far and how fast he tips over a foot that somebody holds: he can't put it under himself any more.
 var tips := Vector2.ZERO
 var tips_to := Vector3.ZERO
@@ -493,6 +499,12 @@ func make_pose(step: float) -> void:
 		var goes := atan2(speed.x, speed.z)
 		if absf(angle_difference(goes, _yaw)) < OPENS + 0.2 and absf(angle_difference(goes, turns_to)) > 1.9:
 			turns_to = goes + clampf(angle_difference(goes, turns_to), -OPENS, OPENS)
+	# Short steps sideways only carry him so fast. Faster than that he opens his hips into the run, and only his eyes stay where they were.
+	if speed.length() > SIDEWAYS_TO.x and whips == 0.0 and flies < 0.0 and want.dot(speed) > 0.0:
+		var goes := atan2(speed.x, speed.z)
+		var off := angle_difference(goes, turns_to)
+		if absf(off) > SIDEWAYS_TO_OPEN and absf(off) < 2.1:
+			turns_to = goes + signf(off) * lerpf(absf(off), SIDEWAYS_TO_OPEN, smoothstep(SIDEWAYS_TO.x, SIDEWAYS_TO.y, speed.length()))
 	var turned := clampf(angle_difference(_yaw, turns_to), -most, most)
 	# His feet don't turn away from under a chest that can't follow as fast.
 	var looks := facing.y + facing.z
@@ -1685,6 +1697,14 @@ func _falls_to(h: float) -> PackedVector3Array:
 			var drawn := lerpf(0.10, 0.75, fposmod(down_at * 7.31 + i * 0.5, 1.0))
 			thigh = facing * Vector3(out, -1.0, drawn * 0.8).normalized()
 			shin = facing * Vector3(out * 0.5, -1.0, -drawn * 0.7).normalized()
+		if trails != Vector3.ZERO:
+			var apart := trails.cross(Vector3.UP) * (0.14 if i == 0 else -0.14) * signf(trails.cross(Vector3.UP).dot(x[9] - x[10]) + 0.001)
+			thigh = (apart - trails - Vector3.UP * lerpf(0.9, 0.25, clampf(1.0 - hips().y / size, 0.0, 1.0))).normalized()
+			shin = (apart - trails * 1.2 - Vector3.UP * (0.25 if i == 0 else 0.10)).normalized()
+			if (x[13 + i] - x[9 + i]).dot(trails) > -0.15 * size:
+				# This leg is still in front of him, and the ground is in its way: it folds first, the foot comes back under him.
+				thigh = (apart + trails * 0.25 - Vector3.UP * 0.5).normalized()
+				shin = (apart - trails + Vector3.UP * 0.25).normalized()
 		to[4 + i] = x[9 + i] + thigh * long[19 + i]
 		to[6 + i] = to[4 + i] + shin * long[21 + i]
 	return to
@@ -1695,7 +1715,8 @@ func _brace(h: float) -> void:
 	var clamped := PackedVector3Array()
 	if clamps >= 0 and hand_to[clamps].is_finite():
 		clamped = _bend(x[3 + clamps], hand_to[clamps], long[15 + clamps], long[17 + clamps], facing * _elbow_goes(clamps, facing))
-	var over_head := smoothstep(0.0, 0.5, -facing.y.y)
+	var over_head := 0.0 if trails != Vector3.ZERO else smoothstep(0.0, 0.5, -facing.y.y)
+	var stretched := 1.0 if trails != Vector3.ZERO else 0.0
 	var sum := Vector3.ZERO
 	var moved := PackedVector3Array()
 	moved.resize(POINTS)
@@ -1713,8 +1734,8 @@ func _brace(h: float) -> void:
 			if over_head > 0.0:
 				# Knees to the chest: rolled up like that nobody stands on his head.
 				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
-			kick = (to - x[i]) * lerpf(4.0, 8.0, over_head)
-		kick = ((kick + own - v[i]) * lerpf(0.06, 0.12, over_head)).limit_length(60.0 * h)
+			kick = (to - x[i]) * lerpf(4.0, 8.0, maxf(over_head, stretched))
+		kick = ((kick + own - v[i]) * lerpf(0.06, 0.12, maxf(over_head, stretched))).limit_length(60.0 * h)
 		if clamped and i >= 5 and i <= 8 and (i - 5) % 2 == clamps:
 			kick = (((clamped[(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
 		moved[i] = kick
@@ -2264,6 +2285,41 @@ func _flails() -> void:
 		v[i].y -= too_high
 
 
+## How fast a falling man may turn over, in radians a second, as long as his back is no lower than level, and past level, where his legs
+## would go over his head. Estimates.
+const TURNS_FALLING := 6.5
+const TURNS_ON_HEAD := 0.6
+
+
+## Somebody who loses his feet lands on his back, his front or his side. He spreads his arms and arches against the turn, so he hardly ever
+## goes head over heels. This takes away only the turning that is too much and nothing of where he goes.
+func _lands_flat() -> void:
+	var at := Vector3.ZERO
+	var goes := Vector3.ZERO
+	for i in POINTS:
+		at += x[i] * SHARE[i]
+		goes += v[i] * SHARE[i]
+	var turns := Vector3.ZERO
+	for i in POINTS:
+		turns += (x[i] - at).cross(v[i] - goes) * SHARE[i]
+	turns.y = 0.0
+	if turns.length_squared() < 0.0001:
+		return
+	var around := turns.normalized()
+	var inertia := 0.0
+	for i in POINTS:
+		inertia += (x[i] - at).cross(around).length_squared() * SHARE[i]
+	var fast := turns.length() / maxf(inertia, 0.02)
+	var back := (x[BREAST] - (x[HIP_L] + x[HIP_R]) * 0.5).normalized()
+	var most := TURNS_FALLING
+	if around.cross(back).y < 0.0:
+		most = lerpf(TURNS_FALLING, TURNS_ON_HEAD, smoothstep(0.35, -0.25, back.y))
+	if fast <= most:
+		return
+	for i in POINTS:
+		v[i] -= around.cross(x[i] - at) * (fast - most)
+
+
 ## How long somebody can hang near level in the air before he is falling, in seconds.
 const HANGS := 0.08
 
@@ -2279,6 +2335,8 @@ func check_fall(now: float, step: float) -> void:
 	if rises >= 0:
 		_get_on(step)
 	if limp:
+		if rises < 0:
+			_lands_flat()
 		return
 	if flies >= 0.0:
 		flies += step

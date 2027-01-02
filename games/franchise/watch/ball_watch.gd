@@ -20,6 +20,7 @@ var ready_to_show := false
 var loading := 0.0
 var park: Ballpark
 var camera := Camera3D.new()
+var sound: BallSound
 
 var _actors := {}
 var _umpires: Array[BallActor] = []
@@ -83,8 +84,17 @@ func _ready() -> void:
 	over_it.layer = 5
 	add_child(over_it)
 	over_it.add_child(bug)
+	sound = BallSound.make(world.college, _stake())
+	add_child(sound)
 	bug.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_load()
+
+
+## How full the park is and how much is at stake, 0 to 1: how well both have done, and whether it is for the title.
+func _stake() -> float:
+	var home: Club = game["home"]
+	var away: Club = game["away"]
+	return clampf((home.share() * 0.7 + away.share() * 0.3 - 0.3) * 1.1 + (0.45 if world.phase == "playoffs" else 0.0) + (0.0 if world.college else 0.1), 0.0, 1.0)
 
 
 func _load() -> void:
@@ -97,7 +107,7 @@ func _load() -> void:
 	loading = 0.15
 	await get_tree().process_frame
 	for side in 2:
-		_teams.append(team_of(sim.clubs[side], side))
+		_teams.append(team_of(sim.clubs[side], side, world.college))
 	var all: Array = []
 	for side in 2:
 		for row: Array in sim.orders[side]:
@@ -149,9 +159,10 @@ func _load() -> void:
 	ready_to_show = true
 
 
-static func team_of(club: Club, side: int) -> Team:
+static func team_of(club: Club, side: int, college := false) -> Team:
 	var made := Team.new()
 	made.id = club.id
+	made.metal_bats = college
 	made.school = club.city
 	made.name = club.name
 	made.primary = club.primary
@@ -413,6 +424,7 @@ func _words(step: Dictionary, plan: PlayPlan) -> Array:
 func _process(delta: float) -> void:
 	if sim == null or _ball == null:
 		return
+	sound.still(paused, delta, speed)
 	_collect()
 	if not _asked and _made.size() < 2 and not sim.over:
 		_ask()
@@ -427,6 +439,8 @@ func _process(delta: float) -> void:
 		dt = 0.0
 	var started := Time.get_ticks_usec()
 	_show(dt)
+	sound.run(_clock, speed, camera)
+	sound.feet(_running(), _clock, speed, camera)
 	spent = Time.get_ticks_usec() - started
 
 
@@ -459,6 +473,7 @@ func _next() -> void:
 func _begin(scene: Dictionary) -> void:
 	_now = scene
 	_clock = scene["from"]
+	sound.begin(scene)
 	_shot = ""
 	if scene.has("break"):
 		bug.interlude(scene["step"], _line, _hits, _errors)
@@ -475,6 +490,11 @@ func _begin(scene: Dictionary) -> void:
 		bug.situation(step, plan, scene["count"], _pitches[1 - side], _today)
 	bug.replaying(scene.has("replay"))
 	bug.card(scene.get("card", ""), plan, _today)
+	# What each of them does looks a little different every time, and the same again in the replay.
+	var this_one := hash([plan.ends, plan.ball_at(-0.1).get("at", Vector3.ZERO), plan.ball_at(0.2).get("at", Vector3.ZERO)])
+	for key: String in plan.men:
+		for act: Dictionary in plan.men[key].acts:
+			act["way"] = absi(hash([this_one, key, act["at"], act["move"]]))
 	# Who is on the field.
 	for man: Man in _actors:
 		(_actors[man] as BallActor).visible = false
@@ -495,6 +515,17 @@ func _begin(scene: Dictionary) -> void:
 	_last_row = {}
 	_ball_since = 9.0
 	_show(0.0, true)
+
+
+## Those whose feet are heard: who runs the bases, and whoever goes for the ball.
+func _running() -> Dictionary:
+	var made := {}
+	if _now.has("plan"):
+		var plan: PlayPlan = _now["plan"]
+		for key: String in ["B", "R1", "R2", "R3", plan.first_by]:
+			if plan.men.has(key):
+				made[key] = _actors[plan.who[key]]
+	return made
 
 
 ## What a scene leaves behind: the score, the count, the numbers of the day.
@@ -570,7 +601,8 @@ func _place_ball(plan: PlayPlan, dt: float) -> Vector3:
 	if now.has("at"):
 		at = now["at"]
 		if now["row"] != _last_row and not _last_row.is_empty() and _last_row.has("by"):
-			_ball_off = _last_held - at
+			# Where it would have been a picture ago, had it flown then already: so it leaves the hand as fast as it goes on.
+			_ball_off = _last_held - (at - (plan.ball_at(_clock + 0.005).get("at", at) - at) / 0.005 * dt)
 			if _ball_off.length() > 1.2:
 				_ball_off = Vector3.ZERO
 			_ball_since = 0.0

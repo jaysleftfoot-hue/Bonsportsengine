@@ -94,6 +94,7 @@ func show_hub(message := "", tab := "Home") -> void:
 	hub.gym_pressed.connect(show_gym)
 	hub.watch_pressed.connect(show_live)
 	hub.team_changed.connect(func() -> void: show_hub("Welcome to %s." % _league.user_team.school))
+	hub.colors_changed.connect(func() -> void: show_hub("", "Sandbox"))
 	_show(hub)
 	if message != "":
 		hub.show_message(message)

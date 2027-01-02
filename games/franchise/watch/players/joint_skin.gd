@@ -5,8 +5,8 @@ extends RefCounted
 
 ## The bones above and below each joint, how far the turn is spread out in metres, and how far the bony side reaches up.
 const JOINTS := [
-	{"above": "upper_arm", "below": ["forearm", "twist"], "end": "hand", "bony": -1.0, "soft": 0.036, "up": 0.020, "thick": 0.040, "near": 0.085},
-	{"above": "thigh", "below": ["shin"], "end": "foot", "bony": 1.0, "soft": 0.040, "up": 0.024, "thick": 0.060, "near": 0.120},
+	{"above": "upper_arm", "below": ["forearm", "twist"], "end": "hand", "bony": -1.0, "soft": 0.036, "inside": 0.052, "up": 0.020, "thick": 0.040, "near": 0.085},
+	{"above": "thigh", "below": ["shin"], "end": "foot", "bony": 1.0, "soft": 0.040, "inside": 0.075, "up": 0.024, "thick": 0.060, "near": 0.120},
 ]
 const PARTS: Array[String] = ["skin", "arm_sleeve", "leg_sleeve", "elbow_pad", "knee_pad", "pants", "jersey", "shirt"]
 
@@ -27,6 +27,9 @@ static func fix(part: MeshInstance3D) -> void:
 		var bone := str(part.skin.get_bind_name(i))
 		binds[bone] = i
 		starts[bone] = part.skin.get_bind_pose(i).affine_inverse().origin
+	# Clothes that were sewn with bones of their own in the joints bend well already.
+	if binds.has("knee_fold_L") and not str(part.name).begins_with("skin"):
+		return
 	for surface in part.mesh.get_surface_count():
 		var points: PackedVector3Array = part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 		var data: PackedByteArray = RenderingServer.mesh_get_surface(part.mesh.get_rid(), surface).get("skin_data", PackedByteArray())
@@ -81,7 +84,9 @@ static func _turn(data: PackedByteArray, points: PackedVector3Array, each: int, 
 		if total < 6000 or (first < 0 and second < 0):
 			continue
 		var tip := clampf(off.dot(bony) / float(joint["thick"]), -1.0, 1.0)
-		var share := smoothstep(-float(joint["soft"]), float(joint["soft"]), down + tip * float(joint["up"]))
+		# On the inside of the bend the skin turns slowly, or the flesh there folds into a sharp notch.
+		var soft := lerpf(joint["soft"], joint["inside"], maxf(-tip, 0.0))
+		var share := smoothstep(-soft, soft, down + tip * float(joint["up"]))
 		# What was modelled comes back away from the joint.
 		var was := 0.0
 		for k in bones:

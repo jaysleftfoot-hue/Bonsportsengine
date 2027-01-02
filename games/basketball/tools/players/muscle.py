@@ -12,14 +12,14 @@ FINGERS = ("thumb", "index", "middle", "ring", "pinky")
 DEFINED = 2.0
 # Girths in centimetres of a man of 6 ft 4 and 195 lb who plays ball for a living, by how far down the limb: 0 at the shoulder or
 # hip, 0.5 at the elbow or knee, 1 at the wrist or ankle. Between the men of the ANSUR II survey and measured college players.
-ARM = [(0.20, 35.0), (0.25, 34.0), (0.31, 33.4), (0.37, 31.5), (0.43, 29.3), (0.50, 28.4), (0.56, 29.6), (0.61, 29.2), (0.68, 26.6), (0.76, 23.0), (0.84, 19.8), (0.91, 17.9), (0.97, 17.3)]
+ARM = [(0.20, 35.0), (0.25, 34.0), (0.31, 33.4), (0.37, 31.5), (0.43, 29.3), (0.50, 28.4), (0.56, 29.6), (0.61, 29.2), (0.68, 26.6), (0.76, 23.0), (0.84, 19.6), (0.91, 17.5), (0.97, 16.8)]
 LEG = [(0.13, 58.5), (0.20, 56.5), (0.28, 53.0), (0.36, 48.5), (0.43, 43.0), (0.50, 39.0), (0.555, 36.6), (0.62, 38.2), (0.67, 38.4), (0.74, 35.2), (0.82, 29.4), (0.89, 24.8), (0.94, 23.4)]
 # Bumps in metres: how far down the limb, half its length there, the way round it in degrees (0 ahead, 90 outside, 180 behind,
 # -90 inside), half its width, and how high.
 LEG_MUSCLES = [
-    (0.22, 0.110, 0, 34, 0.0050), (0.30, 0.090, 62, 30, 0.0060), (0.405, 0.042, -48, 27, 0.0085), (0.375, 0.050, 42, 22, 0.0040),
+    (0.22, 0.110, 0, 34, 0.0050), (0.30, 0.090, 62, 30, 0.0060), (0.405, 0.042, -48, 27, 0.0060), (0.375, 0.050, 42, 22, 0.0040),
     (0.400, 0.050, 0, 13, -0.0030), (0.455, 0.020, 0, 26, -0.0035), (0.28, 0.120, 100, 14, -0.0025), (0.27, 0.110, 205, 26, 0.0050),
-    (0.27, 0.110, 155, 26, 0.0050), (0.500, 0.024, 0, 24, 0.0070), (0.500, 0.026, 52, 15, -0.0035), (0.500, 0.026, -52, 15, -0.0035),
+    (0.27, 0.110, 155, 26, 0.0050), (0.500, 0.024, 0, 24, 0.0070), (0.500, 0.026, 52, 17, -0.0018), (0.500, 0.026, -52, 17, -0.0018),
     (0.550, 0.014, 0, 16, 0.0035), (0.505, 0.030, 180, 30, -0.0050), (0.655, 0.056, -142, 30, 0.0100), (0.632, 0.050, 145, 28, 0.0080),
     (0.660, 0.060, 180, 10, -0.0030), (0.745, 0.050, 112, 22, 0.0030), (0.745, 0.050, -112, 22, 0.0030), (0.640, 0.080, 32, 20, 0.0035),
     (0.680, 0.120, -28, 20, -0.0020), (0.900, 0.060, 180, 17, 0.0040), (0.900, 0.050, 138, 18, -0.0030), (0.900, 0.050, -138, 18, -0.0030),
@@ -58,7 +58,7 @@ def upper_arm(down, x, depth):
     ahead = np.clip((0.030 - depth) / 0.05, -1.2, 1.2)
     out = np.clip((np.abs(x) - (0.193 + (0.388 - 0.193) * down * 2)) / 0.037, -1.2, 1.2)
     high = 0.0065 * bell((down - 0.09) / 0.105) * smoothstep(-0.4, 0.7, out)
-    high -= 0.0055 * bell((down - 0.265 + 0.075 * np.abs(ahead)) / 0.036) * smoothstep(-0.1, 0.7, out)
+    high -= 0.0042 * bell((down - 0.265 + 0.075 * np.abs(ahead)) / 0.036) * smoothstep(-0.1, 0.7, out)
     high += 0.0080 * bell((down - 0.325) / 0.080) * smoothstep(0.0, 0.9, ahead)
     high += 0.0075 * bell((down - 0.280) / 0.095) * smoothstep(0.0, 0.9, -ahead)
     return high - 0.0035 * bell(ahead / 0.26) * smoothstep(0.20, 0.28, down) * smoothstep(0.46, 0.36, down)
@@ -138,10 +138,11 @@ def athletic(figure, normals_of, edges_of, say=print):
                 found.append(girth(p, edges, held, spot, way / np.linalg.norm(way)))
             factor = np.array([w / f if f else 1.0 for (_, w), f in zip(table, found)])
             # It fades out towards the trunk and the hand or foot.
-            reach = np.concatenate([[t[0] - 0.13], t, [t[-1] + 0.06]])
+            reach = np.concatenate([[t[0] - 0.13], t, [t[-1] + (0.15 if kind == "arm" else 0.06)]])
             k = np.interp(down, reach, np.concatenate([[1.0], factor, [1.0]]))
-            line = np.where((down < 0.5)[:, None], a + (b - a) * np.clip(down * 2, 0, 1)[:, None], b + (c - b) * np.clip(down * 2 - 1, 0, 1)[:, None])
-            p += (p - line) * ((k - 1) * on * free)[:, None]
+            line = np.where((down < 0.5)[:, None], a + (b - a) * np.clip(down * 2, 0, 1)[:, None], b + (c - b) * np.clip(down * 2 - 1, 0, 1.4 if kind == "arm" else 1)[:, None])
+            # The heel of the hand gets as thick as the wrist, or a step shows there.
+            p += (p - line) * ((k - 1) * on * ((1 - head) if kind == "arm" else free))[:, None]
             if _ == 0:
                 before = found
         say("  %s girths %s -> %s" % (kind, " ".join("%.1f" % f for f in before), " ".join("%.1f" % f for f in found)))
