@@ -11,8 +11,9 @@ func _initialize() -> void:
 	var on := GridGame.new(w, w.games[int(said["seed"])], true)
 	var director := GridDirector.new(on)
 	var odds_of: Array[Dictionary] = []
-	director.wanted = func(_its: Dictionary, odds: Dictionary) -> bool:
-		odds_of.append(odds.duplicate())
+	director.wanted = func(its: Dictionary, odds: Dictionary) -> bool:
+		if its["what"] == "play":
+			odds_of.append(odds.duplicate())
 		return true
 	var seen := 0
 	while seen < int(said["plays"]) and not on.over:
@@ -20,6 +21,9 @@ func _initialize() -> void:
 		var told := director.take()
 		if told.is_empty():
 			OS.delay_msec(5)
+		elif told["now"]["what"] == "flag":
+			var early: GridPlay = told["play"]
+			print("EARLY %s with %d men, over after %.1f s" % [early.result, early.crowd.men.size(), early.over])
 		elif told["now"]["what"] == "play":
 			var end: Dictionary = told["end"]
 			var odds := odds_of[seen]

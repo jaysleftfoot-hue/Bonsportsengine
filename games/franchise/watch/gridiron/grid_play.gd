@@ -94,7 +94,8 @@ static func defends(now: Dictionary, formation: String, book := {}) -> String:
 	var roll := absi(hash([now["clock"], now["spot"], now["down"], now["need"], now["side"], now["score"]])) % 10007 / 10007.0
 	var left := fposmod(float(now["clock"]), 1800.0)
 	var late: bool = left < 60.0 and int(now["behind"]) >= 0 and int(now["spot"]) < 65
-	return GridCalls.pick(roll, GridCalls.situation(now["down"], now["need"], 100 - int(now["spot"])), int(now["alone"]), int(now["comes"]), late, formation in ["spread", "doubles", "trips"], book)
+	# With a flag before the snap nobody has called anything yet: -1 is any defense that fits.
+	return GridCalls.pick(roll, GridCalls.situation(now["down"], now["need"], 100 - int(now["spot"])), int(now.get("alone", -1)), int(now.get("comes", -1)), late, formation in ["spread", "doubles", "trips"], book)
 
 
 ## What the home club plays on. About half of the real ones have grass; a club never changes it.
