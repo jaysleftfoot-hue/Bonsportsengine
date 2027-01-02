@@ -989,20 +989,29 @@ func _protects(man: GridBody, mine: GridBody) -> GridBody:
 		return mine
 	if tick % 4 != 0 and _helps.has(man.id):
 		var had: GridBody = _helps[man.id]
-		return had if not had.limp else mine
+		return had if had and not had.limp else mine
 	var free := _free_rusher(man, 4.5)
 	if free:
 		_helps[man.id] = free
 		_job[man.id] = free
 		return free
-	# Nobody for him: he helps the neighbour who has the nearest one, and stays where he is.
+	# Nobody for him: he helps the neighbour who has the nearest one, and stays where he is. He only leaves that one for somebody who is
+	# clearly nearer. And what he made up his mind to holds until he looks again: else he would be after two men by turns.
+	var now: GridBody = _helps.get(man.id)
+	if now and (now.limp or now.middle.x >= 1.8):
+		now = null
+	var least := _flat(now.middle - man.middle).length() - HELPS_ON if now else 99.0
 	for other in crowd.men:
-		if other.team == 1 and not other.limp and other.middle.x < 1.8 and (free == null or _flat(other.middle - man.middle).length() < _flat(free.middle - man.middle).length()):
-			free = other
-	return free if free else mine
+		if other.team == 1 and not other.limp and other.middle.x < 1.8 and _flat(other.middle - man.middle).length() < least:
+			now = other
+			least = _flat(other.middle - man.middle).length()
+	_helps[man.id] = now if now else mine
+	return _helps[man.id]
 
 
 var _helps := {}
+## So much nearer, in metres, somebody else has to be before he leaves the one he helps with.
+const HELPS_ON := 0.7
 ## How long he has waited to get his feet under him before the throw, and how long he can.
 var _sets_late := 0.0
 const SETS_FOR := 0.6
