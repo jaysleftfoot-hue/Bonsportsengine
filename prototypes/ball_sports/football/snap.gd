@@ -704,6 +704,7 @@ func _think() -> void:
 		else:
 			_defense(man, qb, hb)
 		_room(man)
+		_not_into_his_own(man)
 		_keeps_to_grass(man)
 	# Nobody carries a man who has lost his feet.
 	if ball.holder != null:
@@ -904,6 +905,20 @@ func _runs_behind(man: Man) -> void:
 		var sees := lerpf(SEES_BACKS.y, SEES_BACKS.x, man.rating("Offensive IQ") * 0.01)
 		fast = minf(fast, maxf(_flat(other.speed).dot(way), 0.0) + 0.8 + room / sees)
 	man.want = way * fast
+
+
+## Whoever stands against a man of his own doesn't push on into him, whatever is behind him: he keeps the speed that one has, and goes round.
+const AGAINST := 0.15
+func _not_into_his_own(man: Man) -> void:
+	if man == ball.holder or man.team > 1 or over >= 0.0:
+		return
+	for other in crowd.men:
+		if other == man or other.team != man.team or other.limp or _body_gap(man, other) > AGAINST:
+			continue
+		var to := _flat(other.middle - man.middle).normalized()
+		var into := man.want.dot(to) - maxf(_flat(other.speed).dot(to), 0.0)
+		if into > 0.0:
+			man.want -= to * into
 
 
 ## A blocker on his way to somebody never goes through his own runner. Who would be in his way within this time, in seconds, stops and
@@ -1384,8 +1399,13 @@ func _goes_on(man: Man, was: Man) -> void:
 		_go(man, best.middle + best.speed * 0.4 + way.normalized() * minf(1.5, way.length() * 0.4), 99.0, best.middle)
 	else:
 		_go(man, has.middle + _flat(has.speed) * 0.5 - _flat(has.middle - man.middle).normalized() * 3.0, 5.5)
+	# Out of a drive his weight still goes the old way: his feet take that off first, only then is he under way to the next one.
+	var goes := _flat(man.speed)
+	man.want = goes.move_toward(man.want, _cuts(goes.length(), man) * TURNS_IN)
 
 
+## How far ahead of his feet a blocker leans when he leaves one man for the next, in seconds.
+const TURNS_IN := 0.30
 ## How often a blocker looks for the moment to put his man on his back, in ticks, and how long he drives through him then, in seconds.
 const FINISH_EVERY := 12
 const FINISHES_FOR := 0.70
