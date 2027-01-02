@@ -310,18 +310,8 @@ func _stem(man: GridBody, turns: float, out_of: float) -> bool:
 const SHORT_STEM := 6.2
 
 
-## In the pocket he never stands like a post: small steps up, away from whoever comes, and up past one who comes round the end. And when
-## the man who had him has fallen off, he plays on.
-var _free_for := 0.0
-
-
+## In the pocket he never stands like a post: small steps up, away from whoever comes, and up past one who comes round the end.
 func _quarterback(qb: GridBody, hb: GridBody) -> void:
-	if _covers_up and plants and all_plant:
-		_free_for = _free_for + STEP if crowd.held(qb) == 0 and not qb.limp else 0.0
-		if _free_for > 0.30:
-			_covers_up = false
-			_free_for = 0.0
-			_note("he is free again")
 	super(qb, hb)
 	if not plants or not all_plant or kind == "run" or ball.holder != qb or thrown or _wind >= 0.0 or _covers_up or qb.limp or crowd.held(qb) > 0:
 		return

@@ -27,6 +27,8 @@ var _look: Look
 var _plan := {}
 var _tv: BseScorebug
 var _calls: PlayPanel
+## For flags and kicks, which have no two plays to show.
+var _third: BseLowerThird
 var _over: Control
 
 
@@ -94,9 +96,10 @@ func set_up(clubs: Array[Club]) -> void:
 	_clubs = clubs
 	_tv = FranchiseBug.bug(Sport.FOOTBALL, _plan, watch.game)
 	_calls = PlayPanel.make(self, _look)
+	_third = FranchiseBug.third(Sport.FOOTBALL, _plan, watch.game, _tv)
 	_tv.modulate.a = 1.0
 	add_child(_tv)
-	for one: Control in [_tv, _calls]:
+	for one: Control in [_tv, _calls, _third]:
 		move_child(one, _over.get_index())
 	match _tv.place:
 		BseScorebug.Place.TOP: _buttons.position.y = _under_tv()
@@ -124,11 +127,13 @@ func _process(delta: float) -> void:
 		_calls.take_off()
 		_calls.modulate.a = 0.0
 		_calls.visible = false
+		_third.clear()
 		return
 	var rate := 0.0 if watch.paused else watch.speed
 	_tv.show_state(state())
 	_tv.advance(delta, rate)
 	_calls.advance(delta, rate)
+	_third.advance(delta, rate)
 
 
 # ---------------------------------------------------------------- words
@@ -186,7 +191,6 @@ func begin(scene: Dictionary) -> void:
 		_since_cut = 0.0
 	_again = again
 	_its = scene.get("its", told["now"])
-	_waits = {}
 	_card = {}
 	_over.queue_redraw()
 	queue_redraw()
@@ -214,6 +218,7 @@ func begin(scene: Dictionary) -> void:
 	_told = false
 	_tv._news_left = 0.0
 	_calls.take_off()
+	_third.take_off()
 
 
 func tick(scene: Dictionary, delta: float) -> void:
@@ -238,9 +243,6 @@ func tick(scene: Dictionary, delta: float) -> void:
 			_tv.tell("FLAG")
 	if scene["at"] < scene["whistle"] and told["now"]["what"] == "flag" and scene["at"] > 1.0:
 		_clock = float(_its["clock"])
-	if not _waits.is_empty() and scene["at"] >= scene["whistle"] + NAMES_HIM:
-		_third.put(_waits)
-		_waits = {}
 
 
 ## What the referee says, under the name of whoever did it.
@@ -292,9 +294,6 @@ func _tell(told: Dictionary) -> void:
 		var card: Dictionary = _its["card"]
 		var add: String = {"TOUCHDOWN": "Touchdown!", "SAFETY": "Safety!", "FUMBLE": "Fumble!"}.get(tag, "First down" if told["first"] else "")
 		_calls.put({"club": _clubs[side], "play": card["play"], "formation": card["formation"]}, {"club": _clubs[1 - side], "call": play.coverage.name}, what + (". " + add if add != "" else ""), bool(told["first"]) or told["points"] >= 6 or (gain >= 4 and not end["lost"] and end["how"] in ["run", "caught"]))
-	elif man:
-		var sums: Dictionary = told["sums"]
-		_waits = ({"kind": "player", "side": 0 if man.club == _clubs[1] else 1, "tag": tag if tag != "" else "%s & %d" % [DOWNS[clampi(_its["down"], 1, 4)].to_upper(), _its["need"]], "note": (told["play"] as GridPlay).coverage.name if told["play"] else "", "number": man.number, "name": man.full(), "first": man.first, "last": man.last, "short": man.short(), "line": what, "facts": sums.get(man, [[man.tall(), "HT"], [str(man.weight), "WT"], [str(man.age), "YRS"]])})
 	if tag in ["SAFETY", "FUMBLE", "INTERCEPTION"]:
 		_tv.tell(tag)
 
