@@ -2200,6 +2200,41 @@ func _flails() -> void:
 		v[i].y -= too_high
 
 
+## How fast a falling man may turn over, in radians a second, as long as his back is no lower than level, and past level, where his legs
+## would go over his head. Estimates.
+const TURNS_FALLING := 6.5
+const TURNS_ON_HEAD := 0.6
+
+
+## Somebody who loses his feet lands on his back, his front or his side. He spreads his arms and arches against the turn, so he hardly ever
+## goes head over heels. This takes away only the turning that is too much and nothing of where he goes.
+func _lands_flat() -> void:
+	var at := Vector3.ZERO
+	var goes := Vector3.ZERO
+	for i in POINTS:
+		at += x[i] * SHARE[i]
+		goes += v[i] * SHARE[i]
+	var turns := Vector3.ZERO
+	for i in POINTS:
+		turns += (x[i] - at).cross(v[i] - goes) * SHARE[i]
+	turns.y = 0.0
+	if turns.length_squared() < 0.0001:
+		return
+	var around := turns.normalized()
+	var inertia := 0.0
+	for i in POINTS:
+		inertia += (x[i] - at).cross(around).length_squared() * SHARE[i]
+	var fast := turns.length() / maxf(inertia, 0.02)
+	var back := (x[BREAST] - (x[HIP_L] + x[HIP_R]) * 0.5).normalized()
+	var most := TURNS_FALLING
+	if around.cross(back).y < 0.0:
+		most = lerpf(TURNS_FALLING, TURNS_ON_HEAD, smoothstep(0.35, -0.25, back.y))
+	if fast <= most:
+		return
+	for i in POINTS:
+		v[i] -= around.cross(x[i] - at) * (fast - most)
+
+
 ## How long somebody can hang near level in the air before he is falling, in seconds.
 const HANGS := 0.08
 
@@ -2215,6 +2250,8 @@ func check_fall(now: float, step: float) -> void:
 	if rises >= 0:
 		_get_on(step)
 	if limp:
+		if rises < 0:
+			_lands_flat()
 		return
 	if flies >= 0.0:
 		flies += step

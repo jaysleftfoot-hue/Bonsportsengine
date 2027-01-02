@@ -113,6 +113,7 @@ const LETS_GO := 0.48
 ## Held before this moment of the throw, he can't throw any more.
 const ARM_GOES := 0.20
 var _covers_up := false
+var _free_for := 0.0
 ## How far across his chest his free hand goes along with the ball before it lets go, in metres from the middle.
 const REACHES_OVER := 0.10
 ## After the ball has left: when his arm has come through and he stands balanced again.
@@ -1347,6 +1348,12 @@ func _quarterback(qb: Man, hb: Man) -> void:
 		qb.foot_to = [Vector3.INF, Vector3.INF]
 		ball.arm = qb.tucks
 		ball.regrip(1)
+	# Whoever had him has fallen off: he plays on.
+	_free_for = _free_for + STEP if _covers_up and crowd.held(qb) == 0 and qb.on_feet and not qb.limp else 0.0
+	if _free_for > 0.30:
+		_covers_up = false
+		_free_for = 0.0
+		_note("he is free again")
 	if _covers_up:
 		_run_with(qb)
 		_is_sacked(qb)
@@ -2534,8 +2541,10 @@ func _is_tackled() -> void:
 			_stood_for.swept = Vector3.ZERO
 		_stood_for = has
 		_gone = 0.0
-	if has == null or has.limp or has.flies >= 0.0 or _in_pocket(has):
+	if has == null or has.limp or has.flies >= 0.0:
 		return
+	# A passer is run over, which needs no help, but nobody drags a fallen man along by the leg either.
+	var passes := _in_pocket(has)
 	var all := _flat(has.speed) * has.weight
 	var weighs := has.weight
 	var first: Man = null
@@ -2544,11 +2553,11 @@ func _is_tackled() -> void:
 		if man.team == has.team or man.team > 1 or not _has_since.has(man.id):
 			continue
 		var arms := crowd.hands_on(man, has)
-		if arms == 0:
+		if arms == 0 or passes and not man.limp:
 			continue
 		var stays := STANDS + (has.rating("Break tackle", 60.0) - man.rating("Tackling", 55.0)) * 0.008
 		stays += (has.weight - man.weight) * 0.004 - (float(_hit_with.get(man.id, 3.0)) - 3.5) * 0.05
-		pulls += (1.0 if arms == 2 else 0.25) / clampf(stays, STANDS_LEAST, STANDS_MOST)
+		pulls += (1.0 if arms == 2 or passes else 0.25) / clampf(stays, STANDS_LEAST, STANDS_MOST)
 		if arms == 2:
 			all += _flat(man.speed) * man.weight
 			weighs += man.weight
@@ -2556,7 +2565,8 @@ func _is_tackled() -> void:
 			first = man
 	_gone = clampf(_gone + (pulls if pulls > 0.0 else -1.5) * STEP, 0.0, 1.0)
 	if _gone < 1.0 or first == null:
-		has.swept = Vector3.ZERO
+		if not passes:
+			has.swept = Vector3.ZERO
 		return
 	var goes := all / weighs
 	if goes.length() < 1.2:

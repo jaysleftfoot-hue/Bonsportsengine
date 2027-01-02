@@ -19,7 +19,7 @@ func _init() -> void:
 				if low == "" and has.x[i].y < has.ground[i] + 0.02:
 					low = ["back", "chest", "head", "shoulder", "shoulder", "elbow", "elbow", "", "", "hip", "hip", "knee", "knee"][i]
 			var out := maxf(absf(has.x[13].z), absf(has.x[14].z)) > Snap.FIELD - 0.06
-			var how := "scored" if absf(s.ball.at.x) > 47.9 else "down" if low != "" else "out" if out else "stopped" if s._stuck > 2.9 else "other"
+			var how := "scored" if absf(s.ball.at.x) > 47.9 else "down" if low != "" else "out" if out else "stopped" if s._stuck > Snap.STOPPED - 0.05 else "other"
 			ends[how] += 1
 			if how == "down" and has.limp:
 				waits.append(s.crowd.now - has.down_at)
