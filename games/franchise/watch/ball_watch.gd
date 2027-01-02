@@ -601,7 +601,8 @@ func _place_ball(plan: PlayPlan, dt: float) -> Vector3:
 	if now.has("at"):
 		at = now["at"]
 		if now["row"] != _last_row and not _last_row.is_empty() and _last_row.has("by"):
-			_ball_off = _last_held - at
+			# Where it would have been a picture ago, had it flown then already: so it leaves the hand as fast as it goes on.
+			_ball_off = _last_held - (at - (plan.ball_at(_clock + 0.005).get("at", at) - at) / 0.005 * dt)
 			if _ball_off.length() > 1.2:
 				_ball_off = Vector3.ZERO
 			_ball_since = 0.0

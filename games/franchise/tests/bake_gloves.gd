@@ -1,8 +1,8 @@
 extends SceneTree
-## Turns what watch/tools/gloves.js made into meshes with lighter versions for a distance.
+## Turns what watch/tools/leather.js made into meshes with lighter versions for a distance.
 func _initialize() -> void:
 	var from := OS.get_cmdline_user_args()[0]
-	for name: String in ["glove", "webbed", "first", "mitt"]:
+	for name: String in (OS.get_cmdline_user_args().slice(1) if OS.get_cmdline_user_args().size() > 1 else Leather.POCKETS.keys()):
 		var file := FileAccess.open(from + "/" + name + ".bin", FileAccess.READ)
 		var points := file.get_32()
 		var corners := file.get_32()

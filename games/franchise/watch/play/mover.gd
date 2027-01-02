@@ -130,9 +130,11 @@ var _now := BodyPose.make({})
 var _batted := false
 var _eases := 0.0
 # How far he bends for a ball, and how far he did a moment ago.
-var _bends := PackedFloat32Array([0, 0, 0, 0, 0, 0])
-var _bent := PackedFloat32Array([0, 0, 0, 0, 0, 0])
-var _unbent := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+var _bends := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
+var _bent := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
+var _unbent := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
+## Behind the plate he stays down: his glove goes to the ball and his body hardly does.
+var squats := false
 
 
 ## Once he is dressed and has his build.
@@ -302,7 +304,12 @@ func _leans(delta: float) -> void:
 ## as far as it goes.
 const REACHES := [
 	[BodyPose.HIPS + 1, 0.95, -0.60, 0.02], [BodyPose.PELVIS + 1, 0.9, -0.15, 1.12], [BodyPose.TRUNK + 1, 0.6, -0.15, 0.66], [BodyPose.PELVIS + 2, 0.35, -0.30, 0.30],
-	[BodyPose.TRUNK + 2, 0.7, -0.35, 0.35], [BodyPose.TRUNK, 1.0, -0.70, 0.70],
+	[BodyPose.TRUNK + 2, 0.7, -0.35, 0.35], [BodyPose.TRUNK, 1.0, -0.70, 0.70], [BodyPose.HIPS, 0.0, -0.30, 0.30],
+]
+## The same for a catcher in his crouch, but how far from where he waits: he rocks over to a wide one and turns a shoulder to it.
+const SQUATS := [
+	[BodyPose.HIPS + 1, 0.5, -0.06, 0.025], [BodyPose.PELVIS + 1, 0.4, -0.10, 0.11], [BodyPose.TRUNK + 1, 0.4, -0.12, 0.08], [BodyPose.PELVIS + 2, 0.3, -0.12, 0.12],
+	[BodyPose.TRUNK + 2, 0.5, -0.16, 0.16], [BodyPose.TRUNK, 1.0, -0.60, 0.60], [BodyPose.HIPS, 1.0, -0.24, 0.24],
 ]
 
 
@@ -323,6 +330,7 @@ func _reaches(delta: float) -> void:
 	var lays := 1.0 - smoothstep(0.05, 0.22, spot.y)
 	spot += Vector3(0, 0.15 * low - 0.13 * lays, -0.10 * (1.0 - low) - 0.10 * lays)
 	most *= 1.0 - 0.09 * lays
+	var parts := SQUATS if squats else REACHES
 	for go in 9:
 		var at := _shoulder(v, side)
 		var off := spot - at
@@ -332,22 +340,25 @@ func _reaches(delta: float) -> void:
 		off = off.normalized()
 		var sum := 0.0
 		var steps: Array[float] = []
-		for part: Array in REACHES:
+		for k in parts.size():
+			var part: Array = parts[k]
 			var was := v[part[0]]
+			var rests := _unbent[k] if squats else 0.0
 			v[part[0]] = was + 0.02
 			var gain := (_shoulder(v, side) - at).dot(off) / 0.02 * float(part[1])
 			v[part[0]] = was
-			if was <= part[2] and gain < 0.0 or was >= part[3] and gain > 0.0:
+			if was <= rests + part[2] and gain < 0.0 or was >= rests + part[3] and gain > 0.0:
 				gain = 0.0
 			steps.append(gain)
 			sum += gain * gain
 		if sum < 0.0001:
 			break
 		for i in REACHES.size():
-			var part: Array = REACHES[i]
+			var part: Array = parts[i]
+			var rests := _unbent[i] if squats else 0.0
 			var was := v[part[0]]
 			var to := was + clampf(steps[i] * float(part[1]) / sum * short, -0.35, 0.35)
-			v[part[0]] = clampf(to, minf(part[2], was), maxf(part[3], was))
+			v[part[0]] = clampf(to, minf(rests + part[2], was), maxf(rests + part[3], was))
 	_bend(v, delta, true)
 	# His seat goes back as he bends, so that he doesn't fall on his nose.
 	v[BodyPose.HIPS + 2] -= (v[BodyPose.PELVIS + 1] - pitch) * 0.22

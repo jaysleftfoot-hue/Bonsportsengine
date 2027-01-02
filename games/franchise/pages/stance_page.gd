@@ -36,12 +36,12 @@ static func show(on: Canvas, man: Man) -> void:
 				one.lit = i == BatStance.chosen(word, row)
 				one.queue_redraw()
 		on.queue_redraw()
-	var top := 192.0
+	var top := 186.0
 	for row in BatStance.CHOICES.size():
 		var title: String = BatStance.CHOICES[row][0]
-		var y := top + row * 42.0
-		on.paint(func(to: Canvas) -> void: look.say(to, Rect2(612, y, 110, 34), title, look.label, 19, look.quiet))
-		rows.append(on.tabs(Rect2(726, y, 514, 34), BatStance.CHOICES[row][1].map(func(one: Array) -> String: return one[0]), BatStance.chosen(man.stance, row), func(i: int) -> void:
+		var y := top + row * 35.5
+		on.paint(func(to: Canvas) -> void: look.say(to, Rect2(612, y, 110, 31), title, look.label, 19, look.quiet))
+		rows.append(on.tabs(Rect2(726, y, 514, 31), BatStance.CHOICES[row][1].map(func(one: Array) -> String: return one[0]), BatStance.chosen(man.stance, row), func(i: int) -> void:
 			change.call(BatStance.with(man.stance, row, i))))
 	Press.make(on, Rect2(612, 548, 300, 44), "Random stance", func() -> void:
 		change.call(BatStance.make(randi(), man.height, man.weight)), "main")
@@ -52,6 +52,7 @@ static func show(on: Canvas, man: Man) -> void:
 class Stage extends SubViewportContainer:
 	const ROUND := 4.6
 	const VIEWS: Array[Vector3] = [Vector3(1.9, 1.5, 5.6), Vector3(5.9, 1.5, 0.8), Vector3(-2.6, 1.7, -5.4)]
+	const MOUND: Array[Vector3] = [Vector3(-1.6, 1.5, 6.2), Vector3(-6.2, 1.4, 0.3), Vector3(2.0, 1.7, -6.0)]
 	var _port := SubViewport.new()
 	var _camera := Camera3D.new()
 	var _track := ManTrack.new()
@@ -59,9 +60,12 @@ class Stage extends SubViewportContainer:
 	var _time := -3.0
 	var _view := 0
 	var _fresh := true
+	## On the mound instead of at the plate.
+	var _throws := false
 
 
-	func set_up(man: Man, club: Club, college: bool) -> void:
+	func set_up(man: Man, club: Club, college: bool, throws := false) -> void:
+		_throws = throws
 		stretch = true
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_port)
@@ -85,14 +89,16 @@ class Stage extends SubViewportContainer:
 		var ground := PlaneMesh.new()
 		ground.size = Vector2(60, 60)
 		Build.mesh(_port, ground, Vector3.ZERO, Build.paint(Color(0.42, 0.26, 0.17), 0.95))
-		_actor = BallActor.make(man, BallWatch.team_of(club, 0, college), "home", "field")
+		_actor = BallActor.make(man, BallWatch.team_of(club, 0, college), "home", "pitcher" if throws else "field")
 		_port.add_child(_actor)
 		_actor.dress()
-		_actor.wear("bat")
-		_actor.bats_left = man.bats == "L"
+		_actor.wear("field" if throws else "bat")
+		_actor.bats_left = man.bats == "L" and not throws
 		_track.home = Vector3.ZERO
-		_track.stand(-9.0, "bat")
-		_track.act(0.0, "swing", {})
+		_track.stand(-9.0, "address" if throws else "bat")
+		_track.act(0.0, "pitch" if throws else "swing", {"as": "windup"} if throws else {})
+		if throws:
+			_track.hop(PlayPlan.HOP, BallMoves.TRAVEL["pitch"])
 		_track.face(-9.0, Vector3(0, 0, 9))
 		_port.add_child(_camera)
 		_camera.fov = 24.0
@@ -106,11 +112,17 @@ class Stage extends SubViewportContainer:
 
 	func _look() -> void:
 		# The pitcher is at the left of a right-hander, so a left-hander is seen from the other side.
+		if _throws:
+			_camera.look_at_from_position(MOUND[_view] * Vector3(-1.0 if _actor.lefty else 1.0, 1, 1) + Vector3(0, 0, 0.6), Vector3(0, 1.02, 0.6))
+			return
 		_camera.look_at_from_position(VIEWS[_view] * Vector3(-1.0 if _actor.bats_left else 1.0, 1, 1), Vector3(0, 1.08, 0))
 
 
 	func wears(word: String) -> void:
-		_actor.take_stance(word)
+		if _throws:
+			_actor.take_delivery(word)
+		else:
+			_actor.take_stance(word)
 		_time = -3.0
 
 
@@ -118,5 +130,5 @@ class Stage extends SubViewportContainer:
 		_time += dt
 		if _time > ROUND - 3.0:
 			_time = -3.0
-		_actor.show_at(_track, _time, dt, _actor.global_position + Vector3(-9.0 if _actor.bats_left else 9.0, 1.6, 0), _fresh)
+		_actor.show_at(_track, _time, dt, _actor.global_position + (Vector3(0, 0.9, 16.0) if _throws else Vector3(-9.0 if _actor.bats_left else 9.0, 1.6, 0)), _fresh)
 		_fresh = false

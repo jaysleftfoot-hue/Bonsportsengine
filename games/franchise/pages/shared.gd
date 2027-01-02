@@ -285,7 +285,12 @@ static func player(on: Canvas, man: Man) -> void:
 				view[0] = i
 				on.queue_redraw()))
 		var plate := on.sheet(Rect2(24, 498, 330, 106))
-		Press.make(plate, Rect2(186, 66, 132, 32), "Batting stance", func() -> void: on.app.dive(func(next: Canvas) -> void: StancePage.show(next, man), "Batting stance"))
+		# A pitcher of the pros never bats.
+		if PitchStyle.pitches(man):
+			Press.make(plate, Rect2(186, 66, 132, 32), "Delivery", func() -> void: on.app.dive(func(next: Canvas) -> void: PitchPage.show(next, man), "Delivery"))
+		else:
+			Press.make(plate, Rect2(186, 66, 132, 32), "Batting stance", func() -> void: on.app.dive(func(next: Canvas) -> void: StancePage.show(next, man), "Batting stance"))
+		Press.make(plate, Rect2(112, 66, 68, 32), "Glove", func() -> void: on.app.dive(func(next: Canvas) -> void: GlovePage.show(next, man), "Glove"))
 		plate.paint(func(to: Canvas) -> void:
 			look.name_plate(to, Rect2(0, 0, 330, 106))
 			look.say(to, Rect2(16, 8 - look.lift, 300, 22), man.first, look.label, 21, look.quiet)
@@ -430,7 +435,7 @@ static func _ratings(to: Canvas, room: Rect2, man: Man, secret: bool) -> void:
 static func _facts(world: World, man: Man) -> Array:
 	var facts: Array = []
 	if world.sport == Sport.BASEBALL:
-		facts.append_array([["Size", "%s, %d lb" % [man.tall(), man.weight]], ["Bats / throws", "%s / %s" % [man.bats, man.hand]], ["Batting stance", BatStance.brief(man.stance)]])
+		facts.append_array([["Size", "%s, %d lb" % [man.tall(), man.weight]], ["Bats / throws", "%s / %s" % [man.bats, man.hand]], ["Delivery", PitchStyle.brief(man.delivery)] if PitchStyle.good(man.delivery) else ["Batting stance", BatStance.brief(man.stance)], ["Glove", GloveStyle.words(man.glove).get_slice(",", 0)]])
 	if world.sport == Sport.FOOTBALL:
 		facts.append(["Plays like", Gridder.style(man)])
 		if not hidden(world, man) and not man.place in ["K", "P"]:

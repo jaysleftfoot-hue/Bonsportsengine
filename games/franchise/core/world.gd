@@ -247,8 +247,12 @@ func mend() -> void:
 			Ballplayer.used_to(self)
 		for man in everybody() + portal:
 			BatStance.settle(man)
+			GloveStyle.settle(man)
+			PitchStyle.settle(man)
 		for row: Array in signed:
 			BatStance.settle(row[0])
+			GloveStyle.settle(row[0])
+			PitchStyle.settle(row[0])
 	elif sport == Sport.FOOTBALL:
 		# And one from before the ratings of Madden.
 		var old := everybody().filter(func(man: Man) -> bool: return Gridder.is_old(man.ratings))
@@ -378,6 +382,8 @@ func _man(place: String, level: float, club: Club) -> Man:
 	man.pay = _worth(man)
 	if sport == Sport.BASEBALL:
 		BatStance.settle(man)
+		GloveStyle.settle(man)
+		PitchStyle.settle(man)
 	return man
 
 

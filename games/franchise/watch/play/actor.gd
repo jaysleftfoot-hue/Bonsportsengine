@@ -36,6 +36,8 @@ var _calm := 0.0
 var style := 0
 ## His stance at the plate, as its place in BattingStances.ALL, and the one he has with two strikes.
 var stance := 0
+## How he pitches, as its place in Deliveries.ALL.
+var delivery := 0
 var _short := 0
 var two_strikes := false
 ## How far he has brought glove and hand together before his chest, to take the ball out. 0 to 1.
@@ -50,6 +52,8 @@ static func make(from: Man, club: Team, which: String, as_role: String) -> BallA
 	made._alive = float(absi(from.id * 6151) % 4000) * 0.01
 	made.style = absi(from.id * 7919 / 13) % BallMoves.STYLES
 	made.take_stance(from.stance if BatStance.good(from.stance) else BatStance.of(from))
+	made.take_delivery(from.delivery if PitchStyle.good(from.delivery) else PitchStyle.of(from))
+	made.figure.leather = from.glove if GloveStyle.good(from.glove) else GloveStyle.of(from)
 	made.add_child(made.figure)
 	made._still = BodyPose.make({}).duplicate()
 	made._goal = made._still.duplicate()
@@ -58,6 +62,10 @@ static func make(from: Man, club: Team, which: String, as_role: String) -> BallA
 	made.set_meta("club", club)
 	made.set_meta("which", which)
 	return made
+
+
+func take_delivery(word: String) -> void:
+	delivery = Deliveries.of(word) if role == "pitcher" else 0
 
 
 func take_stance(word: String) -> void:
@@ -171,7 +179,7 @@ func lets_go(move: String) -> Vector3:
 	mover.runs = 0.0
 	mover.glove = 0.0
 	mover.look = 0.0
-	BallMoves.sample(move, lefty, 0.0, mover.pose, 1.0, style)
+	BallMoves.sample(move, lefty, 0.0, mover.pose, 1.0, _own(move))
 	mover.advance(0.0)
 	var made := mover.in_hand
 	wear(was)
@@ -325,7 +333,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 	if batting and move != "bunt":
 		_waggles(dt, side, tau if move in ["swing", "take"] else INF, time)
 	# How much of him runs.
-	var runs := smoothstep(0.10, 0.55, fast) if not move in ["slide", "dive", "pitch"] else 0.0
+	var runs := smoothstep(0.10, 0.55, fast) if not (move in ["slide", "dive", "pitch"] or move == "block" and tau < 0.5) else 0.0
 	mover.on_bag = 0.0
 	if move == "stretch":
 		# He may be there in the last moment, but then he stands on the bag.
@@ -350,6 +358,7 @@ func show_at(track: ManTrack, time: float, dt: float, ball: Vector3, snap := fal
 		eyes = 0.0
 	mover.look = eyes if snap else lerpf(mover.look, eyes, 1.0 - exp(-6.0 * dt))
 	mover.glove = 0.0
+	mover.squats = role == "catcher" and (move == "block" or move == "" and track.still(time) == "crouch")
 	mover.quick = 1.0 if snap else move_toward(mover.quick, 1.0 if move in ["pitch", "throw"] else 0.0, dt * 8.0)
 	mover.steady = batting and move == ""
 	mover.whips = move != "throw" or tau > -0.17
@@ -424,15 +433,15 @@ func _tempo(act: Dictionary, drawn: String) -> float:
 
 const NEVER_VARIES := ["bunt"]
 ## Where his feet have to be somewhere.
-const STANDS_RIGHT := ["pitch", "throw", "stretch", "slide", "slide_pop", "slide_head", "dive", "take", "regrip", "swing", "tag_down"]
+const STANDS_RIGHT := ["pitch", "windup", "block", "throw", "stretch", "slide", "slide_pop", "slide_head", "dive", "take", "regrip", "swing", "tag_down"]
 
 
 func _varies(act: Dictionary, drawn: String, tau: float, from_left: bool) -> void:
 	if drawn in NEVER_VARIES:
 		return
-	var much := 0.5 if drawn in ["pitch", "take", "regrip"] else 1.0
+	var much := 0.5 if drawn in ["pitch", "windup", "take", "regrip"] else 1.0
 	# Where the ball leaves his hand, or comes into it, he is where he is needed.
-	var loose := much * (1.0 - 0.85 * exp(-pow(tau / 0.10, 2.0))) if drawn in ["pitch", "throw", "toss"] else much
+	var loose := much * (1.0 - 0.85 * exp(-pow(tau / 0.10, 2.0))) if drawn in ["pitch", "windup", "throw", "toss"] else much
 	if drawn == "swing":
 		# All of him is at the ball. How he loads and where he ends are his own.
 		much *= 1.0 - exp(-pow(tau / 0.22, 2.0))
@@ -626,6 +635,8 @@ func _lives(dt: float, batting: bool, from_left: bool) -> void:
 func _own(what: String) -> int:
 	if what in BallMoves.AT_BAT:
 		return _short if two_strikes else stance
+	if what in ["pitch", "windup"]:
+		return delivery
 	return style
 
 

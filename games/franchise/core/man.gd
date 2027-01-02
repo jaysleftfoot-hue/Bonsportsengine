@@ -55,6 +55,10 @@ var years := 1
 var face := 0
 ## How he stands at the plate, in the writing of BatStance. Only baseball players have one.
 var stance := ""
+## How he pitches, in the writing of PitchStyle. Only baseball pitchers have one.
+var delivery := ""
+## His glove, in the writing of GloveStyle. Only baseball players have one.
+var glove := ""
 var club: Club
 var hurt := ""
 var weeks_out := 0

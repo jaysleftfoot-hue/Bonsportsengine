@@ -24,6 +24,14 @@ const FIELDS: Array = [
 	["early", 0.0, 1.0],
 	["strikes", 0.0, 99.0],  # STRIKES, a third of the way each
 ]
+## How he finishes his swing, written after those above. Words from before there was a choice end earlier: for them it is made up
+## out of the word itself, always the same.
+const SWING: Array = [
+	["finish", 0.0, 99.0],  # FINISHES
+	["loft", 0.0, 1.0],  # round his chest, or up over his shoulder
+	["turn", 0.0, 99.0],  # how his hips go: below 50 they drive through, above he stays back
+]
+const FINISHES: Array[String] = ["Both hands", "One hand"]
 const TIMING: Array[String] = ["No stride", "Toe tap", "Leg kick", "Slide step"]
 const STRIKES: Array[String] = ["Same swing", "Shortens up", "Spreads out"]
 const MARK := "S1"
@@ -73,6 +81,10 @@ static func make(luck: int, height: float, weight: float, power := 0.0, contact 
 		# Who doesn't step stands wide.
 		says["width"] = maxf(says["width"], 1.40)
 	says["strikes"] = [16.0, 50.0, 83.0][rng.rand_weighted(PackedFloat32Array([0.45 + power * 0.15, 0.3, 0.25 + contact * 0.1]))]
+	# How it ends comes last, so that the rest of him is what it always was.
+	says["finish"] = 75.0 if rng.randf() < 0.42 + power * 0.14 else 25.0
+	says["loft"] = clampf(rng.randfn(0.5 + power * 0.2, 0.25), 0.0, 1.0)
+	says["turn"] = rng.randf() * 99.0
 	return word(says)
 
 
@@ -102,7 +114,7 @@ static func settle(man: Man) -> void:
 
 
 static func good(text: String) -> bool:
-	if text.length() != MARK.length() + FIELDS.size() or not text.begins_with(MARK):
+	if not text.length() in [MARK.length() + FIELDS.size(), MARK.length() + FIELDS.size() + SWING.size()] or not text.begins_with(MARK):
 		return false
 	for sign in text:
 		if not sign in SIGNS:
@@ -112,7 +124,7 @@ static func good(text: String) -> bool:
 
 static func word(says: Dictionary) -> String:
 	var made := MARK
-	for field: Array in FIELDS:
+	for field: Array in FIELDS + (SWING if says.has("finish") else []):
 		made += SIGNS[clampi(roundi((float(says[field[0]]) - field[1]) / (field[2] - field[1]) * 61.0), 0, 61)]
 	return made
 
@@ -121,6 +133,10 @@ static func read(text: String) -> Dictionary:
 	var says := {}
 	for i in FIELDS.size():
 		says[FIELDS[i][0]] = lerpf(FIELDS[i][1], FIELDS[i][2], SIGNS.find(text[MARK.length() + i]) / 61.0)
+	var luck := hash(text)
+	for i in SWING.size():
+		var at := MARK.length() + FIELDS.size() + i
+		says[SWING[i][0]] = lerpf(SWING[i][1], SWING[i][2], (SIGNS.find(text[at]) if at < text.length() else (luck >> (i * 7)) % 62) / 61.0)
 	says["timing"] = clampi(int(says["timing"] / 25.0), 0, 3)
 	says["strikes"] = clampi(int(says["strikes"] / 33.34), 0, 2)
 	return says
@@ -190,6 +206,7 @@ static func about(text: String) -> Dictionary:
 		"Waggle": _step(says["waggle"], [[3.2, "Still"], [8.0, "Small waggle"], [99.0, "Big waggle"]]),
 		"Timing": TIMING[says["timing"]],
 		"Two strikes": STRIKES[says["strikes"]],
+		"Finish": FINISHES[int(says["finish"] >= 50.0)] + (", high" if says["loft"] > 0.66 else (", low" if says["loft"] < 0.33 else "")),
 	}
 
 
@@ -203,6 +220,8 @@ const CHOICES: Array = [
 	["Waggle", [["Still", {"waggle": 2.0}], ["Small", {"waggle": 5.0}], ["Big", {"waggle": 11.0, "oval": 0.8}]]],
 	["Timing", [["No stride", {"timing": 12.0}], ["Toe tap", {"timing": 37.0}], ["Leg kick", {"timing": 62.0}], ["Slide step", {"timing": 87.0}]]],
 	["Two strikes", [["Same", {"strikes": 16.0}], ["Shortens up", {"strikes": 50.0}], ["Spreads out", {"strikes": 83.0}]]],
+	["Finish", [["Both hands", {"finish": 25.0}], ["One hand", {"finish": 75.0}]]],
+	["Follow", [["Low", {"loft": 0.1}], ["Level", {"loft": 0.5}], ["High", {"loft": 0.95}]]],
 ]
 
 

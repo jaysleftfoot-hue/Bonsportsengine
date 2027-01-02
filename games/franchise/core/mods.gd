@@ -291,7 +291,7 @@ static func form(edition: String) -> BseRosterForm:
 		made.ratings_also = Ballplayer.ALSO
 	elif sport == Sport.FOOTBALL:
 		made.ratings_also = Gridder.ALSO
-	made.columns.assign(["team", "squad", "first_name", "last_name", "position", "number", "age", "height", "weight", "throws", "bats", "year", "redshirt", "overall", "potential", "salary", "contract_years", "hometown", "state"] + (["stance"] if sport == Sport.BASEBALL else []))
+	made.columns.assign(["team", "squad", "first_name", "last_name", "position", "number", "age", "height", "weight", "throws", "bats", "year", "redshirt", "overall", "potential", "salary", "contract_years", "hometown", "state"] + (["stance", "glove", "delivery"] if sport == Sport.BASEBALL else []))
 	for key: String in (["age", "contract_years"] if college else ["year", "redshirt"]) + ([] if sport == "baseball" else ["bats"]) + ([] if sport == "baseball" and not college else ["squad"]):
 		made.columns.erase(key)
 	if sport == Sport.BASEBALL:
@@ -309,7 +309,11 @@ static func form(edition: String) -> BseRosterForm:
 	if sport == Sport.BASEBALL:
 		made.words.append("also_plays")
 		made.words.append("stance")
+		made.words.append("glove")
+		made.words.append("delivery")
 		made.also["stance"] = ["stance", "battingstance"]
+		made.also["glove"] = ["glove"]
+		made.also["delivery"] = ["delivery"]
 	else:
 		made.also.erase("also_plays")
 	made.rating_limits = [25, 99]
@@ -544,6 +548,10 @@ static func _player(w: World, club: Club, row: Dictionary, man: Man, paid: Dicti
 			Ballplayer.learn_places(w.rng, man)
 		if BatStance.good(str(row.get("stance", ""))):
 			man.stance = row["stance"]
+		if GloveStyle.good(str(row.get("glove", ""))):
+			man.glove = row["glove"]
+		if PitchStyle.good(str(row.get("delivery", ""))) and PitchStyle.pitches(man):
+			man.delivery = row["delivery"]
 	elif w.sport == Sport.FOOTBALL:
 		Gridder.complete(w, man)
 	man.ratings.merge(given, true)
@@ -611,7 +619,7 @@ static func export(w: World, path: String) -> Error:
 
 static func _row(w: World, club: Club, man: Man, squad: String) -> Dictionary:
 	# Potential is the letter the scouts give him, so that the file gives nothing away.
-	return {"team": club.id, "squad": squad, "first_name": man.first, "last_name": man.last, "position": man.place, "also_plays": man.also.replace(", ", "/") if man.also != "" else "none", "number": man.number, "age": man.age, "height": man.height, "weight": man.weight, "throws": man.hand, "bats": man.bats, "year": Man.CLASSES[clampi(man.year, 0, 3)], "redshirt": "yes" if man.redshirt else "no", "overall": man.overall, "potential": man.potential, "salary": roundi(man.pay * (1000.0 if w.college else 1_000_000.0)), "contract_years": man.years, "hometown": man.town, "state": man.state, "stance": man.stance, "ratings": man.ratings}
+	return {"team": club.id, "squad": squad, "first_name": man.first, "last_name": man.last, "position": man.place, "also_plays": man.also.replace(", ", "/") if man.also != "" else "none", "number": man.number, "age": man.age, "height": man.height, "weight": man.weight, "throws": man.hand, "bats": man.bats, "year": Man.CLASSES[clampi(man.year, 0, 3)], "redshirt": "yes" if man.redshirt else "no", "overall": man.overall, "potential": man.potential, "salary": roundi(man.pay * (1000.0 if w.college else 1_000_000.0)), "contract_years": man.years, "hometown": man.town, "state": man.state, "stance": man.stance, "glove": man.glove, "delivery": man.delivery, "ratings": man.ratings}
 
 
 ## An example player for every position of the first club.

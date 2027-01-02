@@ -277,7 +277,9 @@ static func one_man(on: Canvas, man: Man) -> void:
 	var all := Shared._space(on)
 	var top := Rect2(all.position, Vector2(all.size.x, 112))
 	_name(on, top, man)
-	if world.sport == Sport.BASEBALL:
+	if world.sport == Sport.BASEBALL and PitchStyle.good(man.delivery):
+		Press.make(on, Rect2(top.position.x + 318, top.end.y - 29, 250, 26), PitchStyle.brief(man.delivery), func() -> void: on.app.dive(func(next: Canvas) -> void: PitchPage.show(next, man), "Delivery")).tooltip_text = "Delivery"
+	elif world.sport == Sport.BASEBALL:
 		Press.make(on, Rect2(top.position.x + 318, top.end.y - 29, 250, 26), BatStance.brief(man.stance), func() -> void: on.app.dive(func(next: Canvas) -> void: StancePage.show(next, man), "Batting stance")).tooltip_text = "Batting stance"
 	on.paint(func(to: Canvas) -> void:
 		var x := all.end.x - 580

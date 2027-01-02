@@ -6,6 +6,8 @@ extends PlayerFigure
 var mover := BodyMover.new()
 var bat: Node3D
 var glove: Node3D
+## What it looks like, in the writing of GloveStyle.
+var leather := "G1000000"
 const FLAT_HAIR: Array[String] = ["bald", "buzz cut", "crew cut", "caesar", "waves", "fade", "short"]
 var _role := ""
 var _batting_gloves := true
@@ -136,8 +138,8 @@ func dress(who: Player, club: Team, which: String, role: String) -> void:
 	# In the field.
 	_worn_as["field"] = _together(func() -> void: _hat(club, role); if role == "catcher": _armor())
 	_worn_as["bat"] = _together(func() -> void: _hat(club, "batter"))
-	var kind: String = {"catcher": "mitt", "first": "first", "field": "glove"}.get(role, "webbed")
-	glove = Leather.make(kind, mover.glove_side, player.id)
+	var kind := Leather.kind(role, leather)
+	glove = Leather.make(kind, mover.glove_side, leather, club.primary)
 	mover.pocket = Leather.POCKETS[kind]
 	skeleton.add_child(glove)
 	bat = Node3D.new()
