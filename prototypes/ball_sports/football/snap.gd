@@ -2552,9 +2552,49 @@ func _comes_square(man: Man, has: Man, to: Vector3, knows: float) -> void:
 
 func _in_my_way(man: Man, by: Man, gap: Vector3, line: bool) -> bool:
 	var to_him := _flat(by.middle - man.middle).normalized()
-	if line or crowd.hands_on(by, man) > 0:
-		return to_him.dot(gap) > 0.0
-	return to_him.dot(gap.normalized()) > 0.62
+	var pair := Vector2i(man.id, by.id)
+	var least := 0.0
+	if not line and crowd.hands_on(by, man) == 0:
+		# Who was in his way a moment ago still is, until he is clearly past him: else he would fight and run by turns.
+		least = 0.25 if time < _busy.get(pair, -9.0) + KEEPS_TO_IT else 0.62
+	if to_him.dot(gap.normalized()) <= least:
+		return false
+	_busy[pair] = time
+	return true
+
+
+## So long, in seconds, somebody who was in his way counts as being there still, and so many metres nearer another one has to be before he
+## has to do with that one instead.
+const KEEPS_TO_IT := 0.25
+const CLEARLY_NEARER := 0.25
+## How far to the other side, as the sine of the angle, a blocker has to be before he goes round him that way after all.
+const OTHER_SIDE := 0.45
+var _busy := {}
+var _fights := {}
+var _rounds := {}
+
+
+## The blocker he has to do with: the nearest, but he doesn't change from one to another for a hand's breadth.
+func _blocker_of(man: Man, team: int) -> Man:
+	var near := _nearest(man, team)
+	var had: Man = _fights.get(man.id)
+	if near and had and had != near and had.team == team and not had.limp and near != ball.holder and had != ball.holder:
+		if had.middle.distance_to(man.middle) < minf(near.middle.distance_to(man.middle) + CLEARLY_NEARER, 1.6):
+			return had
+	_fights[man.id] = near
+	return near
+
+
+## On which side he goes round a blocker, 1 or -1: the one the runner is on, and with the two in line the one he has chosen before.
+func _round(man: Man, by: Man, gap: Vector3) -> float:
+	var turn := gap.normalized().cross(_flat(by.middle - man.middle).normalized()).y
+	var side := 1.0 if turn < 0.0 else -1.0
+	var pair := Vector2i(man.id, by.id)
+	var had: float = _rounds.get(pair, side)
+	if had != side and absf(turn) < OTHER_SIDE:
+		return had
+	_rounds[pair] = side
+	return side
 
 
 func _chase(man: Man, has: Man, line: bool) -> void:
@@ -2645,11 +2685,11 @@ func _runs_down(man: Man, has: Man, line: bool) -> void:
 			hold.most = 0.0
 			_shed[Vector2i(hold.man.id, man.id)] = time
 	# Whoever is in the way is hit with the hands first.
-	var by := _nearest(man, has.team)
+	var by := _blocker_of(man, has.team)
 	if rusher and by and by != has and far > 1.3 and rush.rushes(self, man, by, has.middle):
 		return
 	if by and by != has and by.middle.distance_to(man.middle) < 1.2 and far > 1.3 and _in_my_way(man, by, gap, line):
-		var side := 1.0 if gap.cross(_flat(by.middle - man.middle)).y < 0.0 else -1.0
+		var side := _round(man, by, gap)
 		var past := gap.normalized().rotated(Vector3.UP, side * -0.75)
 		# The runner is through the line: who is in the open field breaks off and runs, the sooner the better he reads it. A blocker
 		# who still held on then would be flagged.
@@ -2677,7 +2717,7 @@ func _runs_down(man: Man, has: Man, line: bool) -> void:
 		var near := to_him.length()
 		var comes_on := _flat(man.speed - by.speed).dot(to_him / maxf(near, 0.1))
 		if near < 1.4 + comes_on * lerpf(0.25, 0.60, knows) and comes_on > 3.0 and to_him.normalized().dot(man.want.normalized()) > 0.5:
-			var round_side := 1.0 if gap.cross(to_him).y < 0.0 else -1.0
+			var round_side := _round(man, by, gap)
 			man.want = man.want.rotated(Vector3.UP, round_side * -0.85 * smoothstep(5.0, 2.0, near)).limit_length(lerpf(3.5, 5.5, smoothstep(1.5, 4.5, near)))
 			man.low = 0.84
 	# The runner comes at him: he shortens his steps, sinks and stays in front, so that a cut doesn't leave him standing. How early and
