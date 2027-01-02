@@ -20,6 +20,11 @@ const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
 var skeleton: Skeleton3D
 ## What he looks at in the world, INF for straight ahead.
 var eyes := Vector3.INF
+## How close his head is to somebody else's, 0 to 1. At 1 it is drawn exactly where the physics has it: on his feet he carries it a little
+## higher and further ahead than that, and two such heads would go into each other.
+var beside := 0.0
+## From this distance between the middles of two heads on, in metres, and up to this one.
+const HEADS_NEAR := Vector2(0.62, 0.36)
 ## How far the fingers are shut, left and right: 0 is flat and 1 a fist.
 var shut: Array[float] = [0.35, 0.35]
 ## Which way the palms go, in the world, or ZERO for as they hang from the arms.
@@ -161,6 +166,72 @@ func afresh() -> void:
 		_back[i] = 0.0
 		_shut_now[i] = -1.0
 	_look = Vector2.ZERO
+	_gives = Vector3.ZERO
+	_trunk_was = Basis.IDENTITY
+	_exact = 0.0
+
+
+## Puts a bone somewhere else than it was made: `to` is the way there from the bone above, which is turned like `above`.
+func _shift(name: String, above: Basis, to: Vector3) -> void:
+	skeleton.set_bone_pose_position(_bone[name], (_before[name] as Quaternion) * (above.transposed() * to))
+
+
+## For everybody at once: who has his head next to another one. `heads` are where they are, in the same order.
+static func beside_others(all: Array[BseWearer], heads: PackedVector3Array) -> void:
+	for i in all.size():
+		var near := INF
+		for k in all.size():
+			if k != i:
+				near = minf(near, heads[i].distance_squared_to(heads[k]))
+		all[i].beside = smoothstep(HEADS_NEAR.x, HEADS_NEAR.y, sqrt(near))
+
+
+## The middle of a head from the top of its neck, in metres, and how long it takes until somebody who falls is drawn exactly where he is.
+const MIDDLE_OF_HEAD := Vector3(0, 0.108, 0.004)
+const EXACT_IN := 0.15
+var _exact := 0.0
+var _head_off := false
+## The least a neck shows, in metres from its foot to the head.
+const NECK_LEFT := 0.075
+## How near the middle of his head one of his own forearms may come before the head is drawn exactly where it is, from and to, in metres.
+const ARM_NEAR := Vector2(0.34, 0.24)
+
+
+## A shoulder comes up and forward with the arm.
+static func _collar(breast: Basis, reach: Vector3, way: float) -> Basis:
+	return breast * Basis(Vector3.BACK, way * clampf(reach.y + 0.35, 0.0, 1.0) * 0.24) * Basis(Vector3.UP, -way * clampf(reach.z, -0.4, 1.0) * 0.16)
+
+
+## How far the back of a falling man rounds or arches, turns and leans to the side, at most, in radians between hips and breast.
+const BACK_GIVES := Vector3(0.75, 0.60, 0.40)
+## How much of the turn of his trunk his shoulders are late with, in seconds: whoever is hit in the hips folds over the shoulder.
+const SHOULDERS_LATE := 0.07
+var _gives := Vector3.ZERO
+var _trunk_was := Basis.IDENTITY
+
+## The back of somebody who falls is no board either: legs drawn up round it, legs behind him arch it, shoulders and hips that lie across
+## each other twist it, and his shoulders come after his hips. In radians round his side, his length and his front.
+func _back_gives(p: PackedVector3Array, trunk: Basis, limp: bool, delta: float) -> Vector3:
+	var to := Vector3.ZERO
+	if limp:
+		var legs := Vector3.ZERO
+		for i in 2:
+			legs += (p[11 + i] - p[9 + i]).normalized()
+		legs = trunk.transposed() * legs
+		to.x = atan2(legs.z, maxf(-legs.y, 0.2)) * 0.45
+		var across := trunk.transposed() * (p[3] - p[4])
+		var below := trunk.transposed() * (p[9] - p[10])
+		to.y = wrapf(atan2(-across.z, across.x) - atan2(-below.z, below.x), -PI, PI)
+		to.z = wrapf(atan2(across.y, across.x) - atan2(below.y, below.x), -PI, PI)
+		if delta > 0.0 and _trunk_was != Basis.IDENTITY:
+			var turned := (_trunk_was.transposed() * trunk).get_rotation_quaternion()
+			to -= turned.get_axis().normalized() * wrapf(turned.get_angle(), -PI, PI) / delta * SHOULDERS_LATE if absf(turned.get_angle()) > 0.0001 else Vector3.ZERO
+		to = to.clamp(-BACK_GIVES, BACK_GIVES)
+	_trunk_was = trunk if limp else Basis.IDENTITY
+	_gives = _gives.lerp(to, 1.0 - exp(-delta * 14.0))
+	if _gives.length_squared() < 0.000001:
+		_gives = Vector3.ZERO
+	return _gives
 
 
 ## `p` are the body's points now, in the space of the skeleton's parent, and `limp` whether nobody is at home in it.
@@ -185,13 +256,30 @@ func lay(p: PackedVector3Array, limp: bool, delta: float) -> void:
 	var pelvis := trunk * Basis(Vector3.UP, -stride) * Basis(Vector3.RIGHT, -bends - deep)
 	var spine := trunk * Basis(Vector3.UP, -stride * 0.2)
 	var breast := trunk * Basis(Vector3.UP, stride * 0.5) * Basis(Vector3.RIGHT, bends + deep * 0.35)
+	var gives := _back_gives(p, trunk, limp, delta)
+	if gives != Vector3.ZERO:
+		pelvis = pelvis * Basis.from_euler(gives * -0.5)
+		breast = breast * Basis.from_euler(gives * 0.5)
 	var root := hips * small - pelvis * (((_off["thigh_L"] as Vector3) + (_off["thigh_R"] as Vector3)) * 0.5)
 	skeleton.set_bone_pose_position(_bone["pelvis"], root)
 	_turn("pelvis", pelvis, Basis.IDENTITY)
 	_turn("spine", spine, pelvis)
 	_turn("chest", breast, spine)
 	var at_chest := root + pelvis * (_off["spine"] as Vector3) + spine * (_off["chest"] as Vector3)
-	_head(p, trunk, breast, limp, delta)
+	# What others lie on and run into is where the physics has it. His shoulders and his head are drawn exactly there once he falls.
+	var was_exact := _exact
+	_exact = move_toward(_exact, float(limp), delta / EXACT_IN) if delta > 0.0 else float(limp)
+	if _exact > 0.0 or was_exact > 0.0:
+		var miss := Vector3.ZERO
+		for i in 2:
+			var way := 1.0 - 2.0 * i
+			var reach := breast.transposed() * (p[5 + i] - p[3 + i]).normalized()
+			miss += (p[3 + i] * small - at_chest - breast * (_off["clavicle" + SIDES[i]] as Vector3) - _collar(breast, reach, way) * (_off["upper_arm" + SIDES[i]] as Vector3)) * 0.5
+		miss *= _exact
+		at_chest += miss
+		_shift("spine", pelvis, pelvis * (_off["spine"] as Vector3) + miss * 0.5)
+		_shift("chest", spine, spine * (_off["chest"] as Vector3) + miss * 0.5)
+	_head(p, trunk, breast, limp, delta, at_chest, small)
 	for i in 2:
 		_arm(i, p, at_chest, breast, small, delta)
 		_leg(i, p, root, pelvis, small, limp)
@@ -222,7 +310,7 @@ const FOLDS := 0.75
 const SMALL_OF_BACK := 0.80
 
 
-func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta: float) -> void:
+func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta: float, at_chest: Vector3, small: float) -> void:
 	var was := trunk * Vector3(0, 0.984, -0.176)
 	var now := (p[2] - p[1]).normalized()
 	var bent := Basis(Quaternion(was, now)) if was.dot(now) > -0.99 else Basis.IDENTITY
@@ -234,8 +322,27 @@ func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta
 		goal = Vector2(clampf(atan2(own.x, own.z), -LOOKS, LOOKS), clampf(-asin(clampf(own.y, -1.0, 1.0)), -LOOKS_UP, LOOKS_UP))
 	_look = _look.lerp(goal, 1.0 - exp(-FOLLOWS * delta))
 	var neck := bent.slerp(Basis.IDENTITY, 0.5) * breast * Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, _look.y * 0.4)
+	var head := bent * trunk * Basis(Vector3.UP, _look.x) * Basis(Vector3.RIGHT, _look.y)
+	var arm := minf(p[2].distance_to(Geometry3D.get_closest_point_to_segment(p[2], p[5], p[7])), p[2].distance_to(Geometry3D.get_closest_point_to_segment(p[2], p[6], p[8])))
+	var exact := maxf(maxf(_exact, beside), smoothstep(ARM_NEAR.x, ARM_NEAR.y, arm))
+	if exact <= 0.0 and _head_off:
+		_shift("head", Basis.IDENTITY, _off["head"])
+	_head_off = exact > 0.0
+	if exact > 0.0:
+		# The neck goes from the chest to where his head is.
+		var long: Vector3 = _off["head"]
+		var to := p[2] * small - head * MIDDLE_OF_HEAD - at_chest - breast * (_off["neck"] as Vector3)
+		var from := neck * long
+		to = from.lerp(to, exact)
+		# On his feet he keeps a neck: the chin doesn't sink into the collar.
+		var short := NECK_LEFT * (1.0 - _exact) - to.dot(breast.y)
+		if short > 0.0:
+			to += breast.y * short
+		if to.length() > 0.02 and from.normalized().dot(to.normalized()) > -0.9:
+			neck = Basis(Quaternion(from.normalized(), to.normalized())) * neck
+		_shift("head", neck, to)
 	_turn("neck", neck, breast)
-	_turn("head", bent * trunk * Basis(Vector3.UP, _look.x) * Basis(Vector3.RIGHT, _look.y), neck)
+	_turn("head", head, neck)
 
 
 func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small: float, delta: float) -> void:
@@ -243,10 +350,9 @@ func _arm(i: int, p: PackedVector3Array, at_chest: Vector3, breast: Basis, small
 	var was: Array = _was["upper_arm" + s]
 	var elbow := p[5 + i] * small
 	var hand := p[7 + i] * small
-	# A shoulder comes up and forward with the arm.
 	var reach := breast.transposed() * (elbow - p[3 + i] * small).normalized()
 	var way := 1.0 - 2.0 * i
-	var collar := breast * Basis(Vector3.BACK, way * clampf(reach.y + 0.35, 0.0, 1.0) * 0.24) * Basis(Vector3.UP, -way * clampf(reach.z, -0.4, 1.0) * 0.16)
+	var collar := _collar(breast, reach, way)
 	var at := at_chest + breast * (_off["clavicle" + s] as Vector3) + collar * (_off["upper_arm" + s] as Vector3)
 	var wrist := elbow.lerp(hand, WRIST)
 	var fingers := Vector3.ZERO
