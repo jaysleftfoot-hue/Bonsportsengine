@@ -15,10 +15,11 @@ func _init() -> void:
 			s.step()
 			for m: Man in s.crowd.men:
 				# In his first tenth of a second a stride that was wider may still come in.
-				if not m.limp or m.rises >= 0 or s.crowd.now - m.down_at < Man.FALLEN_EASES + 0.02:
+				if m.limp and m.rises < 0 and s.crowd.now - m.down_at < Man.FALLEN_EASES + 0.02:
 					continue
 				looks += 1
-				for what: Array in _looks(m):
+				# Of those on their feet or getting up only what nobody can do in any pose.
+				for what: Array in _looks(m) if m.limp and m.rises < 0 else _always(m):
 					if what[1] > what[2] + SLACK:
 						wrong[what[0]] = wrong.get(what[0], 0) + 1
 						if what[1] - what[2] > worst.get(what[0], [0.0])[0]:
@@ -27,6 +28,19 @@ func _init() -> void:
 		print("FAIL %s: %.2f%% of looks, worst %.0f degrees past it, %s" % [key, 100.0 * wrong[key] / looks, worst[key][0], worst[key][1]])
 	print("LIMBS %s %s to %s: %d looks, %s" % [a[0], a[1], a[2], looks, "ALL GOOD" if wrong.is_empty() else "FAIL"])
 	quit(int(not wrong.is_empty()))
+
+
+static func _always(m: Man) -> Array:
+	var f := m.facing
+	var all := []
+	for i in 2:
+		var thigh := (m.x[11 + i] - m.x[9 + i]).normalized()
+		all.append(["thigh up beside or behind him, standing" if not m.limp else "thigh up beside or behind him, rising", rad_to_deg(asin(clampf(thigh.dot((f.y - f.z * Man.KNEE_FOLDS) / sqrt(1.0 + Man.KNEE_FOLDS * Man.KNEE_FOLDS)) - m.trails_by(i), -1, 1))), 0.0])
+		if m.limp:
+			all.append(["thigh out, rising", rad_to_deg(asin(clampf(thigh.dot(f.x * (1 - 2 * i)), -1, 1))), 45.0])
+		var by_head := Geometry3D.get_closest_point_to_segment(m.x[2], m.x[5 + i], m.x[7 + i]).distance_to(m.x[2])
+		all.append(["forearm in his own helmet, cm, standing", 100.0 * (m.thick[3] + m.thick[6 + i] - by_head), 0.0])
+	return all
 
 
 ## Name, angle and the most it may be, in degrees.

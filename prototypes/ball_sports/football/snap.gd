@@ -961,6 +961,10 @@ func _room(man: Man) -> void:
 	if man == ball.holder and over < 0.0:
 		_runs_behind(man)
 	var fast := man.want.length()
+	# The runner is going down and others have him: whoever comes late doesn't run into the pile.
+	if over < 0.0 and ball.holder and ball.holder.limp and man != ball.holder and crowd.held(ball.holder) > 0 and crowd.hands_on(man, ball.holder) == 0 and not man.drives:
+		if _steps_off(man):
+			return
 	if _clears_the_lane(man):
 		return
 	if fast < 2.5 or man == ball.holder or man.drives or man.pose == "block":
@@ -1083,8 +1087,8 @@ func _after_whistle(man: Man) -> void:
 
 ## Nobody stays standing over, on or astride somebody who lies there: he steps back from him, unless he still has him in his hands. From how
 ## close on, in metres from his middle to the other one's trunk or legs, and how fast.
-const STANDS_OVER := 0.62
-const STEPS_OFF := 1.5
+const STANDS_OVER := 0.75
+const STEPS_OFF := 2.2
 
 
 func _steps_off(man: Man) -> bool:

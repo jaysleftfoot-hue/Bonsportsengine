@@ -1747,8 +1747,16 @@ const NECK_GIVES := Vector2(0.15, 0.60)
 const NECK_HOLDS := Vector2(0.03, 0.16)
 
 
+## Whoever goes over backwards folds at the hips and sits down: from here to here, in how far his front faces up, and how much of it he does.
+const SITS := Vector2(0.0, 0.40)
+const SITS_DOWN := 0.90
+## How firmly: how fast his legs come up, and the share of it he makes up in every short step. Somebody may have him by the thighs.
+const SITS_FIRM := Vector2(14.0, 0.28)
+
+
 func _brace(h: float) -> void:
 	var goes_to := _falls_to(h)
+	var sits := 0.0 if _lying or trails != Vector3.ZERO else SITS_DOWN * smoothstep(SITS.x, SITS.y, facing.z.y)
 	# An arm that has somebody keeps him while its man falls: it doesn't go where falling arms go.
 	var clamped: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 	for i in 2:
@@ -1798,14 +1806,19 @@ func _brace(h: float) -> void:
 			if over_head > 0.0:
 				# Knees to the chest: rolled up like that nobody stands on his head.
 				to = to.lerp(hips() + facing * ((Vector3(side * 0.16, 0.02, 0.42) if i < 13 else Vector3(side * 0.16, -0.36, 0.38)) * size), over_head)
+			elif sits > 0.0:
+				# The seat goes first, the thighs come up in front and the shins hang.
+				to = to.lerp(hips() + facing * ((Vector3(side * 0.14, -0.20, 0.38) if i < 13 else Vector3(side * 0.15, -0.58, 0.34)) * size), sits)
 			kick = (to - x[i]) * lerpf(4.0, 8.0, maxf(maxf(over_head, stretched), kicked[(i - 11) % 2]))
+			if sits > 0.0 and over_head <= 0.0:
+				kick *= lerpf(1.0, SITS_FIRM.x / 4.0, sits)
 		var share := lerpf(0.06 if _lying else LOOSE, 0.12, maxf(over_head, stretched))
 		if i == 2:
 			share = maxf(share, lerpf(NECK_HOLDS.x, NECK_HOLDS.y, nods))
 		elif i >= 5 and i <= 8:
 			share = maxf(share, ARM_HOLDS * flung[(i - 5) % 2])
 		elif i >= 11:
-			share = maxf(share, LEG_HOLDS * kicked[(i - 11) % 2])
+			share = maxf(share, maxf(LEG_HOLDS * kicked[(i - 11) % 2], SITS_FIRM.y * sits))
 		kick = ((kick + own - v[i]) * share).limit_length(60.0 * h)
 		if i >= 5 and i <= 8 and not clamped[(i - 5) % 2].is_empty():
 			kick = (((clamped[(i - 5) % 2][(i - 5) / 2] - x[i]) * 16.0 + own - v[i]) * 0.35).limit_length(420.0 * h)
@@ -1922,11 +1935,15 @@ func _fallen_limits(loose: float) -> void:
 		var back := HOLDS_IN_FRONT if hugs and hand_to[i].is_finite() else FALLEN_ARM.x
 		_not_past(3 + i, 5 + i, -facing.z, long[15 + i] * lerpf(back, 0.85, loose))
 		_not_past(3 + i, 5 + i, facing.x * (2 * i - 1), long[15 + i] * lerpf(FALLEN_ARM.y, 0.75, loose))
+	_fallen_hips(loose)
+
+
+## The hips of whoever lies there, and of whoever gets up from there.
+func _fallen_hips(loose: float) -> void:
+	for i in 2:
 		_not_past(9 + i, 11 + i, -facing.z, long[19 + i] * lerpf(FALLEN_THIGH.x, 0.50, loose))
 		_not_past(9 + i, 11 + i, facing.x * (1 - 2 * i), long[19 + i] * lerpf(FALLEN_THIGH.y, 0.77, loose))
 		_not_past(9 + i, 11 + i, facing.x * (2 * i - 1), long[19 + i] * lerpf(FALLEN_THIGH.z, 0.45, loose))
-		# A knee comes up in front of him only: a thigh that points up along the trunk, beside or behind it, is out of its hip.
-		_not_past(9 + i, 11 + i, (facing.y - facing.z) * 0.7071, 0.0)
 		_not_past(9 + i, 11 + i, facing.y, long[19 + i] * FALLEN_KNEE_UP)
 	# Both knees come together, each with its hip for a hold.
 	var apart := (x[11] - x[9]) - (x[12] - x[10])
@@ -1950,12 +1967,32 @@ func _within(a: int, b: int, most: float) -> void:
 	x[b] -= by * light[b]
 
 
+## On his feet a thigh may point up along the trunk by this many times as much as it points forward: about 150 degrees from straight down.
+## More would take his stride away: the same rule lets a thigh go back only 30 degrees with 1.7, and 20 with 2.75.
+const KNEE_FOLDS := 1.7
+## A leg that points down may trail behind him and out to the side at once, as in a hard push. From here to here, in how far the thigh points
+## down, and by how much of its length.
+const TRAILS := Vector2(0.05, 0.45)
+const TRAILS_BY := 0.30
+
+
+func trails_by(i: int) -> float:
+	return TRAILS_BY * smoothstep(TRAILS.x, TRAILS.y, (x[9 + i] - x[11 + i]).dot(facing.y) / long[19 + i])
+
+
 func _limits() -> void:
 	var fallen := limp and rises < 0
 	var loose := 1.0 - smoothstep(0.0, FALLEN_EASES, _fallen_for)
 	var neck_ends := lerpf(FALLEN_NECK, NECK, loose) if fallen else NECK
 	if fallen:
 		_fallen_limits(loose)
+	elif limp:
+		_fallen_hips(0.0)
+	for i in 2:
+		# A knee comes up in front of him only, also on his feet: a thigh that points up along the trunk, beside or behind it, is out of its hip.
+		# Straight in front it folds up as far as a deep crouch needs; whoever lies there doesn't fold that far.
+		var folds := 1.0 if fallen else KNEE_FOLDS
+		_not_past(9 + i, 11 + i, (facing.y - facing.z * folds) / sqrt(1.0 + folds * folds), 0.0 if fallen else long[19 + i] * trails_by(i))
 	# The neck: the head stays away from both shoulders and the lower back.
 	var straight := facing * (STAND[2] - STAND[1]).normalized()
 	var bent := x[2] - x[1]

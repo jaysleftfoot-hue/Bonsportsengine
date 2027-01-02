@@ -174,6 +174,10 @@ const MIDDLE_OF_HEAD := Vector3(0, 0.108, 0.004)
 const EXACT_IN := 0.15
 var _exact := 0.0
 var _head_off := false
+## The least a neck shows, in metres from its foot to the head.
+const NECK_LEFT := 0.075
+## How near the middle of his head one of his own forearms may come before the head is drawn exactly where it is, from and to, in metres.
+const ARM_NEAR := Vector2(0.34, 0.24)
 
 
 ## A shoulder comes up and forward with the arm.
@@ -302,7 +306,8 @@ func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta
 	_look = _look.lerp(goal, 1.0 - exp(-FOLLOWS * delta))
 	var neck := bent.slerp(Basis.IDENTITY, 0.5) * breast * Basis(Vector3.UP, _look.x * 0.4) * Basis(Vector3.RIGHT, _look.y * 0.4)
 	var head := bent * trunk * Basis(Vector3.UP, _look.x) * Basis(Vector3.RIGHT, _look.y)
-	var exact := maxf(_exact, beside)
+	var arm := minf(p[2].distance_to(Geometry3D.get_closest_point_to_segment(p[2], p[5], p[7])), p[2].distance_to(Geometry3D.get_closest_point_to_segment(p[2], p[6], p[8])))
+	var exact := maxf(maxf(_exact, beside), smoothstep(ARM_NEAR.x, ARM_NEAR.y, arm))
 	if exact <= 0.0 and _head_off:
 		_shift("head", Basis.IDENTITY, _off["head"])
 	_head_off = exact > 0.0
@@ -312,6 +317,10 @@ func _head(p: PackedVector3Array, trunk: Basis, breast: Basis, limp: bool, delta
 		var to := p[2] * small - head * MIDDLE_OF_HEAD - at_chest - breast * (_off["neck"] as Vector3)
 		var from := neck * long
 		to = from.lerp(to, exact)
+		# On his feet he keeps a neck: the chin doesn't sink into the collar.
+		var short := NECK_LEFT * (1.0 - _exact) - to.dot(breast.y)
+		if short > 0.0:
+			to += breast.y * short
 		if to.length() > 0.02 and from.normalized().dot(to.normalized()) > -0.9:
 			neck = Basis(Quaternion(from.normalized(), to.normalized())) * neck
 		_shift("head", neck, to)
