@@ -14,6 +14,7 @@ const BOARD := Vector2(72, 42) * Build.INCH
 var net: BasketNet
 var _above := {}
 var _words := ""
+var _time: Label3D
 
 
 static func make(color: Color, words := "") -> Basket:
@@ -145,7 +146,15 @@ func _clock(steel: Material) -> void:
 	var y := HEIGHT + 1.32
 	Build.box(self, Vector3(0.12, 0.5, 0.72), Vector3(-GLASS - 0.25, y, 0), steel)
 	Build.beam(self, Vector3(-GLASS - 0.25, y - 0.2, 0), Vector3(-GLASS - 0.2, HEIGHT + 0.3, 0), 0.05, 0.05, steel)
-	Build.words(self, "30", 0.36, Vector3(-GLASS - 0.188, y - 0.03, 0), Color(1.0, 0.16, 0.08), true).rotation.y = PI / 2.0
+	_time = Build.words(self, "30", 0.36, Vector3(-GLASS - 0.188, y - 0.03, 0), Color(1.0, 0.16, 0.08), true)
+	_time.rotation.y = PI / 2.0
+
+
+## What the clock above the board says. Dark when nothing is left to count.
+func show_time(seconds: int) -> void:
+	var text := str(seconds) if seconds >= 0 else ""
+	if _time.text != text:
+		_time.text = text
 
 
 ## How fast a ball has to leave from `from` to drop through the middle of this rim. `steep` is the angle in degrees.

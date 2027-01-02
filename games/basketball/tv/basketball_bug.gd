@@ -4,9 +4,13 @@ extends BseBugSport
 ## seeds, big baskets and the Golden Ladder.
 
 
-func _init() -> void:
+var rules: GameRules
+
+
+func _init(from: GameRules = null) -> void:
+	rules = from if from else GameRules.new()
 	goal_time = Scorebug.GOAL_TIME
-	most_timeouts = BugState.TIMEOUTS
+	most_timeouts = rules.timeouts
 	shorter = {"DOUBLE BONUS": "BONUS+"}
 
 

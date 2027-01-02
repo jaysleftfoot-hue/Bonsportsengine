@@ -105,7 +105,7 @@ func _stats() -> void:
 			_put(_digits, str(player[0]), Rect2(half.position.x + w * 0.025, y + 8, w * 0.055, h * 0.052), Color(0.72, 0.79, 0.92))
 			_put(_bold, str(player[1]).to_upper(), Rect2(half.position.x + w * 0.09, y + 7, w * 0.22, h * 0.055), Color.WHITE, 0.0)
 			_put(_digits, str(player[2]), Rect2(half.position.x + w * 0.31, y + 8, w * 0.07, h * 0.052), AMBER)
-			_put(_digits, str(player[3]), Rect2(half.position.x + w * 0.395, y + 8, w * 0.07, h * 0.052), RED if int(player[3]) >= 4 else Color.WHITE)
+			_put(_digits, str(player[3]), Rect2(half.position.x + w * 0.395, y + 8, w * 0.07, h * 0.052), RED if int(player[3]) >= int(data.get("many_fouls", 4)) else Color.WHITE)
 	draw_rect(Rect2(w * 0.5 - 1.5, h * 0.42, 3, h * 0.56), Color(1, 1, 1, 0.16))
 
 

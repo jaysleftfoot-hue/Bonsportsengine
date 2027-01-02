@@ -177,13 +177,21 @@ func play(how := "game") -> void:
 
 ## Watches the club's next game. Days without one pass first.
 func watch() -> void:
-	if world.sport in [Sport.BASEBALL, Sport.FOOTBALL] and world.phase in ["season", "playoffs"] and not world.drafting:
+	if world.phase not in ["season", "playoffs"] or world.drafting:
+		return
+	if world.sport == Sport.BASKETBALL and HoopGuest.folder() == "":
+		say("The 3D games need BonSports College Basketball GM. Put its folder beside this one.")
+		return
+	if world.sport in [Sport.BASEBALL, Sport.FOOTBALL, Sport.BASKETBALL]:
 		play("eve")
 
 
 func _start_watching(game: Dictionary) -> void:
 	world.live = world.open_play(game, world.phase == "season")
-	_watch = BallWatch.make(world, game) if world.sport == Sport.BASEBALL else GridWatch.make(world, game)
+	match world.sport:
+		Sport.BASEBALL: _watch = BallWatch.make(world, game)
+		Sport.FOOTBALL: _watch = GridWatch.make(world, game)
+		_: _watch = HoopWatch.make(world, game)
 	_sharp = [get_viewport().msaa_3d, get_viewport().mesh_lod_threshold]
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	get_viewport().mesh_lod_threshold = 2.0

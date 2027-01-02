@@ -9,9 +9,6 @@ signal happened(what: String, where: Vector3)
 
 const STEP := 1.0 / 30.0
 enum Phase {TIP, LIVE, DEAD, FREE, BREAK, OVER}
-const SHOT_CLOCK := 30.0
-const SHOT_CLOCK_AGAIN := 20.0
-const ARC := 6.75
 const HALF_LONG := Court.LONG / 2.0
 const HALF_WIDE := Court.WIDE / 2.0
 const LINE := 4.19
@@ -43,7 +40,7 @@ var meet_in := 0.3
 var may_dribble := true
 ## The side that has the ball or had it last.
 var attack := 0
-var shot_clock := SHOT_CLOCK
+var shot_clock := 30.0
 var clock_runs := false
 ## What a ball in the air is: kind "pass", "shot", "free" or "loose", by, to, points, since, rim.
 var flight := {}
@@ -102,7 +99,7 @@ func begin(home: Team, away: Team, neutral: bool, game_seed: int, record := true
 		_sides[1].edge = -HOME
 	result = GameResult.new()
 	_period = 1
-	_left = HALF
+	_left = rules.length
 	_choose_fives(true)
 	_jump_ball()
 
@@ -126,7 +123,7 @@ func period() -> int:
 
 ## +1 when this side shoots at the basket at +x. They change ends at the half.
 func way(side: int) -> float:
-	return 1.0 if (side == 0) == (_period <= 1) else -1.0
+	return 1.0 if (side == 0) == rules.first_ends(_period) else -1.0
 
 
 ## The hoop this side shoots at.
@@ -140,7 +137,7 @@ func spot(side: int, out: float, across: float) -> Vector2:
 
 
 func is_three(side: int, at: Vector2) -> bool:
-	return at.distance_to(hoop(side)) > ARC or absf(at.y) > 6.6
+	return at.distance_to(hoop(side)) > rules.arc or absf(at.y) > rules.corner
 
 
 func others(side: int) -> Array:
@@ -451,7 +448,7 @@ func _let_fly(man: LiveMan, _from: Vector3) -> void:
 	var aim3 := Vector3(hoop(man.side).x, Basket.HEIGHT, 0)
 	var far := Vector2(ball.at.x - aim3.x, ball.at.z).length()
 	var three: bool = man.plan.get("three", false)
-	var error: float = ShotTouch.free_throw(man.player) if free else ShotTouch.jumper(man.player, far) * man.plan.get("hard", 1.0)
+	var error: float = ShotTouch.free_throw(man.player) if free else ShotTouch.jumper(man.player, far, rules.back()) * man.plan.get("hard", 1.0)
 	if not free:
 		var press := pressure(man)
 		man.plan["press"] = press
@@ -832,7 +829,7 @@ func _poking(man: LiveMan) -> void:
 	var near := Geometry3D.get_closest_point_to_segment(tip, arm, foe.hands[foe.ball_hand])
 	if near.distance_to(tip) < 0.13 or (Vector2(tip.x, tip.z).distance_to(foe.at) < foe.wide - 0.02 and tip.y < foe.tall):
 		man.plan["hit"] = true
-		if rng.randf() < 0.45:
+		if rng.randf() < 0.45 * rules.whistle:
 			_whistle_foul(man, foe, "reach")
 
 
@@ -975,7 +972,7 @@ func _judge(one: LiveMan, two: LiveMan, closing: float, out: Vector2) -> void:
 	var his := maxf((attacker.speed + attacker.knock * 0.5).dot(toward), 0.0)
 	var its := maxf(-defender.speed.dot(toward), 0.0) + maxf(closing - his, 0.0) * 0.5
 	var shooting: bool = attacker.act in [LiveMan.Do.SHOOT, LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and (attacker == holder or (flight.get("by") == attacker and time - float(flight["since"]) < 0.25))
-	var strict: float = [1.0, 0.95, 0.85, 1.08][int(_sides[defender.side].plan["defense"])]
+	var strict: float = [1.0, 0.95, 0.85, 1.08][int(_sides[defender.side].plan["defense"])] * rules.whistle
 	# A man who goes down is hard to miss.
 	var floors := attacker.loses_balance()
 	if shooting:
@@ -999,7 +996,7 @@ func _judge(one: LiveMan, two: LiveMan, closing: float, out: Vector2) -> void:
 		if rng.randf() < maxf(clampf((closing - 1.0) * 0.20 + its * 0.08, 0.0, 0.5) * strict * (1.0 if attacker.job == "drive" else 0.45), 0.8 * float(floors and its > his * 0.4)):
 			_whistle_foul(defender, attacker, "body")
 		return
-	if closing > 2.4 and rng.randf() < (closing - 2.2) * 0.075:
+	if closing > 2.4 and rng.randf() < (closing - 2.2) * 0.075 * rules.whistle:
 		# Loose balls, cuts and screens.
 		if its >= his:
 			_whistle_foul(defender, attacker, "body")
@@ -1069,7 +1066,7 @@ func _move_ball() -> void:
 							count("~crash")
 				flight["rim"] = true
 				if flight["kind"] == "shot":
-					shot_clock = SHOT_CLOCK_AGAIN if shot_clock < SHOT_CLOCK_AGAIN else shot_clock
+					shot_clock = maxf(shot_clock, rules.shot_clock_again)
 		if ball.through >= 0:
 			_basket(ball.through)
 			return
@@ -1378,14 +1375,14 @@ func take(man: LiveMan) -> void:
 			_say(man.side, "%s gets the offensive rebound" % man.player.short_name())
 			mind.on_second_chance(man)
 			passer = null
-		if missed and shot_clock < SHOT_CLOCK_AGAIN and was.get("rim", false):
-			shot_clock = SHOT_CLOCK_AGAIN
+		if missed and shot_clock < rules.shot_clock_again and was.get("rim", false):
+			shot_clock = rules.shot_clock_again
 
 
 func _change_sides(side: int) -> void:
 	attack = side
 	_sides[side].possessions += 1
-	shot_clock = SHOT_CLOCK
+	shot_clock = rules.shot_clock
 	has_crossed = false
 	brought_up = 0.0
 	passer = null
@@ -1472,7 +1469,7 @@ func _basket(end: int) -> void:
 	if _left <= 0.0:
 		return
 	_dead(1 - side, Vector2(hoop(side).x + way(side) * (Court.HOOP_IN + 0.35), 1.6 if rng.randf() < 0.5 else -1.6), "made")
-	if _left < 60.0 and _period >= 2:
+	if rules.stops(_period, _left):
 		clock_runs = false
 
 
@@ -1484,9 +1481,12 @@ func _whistle_foul(by: LiveMan, on: LiveMan, how: String) -> void:
 	happened.emit("whistle", Vector3(on.at.x, 1.5, on.at.y))
 	count("foul " + how + (" " + (on.job if on == holder else "off ball") if how == "body" else ""))
 	var offense := by.side == attack
-	_sides[by.side].fouls += 1
+	# In the pros a foul with the ball is only his own.
+	if not offense or not rules.is_pro:
+		_sides[by.side].fouls += 1
+		_sides[by.side].late_fouls += int(_left < 120.0)
 	by.line.pf += 1
-	if by.line.pf >= FOUL_LIMIT:
+	if by.line.pf >= rules.foul_limit:
 		_say(by.side, "%s has fouled out" % by.player.short_name())
 	if how == "charge" and on.off.length() > 0.7:
 		# He took it standing up straight, and goes down with it.
@@ -1509,15 +1509,15 @@ func _whistle_foul(by: LiveMan, on: LiveMan, how: String) -> void:
 		_say(on.side, "%s is fouled on the shot by %s" % [on.player.short_name(), by.player.short_name()])
 		_to_the_line(on, points, false)
 		return
-	var team := _sides[by.side].fouls
-	if team >= 7:
+	var frees := rules.free_throws(_sides[by.side].fouls, _period, _sides[by.side].late_fouls)
+	if frees > 0:
 		_say(on.side, "Foul on %s, %s to the line" % [by.player.short_name(), on.player.short_name()])
-		_to_the_line(on, 2 if team >= 10 else 1, team < 10)
+		_to_the_line(on, frees, frees == 1)
 	else:
 		_say(by.side, "Foul on %s" % by.player.short_name())
 		var clock := shot_clock
 		_dead(on.side, _side_spot(on.at), "foul")
-		shot_clock = maxf(clock, SHOT_CLOCK_AGAIN)
+		shot_clock = maxf(clock, rules.shot_clock_again if has_crossed or not rules.is_pro else rules.shot_clock)
 
 
 ## Where the ball comes in again: the nearest place on a line.
@@ -1576,7 +1576,7 @@ func _dead(side: int, at: Vector2, why: String) -> void:
 
 ## Substitutions, breaks for television and timeouts all wait for a whistle.
 func _stop_in_play() -> void:
-	if _period <= 2 and _media_done < MEDIA_MARKS.size() and _left <= MEDIA_MARKS[_media_done]:
+	if _period <= rules.periods and _media_done < rules.media_marks.size() and _left <= rules.media_marks[_media_done]:
 		if _media_break():
 			_choose_fives(false)
 			_break_for(9.0)
@@ -1816,7 +1816,7 @@ func _free_result(made: bool) -> void:
 	phase = Phase.LIVE
 	attack = side
 	flight = {"kind": "loose", "by": by, "since": time, "side": side, "rim": true, "missed": true}
-	shot_clock = SHOT_CLOCK_AGAIN
+	shot_clock = rules.shot_clock_again
 	mind.on_shot(by)
 
 
@@ -1863,7 +1863,7 @@ func _rules() -> void:
 	if flight.get("kind", "") == "shot" and time - float(flight["since"]) > 5.0:
 		_missed(flight)
 		arrow = 1 - arrow
-		_say(arrow, "The ball is stuck on the rim, and the arrow points to %s" % _sides[arrow].team.name)
+		_say(arrow, ("The ball is stuck on the rim, and %s get it" if rules.is_pro else "The ball is stuck on the rim, and the arrow points to %s") % _sides[arrow].team.name)
 		_dead(arrow, _side_spot(Vector2(ball.at.x, ball.at.z)), "out")
 		return
 	# Over the line?
@@ -1888,15 +1888,15 @@ func _rules() -> void:
 		if man.side == attack:
 			turnover(man, "Shot clock violation, %s had the ball")
 			return
-	# Over half court in ten seconds, and not back again.
+	# Over half court in time, and not back again.
 	if holder and holder.side == attack:
 		var ahead := holder.at.x * way(attack)
 		if ahead > 0.6:
 			has_crossed = true
 		elif not has_crossed:
 			brought_up += STEP
-			if brought_up > 10.0:
-				turnover(holder, "%s needs more than ten seconds to cross half court")
+			if brought_up > rules.cross:
+				turnover(holder, "%s needs more than " + ("eight" if rules.is_pro else "ten") + " seconds to cross half court")
 				return
 		elif ahead < -0.25:
 			turnover(holder, "%s goes back over half court")
@@ -1997,43 +1997,66 @@ func _end_period() -> void:
 	happened.emit("buzzer", Vector3(0, 6, 0))
 	result.periods.append([_sides[0].points - _before[0], _sides[1].points - _before[1]])
 	_before.assign([_sides[0].points, _sides[1].points])
-	_say(-1, "End of the %s" % (["first half", "second half"][_period - 1] if _period < 3 else "overtime"))
+	_say(-1, "End of the %s" % rules.name_of(_period))
 	restart = {}
 	free_shooter = null
 	inbound = null
 	_late_foul = {}
-	if _period >= 2 and _sides[0].points != _sides[1].points:
+	if _period >= rules.periods and _sides[0].points != _sides[1].points:
 		_finish()
 		return
-	_break_for(12.0 if _period == 1 else 8.0)
+	_break_for(12.0 if rules.is_half(_period) else 8.0)
 
 
 func _next_period() -> void:
 	_period += 1
-	_left = HALF if _period <= 2 else OVERTIME
+	_left = rules.length_of(_period)
 	_media_done = 0
 	_second = 0.0
-	if _period == 2:
-		for side in _sides:
+	for side in _sides:
+		side.timeouts = rules.timeouts_at(_period, side.timeouts)
+		side.late_fouls = 0
+		if _period <= rules.periods or rules.is_pro:
 			side.fouls = 0
-			side.timeouts = mini(side.timeouts, SECOND_HALF_TIMEOUTS)
-	elif _period > 2:
-		for side in _sides:
-			side.timeouts += 1
 	for one in _sides:
 		for man in one.men:
-			man.energy = minf(man.energy + (0.35 if _period == 2 else 0.06), 1.0)
+			man.energy = minf(man.energy + rules.breath(_period), 1.0)
 	_choose_fives(true)
-	if _period > 2:
+	if _period > rules.periods:
 		_jump_ball()
 		return
-	# The other side starts the second half with the ball.
 	holder = null
 	flight = {"kind": "loose", "since": time, "side": 0, "rim": true, "dead": true}
 	ball.at = Vector3(0, 1.0, HALF_WIDE + 0.3)
 	ball.speed = Vector3.ZERO
 	attack = -1
-	_dead(1 - _first_ball, Vector2(0, HALF_WIDE + 0.35), "half")
+	var starts := rules.starts(_period, _first_ball)
+	# In the pros a quarter starts from behind the baseline.
+	_dead(starts, Vector2(-way(starts) * (HALF_LONG + 0.35), 2.6) if rules.is_pro else Vector2(0, HALF_WIDE + 0.35), "half")
+
+
+## The rest of the game by the odds of GameSim, for somebody who stops watching. It takes no time.
+func by_odds() -> void:
+	if phase == Phase.OVER:
+		return
+	quick = true
+	records = false
+	holder = null
+	_shot_out = {}
+	var side := maxi(attack, 0)
+	# In a break between two periods this one is already written down.
+	var written := result.periods.size() >= _period
+	while true:
+		if not written:
+			_play_on(side)
+			result.periods.append([_sides[0].points - _before[0], _sides[1].points - _before[1]])
+			_before.assign([_sides[0].points, _sides[1].points])
+		written = false
+		if _period >= rules.periods and _sides[0].points != _sides[1].points:
+			break
+		side = rng.randi() % 2 if _period >= rules.periods else rules.starts(_period + 1, _first_ball)
+		_next_period()
+	_finish()
 
 
 func _finish() -> void:

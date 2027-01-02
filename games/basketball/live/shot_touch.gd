@@ -11,7 +11,9 @@ static func free_throw(player: Player) -> float:
 	return 0.0176 * exp(-(player.rating("free_throw") - 65) * 0.0135)
 
 
-static func jumper(player: Player, far: float) -> float:
+## `back` is how much farther out the three-point line is than in college. Whoever plays with that line has the strength for it.
+static func jumper(player: Player, far: float, back := 0.0) -> float:
+	far -= back * smoothstep(4.0, 7.0, far)
 	var rating := lerpf(player.rating("mid_range"), player.rating("three_point"), smoothstep(5.4, 6.7, far))
 	# Long shots take strength that a close one doesn't.
 	var error := lerpf(0.0125, 0.0124, smoothstep(5.4, 6.7, far)) * exp(-(rating - 61) * 0.0085) * (1.0 + maxf(far - 7.2, 0.0) * 0.16)

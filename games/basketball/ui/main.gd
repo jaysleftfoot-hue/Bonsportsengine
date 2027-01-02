@@ -12,7 +12,55 @@ func _ready() -> void:
 	UiKit.load_options()
 	add_child(Portraits.new())
 	get_window().size_changed.connect(_fit)
-	show_start()
+	if GuestGame.asked() != "":
+		_show_guest(GuestGame.read(GuestGame.asked()))
+	else:
+		show_start()
+
+
+## A game from another program. When it is over, or the window is closed, this one ends too.
+func _show_guest(guest: GuestGame) -> void:
+	if guest == null:
+		get_tree().quit(1)
+		return
+	if DisplayServer.get_name() == "headless":
+		# A test of the other game: nobody looks.
+		get_tree().quit(guest.write(guest.play(guest.data.get("by_odds", false))))
+		return
+	var window := get_window()
+	window.title = "%s at %s" % [guest.fixture.away.full_name(), guest.fixture.home.full_name()]
+	theme = UiKit.make_theme(guest.league.user_team)
+	# The first picture of the arena takes a while, so this stays in front until it is there.
+	var front := CanvasLayer.new()
+	front.layer = 100
+	add_child(front)
+	var back := ColorRect.new()
+	back.color = Color("0b0c10")
+	front.add_child(back)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.theme = theme
+	var word := UiKit.headline(back, "%s\nLoading the arena..." % window.title, UiKit.TITLE)
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	word.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	for i in 3:
+		await get_tree().process_frame
+	var view := guest.view()
+	var leave := func() -> void:
+		get_tree().quit(guest.write(view.sim))
+	view.finished.connect(func(_result: GameResult) -> void: leave.call())
+	get_tree().auto_accept_quit = false
+	window.close_requested.connect(leave)
+	_show(view)
+	var looks := Timer.new()
+	looks.timeout.connect(func() -> void:
+		if guest.is_stopped():
+			leave.call())
+	add_child(looks)
+	looks.start(0.5)
+	while view._settles > 0:
+		await get_tree().process_frame
+	front.queue_free()
 
 
 func show_start(rosters := {}) -> void:

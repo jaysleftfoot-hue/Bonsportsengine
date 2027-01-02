@@ -5,9 +5,6 @@ extends RefCounted
 ##
 ## The numbers are tuned to the average of ten real college seasons, 2016 to 2025. See PORTING.md for them.
 
-const HALF := 1200.0
-const OVERTIME := 300.0
-const FOUL_LIMIT := 5
 ## Minutes for each place in the order, for a game of 40.
 const MINUTES: Array[float] = [32.5, 31.5, 30.0, 28.5, 26.5, 18.5, 14.5, 10.5, 5.5, 2.0, 0.5, 0.0, 0.0, 0.0, 0.0]
 
@@ -80,6 +77,8 @@ class Man:
 	var blk := 0
 	var tov := 0
 	var pf := 0
+	## Points of his team while he was out there, less those of the others.
+	var pm := 0
 
 
 class Squad:
@@ -89,7 +88,9 @@ class Squad:
 	var points := 0
 	var fouls := 0
 	var possessions := 0
-	var timeouts := TIMEOUTS
+	var timeouts := 4
+	## Fouls in the last two minutes of a period.
+	var late_fouls := 0
 	## Points the other team scored without an answer.
 	var against := 0
 	var plan := {}
@@ -108,12 +109,10 @@ class Squad:
 	var speed := 0.0
 
 
-## Timeouts for the whole game: three of 30 seconds and one of 60. At most three are left for the second half, and every overtime brings one.
-const TIMEOUTS := 4
-const SECOND_HALF_TIMEOUTS := 3
-const MEDIA_MARKS: Array[float] = [960.0, 720.0, 480.0, 240.0]
 const MEDIA_BREAK := "Media timeout"
 
+## College unless somebody brings others.
+var rules := GameRules.new()
 var rng := RandomNumberGenerator.new()
 ## Whether to write down what happens.
 var records := false
@@ -150,41 +149,41 @@ func _run(home: Team, away: Team, neutral: bool) -> GameResult:
 		_sides[1].edge = -HOME
 	var ball := rng.randi() % 2
 	var first := ball
-	_left = HALF
+	_left = rules.length
 	_say(ball, "%s win the tip" % _sides[ball].team.name)
-	while _period < 2 or _sides[0].points == _sides[1].points:
+	while _period < rules.periods or _sides[0].points == _sides[1].points:
 		var before := [_sides[0].points, _sides[1].points]
-		_left = HALF if _period < 2 else OVERTIME
-		if _period < 2:
+		_left = rules.length_of(_period + 1)
+		if _period < rules.periods:
 			_sides[0].fouls = 0
 			_sides[1].fouls = 0
 		_media_done = 0
-		if _period == 1:
-			ball = 1 - first
-			# Unused timeouts carry over, but one of the four is lost at the half.
+		if _period > 0:
 			for side in _sides:
-				side.timeouts = mini(side.timeouts, SECOND_HALF_TIMEOUTS)
-		elif _period > 1:
-			for side in _sides:
-				side.timeouts += 1
-			ball = rng.randi() % 2
+				side.timeouts = rules.timeouts_at(_period + 1, side.timeouts)
+			ball = rules.starts(_period + 1, first) if _period < rules.periods else rng.randi() % 2
 		_period += 1
 		_choose_fives(true)
 		_break = false
-		while _left > 0.4:
-			_possession(ball)
-			ball = 1 - ball
-			if not _media_break():
-				_maybe_timeout(ball)
-			if _elapsed - _last_change > 70.0:
-				_choose_fives(false)
+		_play_on(ball)
 		result.periods.append([_sides[0].points - before[0], _sides[1].points - before[1]])
 		_left = 0.0
-		_say(-1, "End of the %s" % (["first half", "second half"][_period - 1] if _period < 3 else "overtime"))
+		_say(-1, "End of the %s" % rules.name_of(_period))
 	result.score = [_sides[0].points, _sides[1].points]
 	_write_box(result)
 	result.log = _log
 	return result
+
+
+## Until the clock of this period has run out.
+func _play_on(ball: int) -> void:
+	while _left > 0.4:
+		_possession(ball)
+		ball = 1 - ball
+		if not _media_break():
+			_maybe_timeout(ball)
+		if _elapsed - _last_change > 70.0:
+			_choose_fives(false)
 
 
 # --- Getting ready ---
@@ -193,6 +192,7 @@ func _side(team: Team, index: int) -> Squad:
 	var side := Squad.new()
 	side.team = team
 	side.plan = team.plan
+	side.timeouts = rules.timeouts
 	side.night = rng.randfn(0.0, 0.012) + team.edge
 	var players := team.rotation()
 	# A quick team, or one that presses, needs its bench more.
@@ -205,6 +205,7 @@ func _side(team: Team, index: int) -> Squad:
 			minutes += (players[i].rating("stamina") - 70) * 0.09 - deep * 1.6
 		elif i < 10:
 			minutes += deep * 1.6
+		minutes = rules.minutes.get(players[i].id, minutes)
 		man.want = maxf(minutes, 0.0) * 60.0
 		side.men.append(man)
 		scores.append(scoring(players[i]))
@@ -257,14 +258,14 @@ func _man(player: Player, index: int, side: int) -> Man:
 
 func _choose_fives(all_new: bool) -> void:
 	_last_change = _elapsed
-	var length := maxf(_elapsed + _left + (HALF if _period == 1 else 0.0), 2400.0)
+	var length := maxf(_elapsed + _left + rules.length * maxi(rules.periods - _period, 0), rules.whole())
 	var gap := absi(_sides[0].points - _sides[1].points)
-	var closing := _period >= 2 and _left < 280.0 and gap <= 12
-	var over := _period == 2 and _left < 400.0 and gap > 14 + _left / 40.0
+	var closing := rules.is_late(_period) and _left < 280.0 and gap <= 12
+	var over := _period == rules.periods and _left < 400.0 and gap > 14 + _left / 40.0
 	for side in _sides:
 		var rated: Array = []
 		for man in side.men:
-			if man.pf >= FOUL_LIMIT:
+			if man.pf >= rules.foul_limit:
 				man.on = false
 				continue
 			var need := man.want * (_elapsed + 75.0) / length - man.played + (man.energy - 1.0) * 240.0
@@ -274,7 +275,7 @@ func _choose_fives(all_new: bool) -> void:
 				need = 500.0 - man.index * 60.0 + (man.energy - 1.0) * 200.0
 			elif over:
 				need = man.index * 60.0 if man.index < 12 else 0.0
-			elif (_period == 1 and man.pf >= 2) or (_period == 2 and man.pf >= 4 and _left > 420.0):
+			elif rules.in_trouble(_period, man.pf, _left):
 				need -= 320.0
 			rated.append([need, man])
 			man.on = false
@@ -349,7 +350,7 @@ func _possession(at: int) -> void:
 	var them := _sides[1 - at]
 	us.possessions += 1
 	var lead := us.points - them.points
-	var late := _period >= 2 and _left < 45.0
+	var late := rules.is_late(_period) and _left < 45.0
 	# Behind with little time left, the defense has to stop the clock.
 	if late and lead > 0 and lead <= 9 and _left > 2.0 and (lead > 2 or _left < 30.0):
 		_spend(rng.randf_range(2.0, 6.0))
@@ -364,15 +365,17 @@ func _possession(at: int) -> void:
 	_break = false
 	if fast:
 		hold = 6.5
-	elif _period >= 2 and _left < 120.0 and lead < 0:
+	elif rules.is_late(_period) and _left < 120.0 and lead < 0:
 		hold *= 0.55
-	elif _period >= 2 and _left < 150.0 and lead > 0:
+	elif rules.is_late(_period) and _left < 150.0 and lead > 0:
 		hold *= 1.45
 	if int(them.plan["defense"]) == 3 and not fast:
 		hold *= 0.94
+	if rules.is_pro:
+		hold *= 0.84
 	var second := false
 	while true:
-		var seconds := clampf(rng.randfn(hold, hold * 0.33), 2.0, 30.0)
+		var seconds := clampf(rng.randfn(hold, hold * 0.33), 2.0, rules.shot_clock)
 		var last_shot := seconds >= _left
 		_spend(seconds)
 		# Losing the ball.
@@ -392,7 +395,7 @@ func _possession(at: int) -> void:
 		if not second and not last_shot and rng.randf() < rough:
 			var fouler := _pick_defender(them)
 			_foul(them, fouler)
-			if them.fouls >= 7:
+			if them.fouls >= rules.bonus:
 				var victim := _pick_shooter(us)
 				_say(at, "Foul on %s, %s to the line" % [fouler.player.short_name(), victim.player.short_name()])
 				if _bonus(at, victim, them):
@@ -416,14 +419,17 @@ func _possession(at: int) -> void:
 func _count_run(at: int, points: int) -> void:
 	_sides[1 - at].against += points
 	_sides[at].against = 0
+	for side in 2:
+		for man in _sides[side].five:
+			man.pm += points if side == at else -points
 
 
 ## A coach stops the game when the other team has run away with it for a while. It gives everyone some breath.
 ## The breaks for television: the first stop under 16, 12, 8 and 4 minutes of a half. Later a watched game shows ads here.
 func _media_break() -> bool:
-	if _period > 2 or _media_done >= MEDIA_MARKS.size() or _left > MEDIA_MARKS[_media_done] or _left <= 0.4 or _break:
+	if _period > rules.periods or _media_done >= rules.media_marks.size() or _left > rules.media_marks[_media_done] or _left <= 0.4 or _break:
 		return false
-	while _media_done < MEDIA_MARKS.size() and _left <= MEDIA_MARKS[_media_done]:
+	while _media_done < rules.media_marks.size() and _left <= rules.media_marks[_media_done]:
 		_media_done += 1
 	_rest()
 	_say(-1, MEDIA_BREAK)
@@ -618,9 +624,9 @@ func _assist(at: int, man: Man, kind: int) -> void:
 
 ## Free throws in the bonus. True when the shooting team has the ball again.
 func _bonus(at: int, man: Man, them: Squad) -> bool:
-	if them.fouls < 7:
+	if them.fouls < rules.bonus:
 		return false
-	if them.fouls < 10:
+	if them.fouls < rules.double_bonus:
 		if _throw(at, man):
 			return _free_throws(at, man, 1)
 		return _rebound(at, -0.14)
@@ -677,7 +683,7 @@ func _rebound(at: int, extra: float) -> bool:
 func _foul(side: Squad, man: Man) -> void:
 	side.fouls += 1
 	man.pf += 1
-	if man.pf >= FOUL_LIMIT:
+	if man.pf >= rules.foul_limit:
 		_say(man.side, "%s has fouled out" % man.player.short_name())
 		_choose_fives(false)
 
