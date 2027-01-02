@@ -55,6 +55,10 @@ class Pose:
 	## A dunk: how far it is (see LiveDunk, below 0 when he is in none), how many feet he goes up from, and which hands hold the rim.
 	var dunk := -1.0
 	var feet := 1
+	## How far he is in a jump, and which recorded one his body follows (see LiveMan.leap_on).
+	var leap := -1.0
+	var leap_kind := 2
+	var leap_take := 0
 	## He keeps his shoulders square instead of throwing one of them at the rim.
 	var square := false
 	var hooks_left := false
@@ -70,7 +74,10 @@ class Pose:
 	var foot_yaw: Array[float] = [0.0, 0.0]
 	var foot_down: Array[bool] = [true, true]
 	var foot_share: Array[float] = [0.0, 0.0]
-	var foot_far: Array[float] = [0.0, 0.0]
+	## Where a foot in the air comes down and after how many seconds, or that it only hangs there and nobody knows yet.
+	var foot_to: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+	var foot_left: Array[float] = [0.0, 0.0]
+	var foot_hangs: Array[bool] = [false, false]
 	var phase := 0.0
 	var walks := false
 	## The foot he jumps off in a layup or a dunk off one foot.
@@ -135,7 +142,10 @@ static func take(game: LiveGame) -> LiveFrame:
 		pose.one_foot = man.act in [LiveMan.Do.LAYUP, LiveMan.Do.DUNK] and man.plan.get("running", true) and man.plan.get("feet", 1) == 1
 		pose.feet = man.plan.get("feet", 1) if man.act == LiveMan.Do.DUNK else 1
 		pose.dunk = man.plan.get("on", -1.0) if man.act == LiveMan.Do.DUNK else -1.0
-		pose.square = man.act == LiveMan.Do.DUNK and man.plan.get("style", "") in ["reverse", "two"]
+		pose.leap = man.leap_on()
+		pose.leap_kind = man.leap_kind()
+		pose.leap_take = man.leap_take()
+		pose.square = man.act == LiveMan.Do.DUNK and man.plan.get("style", "") in ["reverse", "two", "back"]
 		pose.hooks_left = man.grips[0] != null
 		pose.hooks_right = man.grips[1] != null
 		pose.swing = man.swing
@@ -151,7 +161,9 @@ static func take(game: LiveGame) -> LiveFrame:
 				pose.foot_yaw[i] = foot.yaw
 				pose.foot_down[i] = foot.is_down
 				pose.foot_share[i] = foot.share
-				pose.foot_far[i] = foot.from.distance_to(foot.at)
+				pose.foot_left[i] = man.steps.left(i)
+				pose.foot_hangs[i] = man.steps.hangs(i)
+				pose.foot_to[i] = man.steps.lands_at(i)
 		pose.up = man.is_up()
 		pose.tired = 1.0 - man.line.energy if man.line else 0.0
 		pose.alert = man in game.men and (game.phase in [LiveGame.Phase.LIVE, LiveGame.Phase.TIP] or (game.phase == LiveGame.Phase.FREE and man.low > 0.5))

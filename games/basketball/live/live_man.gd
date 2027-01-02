@@ -23,6 +23,7 @@ const NOTICES := 0.10
 const THICK := 0.27
 ## The hardest two hands speed up a ball that they hold, in metres per second, per second.
 const HAND_PUSH := 45.0
+const HAND_PUSH_FREE := 80.0
 
 var player: Player
 var line: GameSim.Man
@@ -52,6 +53,12 @@ var at := Vector2.ZERO
 var speed := Vector2.ZERO
 var high := 0.0
 var rise := 0.0
+## How fast he left the floor, how high he got since then, and how many times he jumped.
+var rose := 1.0
+var topped := 0.0
+var leapt := 0
+## The kind of his last dunk.
+var last_dunk := ""
 var face := Vector2.RIGHT
 var spin := 0.0
 var want := Vector2.ZERO
@@ -60,6 +67,12 @@ var hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var hand_was: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Where each hand is going, or nothing when it just hangs.
 var goes: Array = [null, null]
+## The ball in both hands, as he sees it: ahead, to the right and up. What he does next begins where he has it.
+var _has := Vector3.ZERO
+var _has_off := Vector3.ZERO
+var _has_act := Do.NOTHING
+var _has_since := 9.0
+var _has_for := 0.1
 ## How fast each hand moves, seen from his body. With a ball in both hands he speeds them up and slows them down like a real arm does.
 var hand_pace: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var holds := false
@@ -179,6 +192,29 @@ func from_him(ahead: float, right: float, up: float) -> Vector3:
 	return Vector3(at.x + face.x * ahead - face.y * right, up + high, at.y + face.y * ahead + face.x * right)
 
 
+## The way to where he wants the ball next, from where he has it: no faster than arms that carry something, and never a jump. `fresh_from`
+## is where the ball is when he only now has both hands on it.
+func bring(where: Vector3, fresh_from: Vector3, time: float) -> Vector3:
+	var gap := Vector2(where.x, where.z) - at
+	var side := Vector2(-face.y, face.x)
+	var wants := Vector3(gap.dot(face), gap.dot(side), where.y - high)
+	var is_new := fresh_from != Vector3.INF
+	var was := _has + _has_off * (1.0 - smoothstep(0.0, _has_for, _has_since))
+	if is_new:
+		gap = Vector2(fresh_from.x, fresh_from.z) - at
+		was = Vector3(gap.dot(face), gap.dot(side), fresh_from.y - high)
+	_has_since += time
+	if is_new or act != _has_act or (act == Do.NOTHING and wants.distance_to(_has) > 0.06):
+		_has_off = was - wants
+		_has_since = time
+		var longest: float = {Do.PASS: 0.10, Do.LAYUP: 0.16, Do.DUNK: 0.16}.get(act, 0.30)
+		_has_for = clampf(_has_off.length() / 2.0, 0.04, longest)
+	_has = wants
+	_has_act = act
+	wants += _has_off * (1.0 - smoothstep(0.0, _has_for, _has_since))
+	return from_him(wants.x, wants.y, wants.z)
+
+
 ## Keeps track of whether he sees the ball. Right at his chest he feels it.
 func watch(ball: Vector3, time: float) -> void:
 	var gap := Vector2(ball.x, ball.z) - at
@@ -266,8 +302,35 @@ func jump(share := 1.0) -> void:
 	if is_up():
 		return
 	rise = rise_of(share)
+	rose = maxf(rise, 0.1)
+	topped = 0.0
+	leapt += 1
 	crouch = 0.0
 	toes = 0.0
+
+
+
+## How far he is in a jump, as the recordings have it: from 0 as he leaves the floor to 1 at the top and 2 as he comes down. On the rim
+## he stays where he is.
+func leap_on() -> float:
+	if not is_up():
+		return -1.0
+	topped = maxf(topped, high)
+	if rise > 0.0:
+		return clampf(1.0 - rise / rose, 0.0, 1.0)
+	return 1.0 + sqrt(clampf(1.0 - high / maxf(topped, 0.05), 0.0, 1.0))
+
+
+## Which recorded jump this one looks like: the way he leaves the floor, and a take of it. He goes through them one after the other.
+func leap_kind() -> int:
+	if act == Do.DUNK or act == Do.LAYUP:
+		return 2 if not plan.get("running", true) else (1 if plan.get("feet", 1) == 2 else 0)
+	return 1 if speed.length() > 2.6 else 2
+
+
+func leap_take() -> int:
+	# It is counted as he leaves the floor: on the way up to that it is the next one.
+	return (player.id + leapt + (0 if is_up() else 1)) % 12
 
 
 ## A place told from the middle between his shoulders in lengths of his arm, as the recordings have it, when he works along this line.
@@ -444,7 +507,7 @@ func move(time: float, with_ball: bool) -> void:
 func grab(places: Array, how_long: float) -> void:
 	grips = places
 	hangs = how_long
-	swing_speed = (speed * 0.95).limit_length(3.4)
+	swing_speed = (speed * 0.95).limit_length(2.4)
 
 
 ## He hangs on his arms: they are as long as they are, and everything below swings like a pendulum.
@@ -521,8 +584,13 @@ func _move_hands(time: float, turned: float) -> void:
 			hand_pace[i] = hand_pace[i].move_toward(way.normalized() * most, push_most * time)
 			hands[i] = beside(hands[i] + carried + hand_pace[i] * time, 0.17)
 		else:
-			hands[i] = beside((hands[i] + carried).move_toward(goes[i], fast * time), 0.17)
-		if not holds or goes[i] == null:
+			# An empty hand is quicker, but it has to get going and stop like any other.
+			var way: Vector3 = goes[i] - hands[i] - carried
+			var push_most := HAND_PUSH_FREE if act == Do.NOTHING else HAND_PUSH_FREE * 1.6
+			var most := minf(fast, minf(sqrt(1.5 * push_most * way.length()), way.length() / time))
+			hand_pace[i] = hand_pace[i].move_toward(way.normalized() * most, push_most * time)
+			hands[i] = beside(hands[i] + carried + hand_pace[i] * time, 0.17)
+		if goes[i] == null:
 			hand_pace[i] = (hands[i] - hand_was[i] - carried).limit_length(4.0 * time) / time
 		var from := shoulder(i)
 		var gap := hands[i] - from

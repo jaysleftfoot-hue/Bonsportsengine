@@ -87,6 +87,33 @@ func _has_it() -> bool:
 	return game.holder == man and game.phase == LiveGame.Phase.LIVE and man != game.inbound and not (game.dribbling and (game.bouncing or game.dribbles > 0))
 
 
+# --- For whoever draws him ---
+
+## Where a foot in the air comes down, as far as anybody can tell now.
+func lands_at(i: int) -> Vector2:
+	var foot := feet[i]
+	if foot.is_down:
+		return foot.at
+	# It goes from where it was to there, slowly at both ends.
+	var done := foot.share * foot.share * (3.0 - 2.0 * foot.share)
+	if done < 0.12:
+		return home(i, 0.13) + man.speed * (left(i) + 0.07)
+	return foot.from + (foot.at - foot.from) / done
+
+
+## A foot that is up and has no place to go to yet: a pivot after a pass or a shot, a knee on its way up, or a hop into a catch.
+func hangs(i: int) -> bool:
+	if feet[i].is_down:
+		return false
+	if _floats > 0.0 or man.is_up():
+		return true
+	if not holds:
+		return false
+	if _finishes() and man.plan.has("lands"):
+		return not (man.plan["lands"] as Array).any(func(one: Array) -> bool: return one[0] == i)
+	return i == pivot and lifted and slip == "" and held - _came_up < 1.4
+
+
 # --- What his feet let him do ---
 
 ## Before he moves: nobody runs away from a foot that has to stay. The legs brake him over it.
@@ -418,7 +445,7 @@ func _square_up() -> void:
 
 ## Looks for a way to go up from here within the rule. far is how far the rim is, fast how fast he goes there, hand the one he
 ## finishes with. Returns [seconds until he takes off, the foot or -1 for both, the landings as [foot, seconds]], or nothing.
-func way_up(far: float, fast: float, hand: int, both: bool) -> Array:
+func way_up(far: float, fast: float, hand: int, both: bool, from := 0.0) -> Array:
 	var down := [feet[0].is_down, feet[1].is_down]
 	var natural := 0.5 / pace(maxf(fast, 1.0))
 	var ways: Array = []
@@ -438,7 +465,7 @@ func way_up(far: float, fast: float, hand: int, both: bool) -> Array:
 		ways.append([1 - next, [[next, soon], [1 - next, soon + natural]], 0.75, 1.3])
 	var best: Array = []
 	var least := 9.0
-	var wanted := 0.62 + 0.20 * fast
+	var wanted := from if from > 0.0 else 0.62 + 0.20 * fast
 	for one: Array in ways:
 		var last: float = one[1][-1][1]
 		var up := clampf((far - wanted) / maxf(fast, 1.0), maxf(last * float(one[2]) + PUSHES, 0.20), maxf(last * float(one[3]) + PUSHES, 0.20))
