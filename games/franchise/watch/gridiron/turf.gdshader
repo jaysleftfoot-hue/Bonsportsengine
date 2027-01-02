@@ -11,8 +11,8 @@ uniform float plastic = 0.0;
 
 varying vec3 world;
 
-const vec3 GRASS_LIGHT = vec3(0.046, 0.100, 0.024);
-const vec3 GRASS_DARK = vec3(0.027, 0.068, 0.017);
+const vec3 GRASS_LIGHT = vec3(0.116, 0.184, 0.037);
+const vec3 GRASS_DARK = vec3(0.074, 0.132, 0.028);
 const vec3 WHITE = vec3(0.84);
 
 void vertex() {
@@ -47,14 +47,19 @@ void fragment() {
 	float lush = clamp(0.5 + bent * 0.33 + (n_big - 0.5) * 0.30 + (n_mid - 0.5) * 0.25, 0.0, 1.0);
 	vec3 color = mix(GRASS_DARK, GRASS_LIGHT, lush);
 	color *= mix(0.62, 1.38, mix(n_tiny, 0.5, clamp(soft * 0.9, 0.0, 1.0)) * 0.6 + n_fine * 0.4);
+	// Tufts a hand wide and patches a few yards wide, so that it isn't one even green from afar either.
+	float tuft = texture(grain, p * 0.23 + 0.7).r;
+	float clump = texture(grain, p.yx * 1.45 + 0.2).r;
+	color *= mix(0.84, 1.16, tuft * 0.55 + n_mid * 0.45) * mix(0.78, 1.22, smoothstep(0.25, 0.75, clump));
+	color = mix(color, color * vec3(1.16, 1.03, 0.84), smoothstep(0.48, 0.72, n_big) * 0.5);
 	// Worn between the hashes.
 	float worn = smoothstep(26.0, 6.0, a.y) * smoothstep(150.0, 90.0, a.x) * smoothstep(0.50, 0.80, n_mid) * 0.30;
-	color = mix(color, vec3(0.085, 0.085, 0.036), worn);
+	color = mix(color, vec3(0.190, 0.165, 0.070), worn);
 
 	// The plastic one has no good and no bad spots, and its bands are sewn in.
-	vec3 sewn = mix(vec3(0.022, 0.078, 0.026), vec3(0.034, 0.104, 0.034), clamp(0.5 + (field ? wave : -1.0) * 0.5, 0.0, 1.0));
+	vec3 sewn = mix(vec3(0.060, 0.125, 0.036), vec3(0.084, 0.158, 0.045), clamp(0.5 + (field ? wave : -1.0) * 0.5, 0.0, 1.0));
 	sewn *= mix(0.72, 1.20, n_tiny * 0.7 + n_fine * 0.3);
-	sewn = mix(sewn, vec3(0.012, 0.014, 0.012), smoothstep(0.62, 0.80, n_tiny) * 0.45 * (1.0 - clamp(soft * 0.9, 0.0, 1.0)));
+	sewn = mix(sewn, vec3(0.030, 0.034, 0.026), smoothstep(0.62, 0.80, n_tiny) * 0.45 * (1.0 - clamp(soft * 0.9, 0.0, 1.0)));
 	color = mix(color, sewn, plastic);
 
 	// Lines: every five yards, one-yard marks at the hashes and the sidelines, goal lines, and the mark for two points.

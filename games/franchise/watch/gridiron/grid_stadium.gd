@@ -81,6 +81,11 @@ func _paint(on: Control) -> void:
 	Emblem.draw(on, _home, Rect2(2304 - 190, 1024 - 190, 380, 380), Sport.FOOTBALL)
 
 
+## Every club's games have their own time of the afternoon: the shadow ends at the numbers in one place and near the hashes in another.
+func _sun_up() -> float:
+	return 31.0 + absi((_home.id + _home.name).hash()) % 6
+
+
 func _shirt() -> Color:
 	var roll := _rng.randf()
 	if roll < 0.40:

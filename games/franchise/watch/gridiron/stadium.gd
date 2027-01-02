@@ -12,6 +12,8 @@ const RAIL := 1.25
 const ADS := [["DECENT BUY", "1238a8", "ffe21a"], ["LUCKY GUY", "8f0f35", "ffffff"], ["PITY CITY", "c2187a", "ffffff"], ["TACO KNELL", "4b1b78", "ffffff"], ["SAMESONG", "10204f", "8fc4ff"], ["NINEBUCKS", "0b4a35", "f3dfb0"], ["SWERVE TRUCKS", "8c1515", "ffd9a0"], ["STATE BARN", "f6efe0", "a01818"], ["DUD LIGHT", "0a4fa3", "ffffff"], ["STALLFLIX", "141414", "ff5a5f"]]
 const LOW_ROWS := 30
 const HIGH_ROWS := 22
+## How far the roof reaches in over the upper deck, in metres.
+const ROOF := 15.0
 
 var sun := DirectionalLight3D.new()
 var fans_in := 0
@@ -148,6 +150,7 @@ func _stands() -> void:
 	_run(first, last, end, peak - 0.5, end, peak + 2.2, Color(NAVY, 1.0))
 	_run(first, last, end + 0.4, peak + 2.2, end + 0.4, -2.0, Color(BRICK, 0.75))
 	_run(first, last, end, peak + 2.2, end + 0.4, peak + 2.2, Color(CONCRETE))
+	_roof(first, last, end, peak + 2.2)
 	for part: Vector2i in [Vector2i(0, first), Vector2i(last, n)]:
 		_run(part.x, part.y, back + 9.0, under + 1.6, back + 9.0, -2.0, Color(BRICK, 0.75))
 	for i in range(first, last + 1, 6):
@@ -155,6 +158,20 @@ func _stands() -> void:
 	for i: int in [first, last]:
 		_quad(_surface, _spot(i, front, under), _spot(i, end + 0.4, under), _spot(i, end + 0.4, peak + 2.2), _spot(i, front, under + 1.45), Color(CONCRETE))
 		_quad(_surface, _spot(i, back + 5.0, -2.0), _spot(i, end + 0.4, -2.0), _spot(i, end + 0.4, under), _spot(i, back + 5.0, under), Color(BRICK, 0.75))
+
+
+## A roof over the back of the upper deck, on columns. It is what throws the long shadow over the field in the afternoon.
+func _roof(first: int, last: int, end: float, peak: float) -> void:
+	var back := peak + 6.0
+	var front := back + 2.6
+	var inner := end - ROOF
+	_run(first, last, end + 1.2, back, inner, front, Color(0.50, 0.51, 0.53, 1.0))
+	_run(first, last, end + 1.2, back - 0.5, inner, front - 0.5, Color(0.30, 0.31, 0.33, 1.0))
+	_run(first, last, inner, front - 0.5, inner, front, Color(NAVY, 1.0))
+	_run(first, last, end + 1.2, back - 0.5, end + 1.2, back, Color(NAVY, 1.0))
+	for i in range(first, last + 1, 6):
+		_between(_spot(i, end + 0.2, peak), _spot(i, end + 0.2, back - 0.3), 0.45, Color(STEEL))
+		_between(_spot(i, end + 0.2, peak), _spot(i, end - ROOF * 0.55, lerpf(back, front, 0.55) - 0.5), 0.30, Color(STEEL))
 
 
 ## Where the middle of the video board is.
@@ -267,8 +284,13 @@ func _between(from: Vector3, to: Vector3, wide: float, color: Color) -> void:
 	_box((from + to) / 2.0, Vector3(wide, from.distance_to(to), wide), Build.along(to - from), color)
 
 
+## How high the sun stands, in degrees.
+func _sun_up() -> float:
+	return 36.0
+
+
 func _light() -> void:
-	sun.rotation_degrees = Vector3(-50, 28, 0)
+	sun.rotation_degrees = Vector3(-_sun_up(), 28, 0)
 	sun.light_color = Color(1.0, 0.925, 0.80)
 	sun.light_energy = 2.1
 	sun.light_angular_distance = 0.0

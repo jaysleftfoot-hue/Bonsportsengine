@@ -1,13 +1,15 @@
 class_name GridironSideline
 extends Node3D
 ## The players along the sidelines who aren't in the play. A few men of each team are dressed and posed once, their models are frozen
-## and thinned out, and each one stands there several times, so sixty men cost about as much as two in the play.
+## and thinned out, and each one stands there several times, so a hundred men cost about as much as a few in the play.
 
 ## How many different men each team has, and how often each of them stands there.
 const KINDS := 5
-const EACH := 6
-## Metres from the middle of the field: behind the white border.
+const EACH := 11
+## Metres from the middle of the field: the first row stands clear of where the play stops a runner (GRASS in snap.gd), the last one in
+## front of the benches.
 const OFF := 30.6
+const DEEP := 1.9
 
 
 ## Freezes the men in `posed` (already laid over their bodies, standing on the origin and looking along +z) and puts them on one side.
@@ -15,18 +17,18 @@ func line_up(posed: Array[GridironFigure], way: float, seed_: int) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_
 	var places: Array[Transform3D] = []
-	var x := -23.0
+	var x := -24.5
 	var left := 0
 	for k in posed.size() * EACH:
 		if left <= 0:
 			# Two to five stand together, then there is a gap.
-			left = dice.randi_range(2, 5)
-			x += dice.randf_range(0.8, 2.4)
+			left = dice.randi_range(4, 9)
+			x += dice.randf_range(0.6, 1.8)
 		left -= 1
-		x += dice.randf_range(0.75, 1.15)
+		x += dice.randf_range(0.62, 0.95)
 		var turn := (0.0 if way < 0.0 else PI) + dice.randf_range(-0.6, 0.6)
 		var size := dice.randf_range(0.97, 1.03)
-		places.append(Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * size), Vector3(x, 0, way * (OFF + dice.randf_range(0.0, 1.5)))))
+		places.append(Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * size), Vector3(x, 0, way * (OFF + DEEP * (0.0 if k % 2 else 0.42 + 0.58 * dice.randf()) + dice.randf_range(0.0, 0.35)))))
 	# Shuffled, so that the same man doesn't stand every fifth place.
 	for i in range(places.size() - 1, 0, -1):
 		var j := dice.randi_range(0, i)
@@ -43,7 +45,6 @@ func line_up(posed: Array[GridironFigure], way: float, seed_: int) -> void:
 				many.set_instance_transform(n, places[k * EACH + n] * (piece[1] as Transform3D))
 			var shown := MultiMeshInstance3D.new()
 			shown.multimesh = many
-			shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(shown)
 
 
