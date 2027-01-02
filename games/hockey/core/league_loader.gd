@@ -218,6 +218,7 @@ func upgrade(league: League) -> void:
 	LoanMarket.set_on(league, computer_loans)
 	league.names = _read_names("")
 	AmateurScouts.fill(league)
+	Staff.open_market(league)
 	league.cap_grace_year = league.year
 	league.talent = Development.average_talent(league)
 	_add_starting_prospects(league, [])

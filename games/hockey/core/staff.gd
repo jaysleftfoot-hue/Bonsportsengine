@@ -290,8 +290,6 @@ static func fill(league: League) -> void:
 			# The pack may not have everything any more that he learned in an older save.
 			if SkillTree.forget_unknown(coach) and (team != league.user_team or coach != team.coach or league.coach_decides):
 				SkillTree.spend_own(coach)
-	if league.user_team and league.coach_market.is_empty() and is_on(league):
-		_open_market(league)
 	refresh(league)
 
 
@@ -402,6 +400,7 @@ static func new_year(league: League) -> void:
 				league.add_news("%s joins your staff as an assistant coach. His specialty: %s." % [coach.name, str(SkillTree.branches()[SkillTree.specialty(coach)]["name"]).to_lower()], [team])
 	league.coach_market.clear()
 	fill(league)
+	open_market(league)
 
 
 ## A new boss may change his mind about the last few things his head coach has learned.
@@ -409,7 +408,7 @@ static func hand_over(league: League, team: Team) -> void:
 	if team == null or team.coach == null or not is_on(league):
 		return
 	give_back(team.coach, HANDED_OVER)
-	_open_market(league)
+	open_market(league)
 	refresh(league)
 
 
@@ -446,8 +445,10 @@ static func closed(league: League) -> String:
 
 
 ## Who looks for a job as an assistant, for each of the two jobs. They are about as good as those who have one.
-static func _open_market(league: League) -> void:
+static func open_market(league: League) -> void:
 	league.coach_market.clear()
+	if league.user_team == null or not is_on(league):
+		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash("market %d %d %s" % [league.rng.seed, league.year, league.user_team.id])
 	var usual := 0.0

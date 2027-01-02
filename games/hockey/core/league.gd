@@ -552,5 +552,7 @@ static func from_dict(data: Dictionary) -> League:
 		# Only for a save from before there were scouts, or with some of them missing.
 		if not data.has("scouts") or not league.scouts.is_empty():
 			AmateurScouts.fill(league)
+		if not data.has("coach_market"):
+			Staff.open_market(league)
 	league.find_graphics()
 	return league
