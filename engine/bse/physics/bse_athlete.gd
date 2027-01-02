@@ -2502,6 +2502,13 @@ const STILL_UP := 0.70
 const HANGS := 0.08
 
 
+## How long a man whom nobody holds has to get his trunk back under control, in seconds, and how far up it must still point for that, 1 is
+## upright. Estimates.
+const CATCHES := 0.15
+const CAUGHT := 0.50
+var _off := 0.0
+
+
 ## Whether he has lost his feet. Called once a tick.
 func check_fall(now: float, step: float) -> void:
 	look()
@@ -2536,7 +2543,11 @@ func check_fall(now: float, step: float) -> void:
 		return
 	var up := facing.y.dot(_trunk_goal.y)
 	# Knocked upright out of a deep lean he still stands: only whoever is also far from upright has lost his feet.
-	if up < cos(0.95) and facing.y.y < cos(STILL_UP) or hips().y < 0.45 * _low * size:
+	var off := up < cos(0.95) and facing.y.y < cos(STILL_UP)
+	# Nobody has hold of him and he isn't far over yet: he gets a moment to catch himself.
+	_off = _off + step if off and steadied > 0.0 and facing.y.y > CAUGHT else 0.0
+	if off and (_off == 0.0 or _off > CATCHES) or hips().y < 0.45 * _low * size:
+		_off = 0.0
 		goes_down(now)
 
 

@@ -586,6 +586,12 @@ func _note(what: String) -> void:
 	log.append({"what": what, "time": time})
 
 
+## A runner who came down on top of the men who have him lies there: nothing of him touches the grass, but he goes nowhere any more. So
+## long until the whistle then, in seconds, and how low his hips are, in metres. Estimates.
+const LIES_ON_THEM := 0.20
+const LIES_LOW := 0.70
+
+
 func _after() -> void:
 	if checks and tick % 2 == 0:
 		var now := crowd.deepest()
@@ -626,7 +632,7 @@ func _after() -> void:
 					if hold.on == man and hold.man.team == 1 and not hold.man.limp and hold.man.speed.length() > 1.0:
 						hold.man.goes_down(crowd.now)
 			result = "fumble, %s has it" % ["the offense", "the defense"][recovered] if recovered >= 0 else _verdict(man, spot)
-		elif _stuck > STOPPED:
+		elif _stuck > (LIES_ON_THEM if man.limp and man.hips().y < LIES_LOW * man.size else STOPPED):
 			over = time
 			_note("%s is stopped, forward progress %.1f yards" % [man.place, _furthest * _way()])
 			result = _verdict(man, _furthest * _way())
@@ -887,8 +893,10 @@ const SITS_BACK := -0.22
 const SITS_LOW := 0.88
 
 
-## A runner doesn't run up the back of his own man. He takes off so much speed that he comes to him softly: a good one sees it earlier.
+## A runner doesn't run up the back of his own man, nor into one who is driven across his way. He takes off so much speed that he comes to
+## him softly: a good one sees it earlier.
 const SEES_BACKS := Vector2(0.16, 0.30)
+const CROSSES := 0.6
 func _runs_behind(man: Man) -> void:
 	var fast := man.want.length()
 	if fast < 2.0:
@@ -899,6 +907,17 @@ func _runs_behind(man: Man) -> void:
 			continue
 		var to := _flat(other.middle - man.middle)
 		var ahead := to.dot(way)
+		var at := to.normalized()
+		var by := man.want - _flat(other.speed)
+		var soon := to.dot(by) / maxf(by.length_squared(), 0.04)
+		if ahead > 0.1 and soon > 0.0 and soon < CROSSES and (to - by * soon).length() < 0.80 and at.dot(way) < 0.85:
+			# He comes from the side: only what brings the two together is too much.
+			var closing := by.dot(at) - 0.8 - maxf(_body_gap(man, other) - 0.10, 0.0) / lerpf(SEES_BACKS.y, SEES_BACKS.x, man.rating("Offensive IQ") * 0.01)
+			if closing > 0.0:
+				man.want -= at * closing
+				fast = minf(fast, man.want.length())
+				way = man.want.normalized() if fast > 0.5 else way
+			continue
 		if ahead < 0.1 or ahead > 3.0 or (to - way * ahead).length() > 0.55:
 			continue
 		var room := maxf(_body_gap(man, other) - 0.10, 0.0)
