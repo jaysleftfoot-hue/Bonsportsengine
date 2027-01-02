@@ -11,8 +11,8 @@ extends RefCounted
 const MAIN := {
 	"offensive_iq": {"title": "Offensive IQ", "parts": ["pass_vision", "shot_vision", "shot_decisions", "offensive_positioning", "offensive_stick"],
 		"about": "How well he thinks the game when his team has the puck."},
-	"defensive_iq": {"title": "Defensive IQ", "parts": ["takeaways", "defensive_stick", "defensive_pass_vision", "defensive_positioning", "gap_control"],
-		"about": "How well he thinks the game without the puck."},
+	"defensive_iq": {"title": "Defensive IQ", "parts": ["takeaways", "defensive_stick", "defensive_pass_vision", "defensive_positioning", "gap_control", "discipline"],
+		"about": "How well he thinks the game without the puck. Discipline is not in it."},
 	"shooting": {"title": "Shooting", "parts": ["wrist_power", "wrist_accuracy", "slap_power", "slap_accuracy", "quick_release"],
 		"about": "How well and how hard he shoots."},
 	"playmaking": {"title": "Playmaking", "parts": ["pass_accuracy", "pass_power", "deking", "puck_control", "puck_protection"],
@@ -33,6 +33,7 @@ const ABOUT := {
 	"defensive_stick": ["Stick positioning", "Keeps his stick in the passing lane."],
 	"defensive_pass_vision": ["Pass vision", "Sees the pass before it is made, so less gets through."],
 	"defensive_positioning": ["Positioning", "Stands between his man and the net."],
+	"discipline": ["Discipline", "How seldom he makes mistakes: penalties, and pucks given away. A player without it is harder to get past. It doesn't count towards his overall."],
 	"gap_control": ["Gap control", "Stays close to the one who carries the puck in. Fewer get past him, and there are fewer rushes."],
 	"wrist_power": ["Wrist power", "How hard his wrist shot is."],
 	"wrist_accuracy": ["Wrist accuracy", "How well he picks his spots with a wrist shot."],
@@ -73,6 +74,8 @@ const OLD: Array[String] = [
 	"acceleration", "wrist_power", "slap_power",
 ]
 const DURABILITY := "durability"
+## Shown with the defensive ones, but not in their average. It is his tendency of that name, as a rating: from 45 to 99, usually 72.
+const DISCIPLINE := "discipline"
 const HEAD: Array[String] = ["offensive_iq", "defensive_iq"]
 ## The old ratings that are averages now.
 const OLD_GROUPS: Array[String] = ["shooting", "passing", "puck_handling", "checking", "defense", "offensive_iq", "defensive_iq"]

@@ -56,7 +56,7 @@ static func frame(on: Canvas) -> void:
 			var home_won: bool = game["home_score"] > game["away_score"]
 			look.say(to, Rect2(x, 690, 78, 30), "%s %d" % [game["away"].id, game["away_score"]], look.strong, 14, look.quiet if home_won else look.ink)
 			look.say(to, Rect2(x + 74, 690, 78, 30), "%s %d" % [game["home"].id, game["home_score"]], look.strong, 14, look.ink if home_won else look.quiet)
-		look.say(to, Rect2(930, 690, 326, 30), "1–5 Tabs    Q / E Page    Esc Back", look.label, 13, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
+		look.say(to, Rect2(930, 690, 326, 30), "1–%d Tabs    Q / E Page    Esc Back" % app.sections.size(), look.label, 13, look.quiet, HORIZONTAL_ALIGNMENT_RIGHT))
 	Press.make(on, Rect2(8, 1, 66, 50), "All teams", app.choose_team, "bare")
 	Press.make(on, Rect2(1172, 9, 34, 34), "All teams", app.choose_team, "round", "team")
 	Press.make(on, Rect2(1216, 9, 34, 34), "Save and leave", app.title, "round", "settings")
@@ -479,10 +479,10 @@ static func player(on: Canvas, man: Man) -> void:
 				y += 28
 				for name: String in groups[group]:
 					var value: int = man.ratings.get(name, 60)
-					look.say(to, Rect2(x + 10, y, 142, 25), name, look.label, 14, look.ink)
-					Look.bar(to, Rect2(x + 156, y + 9, 66, 7), value / 99.0, Look.rating_color(value) if not secret else look.mark)
-					look.say(to, Rect2(x, y, 258, 25), Man.grade(value) if secret else str(value), look.head, 17, Look.GOOD if value >= 85 else (Look.BAD if value < 50 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
-					y += 25
+					look.say(to, Rect2(x + 10, y, 142, 23), name, look.label, 14, look.ink)
+					Look.bar(to, Rect2(x + 156, y + 8, 66, 7), value / 99.0, Look.rating_color(value) if not secret else look.mark)
+					look.say(to, Rect2(x, y, 258, 23), Man.grade(value) if secret else str(value), look.head, 17, Look.GOOD if value >= 85 else (Look.BAD if value < 50 else look.ink), HORIZONTAL_ALIGNMENT_RIGHT)
+					y += 23
 				y += 7
 		# This season, and the seasons before.
 		var left := Rect2(376, 532, 470, 144)

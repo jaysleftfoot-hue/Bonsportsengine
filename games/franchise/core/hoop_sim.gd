@@ -32,6 +32,7 @@ class Body:
 	var inner := 0.0
 	var head := 0.0
 	var mind := 0.0
+	var calm := 0.0
 	var starts := false
 	var sec := 0
 	var pts := 0
@@ -71,6 +72,7 @@ class Five:
 	var feed := 0.0
 	var head := 0.0
 	var mind := 0.0
+	var calm := 0.0
 	var space := 0.0
 	var inner := 0.0
 	var steal := 0.0
@@ -171,6 +173,7 @@ static func _body(w: World, man: Man, day: int) -> Body:
 	var handle := w.z(man, "Ball handling")
 	body.head = head
 	body.mind = mind
+	body.calm = (float(man.ratings.get("Discipline", 72)) - 72.0) / 14.0
 	body.rim = maxf(post, drive) * 0.7 + minf(post, drive) * 0.3 + hand - less
 	body.mid = w.z(man, "Mid-range") * 0.8 + handle * 0.1 + post * 0.1 + hand - less
 	body.three = w.z(man, "Three-point") + hand - less
@@ -209,6 +212,7 @@ static func _send(side: Five, turn: int, over: bool) -> void:
 	side.feed = 0.0
 	side.head = 0.0
 	side.mind = 0.0
+	side.calm = 0.0
 	side.space = 0.0
 	side.inner = 0.0
 	side.steal = 0.0
@@ -222,6 +226,7 @@ static func _send(side: Five, turn: int, over: bool) -> void:
 		side.feed += body.feed * 0.2
 		side.head += body.head * 0.2
 		side.mind += body.mind * 0.2
+		side.calm += body.calm * 0.2
 		side.space += body.three * 0.2
 		side.inner += body.inner * 0.1
 		tall = maxf(tall, body.inner)
@@ -261,7 +266,7 @@ static func _possession(rng: RandomNumberGenerator, us: Five, them: Five, late: 
 	for shot in 4:
 		var who := _caller(rng, us)
 		# The ball is lost.
-		if rng.randf() < clampf(0.138 + them.steal * 0.007 + them.mind * 0.005 - who.hold * 0.007 - us.head * 0.006 + press * 0.011 + move * 0.003, 0.05, 0.26) * (1.0 if shot == 0 else 0.5):
+		if rng.randf() < clampf(0.138 + them.steal * 0.007 + them.mind * 0.005 - who.hold * 0.007 - who.calm * 0.008 - us.head * 0.006 + press * 0.011 + move * 0.003, 0.05, 0.26) * (1.0 if shot == 0 else 0.5):
 			who.tov += 1
 			if rng.randf() < 0.58 + press * 0.03:
 				_by(rng, them.five, 0).stl += 1
@@ -293,9 +298,9 @@ static func _possession(rng: RandomNumberGenerator, us: Five, them: Five, late: 
 			odds -= 0.018
 		odds += (us.plan[0] - 1) * 0.012 * clampf(us.space + us.feed, -1, 1)
 		var good := rng.randf() < 1.0 / (1.0 + exp(-odds))
-		var fouled: bool = rng.randf() < ([0.185, 0.050, 0.016][kind] as float) * (1.0 + press * 0.12 - them.mind * 0.05 + who.rim * 0.05)
+		var fouled: bool = rng.randf() < ([0.185, 0.050, 0.016][kind] as float) * (1.0 + press * 0.12 - them.mind * 0.05 - against.calm * 0.14 + who.rim * 0.05)
 		if fouled:
-			_foul(rng, them)
+			_foul(rng, them, against)
 			if not good or rng.randf() < 0.45:
 				if _line(rng, us, who, 3 if kind == 2 else 2) or not _board(rng, us, them):
 					return
@@ -378,11 +383,25 @@ static func _line(rng: RandomNumberGenerator, us: Five, who: Body, many: int) ->
 	return good
 
 
-static func _foul(rng: RandomNumberGenerator, side: Five) -> void:
-	side.five[rng.randi_range(0, 4)].pf += 1
+## `close` is who guards the shooter. He often does it himself.
+static func _foul(rng: RandomNumberGenerator, side: Five, close: Body = null) -> void:
+	(close if close and rng.randf() < 0.4 else _hasty(rng, side)).pf += 1
 	# The fouls nobody shoots for.
-	if rng.randf() < 0.85:
-		side.five[rng.randi_range(0, 4)].pf += 1
+	if rng.randf() < 0.85 * (1.0 - side.calm * 0.14):
+		_hasty(rng, side).pf += 1
+
+
+## Who of the five fouls: most often the one with the least discipline.
+static func _hasty(rng: RandomNumberGenerator, side: Five) -> Body:
+	var sum := 0.0
+	for body in side.five:
+		sum += exp(-0.42 * body.calm)
+	var spot := rng.randf() * sum
+	for body in side.five:
+		spot -= exp(-0.42 * body.calm)
+		if spot <= 0.0:
+			return body
+	return side.five[4]
 
 
 # After the game

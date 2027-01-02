@@ -66,6 +66,11 @@ static func from_file(path: String, way := "") -> BseGait:
 			for k in highs.size():
 				highs[k] -= middle
 				trunk[k] -= usual
+			limbs = _closed_ways(limbs)
+			hands = _closed_ways(hands)
+			highs = _closed(highs, 1)
+			feet = _closed(feet, 4)
+			trunk = _closed_trunk(trunk)
 			made._speeds.append(gait["speed"])
 			made._stands.append(gait["stand"])
 			made._limbs.append(limbs)
@@ -86,6 +91,51 @@ static func from_file(path: String, way := "") -> BseGait:
 	own._trunks = all._trunks
 	own._feet = all._feet
 	return own
+
+
+## A recorded stride never ends quite as it began, so where its end meets its beginning every limb would get a jolt, once a stride. What is
+## kept is the part of it that repeats: a mean and this many waves a stride. Real legs and arms hardly hold any faster ones.
+const WAVES := 7
+
+
+## `many` numbers for each moment, one after the other.
+static func _closed(was: PackedFloat32Array, many: int) -> PackedFloat32Array:
+	var out := was.duplicate()
+	for c in many if was.size() == SAMPLES * many else 0:
+		for k in SAMPLES:
+			out[k * many + c] = 0.0
+		for w in WAVES + 1:
+			var a := 0.0
+			var b := 0.0
+			for k in SAMPLES:
+				a += was[k * many + c] * cos(TAU * w * k / SAMPLES)
+				b += was[k * many + c] * sin(TAU * w * k / SAMPLES)
+			var share := (1.0 if w == 0 else 2.0) / SAMPLES
+			for k in SAMPLES:
+				out[k * many + c] += share * (a * cos(TAU * w * k / SAMPLES) + b * sin(TAU * w * k / SAMPLES))
+	return out
+
+
+static func _closed_ways(was: PackedVector3Array) -> PackedVector3Array:
+	var flat := PackedFloat32Array()
+	for one in was:
+		flat.append_array([one.x, one.y, one.z])
+	flat = _closed(flat, was.size() / SAMPLES * 3)
+	var out := PackedVector3Array()
+	for k in was.size():
+		out.append(Vector3(flat[k * 3], flat[k * 3 + 1], flat[k * 3 + 2]).normalized())
+	return out
+
+
+static func _closed_trunk(was: PackedVector4Array) -> PackedVector4Array:
+	var flat := PackedFloat32Array()
+	for one in was:
+		flat.append_array([one.x, one.y, one.z, one.w])
+	flat = _closed(flat, 4)
+	var out := PackedVector4Array()
+	for k in was.size():
+		out.append(Vector4(flat[k * 4], flat[k * 4 + 1], flat[k * 4 + 2], flat[k * 4 + 3]))
+	return out
 
 
 ## One set of strides out of several, from slow to fast: each part is a set, which of its gaits, and for what speed it stands here.
@@ -139,8 +189,11 @@ func hand(phase: float, which: int, side: int) -> Vector3:
 	if mirror:
 		phase += 0.5
 		side = 1 - side
-	var a := int(fposmod(phase, 1.0) * SAMPLES) % SAMPLES
-	return _hands[_one][a * 4 + side * 2 + which].lerp(_hands[_two][a * 4 + side * 2 + which], _mix).normalized()
+	var k := fposmod(phase, 1.0) * SAMPLES
+	var a := (int(k) % SAMPLES) * 4 + side * 2 + which
+	var b := ((int(k) + 1) % SAMPLES) * 4 + side * 2 + which
+	var s := k - floorf(k)
+	return _hands[_one][a].lerp(_hands[_one][b], s).lerp(_hands[_two][a].lerp(_hands[_two][b], s), _mix).normalized()
 
 
 ## How far the toes hang (0) and bend (1), in radians.

@@ -69,6 +69,7 @@ func _stops() -> void:
 
 func _plays(kind: String, from: int, to: int, most: int) -> void:
 	var alone := 0
+	var ticks := 0
 	for n in range(from, to + 1):
 		var s := Snap.new(n, kind)
 		s.checks = false
@@ -77,7 +78,12 @@ func _plays(kind: String, from: int, to: int, most: int) -> void:
 			var was := {}
 			for m: Man in s.crowd.men:
 				was[m.id] = m.limp
+			var had := s.carrier
 			s.step()
+			ticks += 1
+			if s.carrier and s.carrier != had and s.recovered >= 0:
+				# He threw himself on a loose ball: that fall is meant.
+				last[s.carrier.id] = s.time
 			for k in s.crowd.pushes:
 				last[int(k) / 100] = s.time
 				last[int(k) % 100] = s.time
@@ -87,6 +93,9 @@ func _plays(kind: String, from: int, to: int, most: int) -> void:
 				if m.limp and not was[m.id] and s.time - last.get(m.id, -9.0) > 0.75:
 					alone += 1
 					print("  alone: %s %d, %s (%d) after %.2f s at %.1f m/s" % [kind, n, m.place, m.id, s.time, m.speed.length()])
+	if ticks < 60 * (to - from + 1):
+		wrong += 1
+		print("FAIL: the plays didn't run")
 	print("%s %d to %d: %d fell with nobody near, %d allowed" % [kind, from, to, alone, most])
 	if alone > most:
 		wrong += 1

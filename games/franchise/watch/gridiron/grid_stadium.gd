@@ -39,6 +39,7 @@ func _ground() -> void:
 	for name: String in ["grain", "half_wall", "corner", "paint"]:
 		_turf.set_shader_parameter(name, was.get_shader_parameter(name))
 	floor_.material_override = _turf
+	_turf.set_shader_parameter("plastic", 0.0 if GridPlay.field_of(_home) == "grass" else 1.0)
 
 
 ## Paints both end zones and the middle. Needs two pictures of time.

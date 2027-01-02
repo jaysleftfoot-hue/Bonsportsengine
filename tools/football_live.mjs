@@ -8,10 +8,10 @@ import path from 'path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const to = root + '/games/franchise/watch/gridiron/live/';
 const from = root + '/prototypes/';
-const names = { Man: 'GridBody', Crowd: 'GridCrowd', OvalBall: 'GridBall', Snap: 'GridSnap', ThrowMotion: 'GridThrow', PassRush: 'GridRush', PlayCrew: 'GridCrewBase' };
+const names = { Man: 'GridBody', Crowd: 'GridCrowd', OvalBall: 'GridBall', Snap: 'GridSnap', ThrowMotion: 'GridThrow', PassRush: 'GridRush', Coverage: 'GridCoverage', DefenseCalls: 'GridCalls', PlayCrew: 'GridCrewBase' };
 const files = {
 	'ball_sports/body/man.gd': 'grid_body.gd', 'ball_sports/body/crowd.gd': 'grid_crowd.gd', 'ball_sports/balls/oval_ball.gd': 'grid_ball.gd',
-	'ball_sports/football/snap.gd': 'grid_snap.gd', 'ball_sports/football/throw_motion.gd': 'grid_throw.gd', 'ball_sports/football/pass_rush.gd': 'grid_rush.gd', 'gridiron/play/play_crew.gd': 'grid_crew_base.gd' };
+	'ball_sports/football/snap.gd': 'grid_snap.gd', 'ball_sports/football/throw_motion.gd': 'grid_throw.gd', 'ball_sports/football/pass_rush.gd': 'grid_rush.gd', 'ball_sports/football/coverage.gd': 'grid_coverage.gd', 'ball_sports/football/defense_calls.gd': 'grid_calls.gd', 'gridiron/play/play_crew.gd': 'grid_crew_base.gd' };
 // Who plays, from a roster: call["men"] holds for each team, in the order of the line-up, [inches, pounds, ratings].
 const hooks = {
 	'ball_sports/football/snap.gd': [
@@ -20,7 +20,7 @@ const hooks = {
 		// What was called: how deep, and who is looked at first, by his number.
 		["\tif _first < 0:\n", "\tif _first < 0 and _call.has(\"first\"):\n\t\t_first = _call[\"first\"]\n\t\t_depth = _call[\"depth\"]\n\tif _first < 0:\n"],
 		// A passer who can't make up his mind, and one who doesn't see the man who covers.
-		["\t\telif clock > 1.15:\n", "\t\telif clock > float(_call.get(\"waits\", 1.15)):\n"],
+		["\t\tif _wind < 0.0 and clock > 1.15:\n", "\t\tif _wind < 0.0 and clock > float(_call.get(\"waits\", 1.15)):\n"],
 		["\t\tvar with: Vector3 = how[\"with\"]\n", "\t\tvar with: Vector3 = how[\"with\"]\n\t\tif _call.has(\"blind\"):\n\t\t\tvar theirs := _reads_wrong(how)\n\t\t\twith += theirs / float(how[\"time\"])\n\t\t\thow[\"to\"] += theirs\n"],
 		["\t\tchance *= 0.62\n", "\t\tchance *= 0.62 if not _call.has(\"blind\") else 1.0\n"],
 		["\t\t\t\t\tif worth > best:\n", "\t\t\t\t\tif _call.has(\"blind\"):\n\t\t\t\t\t\tworth -= minf(open, 4.0) * 1.8\n\t\t\t\t\tif worth > best:\n"],

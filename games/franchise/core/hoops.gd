@@ -55,11 +55,18 @@ static func ratings(w: World, man: Man, level: float) -> void:
 			man.ratings[name] = clampf(man.ratings[name] - less, 25, 99)
 	for name: String in man.ratings:
 		man.ratings[name] = roundi(man.ratings[name])
+	man.ratings["Discipline"] = calm(man, w.rng.randf())
 	judge(man)
 	var at := PLACES.find(man.place)
 	man.also = "" if w.rng.randf() < 0.3 else PLACES[clampi(at + (1 if w.rng.randf() < 0.5 else -1), 0, 4)]
 	if man.also == man.place:
 		man.also = PLACES[1 if at == 0 else 3]
+
+
+## How seldom he makes mistakes, which are fouls and lost balls. It is no part of his overall: mostly his character, `luck` from 0 to 1,
+## and a little his head.
+static func calm(man: Man, luck: float) -> int:
+	return clampi(roundi(72.0 + ((float(man.ratings.get("Offensive IQ", 70)) + float(man.ratings.get("Defensive IQ", 70))) * 0.5 - 74.0) * 0.3 + (luck - 0.5) * 51.0), 30, 99)
 
 
 static func _worth(man: Man) -> float:
@@ -106,7 +113,7 @@ static func style(man: Man) -> String:
 static func groups(man: Man) -> Array:
 	var found: Array = []
 	for group: String in Sport.RATINGS["hooper"]:
-		var names: Array = Sport.RATINGS["hooper"][group]
+		var names: Array = (Sport.RATINGS["hooper"][group] as Array).filter(func(name: String) -> bool: return name != "Discipline")
 		found.append([group, roundi(names.reduce(func(sum: float, name: String) -> float: return sum + float(man.ratings.get(name, 60)), 0.0) / names.size())])
 	return found
 

@@ -24,6 +24,9 @@ func _initialize() -> void:
 		# No coaches: only the book may differ.
 		a.gives = {}
 		b.gives = {}
+		# And nobody makes more mistakes than the others.
+		for man: Man in a.men + b.men:
+			man.ratings["Discipline"] = 72
 		var u := {}
 		for name: String in w.unit_z(a):
 			u[name] = 0.0

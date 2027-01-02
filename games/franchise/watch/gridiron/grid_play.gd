@@ -74,17 +74,42 @@ static func plan(now: Dictionary, game: GridGame, wants: Man, dice: RandomNumber
 		men.append(_some(ours, [place, "C", "RG", "LG", "RT", "LT"], 1, men)[0])
 	men.append_array([tight, _some(ours, ["QB"], 1)[0], runner])
 	men.append_array(wide)
-	for place: String in ["LE", "DT", "DT", "RE", "MLB", "LOLB", "ROLB", "CB", "SS", "CB", "FS"]:
+	var formation := _formation(str(card.get("formation", "")))
+	var guard := defends(now, formation, DefenseBook.of(game.clubs[1 - int(now["side"])])["calls"])
+	for place: String in GridCalls.people(guard):
 		men.append(_some(theirs, [place] + {"LE": ["RE", "DT"], "RE": ["LE", "DT"], "DT": ["LE", "RE"], "MLB": ["LOLB", "ROLB"], "LOLB": ["ROLB", "MLB"], "ROLB": ["LOLB", "MLB"], "CB": ["FS", "SS"], "SS": ["FS", "CB"], "FS": ["SS", "CB"]}[place], 1, men)[0])
 	var kind: String = card["kind"]
-	var call := {"people": men, "kind": "run" if now["run"] else ("fake" if kind == "action" else "pass"), "formation": _formation(str(card.get("formation", "")))}
+	var call := {"people": men, "kind": "run" if now["run"] else ("fake" if kind == "action" else "pass"), "formation": formation, "defense": guard, "down": now["down"], "need": now["need"], "to_go": float(100 - int(now["spot"]))}
 	if now["run"]:
 		call["gap"] = {"inside": 0.9, "outside": 7.0}.get(kind, 3.6) * (1.0 if dice.randf() < 0.5 else -1.0)
 	else:
 		var number := men.find(wants) if wants else -1
 		call["first"] = number if number in [5, 7, 8, 9, 10] else [8, 9, 10, 5][dice.randi_range(0, 3)]
 		call["depth"] = DEPTHS[kind]
+	call["surface"] = ground(game.clubs[1], int(now["spot"]))
 	return call
+
+
+## What the defensive coordinator calls out of his own book, as the plan against this club wants it and the down asks for. The same play always gets the
+## same call, and the odds know nothing of it, so that a game comes out alike watched or not.
+static func defends(now: Dictionary, formation: String, book := {}) -> String:
+	var roll := absi(hash([now["clock"], now["spot"], now["down"], now["need"], now["side"], now["score"]])) % 10007 / 10007.0
+	var left := fposmod(float(now["clock"]), 1800.0)
+	var late: bool = left < 60.0 and int(now["behind"]) >= 0 and int(now["spot"]) < 65
+	# With a flag before the snap nobody has called anything yet: -1 is any defense that fits.
+	return GridCalls.pick(roll, GridCalls.situation(now["down"], now["need"], 100 - int(now["spot"])), int(now.get("alone", -1)), int(now.get("comes", -1)), late, formation in ["spread", "doubles", "trips"], book)
+
+
+## What the home club plays on. About half of the real ones have grass; a club never changes it.
+static func field_of(home: Club) -> String:
+	return "grass" if absi((home.id + home.city).hash()) % 100 < 48 else "turf"
+
+
+## Its field as this play sees it, with the line of scrimmage at 0.
+static func ground(home: Club, spot_now: int) -> BseSurface:
+	var made := BseSurface.new(field_of(home), 0.0, absi(home.id.hash()) % 100000)
+	made.middle = Vector2((50 - spot_now) * 0.9144, 0.0)
+	return made
 
 
 static func _some(from: Dictionary, places: Array, many: int, but := []) -> Array:
@@ -112,6 +137,10 @@ static func sense(man: Man, place: String, form := 0.0, more := {}) -> Dictionar
 		return clampf(sum / names.size() + form, 20.0, 99.0)
 	# Speed is part of the body and has no good or bad days.
 	var made := {"Speed": float(man.ratings.get("Speed", 62)), "Acceleration": float(man.ratings.get("Acceleration", 66)), "Strength": float(man.ratings.get("Strength", 65)), "Offensive IQ": r.call(["Awareness"]), "Defensive IQ": r.call(["Awareness", "Play recognition"]), "Play recognition": r.call(["Play recognition"])}
+	# How fast he turns and cuts is a gift like his speed.
+	if man.ratings.has("Change of direction") or man.ratings.has("Agility"):
+		var agile := float(man.ratings.get("Agility", man.ratings.get("Change of direction", 66)))
+		made["Change of direction"] = float(man.ratings.get("Change of direction", agile)) * 0.7 + agile * 0.3
 	match place:
 		"QB":
 			made.merge({"Throw power": r.call(["Throw power"]), "Short accuracy": r.call(["Short throw accuracy", "Medium throw accuracy"]), "Deep accuracy": r.call(["Deep throw accuracy"]), "Reading defenses": r.call(["Awareness", "Throw under pressure"])})
@@ -122,7 +151,7 @@ static func sense(man: Man, place: String, form := 0.0, more := {}) -> Dictionar
 		"LT", "LG", "C", "RG", "RT":
 			made.merge({"Run block": r.call(["Run block", "Run block power", "Run block finesse"]), "Pass block": r.call(["Pass block", "Pass block power", "Pass block finesse"]), "Footwork": r.call(["Pass block finesse", "Run block finesse"]), "Hand use": r.call(["Pass block power", "Run block power"])})
 		_:
-			made.merge({"Power moves": r.call(["Power moves"]), "Finesse moves": r.call(["Finesse moves"]), "First step": made["Acceleration"], "Tackling": r.call(["Tackle", "Pursuit"]), "Hit power": r.call(["Hit power"]), "Shed blocks": r.call(["Block shedding"]), "Man coverage": r.call(["Man coverage", "Zone coverage"]), "Ball skills": r.call(["Catching", "Zone coverage"])})
+			made.merge({"Power moves": r.call(["Power moves"]), "Finesse moves": r.call(["Finesse moves"]), "First step": made["Acceleration"], "Tackling": r.call(["Tackle", "Pursuit"]), "Hit power": r.call(["Hit power"]), "Shed blocks": r.call(["Block shedding"]), "Man coverage": r.call(["Man coverage"]), "Zone coverage": r.call(["Zone coverage"]), "Ball skills": r.call(["Catching", "Zone coverage"])})
 	if place in ["LE", "DT", "RE", "LOLB", "MLB", "ROLB"]:
 		made.erase("Ball skills")
 	for name: String in more:
@@ -145,6 +174,9 @@ func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZER
 	own["men"] = bodies
 	_strips = call.get("strips", false)
 	super(seed_used, call["kind"], own)
+	# Football players are up again quickly.
+	for man in crowd.men:
+		man.springs = 1.25
 	_early = call.get("early", {})
 	if _early.is_empty():
 		return
@@ -166,6 +198,10 @@ func _init(seed_used: int, call: Dictionary, spot_now: int, forms := Vector2.ZER
 
 ## Before the snap somebody moves who may not, or the clock runs out: the whistle goes and the ball stays where it is.
 func step() -> void:
+	if all_plant:
+		for man in crowd.men:
+			if man.limp and man.rises < 0:
+				_goes_flat(man)
 	if _early.is_empty():
 		super()
 		return
@@ -193,40 +229,155 @@ func step() -> void:
 	crowd.tick(STEP, _ball_step)
 
 
-## Whoever has caught it and doesn't run upfield yet plants a foot: he brakes the old way and pushes off the new way at the same time, the
+## Whoever wants to go another way than he runs plants a foot: he brakes the old way and pushes off the new way at the same time, the
 ## sharper the better he changes direction. Without this he would swing round in a wide arc.
 const TURNS_FROM := 0.35
 ## How far from under himself he sets that foot, in metres for a man of 1.93 m, and how fast it gets there (a tenth of a second is fast).
 const PLANTS_OUT := 0.55
 const PLANTS_FAST := 12.0
+## From this angle on he turns back: he gets rid of his speed before he turns round.
+const TURNS_BACK := 1.95
 static var plants := true
+static var all_plant := true
 var _feet := {}
+
+
+func _think() -> void:
+	# A foot is planted for one moment only, so everybody starts from his usual legs.
+	for id: int in _feet:
+		_firm(crowd.men[id], 0.0)
+	super()
 
 
 func _run_with(man: GridBody) -> void:
 	super(man)
 	if not plants or result != "caught" and result != "intercepted":
 		return
-	if not _feet.has(man.id):
-		_feet[man.id] = [man.cuts, man.brakes, man.base]
+	var to := Vector3(cos(_lane), 0, sin(_lane)) * man.top * WITH_BALL
+	var turns := _turns(man, to)
+	_firm(man, turns)
+	if turns > 0.0:
+		man.want = man.want.lerp(to, turns)
+		man.face = atan2(man.want.x, man.want.z)
+		_plant(man, turns)
+		_run_to = _run_to.lerp(_flat(man.speed).move_toward(to, 1.5), turns)
+
+
+## Everybody without the ball: routes, pursuit, coverage.
+func _brakes_first(man: GridBody) -> void:
+	_sticks_to_it(man)
+	if plants and all_plant and man.team != 2 and man != ball.holder and man.want.length() > 1.0 and man.flies < 0.0:
+		var turns := _turns(man, man.want)
+		if turns > 0.0:
+			_firm(man, turns)
+			_plant(man, turns)
+			if absf(_flat(man.speed).signed_angle_to(man.want, Vector3.UP)) < TURNS_BACK:
+				return
+	super(man)
+
+
+## A defender in coverage who has turned one way stays with that for a moment: he used to change his mind ten times a second and drifted.
+const STICKS_FOR := 0.28
+var _ways := {}
+
+
+func _sticks_to_it(man: GridBody) -> void:
+	if man.team != 1 or thrown or man.place not in ["CB", "SS", "FS", "LOLB", "ROLB", "MLB"] or man.want.length() < 1.0:
+		return
+	var way := man.want.normalized()
+	var last: Array = _ways.get(man.id, [way, -9.0])
+	if way.angle_to(last[0]) < 1.0:
+		_ways[man.id] = [way, last[1]]
+	elif time - float(last[1]) > STICKS_FOR:
+		_ways[man.id] = [way, time]
+	else:
+		if absf(angle_difference(man.face, atan2(way.x, way.z))) < 0.1:
+			man.face = atan2(last[0].x, last[0].z)
+		man.want = (last[0] as Vector3) * man.want.length()
+
+
+## On a short route he runs, too, and brakes for his turn.
+func _stem(man: GridBody, turns: float, out_of: float) -> bool:
+	var goes_on := super(man, turns, out_of)
+	if goes_on and plants and all_plant and turns <= 6.0 and not _brakes.has(man.id):
+		man.want = man.want.normalized() * minf(SHORT_STEM, man.top)
+	return goes_on
+
+
+const SHORT_STEM := 6.2
+
+
+## In the pocket he never stands like a post: small steps up, away from whoever comes, and up past one who comes round the end. And when
+## the man who had him has fallen off, he plays on.
+var _free_for := 0.0
+
+
+func _quarterback(qb: GridBody, hb: GridBody) -> void:
+	if _covers_up and plants and all_plant:
+		_free_for = _free_for + STEP if crowd.held(qb) == 0 and not qb.limp else 0.0
+		if _free_for > 0.30:
+			_covers_up = false
+			_free_for = 0.0
+			_note("he is free again")
+	super(qb, hb)
+	if not plants or not all_plant or kind == "run" or ball.holder != qb or thrown or _wind >= 0.0 or _covers_up or qb.limp or crowd.held(qb) > 0:
+		return
+	var clock := time if _faked < 0.0 else time - _faked + 0.80
+	if clock < 1.70 or kind == "fake" and _faked < 0.0:
+		return
+	var sees := 2.4 + qb.rating("Offensive IQ") * 0.018
+	var near: GridBody
+	var ahead_free := 9.0
+	for man in crowd.men:
+		if man.team == 1 and not man.limp:
+			var off := _flat(man.middle - qb.middle)
+			if off.x > 0.0 and absf(off.z) < 1.2:
+				ahead_free = minf(ahead_free, off.x)
+			if off.length() < sees and (near == null or off.length() < _flat(near.middle - qb.middle).length()):
+				near = man
+	var goes := Vector3(0.45 if clock > 2.1 and ahead_free > 2.5 and qb.middle.x < -4.5 else 0.0, 0, 0)
+	if near:
+		var from := _flat(qb.middle - near.middle)
+		var side := signf(from.z) if absf(from.z) > 0.15 else -signf(qb.middle.z + 0.01)
+		if near.middle.x < qb.middle.x + 0.6 and ahead_free > 1.8:
+			goes = Vector3(1.9, 0, side * 0.5)
+		else:
+			goes = Vector3(-0.3, 0, side * 2.0)
+	if absf(qb.middle.z + goes.z * 0.5) > 5.0:
+		goes.z = 0.0
+	if qb.middle.x > -2.0:
+		goes.x = minf(goes.x, 0.0)
+	if goes.length() < 0.3:
+		return
+	qb.want = goes
+	# His feet go with him.
+	qb.foot_to = [Vector3.INF, Vector3.INF]
+
+
+## How much of a turn it is, from 0 to 1.
+func _turns(man: GridBody, to: Vector3) -> float:
 	var goes := _flat(man.speed)
-	var off := absf(angle_difference(atan2(goes.z, goes.x), _lane))
-	var turns := smoothstep(TURNS_FROM, TURNS_FROM + 0.35, off) * smoothstep(1.5, 3.0, goes.length())
-	if man.limp or crowd.held(man) > 0:
-		turns = 0.0
+	if man.limp or goes.length() < 1.5 or crowd.held(man) > 0:
+		return 0.0
+	return smoothstep(TURNS_FROM, TURNS_FROM + 0.35, goes.angle_to(_flat(to))) * smoothstep(1.5, 3.0, goes.length())
+
+
+## The outside foot goes out to where the push needs it, and quickly.
+func _plant(man: GridBody, turns: float) -> void:
+	var push := (_flat(man.want) - _flat(man.speed)).limit_length(man.cuts) * (PLANTS_OUT * man.size / man.cuts)
+	var out := Vector3(-push.x, 0, -push.z).rotated(Vector3.UP, -man._yaw)
+	man._feet = man._feet.lerp(Vector2(out.x, out.z), turns * (1.0 - exp(-PLANTS_FAST * STEP)))
+
+
+func _firm(man: GridBody, turns: float) -> void:
+	if not _feet.has(man.id):
+		if turns <= 0.0:
+			return
+		_feet[man.id] = [man.cuts, man.brakes, man.base]
 	var sharp := clampf((man.rating("Change of direction", man.rating("Agility", 75.0)) - 50.0) / 49.0, 0.0, 1.0)
 	man.cuts = lerpf(_feet[man.id][0], lerpf(7.0, 9.3, sharp), turns)
 	man.brakes = lerpf(_feet[man.id][1], lerpf(5.6, 7.6, sharp), turns)
-	# The outside foot goes out to where the push needs it, and quickly.
 	man.base = lerpf(_feet[man.id][2], PLANTS_OUT * man.size, turns)
-	if turns > 0.0:
-		var to := Vector3(cos(_lane), 0, sin(_lane)) * man.top * WITH_BALL
-		man.want = man.want.lerp(to, turns)
-		man.face = atan2(man.want.x, man.want.z)
-		var push := (_flat(man.want) - goes).limit_length(man.cuts) * (PLANTS_OUT * man.size / man.cuts)
-		var out := Vector3(-push.x, 0, -push.z).rotated(Vector3.UP, -man._yaw)
-		man._feet = man._feet.lerp(Vector2(out.x, out.z), turns * (1.0 - exp(-PLANTS_FAST * STEP)))
-		_run_to = _run_to.lerp(goes.move_toward(to, 1.5), turns)
 
 
 func _throwing_arm(qb: GridBody, yaw: float, t: float, into: float, parted: bool) -> void:
@@ -557,3 +708,38 @@ func rewind(to: int) -> void:
 		ball.set(OF_BALL[k], _own(still[1][k]))
 	for k in _all.size():
 		set(_all[k], still[2][k])
+
+
+## How fast a falling man may turn over, in radians a second, as long as his back is no lower than level.
+const TURNS_IN_A_FALL := 6.5
+## Past level, so that his legs would go over his head.
+const TURNS_ON_HIS_HEAD := 0.6
+
+
+## Somebody who is knocked off his feet lands flat on his back, his front or his side. A real man spreads his arms and arches his back
+## against it, so he hardly ever goes head over heels. This takes away only the turning that is too much, and nothing of where he goes.
+func _goes_flat(man: BseAthlete) -> void:
+	var middle := Vector3.ZERO
+	var goes := Vector3.ZERO
+	for i in BseAthlete.POINTS:
+		middle += man.x[i] * BseAthlete.SHARE[i]
+		goes += man.v[i] * BseAthlete.SHARE[i]
+	var turns := Vector3.ZERO
+	for i in BseAthlete.POINTS:
+		turns += (man.x[i] - middle).cross(man.v[i] - goes) * BseAthlete.SHARE[i]
+	turns.y = 0.0
+	if turns.length_squared() < 0.0001:
+		return
+	var around := turns.normalized()
+	var heavy := 0.0
+	for i in BseAthlete.POINTS:
+		heavy += (man.x[i] - middle).cross(around).length_squared() * BseAthlete.SHARE[i]
+	var fast := turns.length() / maxf(heavy, 0.02)
+	var back := (man.x[BseAthlete.BREAST] - (man.x[BseAthlete.HIP_L] + man.x[BseAthlete.HIP_R]) * 0.5).normalized()
+	var most := TURNS_IN_A_FALL
+	if around.cross(back).y < 0.0:
+		most = lerpf(TURNS_IN_A_FALL, TURNS_ON_HIS_HEAD, smoothstep(0.35, -0.25, back.y))
+	if fast <= most:
+		return
+	for i in BseAthlete.POINTS:
+		man.v[i] -= around.cross(man.x[i] - middle) * (fast - most)

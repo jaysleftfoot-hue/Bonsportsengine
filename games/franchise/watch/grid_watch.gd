@@ -6,10 +6,12 @@ extends Node3D
 signal over
 
 const PACES: Array[String] = ["Every play", "Key plays", "Big plays"]
-const VIEWS: Array[String] = ["Behind", "Sideline", "High"]
+const VIEWS: Array[String] = ["Behind", "Sideline", "High", "Close"]
 ## Seconds they stand before the snap.
 const BEFORE := 2.4
-const SEES_OUT := 2.6
+## The moment of the film, in seconds, at which everybody stands still and the ball has not moved yet.
+const SET := 0.86
+const SEES_OUT := 3.2
 
 var world: World
 var game: Dictionary
@@ -186,7 +188,7 @@ func _plan(told: Dictionary) -> void:
 	elif told["play"]:
 		var shown: GridPlay = told["play"]
 		var whistle := shown.over + 1.0
-		_next.append({"told": told, "kind": "play", "at": 0.0, "pre": BEFORE, "ends": whistle + SEES_OUT, "whistle": whistle})
+		_next.append({"told": told, "kind": "play", "at": SET, "pre": BEFORE, "ends": whistle + SEES_OUT, "whistle": whistle})
 		_plan_flag(told, shown)
 		var end: Dictionary = told["end"]
 		if told.get("flag", {}).get("voids", false):
@@ -240,11 +242,11 @@ func _show(delta: float) -> void:
 		_pan(delta, at)
 		bug.tick(now, delta)
 		return
-	if now.has("pre") and float(now["pre"]) > 0.0 and at > 0.25:
-		# They stand and sway until the ball is snapped: the same half second to and fro.
+	if now.has("pre") and float(now["pre"]) > 0.0:
+		# Set means set: they only breathe until the ball is snapped. Before this moment of the film they still sort their feet.
 		now["pre"] -= delta
-		at = 0.25 + pingpong(float(now["pre"]), 0.5)
-		now["at"] = 0.25001
+		at = SET - 0.05 * (1.0 - cos(maxf(float(now["pre"]), 0.0) * TAU / 3.2))
+		now["at"] = SET
 	crew.show_at(at, delta * float(now.get("slow", 1.0)))
 	bug.tick(now, delta)
 	_film(delta)
@@ -269,7 +271,7 @@ func _film(delta: float) -> void:
 	# A pass that fell to the ground is over: nobody looks where it rolls.
 	if float(now["at"]) < float(now["whistle"]) or shown.ball.holder:
 		_look = _look.lerp(to, 1.0 - exp(-delta * 4.5))
-	var which: String = ["behind", "side", "high"][view] if now["kind"] == "play" else "replay"
+	var which: String = ["behind", "side", "high", "close"][view] if now["kind"] == "play" else "replay"
 	match which:
 		"behind":
 			_near = lerpf(_near, 1.0 if shown.ball.holder and shown.time > 1.0 or shown.over >= 0.0 else 0.0, 1.0 - exp(-delta * 1.1))
@@ -280,6 +282,12 @@ func _film(delta: float) -> void:
 			camera.fov = 24.0
 			camera.position = Vector3(_look.x * 0.8 - 1.0, 15.0, 37.0)
 			camera.look_at(Vector3(_look.x, 0.8, _look.z * 0.5))
+		"close":
+			# Near enough to see faces and hands; before the throw far enough back for the whole line.
+			_near = lerpf(_near, 1.0 if shown.ball.holder and shown.time > 2.6 or shown.ball.holder and shown.thrown or shown.over >= 0.0 else 0.0, 1.0 - exp(-delta * 1.6))
+			camera.fov = 30.0
+			camera.position = _look + Vector3(lerpf(-12.5, -8.5, _near), lerpf(4.6, 2.9, _near), lerpf(2.5, 3.5, _near))
+			camera.look_at(_look + Vector3(lerpf(2.5, 0.8, _near), 0.1, 0))
 		"high":
 			camera.fov = 40.0
 			camera.position = Vector3(_look.x - 24.0, 17.0, _look.z * 0.5)

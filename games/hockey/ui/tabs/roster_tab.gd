@@ -7,7 +7,7 @@ const RATING_PAGES := {
 	"ALL": ["Main", {"offensive_iq": "Off IQ", "defensive_iq": "Def IQ", "shooting": "Shooting", "playmaking": "Playmaking", "agility": "Agility",
 		"physical": "Physical", "defending": "Defense", "faceoffs": "Faceoffs"}],
 	"OFFENSIVE IQ": ["Offensive IQ", {"pass_vision": "Pass vision", "shot_vision": "Shot vision", "shot_decisions": "Decisions", "offensive_positioning": "Positioning", "offensive_stick": "Stick"}],
-	"DEFENSIVE IQ": ["Defensive IQ", {"takeaways": "Takeaways", "defensive_stick": "Stick", "defensive_pass_vision": "Pass vision", "defensive_positioning": "Positioning", "gap_control": "Gap control"}],
+	"DEFENSIVE IQ": ["Defensive IQ", {"takeaways": "Takeaways", "defensive_stick": "Stick", "defensive_pass_vision": "Pass vision", "defensive_positioning": "Positioning", "gap_control": "Gap control", "discipline": "Discipline"}],
 	"SHOOTING": ["Shooting", {"wrist_power": "Wrist power", "wrist_accuracy": "Wrist acc.", "slap_power": "Slap power", "slap_accuracy": "Slap acc.", "quick_release": "Release"}],
 	"PLAYMAKING": ["Playmaking", {"pass_accuracy": "Pass acc.", "pass_power": "Pass power", "deking": "Deking", "puck_control": "Control", "puck_protection": "Protection"}],
 	"AGILITY": ["Agility", {"skating": "Speed", "acceleration": "Accel.", "stamina": "Stamina", "edge_work": "Edge work"}],

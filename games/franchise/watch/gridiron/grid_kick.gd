@@ -19,7 +19,7 @@ const SLANT := 0.24
 ## How far behind the middle of the ball his ankle is when he hits it,
 const BEHIND := 0.19
 ## The ball leaves a punter's hands so many seconds before his foot meets it.
-const DROPS := 0.34
+const LETS_FALL := 0.34
 const SNAPS_AT := {"goal": 15.5, "punt": 17.5}
 ## Crossbar and uprights, in metres.
 const BAR := 3.048
@@ -127,7 +127,7 @@ static func order(now: Dictionary, game: GridGame, chance := 1.0) -> Dictionary:
 	var foot: Man = now["foot"]
 	var what: String = "punt" if now["what"] == "punt" else "goal"
 	return {"people": units(game.men[now["side"]], game.men[1 - int(now["side"])], what, foot), "kind": "pass", "formation": "doubles", "strong": 1.0, "kicks": what, "chance": chance,
-		"power": float(foot.ratings.get("Kick power", 78)), "aim": float(foot.ratings.get("Kick accuracy", 75))}
+		"power": float(foot.ratings.get("Kick power", 78)), "aim": float(foot.ratings.get("Kick accuracy", 75)), "foot": foot}
 
 
 func _place_of(i: int) -> String:
@@ -487,7 +487,17 @@ func _aim_punt() -> void:
 	gross = clampf(gross, 24.0, maxf(ahead - short_of, 20.0)) if gross > ahead - short_of - 4.0 else maxf(gross, 24.0)
 	var hangs := clampf(4.40 * pow(gross / 45.0, 0.35) + (float(_call["power"]) - 80.0) * 0.008 + luck.randfn(0.0, 0.22), 3.6, 5.1)
 	var aside := luck.randfn(0.0, 7.5) + (signf(luck.randf() - 0.5) * 5.0)
-	var goal := Vector3(gross * YARD, 1.3, clampf(aside, -23.0, 23.0))
+	aside = clampf(aside, -23.0, 23.0)
+	# A punter who knows the game goes for the coffin corner from there: over the sideline just before the goal line, and it is placed
+	# where it went out. How close he gets and whether it does go out is up to his accuracy. Anybody slices one now and then.
+	if _call.has("foot") and GridGame.goes_for_corner(_call["foot"], roundi(ahead), luck.randf()):
+		gross = clampf(ahead - GridGame.corner(_call["foot"], luck) + 1.0, 24.0, ahead + 4.0)
+		aside = signf(aside) * (FIELD + luck.randfn(2.0, 3.4 - float(_call["aim"]) * 0.024))
+		hangs = clampf(hangs - 0.35, 3.4, 4.6)
+		_note("he goes for the corner")
+	elif luck.randf() < 0.05:
+		aside = signf(aside) * luck.randf_range(23.0, 29.0)
+	var goal := Vector3(gross * YARD, 1.3, aside)
 	var way := goal - ball.at
 	_launch = Vector3(way.x / hangs * 1.15, hangs * 4.9 * 1.08, way.z / hangs * 1.15)
 	var tried := GridBall.new()
@@ -751,8 +761,8 @@ func _punt(man: GridBody) -> void:
 		return
 	var left := (_best_at - swing()) / QUICKER
 	if dropped < 0.0:
-		_offers_it(man, clampf(1.0 - (left - DROPS) / 0.35, 0.0, 1.0))
-		if left <= DROPS:
+		_offers_it(man, clampf(1.0 - (left - LETS_FALL) / 0.35, 0.0, 1.0))
+		if left <= LETS_FALL:
 			_drop(man, maxf(left, 0.05))
 	elif _is_there(man):
 		_kick()
@@ -823,10 +833,76 @@ func _cover(man: GridBody) -> void:
 		man.low = 0.88
 	if left < 1.5:
 		man.face = atan2(goal.x - man.middle.x, goal.z - man.middle.z)
-	# Straight into him is a foul: he goes round.
-	var gap := _flat(back_there.middle - man.middle)
-	if gap.length() < 2.0 and ball.holder == null:
-		man.want -= gap.normalized() * (2.2 - gap.length()) * 4.0
+	_keeps_off(man)
+
+
+## Nobody runs into the man who waits for the ball, not his own blockers either: that is a foul, or the ball is lost. He slows down in
+## time for it and goes round him.
+func _keeps_off(man: GridBody) -> void:
+	if kicked < 0.0 or ball.holder != null or ball.touched_ground:
+		return
+	var gap := _flat(_man(RETURNER).middle - man.middle)
+	var far := gap.length()
+	if far > 16.0 or far < 0.01:
+		return
+	gap /= far
+	var room := 2.6 if _waves >= 0.0 else 1.8
+	var in_to := man.want.dot(gap)
+	# He counts on braking softly, for he comes at full speed.
+	var may := sqrt(4.0 * maxf(far - room, 0.0)) if far > room else -(room - far) * 5.0
+	if in_to > may:
+		man.want += gap * (may - in_to)
+		_stops(man)
+
+
+## Who has to get rid of a lot of speed sets a foot out in front of him and sits into it, just as he does for a turn.
+func _stops(man: GridBody) -> void:
+	if man.limp or man.flies >= 0.0 or not plants or not all_plant:
+		return
+	var goes := _flat(man.speed)
+	if goes.length() < 1.2:
+		return
+	var much := smoothstep(0.6, 2.0, goes.length() - man.want.dot(goes.normalized()))
+	if much > _turns(man, man.want):
+		_firm(man, much)
+		_plant(man, much)
+
+
+## The returner has it: the nearest go for him and the others keep their lanes, each in front of him and one on either side, so that one
+## cut doesn't beat them all. The kicker and one more stay deep.
+const LANES := 3.2
+
+
+func _runs_down(man: GridBody, has: GridBody, line: bool) -> void:
+	if kicks != "punt" or man.team != 0 or has.team != 1 or not plants or not all_plant:
+		super(man, has, line)
+		return
+	var before: Array[GridBody] = []
+	for other in crowd.men:
+		if other.team == 0 and not other.limp and other.middle.x < has.middle.x + 1.0:
+			before.append(other)
+	before.sort_custom(func(a: GridBody, b: GridBody) -> bool: return _flat(a.middle - has.middle).length() < _flat(b.middle - has.middle).length())
+	var turn := before.find(man)
+	if turn < 0 or turn < 2 or _flat(has.middle - man.middle).length() < 3.0:
+		super(man, has, line)
+		if turn < 0 and man.flies < 0.0:
+			# Behind him only the way he is running helps.
+			_go(man, has.middle + _flat(has.speed) * 0.8)
+		return
+	man.pose = "run"
+	man.lean = 0.30
+	man.low = 0.92
+	var deep := turn >= before.size() - 2 and before.size() > 4
+	# The lanes go out from the middle: one to the left, one to the right, the next ones wider.
+	var rest: Array[GridBody] = before.slice(2, before.size() - 2 if before.size() > 4 else before.size())
+	rest.sort_custom(func(a: GridBody, b: GridBody) -> bool: return a.middle.z < b.middle.z)
+	var lane := 0.0 if deep else (rest.find(man) - (rest.size() - 1) * 0.5) * LANES
+	var ahead_of := (15.0 if turn == before.size() - 1 else 9.0) if deep else 3.5 + absf(lane) * 0.25
+	var to := Vector3(has.middle.x - ahead_of + minf(has.speed.x, 0.0) * 0.5, 0, has.middle.z + has.speed.z * 0.5 + lane)
+	to.z = clampf(to.z, -FIELD + 1.5, FIELD - 1.5)
+	_go(man, to, 99.0, has.middle)
+	if _flat(to - man.middle).length() > 4.0:
+		man.face = atan2(man.want.x, man.want.z)
 
 
 func _nearer(man: GridBody) -> int:
@@ -884,6 +960,7 @@ func _rides(man: GridBody, other: GridBody) -> void:
 	man.low = 0.92
 	var way := _flat(_man(RETURNER).middle - other.middle).normalized()
 	_go(man, other.middle + _flat(other.speed) * 0.30 + way * 1.1, 99.0)
+	_keeps_off(man)
 	var gap := _flat(other.middle - man.middle)
 	if gap.length() < 1.25 and gap.dot(man.ahead()) > 0.1:
 		_hands_on(man, other)
@@ -905,9 +982,15 @@ func _sets_up(man: GridBody) -> void:
 		mine = _nearest(man, 0)
 	var goal := _lands if kicked >= 0.0 else _man(RETURNER).middle
 	_go(man, mine.middle + _flat(goal - mine.middle).limit_length(2.0) + _flat(mine.speed) * 0.4, 99.0)
+	_keeps_off(man)
 	if ball.touched_ground and _flat(ball.at - man.middle).length() < 4.0:
 		# Once it has bounced he keeps well away: if it touches him anybody may have it.
 		man.want = -_flat(ball.at - man.middle).normalized() * 3.5
+
+
+## How far he still gets in a second and stands under the ball when it is there, in metres.
+const GETS_UNDER := 4.2
+var _leaves_it := false
 
 
 func _brings_back(man: GridBody) -> void:
@@ -925,7 +1008,12 @@ func _brings_back(man: GridBody) -> void:
 	var left := _comes_down - (time - kicked)
 	# He sees from the foot that it will be long, and lets it go when it would be too close to his own goal line.
 	if _lands.x / YARD > ahead - 6.0:
-		_go(man, Vector3(minf(_lands.x, (ahead - 6.0) * YARD) - 3.0, 0, _lands.z + 4.5), 4.0, ball.at)
+		_go(man, Vector3(minf(_lands.x, (ahead - 6.0) * YARD) - 3.0, 0, _lands.z - signf(_lands.z) * 4.5), 4.0, ball.at)
+		return
+	# One that comes down on the sideline goes out by itself, and one he can't get under in time he stays away from.
+	var inside := FIELD - 1.0
+	if absf(_lands.z) > inside + 0.3 or _leaves_it:
+		_go(man, Vector3(_lands.x + 1.0, 0, clampf(_lands.z, -inside, inside) - signf(_lands.z) * 4.0), 4.0, ball.at)
 		return
 	if not _decided and left < 1.25:
 		_decided = true
@@ -934,9 +1022,11 @@ func _brings_back(man: GridBody) -> void:
 			if other.team == 0 and not other.limp:
 				near = minf(near, _flat(other.middle + _flat(other.speed) * left * 0.6 - _lands).length())
 		fair = near < 3.4 + dice.of("kick").randf_range(-1.6, 1.6)
-		if fair and _flat(_lands - man.middle).length() > left * 6.0 + 0.8:
-			# He won't get there, so he leaves it alone.
+		if _flat(_lands - man.middle).length() > left * GETS_UNDER + 0.5:
 			fair = false
+			_leaves_it = true
+			_note("he lets it bounce")
+			return
 		if fair:
 			_waves = time
 			_note("he waves for a fair catch")
@@ -944,9 +1034,13 @@ func _brings_back(man: GridBody) -> void:
 		# Under it in good time, a step behind it so that he comes forward onto it.
 		var under := _lands + Vector3(0.45, 0, 0)
 		var far := _flat(under - man.middle).length()
-		_go(man, under, clampf(far / maxf(left - 1.1, 0.25) * 1.3, minf(far * 2.5, 3.0), 99.0), ball.at if far < 6.0 else null)
+		under.z = clampf(under.z, -inside, inside)
+		# As fast as he must, and never faster than he can still stop under it.
+		var fast := clampf(far / maxf(left - 1.1, 0.25) * 1.3, minf(far * 2.5, 3.0), 99.0)
+		_go(man, under, minf(fast, sqrt(5.0 * far) + 0.4), ball.at if far < 6.0 else null)
 	else:
 		_looks_it_in(man)
+	_stops(man)
 	if _waves >= 0.0 and time < _waves + 0.75:
 		var sways := sin((time - _waves) * 14.0) * 0.20
 		man.hand_to[1] = man.x[4] + (Vector3.UP * 0.60 - man.facing.x * sways) * man.size
@@ -1152,7 +1246,7 @@ func ending() -> Dictionary:
 	if kicks == "goal":
 		return {"how": "good" if good else "wide", "to": 25 if good else clampi(int(ahead) + 7, 20, 99), "post": hit_post}
 	var made := {"how": "punt", "to": 20 if touchback else clampi(roundi(ahead - spot), 1, 99), "ends": result, "touchback": touchback, "hangs": _comes_down,
-		"gross": clampi(roundi((ahead if touchback else minf(_lands.x / YARD if ball.bounces == 0 or _tried.has(RETURNER) else spot, ahead))), 0, 99), "returner": people[RETURNER]}
+		"gross": clampi(roundi((ahead if touchback else spot if result == "out of bounds" else minf(_lands.x / YARD if ball.bounces == 0 or _tried.has(RETURNER) else spot, ahead))), 0, 99), "returner": people[RETURNER]}
 	made["back"] = maxi(roundi(_lands.x / YARD - spot), 0) if result.begins_with("returned") else 0
 	if _brings_down:
 		made["tackler"] = _brings_down
