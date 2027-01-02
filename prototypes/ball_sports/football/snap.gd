@@ -627,7 +627,7 @@ func _think() -> void:
 		if man.limp:
 			man.want = Vector3.ZERO
 			# Nobody stays down who can get up; whoever still holds on to the runner or lies under somebody can't yet.
-			if (man != ball.holder or over >= 0.0 and time > over + 0.9) and time > man.down_at + 0.45 and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
+			if (man != ball.holder or over >= 0.0 and time > over + 0.9) and time > man.down_at + lerpf(0.45, 0.15, man.hurries) and tick % 6 == 0 and (ball.holder == null or crowd.hands_on(man, ball.holder) == 0):
 				man.get_up()
 			continue
 		man.drives = false
